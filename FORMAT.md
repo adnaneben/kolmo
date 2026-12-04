@@ -283,6 +283,7 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
+| 56 | KMP3 (MPEG audio Layer III recoding) | block | written (levels 8, 9, ultra) | **§25**; `src/codecs/mp3.c` |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;
@@ -2063,3 +2064,30 @@ The 0.0.2 encoder writes models 1 and 4 only. Models 2 and 3, the tuned headers 
 older encoders, so only the vectors cover them. Against the 0.0.2 C decoders, 6,000 mutated streams were decoded
 identically, comparing acceptance, refusal and every output byte. The mutations included header fields, coded bytes,
 truncation, extension and wrong lengths.
+
+## 25. kmp3 (codec 56): MPEG audio Layer III recoding
+
+A block whose bytes hold MPEG-1, MPEG-2 or MPEG-2.5 Layer III frames, coded so that the decoder rebuilds the exact
+Huffman bitstream (`src/codecs/mp3.c`). The plan prefix is 0, 0, 0, 0 and the block's `tflag` is 0. The encoder decodes
+every block it writes this way and compares it with the input; a block that does not come back is coded normally.
+
+```
+kmp3 := version u8 (1) | raw coder u8 (0 stored, 24 KLZMA) | 0 u16 | ctrl bytes u32 | raw bytes u32 | raw coded bytes u32 |
+        ctrl | raw (coded) | arithmetic-coded frames
+ctrl := varint runs | runs x (varint gap, varint frames, varint free length) | varint tail
+```
+
+The block is the gaps (bytes outside frame runs: tags, junk, cut frames) and runs of chained frames; a gap's bytes come
+from the raw stream before its run. In a run, the frame payloads after the side information, concatenated, form the
+reservoir stream R. Frames are coded in order with one adaptive binary model (a 32-bit range coder, hashed context
+counters, two gated mixers and an APM, all integer): the header (against the previous one), the CRC (a flag when it is
+the CRC-16 of header bytes 2-3 and the side information, else 16 bits), an opaque flag, and the side information
+fields. An opaque frame then codes main_data_begin; its payload is raw bytes of R. A decoded frame codes the gap from
+the end of the previous decoded main data to its own (the gap's bytes are raw), then per granule and channel the scale
+factors, the quantised lines (big values per region table, the count1 quadruple count, signs and linbits escapes),
+the stuffing bits inside part2_3_length, and finally the pad bits of the last byte; part2_3_length is the length of
+the rebuilt bits. Region boundaries follow FFmpeg's Layer III decoder; tables 4 and 14 read as table 0. At the end of
+the run the bytes of R after the last decoded main data are raw. The free length (0: not free format) is the frame
+length without the padding byte; frames shorter than 48 bytes are never part of a run. The raw stream must be consumed
+exactly and the block length must be reached exactly, or the block is corrupt.
+

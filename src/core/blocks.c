@@ -87,6 +87,7 @@ typedef struct {
     pthread_mutex_t wmu; uint32_t wnext; size_t wpos, cap; int werr;   /* blocks are written to dst in order as they finish */
     int psum;               /* checksums over stored bytes (rt) instead of decoded bytes */
     int aud_prof, aud_ch, aud_be; uint64_t aud_off, aud_end;   /* aud_be: AIFF, big-endian samples (swapped for kaud; plan prefix 0, 1) */
+    int mp3_on;                                                /* kmp3 (codec 56): the input holds MPEG Layer III frames */
     int img_on; uint32_t img_w, img_ch; uint64_t img_off, img_end;   /* kimg (codec 31): 8-bit image rows of img_w bytes, pixels [off, end) */
       /* format 2: 16-bit PCM WAV (kaud profile, channels, sample bytes [off, end)); aud_prof < 0: none */
     uint64_t memcap;        /* the call's limit for the governor (explicit, auto or unlimited) */
@@ -638,6 +639,15 @@ coded:;
                     memcpy(sl, alt, kz); cl = kz; codec = C_KIMG; tflag = 0; meta = 0; modes = 128;
                     slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
                 }
+            }
+        }
+        if (J->mp3_on && len >= 4096) {                               /* kmp3: MP3 frames recoded (codec 56) */
+            uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+            size_t cur = cl && cl + meta < len ? cl + meta : len;
+            size_t kz = alt ? kmp3_compress(raw, len, alt, cur < J->slot ? cur : J->slot) : 0;
+            if (kz && kz < cur) {
+                memcpy(sl, alt, kz); cl = kz; codec = C_MP3; tflag = 0; meta = 0; modes = 128;
+                slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
             }
         }
 #ifdef KOLMO_IMPACT

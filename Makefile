@@ -33,7 +33,7 @@ BLIBS   := $(LIBS)
 # this machine's ISA, src/arch/<isa>/*.S (NO_ASM=1 drops them and builds the C references only). The GPU
 # worker of the rc3 gpu lane is not built (see below).
 LIBDIRS := api core plan transforms codecs algo arch arch/x86_64 arch/aarch64
-KOLMO_INCLUDES := src/kolmo.h $(foreach d,$(LIBDIRS),$(wildcard src/$(d)/*.c src/$(d)/*.h)) src/plan/target_table.inc src/codecs/cm_prior.inc
+KOLMO_INCLUDES := src/kolmo.h $(foreach d,$(LIBDIRS),$(wildcard src/$(d)/*.c src/$(d)/*.h)) src/plan/target_table.inc src/codecs/cm_prior.inc src/codecs/mp3_tables.inc
 ifeq ($(UNAME_M),x86_64)
 ASM_ISA := x86_64
 else ifneq ($(filter arm64 aarch64,$(UNAME_M)),)
@@ -120,7 +120,8 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-mp3
+	./build/test-mp3
 	./build/test-levels
 	sh tests/check_no_abort.sh
 	./build/test-elastic
@@ -206,6 +207,16 @@ build/test-cmimg-asan: tests/test_cmimg.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUD
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_cmimg.c build/libkolmoarch-asan.a -o $@ $(LIBS)
 check-cmimg: build/test-cmimg-asan
 	./build/test-cmimg-asan
+# codec 56 (kmp3): round trips of the MP3 lane corpus or any files given in MP3=..., then damaged payloads, under ASan/UBSan
+build/test-mp3: tests/test_mp3.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_mp3.c build/libkolmoarch.a -o $@ $(LIBS)
+build/test-mp3-asan: tests/test_mp3.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_mp3.c build/libkolmoarch-asan.a -o $@ $(LIBS)
+build/fuzz-mp3-local: fuzz/fuzz_mp3.c fuzz/run_local.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) fuzz/fuzz_mp3.c fuzz/run_local.c build/libkolmoarch-asan.a -o $@ $(LIBS)
+check-mp3: build/test-mp3-asan
+	K3_DAMAGE=200 ./build/test-mp3-asan $(MP3)
+	./build/test-mp3-asan
 build/test-cmpar-asan: tests/test_cmpar.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_cmpar.c build/libkolmoarch-asan.a -o $@ $(LIBS)
 check-cmpar: build/test-cmpar-asan

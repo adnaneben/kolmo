@@ -20,7 +20,9 @@
  * src/kolmo.c. */
 #include "mp3_tables.inc"
 #define K3_HDR 16
+#define KMP3_BLOCK (8u << 20)           /* largest block for MP3 inputs (core/compress.c) */
 #define K3_MINRUN 2                     /* chained frames for a run */
+#define K3_MINFR 48                     /* shortest frame (MPEG-2.5, 8 kbit/s at 12 kHz); free format below it is left raw */
 #define K3_HBITS 22                     /* context slots: 2^22 x 4 bytes */
 #define K3_NI 12                        /* model inputs (9 contexts + bias) */
 #ifdef K3_DEBUG
@@ -175,17 +177,18 @@ typedef struct {
     int32_t w[K3_NSET][K3_NI], w2[K3_NSET][K3_NI];
     int ms2;                        /* second mixer's set for the next decision (-1: none) */
     uint16_t apm[1024][33];
-    k3_rc rc; int dec;
+    k3_rc rc; int dec, hb;          /* hb: log2 of the context slots, from the block length */
 } k3_m;
 K3_AI uint32_t k3_h(uint32_t a, uint32_t b) { uint32_t h = (a ^ 0x5bd1e995u) * 0x9E3779B1u; h ^= h >> 15; h = (h ^ b) * 0x85EBCA77u; h ^= h >> 13; return h; }
 #define K3_H2(a, b) k3_h(a, b)
 #define K3_H3(a, b, c) k3_h(k3_h(a, b), c)
 #define K3_H4(a, b, c, d) k3_h(k3_h(k3_h(a, b), c), d)
-static int k3_m_init(k3_m *m) {
+static int k3_m_init(k3_m *m, size_t n) {
     memset(m, 0, sizeof *m);
-    m->t = malloc(sizeof(uint32_t) << K3_HBITS);
+    m->hb = 16; while (m->hb < K3_HBITS && ((size_t)1 << m->hb) < 4 * n) m->hb++;
+    m->t = malloc(sizeof(uint32_t) << m->hb);
     if (!m->t) return -1;
-    for (size_t i = 0; i < (size_t)1 << K3_HBITS; i++) m->t[i] = 0x80000000u;
+    for (size_t i = 0; i < (size_t)1 << m->hb; i++) m->t[i] = 0x80000000u;
     for (int s = 0; s < K3_NSET; s++) for (int i = 0; i < K3_NI; i++) m->w[s][i] = m->w2[s][i] = (1 << 16) / K3_W0;
     m->ms2 = -1;
     for (int c = 0; c < 1024; c++) for (int j = 0; j < 33; j++) m->apm[c][j] = (uint16_t)(k3_squash((j - 16) * 128) * 16);
@@ -196,7 +199,7 @@ static int k3_code(k3_m *m, int bit, const uint32_t *h, int n, int ms, int ac) {
     uint32_t *sl[K3_NI]; int st[K3_NI]; int64_t dot = 0, dot2 = 0;
     int32_t *w = m->w[ms & (K3_NSET - 1)], *w2 = m->ms2 >= 0 ? m->w2[m->ms2 & (K3_NSET - 1)] : NULL;
     for (int i = 0; i < n; i++) {
-        sl[i] = &m->t[(h[i] + (uint32_t)i * 0x3C6EF372u) >> (32 - K3_HBITS)];
+        sl[i] = &m->t[(h[i] + (uint32_t)i * 0x3C6EF372u) >> (32 - m->hb)];
         st[i] = k3_st[*sl[i] >> 20];
         dot += (int64_t)w[i] * st[i];
     }
@@ -308,7 +311,7 @@ static int k3_hparse(const uint8_t *p, k3_fr *f, uint32_t freelen) {   /* 0: a L
     uint32_t pad = (b >> 9) & 1;
     if (bri) f->len = (f->lsf ? 72u : 144u) * k3_brt[f->lsf][bri] * 1000u / k3_srt[f->sr9] + pad;
     else { if (!freelen) return -1; f->len = freelen + pad; }
-    if (f->len < 4u + 2u * f->prot + f->silen) return -1;
+    if (f->len < K3_MINFR || f->len < 4u + 2u * f->prot + f->silen) return -1;
     f->plen = f->len - 4 - 2 * f->prot - f->silen;
     return 0;
 }
@@ -391,7 +394,7 @@ static int k3_sflayout(const k3_fr *f, int g, int c, uint8_t *w, int *pre) {
 }
 /* region ends (in lines) of the big values, FFmpeg's rules */
 static void k3_regions(const k3_fr *f, const k3_gi *q, int *e) {
-    int bv2 = 2 * q->bv, r0, r1;
+    int bv2 = q->bv > 288 ? 576 : 2 * q->bv, r0, r1;
     if (q->ws) {
         if (q->bt == 2) r0 = f->sr9 != 8 ? 36 : 72; else r0 = f->sr9 <= 2 ? 36 : f->sr9 != 8 ? 54 : 108;
         r1 = 576;
@@ -599,7 +602,7 @@ static void k3_lines(k3_st_t *S, const k3_fr *f, int g, int c, k3_gd *d, uint8_t
             for (;;) {
                 if (k >= cap) break;
                 int kk = k < 15 ? k : 15;
-                uint32_t h[7] = {
+                uint32_t h[11] = {
                     K3_H4(0x500 + kk, k3_qz(A), k3_qz(B), r == 3),
                     K3_H4(0x510 + kk, k3_qz(P), k3_qz(Pn), bt),
                     K3_H4(0x520 + kk, k3_qz(A), k3_qz(P), oc ? k3_qz(O) + 1 : 0),
@@ -677,7 +680,7 @@ static uint32_t k3_freelen(const uint8_t *in, size_t n, size_t p) {
     for (size_t q = p + 4 + 2 * f.prot + f.silen; q + 4 <= n && q - p <= 8192; q++)
         if (in[q] == 0xFF && !k3_hparse(in + q, &g, 1 << 20) && k3_hsame(in + p, in + q) && (in[q + 2] >> 4) == 0) {
             size_t l = q - p - (size_t)pad;
-            return l >= 4u + 2u * f.prot + f.silen ? (uint32_t)l : 0;
+            return l >= K3_MINFR && l >= 4u + 2u * f.prot + f.silen ? (uint32_t)l : 0;
         }
     return 0;
 }
@@ -705,6 +708,12 @@ static size_t k3_runs(const uint8_t *in, size_t n, k3_run **out) {
     return nr;
 }
 
+/* the input holds chained Layer III frames (a run of at least 8, or one that fills the sample) */
+static int kmp3_detect(const uint8_t *in, size_t n) {
+    k3_run *r = NULL; size_t nr = k3_runs(in, n, &r); int ok = 0;
+    if (nr != (size_t)-1) { for (size_t i = 0; i < nr; i++) if (r[i].nfr >= 8 || r[i].end - r[i].start >= n / 2) ok = 1; free(r); }
+    return ok;
+}
 /* ---------------------------------------------------------------- varints */
 static size_t k3_pv(uint8_t *p, uint64_t v) { size_t i = 0; while (v >= 128) { p[i++] = (uint8_t)(v | 128); v >>= 7; } p[i++] = (uint8_t)v; return i; }
 static int k3_gv(const uint8_t *p, size_t n, size_t *i, uint64_t *v) {
@@ -728,10 +737,10 @@ static void k3_header(k3_st_t *S, uint8_t *h) {
 /* Code one frame. Encoder: f parsed (opq set), gd/stuff parsed, *sb the main data start in R; decoder: f->h holds the
  * previous header on entry and everything is decoded, the main data written into R. P: the payload's offset in R,
  * *E: end of the last decoded main data in R (bytes), updated. Returns 0, or -1 on a corrupt stream (decoder). */
-static int k3_frame(k3_st_t *S, k3_fr *f, uint32_t fl, k3_gd *gd, uint8_t *stuff, uint8_t *R, size_t P, size_t *E, size_t *sb) {
+static int k3_frame(k3_st_t *S, k3_fr *f, uint32_t fl, k3_gd *gd, uint8_t *stuff, uint8_t *R, size_t rcap, size_t P, size_t *E, size_t *sb) {
     k3_m *m = &S->m; const int dec = m->dec;
     k3_header(S, f->h);
-    if (dec && k3_hparse(f->h, f, fl)) { K3_DBG; return -1; }
+    if (dec && (k3_hparse(f->h, f, fl) || f->plen > rcap - P)) { K3_DBG; return -1; }
     { uint32_t h[1] = { K3_H2(0xA00, f->prot) }; if (f->prot) f->crcok = (uint8_t)k3_code(m, f->crcok, h, 1, 170, 252); else f->crcok = 0; }
     if (f->prot && !f->crcok) f->crc = (uint16_t)k3_num(m, f->crc, 16, 0xA01, 0xA02, 171);
     { uint32_t h[2] = { 0xA10, K3_H2(0xA11, (uint32_t)S->popq) }; f->opq = (uint8_t)k3_code(m, f->opq, h, 2, 172, 253); }
@@ -743,6 +752,8 @@ static int k3_frame(k3_st_t *S, k3_fr *f, uint32_t fl, k3_gd *gd, uint8_t *stuff
         memset(S->prev, 0, sizeof S->prev);
         return 0;
     }
+    for (int g = 0; g < f->ngr; g++) for (int c = 0; c < f->nch; c++)   /* as k3_gparse requires (decoder: a corrupt stream) */
+        if (f->g[g][c].bv > 288 || (f->g[g][c].ws && f->g[g][c].bt == 0)) { K3_DBG; return -1; }
     size_t gap = dec ? 0 : *sb - *E;
     {
         uint32_t h[2] = { 0xA30, K3_H2(0xA31, (uint32_t)S->pgap) };
@@ -814,7 +825,7 @@ static size_t kmp3_encode(const uint8_t *in, size_t n, uint8_t *out, size_t cap)
     uint8_t *ac = malloc(n + 65536), *R = malloc(n + 8), *stuff = malloc(4096 * 4);
     k3_fr *fr = malloc(sizeof(k3_fr) * mf); k3_gd *gd = malloc(sizeof(k3_gd) * 4);
     size_t res = 0, ndec = 0, nopq = 0;
-    if (!S || !ac || !R || !stuff || !fr || !gd || k3_m_init(&S->m)) goto done;
+    if (!S || !ac || !R || !stuff || !fr || !gd || k3_m_init(&S->m, n)) goto done;
     S->m.rc = (k3_rc){ 0, 0xffffffffu, 0, NULL, NULL, ac, ac + n + 65536, 0 };
     uint8_t vb[16]; k3_app(&ctrl, vb, k3_pv(vb, nr));
     size_t pos = 0;
@@ -850,7 +861,7 @@ static size_t kmp3_encode(const uint8_t *in, size_t n, uint8_t *out, size_t cap)
             f->opq = !ok; ndec += ok; nopq += !ok;
             size_t E0 = E;
             uint8_t hsave[4]; memcpy(hsave, f->h, 4);
-            k3_frame(S, f, ru->freelen, gd, stuff, R, P, &E, &Sb);
+            k3_frame(S, f, ru->freelen, gd, stuff, R, n, P, &E, &Sb);
             memcpy(f->h, hsave, 4);
             if (ok) k3_app(&raw, R + E0, Sb - E0);
             P += f->plen;
@@ -914,21 +925,21 @@ static int kmp3_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n)
     int ret = -1; size_t ci = 0, rp = 0, pos = 0; uint64_t nr;
     k3_st_t *S = calloc(1, sizeof *S); uint8_t *R = malloc(n + 8), *stuff = malloc(4096 * 4);
     k3_fr *fr = NULL; k3_gd *gd = malloc(sizeof(k3_gd) * 4);
-    if (!S || !R || !stuff || !gd || k3_m_init(&S->m)) K3_FAIL;
+    if (!S || !R || !stuff || !gd || k3_m_init(&S->m, n)) K3_FAIL;
     S->m.dec = 1; S->m.rc = (k3_rc){ 0, 0xffffffffu, 0, acp, in + cn, NULL, NULL, 0 };
     for (int i = 0; i < 4; i++) S->m.rc.x = (S->m.rc.x << 8) | (S->m.rc.in < S->m.rc.end ? *S->m.rc.in++ : 0);
     if (k3_gv(ctl, cl, &ci, &nr) || nr > n) K3_FAIL;
     for (uint64_t ri = 0; ri < nr; ri++) {
         uint64_t gap, nf, fl;
         if (k3_gv(ctl, cl, &ci, &gap) || k3_gv(ctl, cl, &ci, &nf) || k3_gv(ctl, cl, &ci, &fl)) K3_FAIL;
-        if (gap > n - pos || gap > rn - rp || nf == 0 || nf > (n - pos - gap) / 13 || fl > 65536) K3_FAIL;
+        if (gap > n - pos || gap > rn - rp || nf == 0 || nf > (n - pos - gap) / K3_MINFR || fl > 65536) K3_FAIL;
         memcpy(out + pos, raw + rp, gap); pos += gap; rp += gap;
         k3_fr *t = realloc(fr, sizeof(k3_fr) * nf); if (!t) K3_FAIL; fr = t;
         size_t E = 0, P = 0, fend = pos;
         for (uint64_t k = 0; k < nf; k++) {
             k3_fr *f = &fr[k]; memcpy(f->h, S->ph, 4);
             size_t Sb = 0, E0 = E;
-            if (k3_frame(S, f, (uint32_t)fl, gd, stuff, R, P, &E, &Sb)) K3_FAIL;
+            if (P > n || k3_frame(S, f, (uint32_t)fl, gd, stuff, R, n, P, &E, &Sb)) K3_FAIL;
             if (k && !k3_hsame(fr[0].h, f->h)) K3_FAIL;
             if (f->len > n - fend) K3_FAIL;
             fend += f->len;

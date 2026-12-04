@@ -31,6 +31,13 @@ int main(int argc, char **argv) {
             memset(o, 0x5A, n);
             if (kmp3_decompress(z, zn, o, n) || memcmp(o, in, n)) { printf("ROUND TRIP FAIL %s\n", argv[a]); fails++; }
             if (dmg) damage(z, zn, n, dmg);
+            if (getenv("K3_SEED_DIR") && n < (1u << 20)) {   /* fuzz/fuzz_mp3.c seeds: decode (sel 0) and round trip (sel 1) */
+                char nm[4096]; FILE *s;
+                snprintf(nm, sizeof nm, "%s/dec-%d", getenv("K3_SEED_DIR"), a);
+                if ((s = fopen(nm, "wb"))) { uint8_t h[4] = { 0, (uint8_t)n, (uint8_t)(n >> 8), (uint8_t)(n >> 16) }; fwrite(h, 1, 4, s); fwrite(z, 1, zn, s); fclose(s); }
+                snprintf(nm, sizeof nm, "%s/rt-%d", getenv("K3_SEED_DIR"), a);
+                if ((s = fopen(nm, "wb"))) { uint8_t h = 1; fwrite(&h, 1, 1, s); fwrite(in, 1, n < 65536 ? n : 65536, s); fclose(s); }
+            }
         }
         printf("%-60s %9zu -> %9zu (%6.2f%%) dec %zu opq %zu raw %zu ac %zu\n", argv[a], n, zn ? zn : n, zn ? 100.0 * zn / n : 100.0,
                k3_stats[0], k3_stats[1], k3_stats[2], k3_stats[3]);
