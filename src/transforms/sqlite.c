@@ -416,9 +416,6 @@ fail:
     if (out) {                                                 /* the layout is kept only when it rebuilds the input */
         uint8_t *chk = malloc(n);
         int ok = chk && !sq_inverse(out, *tn, chk, n) && !memcmp(chk, s, n);
-#ifdef SQ_DEBUG
-        if (chk && !ok) { size_t k = 0; int r = sq_inverse(out, *tn, chk, n); while (k < n && chk[k] == s[k]) k++; fprintf(stderr, "sq: inverse %d, first difference at %zu (page %zu, +%zu)\n", r, k, k / P, k % P); }
-#endif
         free(chk);
         if (!ok) { free(out); out = NULL; *tn = 0; }
     }
@@ -579,7 +576,7 @@ static int sq_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
         D.G[g].s = calloc((size_t)(ncols + 1) * SQ_GST, sizeof *D.G[g].s); if (!D.G[g].s) goto out;
         D.ng = (uint32_t)g + 1;
     }
-    if (sq_rleb(t, hn, &i, &ns) || ns > tn) goto out;
+    if (sq_rleb(t, hn, &i, &ns) || ns > (hn - i) / 3) goto out;          /* an entry takes at least 3 bytes */
     D.all = calloc(ns ? ns : 1, sizeof *D.all); if (!D.all) goto out;
     {
         uint64_t at = hn, lastcls = 0, lastid = 0, cl[SQ_CLS] = {0}; uint8_t seen[SQ_NGLOB] = {0};

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- **SQLite databases and write-ahead logs (route R14, codec 53).** A file that starts with `SQLite format 3` (or a
+  WAL header) is split by page: b-tree headers and cell pointers, each table's and index's records cut into
+  per-column type codes, integers, floats, text and blobs, the unused bytes, overflow and other pages. The layout is
+  coded as a nested frame whose stream classes are planned as separate segments (FORMAT.md §7.5). The encoder
+  checks that the layout rebuilds the file byte for byte and also codes the normal path, keeping the smaller frame,
+  so no database grows; reserved bytes per page, partial pages and odd page sizes keep the normal path. Not at level
+  1. Sizes on a generated corpus (benchmark/sqlite): see the pull request.
+
 ### Fixed
 
 - **Levels 8 and 9 are no longer larger than 0.0.2 on bf16 weights.** A 47 MB bf16 safetensors file came out at
