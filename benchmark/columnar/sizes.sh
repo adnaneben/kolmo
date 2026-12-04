@@ -15,8 +15,8 @@ for split in dev holdout; do
       printf '%s\t%s\t%s\t%s\t%s\n' "$split" "$b" "$n" "$L-$lv" "$(wc -c < "$T/z" | tr -d ' ')" >> "$OUT"
     done
     if [ "${KOLMO_LEADERS:-0}" = 1 ]; then
-      printf '%s\t%s\t%s\t%s\t%s\n' "$split" "$b" "$n" "xz-9e" "$(nice -n 15 xz -9e -T1 -c "$f" | wc -c | tr -d ' ')" >> "$OUT"
-      printf '%s\t%s\t%s\t%s\t%s\n' "$split" "$b" "$n" "zstd-19" "$(nice -n 15 zstd -19 -T1 -c -q "$f" | wc -c | tr -d ' ')" >> "$OUT"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$split" "$b" "$n" "xz-9e" "$(nice -n 15 xz -9e -T1 -c < "$f" | wc -c | tr -d ' ')" >> "$OUT"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$split" "$b" "$n" "zstd-19" "$(nice -n 15 zstd -19 -T1 -c -q < "$f" | wc -c | tr -d ' ')" >> "$OUT"
     fi
   done
 done

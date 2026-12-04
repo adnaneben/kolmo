@@ -491,9 +491,11 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
 
 /* The columnar layout (codecs/kcol.c, the nested input of codec 57): "KCL1", varint ncol, 6 + 4 * ncol varint stream
  * lengths, the streams. Each stream is a part (a column's values get their own plan); the kept compressed pages
- * (stream 5) are packed content. */
+ * (stream 5) are packed content. The encoder also codes the layout cut by content alone (mt_kcol_off) and keeps the
+ * smaller frame: neither wins everywhere (many short columns: one LZ window over them is smaller; 4% to 13% at -9). */
+static _Thread_local int mt_kcol_off;   /* core/compress.c: the second coding of a layout, cut by content instead */
 static int mt_kcol(const uint8_t *s, size_t n, mt_segs *g) {
-    if (n < 16 || memcmp(s, "KCL1", 4)) return 0;
+    if (mt_kcol_off || n < 16 || memcmp(s, "KCL1", 4)) return 0;
     size_t i = 4; uint64_t v[2]; uint64_t ncol = 0, at = 0;
     for (int sh = 0; ; sh += 7) { if (i >= n || sh > 56) return 0; ncol |= (uint64_t)(s[i] & 127) << sh; if (!(s[i++] & 128)) break; }
     if (ncol > 4096) return 0;

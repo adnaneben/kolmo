@@ -41,8 +41,10 @@ static int64_t kc_compress_frame(const uint8_t *s, int input_fd, size_t n, uint8
     if (n < 64 || n > UINT32_MAX || !((KOLMO_KCOL_MODES >> p->mode) & 1) || !kc_magic(s, s + n - 6)) return 0;
     size_t tn; uint8_t *t = kc_transform(s, n, &tn, NULL); if (!t) return 0;
     if (tn > (uint64_t)(KC_GROW + 2) * n + (1u << 20)) { free(t); return 0; }   /* the decoder's bound */
-    size_t ic = kolmo_bound(tn, p), tot; uint8_t *in = malloc(ic), *f = NULL; int64_t z = -1;
-    if (in) z = compress_impl(t, -1, tn, in, -1, ic, p);
+    size_t ic = kolmo_bound(tn, p), tot; uint8_t *in = malloc(ic), *in2 = malloc(ic), *f = NULL; int64_t z = -1, z2 = -1;
+    if (in) z = compress_impl(t, -1, tn, in, -1, ic, p);       /* the layout cut at its streams (plan/meta.c) */
+    if (in2) { mt_kcol_off = 1; z2 = compress_impl(t, -1, tn, in2, -1, ic, p); mt_kcol_off = 0; }   /* and by content */
+    if (z2 > 0 && (z <= 0 || z2 < z)) { free(in); in = in2; z = z2; } else free(in2);
     free(t);
     if (z <= 0 || (tot = HDR + IDX + 4 + (size_t)z) >= n) { free(in); return 0; }
     /* the normal path's frame for the same input and parameters (into dst when it is the caller's buffer) */

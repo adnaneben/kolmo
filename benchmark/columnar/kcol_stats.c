@@ -18,6 +18,8 @@ int main(int argc, char **argv) {
                (unsigned long long)st.other_codec, t ? tn : 0);
         for (int v = 0; v < SNP_NVAR; v++) printf("%s%d", v ? "," : "", st.var_hist[v]);
         printf("\n");
+        const char *dd = getenv("KCOL_DUMP");                   /* KCOL_DUMP=path: write the last file's layout there */
+        if (t && dd) { FILE *o = fopen(dd, "wb"); if (o) { fwrite(t, 1, tn, o); fclose(o); } }
         free(t); free(s);
     }
     return 0;
