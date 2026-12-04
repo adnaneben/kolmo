@@ -3,7 +3,7 @@
 
     python3 -I benchmark/sqlite/timing.py CORPUS ROWS.jsonl MAIN_KOLMO SQL_KOLMO [ROUNDS]
 
-Cells: eight databases of the corpus (8 KiB to 100 MiB) at -3, -5, -9 and -U. Arms: A main, A2 main again (A/A), B the
+Cells: eight databases of the corpus (20 KB to 11 MB) at -3, -5, -9 and -U. Arms: A main, A2 main again (A/A), B the
 route build. Encode at -T1, -T4 and -T10 and decode at -T1 and -T10, each separately under /usr/bin/time -l (wall,
 user+sys CPU, peak RSS). Rounds with the arm order rotated and the cells shuffled (seeded); each round waits for
 load1 < 12. Every decode is checked by SHA-256. Rows already in ROWS.jsonl are skipped (resumable).
@@ -13,7 +13,7 @@ import hashlib, json, os, random, re, subprocess, sys, tempfile, time
 corpus, rows_path, kmain, ksql = sys.argv[1:5]
 rounds = int(sys.argv[5]) if len(sys.argv) > 5 else 3
 FILES = ["holdout/kv_tiny.db", "dev/kv_small_1k.db", "dev/users_1m.db", "dev/sensors_6m.db", "dev/energy.db",
-         "holdout/dickens.db", "holdout/loghub_fts.db", "dev/orders_100m.db"]
+         "holdout/dickens.db", "holdout/loghub_fts.db", "dev/orders_12m.db"]
 LEVELS = ["-3", "-5", "-9", "-U"]
 ARMS = [("A", kmain), ("A2", kmain), ("B", ksql)]
 tmp = tempfile.mkdtemp()

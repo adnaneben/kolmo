@@ -276,12 +276,12 @@ Layout (integers little-endian; `uv` is LEB128, at most 10 bytes):
 | 80 | | `ng uv` (≤ 1024), then `ng` group keys `uv` (`kind << 16 | ncols`; kind 0 table, 1 index; ncols ≤ 2047; no key twice; Σ(ncols + 1) ≤ 262144) |
 | | | `ns uv`, then `ns` entries: `id uv`, `mode u8`, `len uv` (non-zero) |
 
-The streams follow in directory order, which is by class, then by id. An id below 22 is a global stream; an id `64 + (g·2048
+The streams follow in directory order, which is by class, then by id. An id below 23 is a global stream; an id `64 + (g·2048
 + c)·8 + k` is stream `k` of column `c − 1` of group `g` (`c = 0`, the rowid, has `k = 1` only). Each id appears once.
 
 | id / k | Stream | Class | Values |
 |---|---|---|---|
-| 0 | page kind: 0 bytes, 1 b-tree, 2 overflow | 0 | bytes |
+| 0 | page kind: 0 bytes, 1 b-tree, 2 overflow, 3 overflow filled by a record | 0 | bytes |
 | 1, 6 | b-tree flag (2, 5, 10, 13); fragmented bytes | 0 | bytes |
 | 2, 3, 4, 5 | cell count; cell pointer − predicted; content start − predicted; first freeblock | 0 | values |
 | 7, 8 | child page numbers (right child before the cells' children); table interior keys | 0 | values |
@@ -290,6 +290,7 @@ The streams follow in directory order, which is by class, then by id. An id belo
 | 15, 16, 17, 18 | payload bytes of cells kept as bytes; the 100-byte header; residue; pages kept as bytes | 5, 0, 6, 7 | bytes |
 | 19, 20 | overflow page: next pointer − (page index + 2); its other `P − 4` bytes | 0, 7 | values, bytes |
 | 21 | `wal`: the log's 32-byte header, then each frame's 24-byte header | 0 | bytes |
+| 22 | the unused bytes of the last page of each chain filled by a record | 6 | bytes |
 | k 0 | type codes, one byte per value | 1 | bytes |
 | k 1 | integers (and rowids for `c = 0`) | 2 | values |
 | k 2, 3, 5 | floats (8 big-endian bytes); text; blobs | 3, 4, 5 | bytes |
@@ -298,10 +299,13 @@ The streams follow in directory order, which is by class, then by id. An id belo
 A value stream has mode 0 (each value is the zigzag `uv` of a signed 64-bit value) or 1 (the zigzag `uv` of its
 difference from the previous value, modulo 2^64, starting from 0). Byte streams have mode 0.
 
-Pages are rebuilt in order, every stream read from its start; at the end every stream must be consumed exactly.
+Pages are rebuilt in two passes, every stream read from its start: first every page's kind and pages of kinds 0, 2
+and 3, in order; then the pages of kind 1, in order. At the end every stream must be consumed exactly and every
+page of kind 3 filled.
 - **Logs** (`wal`): the 32-byte header first; before each page, its frame's 24-byte header, whose first `u32`
   (big-endian) is the page number. A page image of page 1 has `h = 100` (below); kind 2 is refused.
-- **Kind 0:** `P` bytes. **Kind 2** (not page 0): next pointer (`u32` big-endian), then `P − 4` bytes.
+- **Kind 0:** `P` bytes. **Kind 2** (not page 0): next pointer (`u32` big-endian), then `P − 4` bytes. **Kind 3**
+  (not page 0, not in a log): the next pointer only; its other bytes come from the record that owns it (below).
 - **Kind 1:** on page 0 (in a log, an image of page 1) the 100 header bytes come first and the b-tree header starts at `h = 100`, else at 0. Read
   the flag, cell count `nc`, fragmented bytes, first freeblock, and for interior pages (2, 5) the right child; the
   cell pointer array ends at `pe = h + (12 or 8) + 2·nc ≤ P`. Then for each cell `i`: its bytes (below), `z` of them;
@@ -315,8 +319,10 @@ Pages are rebuilt in order, every stream read from its start; at the end every s
   payload, an overflow pointer. Otherwise the record of group (kind, count) is built: the rowid first for a table
   leaf, then per column a type code: 0 NULL; 1 integer, whose serial type is the smallest that holds it (8 and 9 for
   0 and 1 when `f4`); 2 float; 3 text read up to a newline (not kept); 4 text and 5 blob of a given length; 6 a serial
-  type from stream 13 (1-6, 8-11; 1-6 then take an integer). The header size is the smallest SQLite writes. The record
-  must fit the page whole (no overflow).
+  type from stream 13 (1-6, 8-11; 1-6 then take an integer). The header size is the smallest SQLite writes. When the
+  record is longer than its local part, the cell holds the local part and an overflow pointer (stream 14); the rest
+  of the record fills the chain from that page, `P − 4` bytes a page after its next pointer, each page of the chain
+  of kind 3 and not filled before, and the unused bytes of the last page come from stream 22.
 
 ## 8. Codec registry
 

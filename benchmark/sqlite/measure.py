@@ -72,9 +72,15 @@ for split, f, p in files:
         emit(split, f, n, lab, st, z, ok)
     if "paq8px" in tools and n <= 12 << 20 and (f, "paq8px", "-8") not in done:
         out = os.path.join(tmp, "p.paq")
-        sh([B + "paq8px", "-8", p, out], stdout=subprocess.DEVNULL)
-        emit(split, f, n, "paq8px", "-8", os.path.getsize(out)); os.remove(out)
+        try:                                   # paq8px aborts on some inputs: the row records the failure
+            sh([B + "paq8px", "-8", p, out], stdout=subprocess.DEVNULL)
+            emit(split, f, n, "paq8px", "-8", os.path.getsize(out)); os.remove(out)
+        except subprocess.CalledProcessError:
+            emit(split, f, n, "paq8px", "-8", None)
     if "cmix" in tools and n <= 1100 << 10 and (f, "cmix", "-c") not in done:
         out = os.path.join(tmp, "c.cmix")
-        sh([B + "cmix", "-c", p, out], stdout=subprocess.DEVNULL)
-        emit(split, f, n, "cmix", "-c", os.path.getsize(out)); os.remove(out)
+        try:
+            sh([B + "cmix", "-c", p, out], stdout=subprocess.DEVNULL)
+            emit(split, f, n, "cmix", "-c", os.path.getsize(out)); os.remove(out)
+        except subprocess.CalledProcessError:
+            emit(split, f, n, "cmix", "-c", None)

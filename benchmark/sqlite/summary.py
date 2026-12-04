@@ -10,6 +10,8 @@ import json, sys
 from collections import defaultdict
 
 rows = [json.loads(l) for p in sys.argv[1:] for l in open(p)]
+failed = [(r["file"], r["tool"]) for r in rows if r["size"] is None]   # a leader that aborted on a file
+rows = [r for r in rows if r["size"] is not None]
 size = {(r["file"], r["tool"], r["setting"]): r for r in rows}
 files = {}
 for r in rows:
@@ -29,7 +31,7 @@ for split in ("dev", "holdout"):
         rt = sum(ref) if len(ref) == len(have) else 0
         print(f"{tool:10} {st:12} {len(have):5} {tot:13,} {rt:13,} {tot / rt if rt else 0:8.3f}")
 bad = [r for r in rows if r.get("roundtrip") is False]
-print(f"\nround-trip failures: {len(bad)}")
+print(f"\nround-trip failures: {len(bad)}; leader runs that failed: {failed}")
 worst = []
 for (f, tool, st), r in size.items():
     if tool not in ("main", "xz", "zstd", "brotli", "paq8px", "cmix") and (f, "main", st) in size:

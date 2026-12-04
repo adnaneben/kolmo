@@ -8,12 +8,14 @@
  *     header, pointer nor cell: the unallocated gap, freeblocks, fragments, stale bytes, in page order). A cell's
  *     record is cut into its columns: per table (records grouped by b-tree kind and column count), per column, a type
  *     code and the value in a stream of its kind (integers, floats, text, blobs);
- *   - an overflow page (reached from a cell's overflow pointer): the next-page pointer and the data;
+ *   - an overflow page (reached from a cell's overflow pointer): the next-page pointer and the data. When the
+ *     chain belongs to one cell alone and the whole payload parses as a record, the record is split into its columns
+ *     like any other and the chain keeps only its next pointers (and the stale tail of its last page);
  *   - any other page (freelist trunks, pointer maps, pages that do not parse): its bytes.
  * A write-ahead log (the -wal file) is taken the same way: its 32-byte header and each frame's 24-byte header go to
  * one stream, and each frame's page image is split as above (overflow pages are not followed in a log).
- * Cells whose payload spills to overflow pages, or whose record does not parse canonically, keep their payload as
- * bytes. Nothing is guessed: the encoder runs the inverse on its own layout and the route is not taken unless that
+ * Other cells whose payload spills to overflow pages, and cells whose record does not parse canonically, keep their
+ * payload as bytes. Nothing is guessed: the encoder runs the inverse on its own layout and the route is not taken unless that
  * gives back the input exactly, so any input either round-trips or stays on the normal path.
  *
  * Layout: header (32 bytes + class lengths), group table, stream directory, then the streams by class (structure,
@@ -21,15 +23,15 @@
  * (plan/meta.c, mt_ksql). Integer-valued streams are LEB128 of zigzag values, or of zigzag differences (the
  * encoder picks the form with the smaller order-0 entropy); floats keep their 8 big-endian bytes. */
 
-enum { SQ_CLS = 8, SQ_MAXCOL = 2047, SQ_MAXG = 1024, SQ_MAXGCOLS = 262144, SQ_NGLOB = 22, SQ_GST = 8, SQ_HDR = 16 + 8 * SQ_CLS };
+enum { SQ_CLS = 8, SQ_MAXCOL = 2047, SQ_MAXG = 1024, SQ_MAXGCOLS = 262144, SQ_NGLOB = 23, SQ_GST = 8, SQ_HDR = 16 + 8 * SQ_CLS };
 /* global streams */
 enum { SQ_PKIND, SQ_PFLAG, SQ_NCELL, SQ_CPTR, SQ_CSTART, SQ_FREEB, SQ_FRAG, SQ_CHILD, SQ_IKEY, SQ_NCOLT, SQ_NCOLI,
-       SQ_RAWLEN, SQ_RAWROW, SQ_EXC, SQ_OVFP, SQ_RAWPAY, SQ_HDR100, SQ_RESID, SQ_RAWPG, SQ_OVNEXT, SQ_OVDATA, SQ_WALHDR };
+       SQ_RAWLEN, SQ_RAWROW, SQ_EXC, SQ_OVFP, SQ_RAWPAY, SQ_HDR100, SQ_RESID, SQ_RAWPG, SQ_OVNEXT, SQ_OVDATA, SQ_WALHDR, SQ_OVTAIL };
 /* streams of a group column */
 enum { SQ_TYPES, SQ_INTS, SQ_FLT, SQ_TXT, SQ_LEN, SQ_BLOB };
 /* value streams (LEB128) among the global streams */
-static const uint8_t sq_gval[SQ_NGLOB] = {0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0};
-static const uint8_t sq_gcls[SQ_NGLOB] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 5, 0, 6, 7, 0, 7, 0};
+static const uint8_t sq_gval[SQ_NGLOB] = {0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0};
+static const uint8_t sq_gcls[SQ_NGLOB] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 5, 0, 6, 7, 0, 7, 0, 6};
 static const uint8_t sq_cval[SQ_GST] = {0, 1, 0, 0, 1, 0, 0, 0};
 static const uint8_t sq_ccls[SQ_GST] = {1, 2, 3, 4, 2, 5, 0, 0};
 
@@ -89,8 +91,13 @@ static uint64_t sq_local(uint64_t p, uint32_t u, int index) {
 
 typedef struct { uint8_t *b; size_t n, cap; int64_t *v; size_t vn, vcap; uint32_t id; uint8_t val, cls, mode; } sq_ws;
 typedef struct { uint32_t key; uint32_t ncols; sq_ws **s; } sq_grp;   /* key: kind << 16 | ncols; s: (ncols + 1) * SQ_GST */
+/* a cell whose payload spills (pass 1): its page, offset, local payload, chain head; owned: its record is split */
+typedef struct sq_cand { uint32_t pg, off, lp, loc, head, ncols; uint64_t pay; uint8_t index, owned; } sq_cand;
 typedef struct {
     sq_ws g[SQ_NGLOB]; sq_grp *G; uint32_t ng, gcols; int32_t ht[4096]; int f4, fail; uint32_t P, U;
+    sq_cand *cd; size_t ncd, cdcap, cur;     /* spilling cells in page order; cur: pass 2's position */
+    const uint8_t *s; uint32_t npages;       /* the database (overflow chains) */
+    uint8_t *pay; size_t paycap;             /* a whole spilled payload */
 } sq_enc;
 
 static int sq_wb(sq_enc *E, sq_ws *w, const uint8_t *p, size_t k) {
@@ -178,11 +185,31 @@ static void sq_record_put(sq_enc *E, int g, const uint8_t *p, const sq_rec *R, u
     }
 }
 
-/* one b-tree page: 1 when it parses (and is then written), 0 when it does not (nothing written). spill: called
- * with each overflow pointer (pass 1), or NULL. cov: U bytes of scratch. */
-typedef struct { uint32_t off, size, psz, loc, hsz; uint64_t pay, key; int rec; uint32_t ncols; } sq_cell;
-static int sq_btree(sq_enc *E, const uint8_t *d, uint32_t h, uint8_t *cov, sq_cell *C, sq_rec *R, uint8_t *spill, uint32_t npages, int write) {
-    const uint32_t U = E->U; uint8_t f = d[h];
+/* the whole payload of a spilling cell into E->pay: the local part, then each overflow page's data along the chain.
+ * Returns the last chain page (1-based) and sets *tail to the bytes of it the payload uses, or 0 when the chain leaves
+ * the file. */
+static uint32_t sq_assemble(sq_enc *E, const sq_cand *c, uint32_t *tail) {
+    const uint32_t U = E->U; uint64_t rem = c->pay - c->loc;
+    if (c->pay > E->paycap) {
+        uint8_t *nb = realloc(E->pay, (size_t)c->pay); if (!nb) { E->fail = 1; return 0; }
+        E->pay = nb; E->paycap = (size_t)c->pay;
+    }
+    memcpy(E->pay, E->s + (size_t)c->pg * E->P + c->lp, c->loc);
+    size_t o = c->loc; uint32_t q = c->head, last = 0;
+    while (rem) {
+        if (q < 2 || q > E->npages) return 0;
+        const uint8_t *d = E->s + (size_t)(q - 1) * E->P; uint32_t k = rem < U - 4 ? (uint32_t)rem : U - 4;
+        memcpy(E->pay + o, d + 4, k); o += k; rem -= k; last = q; *tail = k;
+        q = sq_be32(d);
+    }
+    return last;
+}
+
+/* one b-tree page: 1 when it parses (and is then written), 0 when it does not (nothing written). pass1: spilling
+ * cells are listed (E->cd), nothing is written. cov: U bytes of scratch. */
+typedef struct { uint32_t off, size, psz, loc, hsz; uint64_t pay, key; int rec; uint32_t ncols; const void *cand; } sq_cell;
+static int sq_btree(sq_enc *E, uint32_t pg, const uint8_t *d, uint32_t h, uint8_t *cov, sq_cell *C, sq_rec *R, int pass1, int write) {
+    const uint32_t U = E->U; uint8_t f = d[h]; const size_t ncd0 = E->ncd;
     if (f != 2 && f != 5 && f != 10 && f != 13) return 0;
     const int interior = f == 2 || f == 5, index = f == 2 || f == 10, hsz = interior ? 12 : 8;
     uint32_t nc = sq_be16(d + h + 3), pe = h + (uint32_t)hsz + 2 * nc;
@@ -190,36 +217,45 @@ static int sq_btree(sq_enc *E, const uint8_t *d, uint32_t h, uint8_t *cov, sq_ce
     memset(cov, 0, U); memset(cov, 1, pe);
     for (uint32_t i = 0; i < nc; i++) {
         sq_cell *c = &C[i]; uint32_t off = sq_be16(d + h + (uint32_t)hsz + 2 * i), q = off;
-        if (off < pe || off >= U) return 0;
+        if (off < pe || off >= U) { E->ncd = ncd0; return 0; }
         size_t lim = U - off; int l;
         c->off = off; c->rec = 0; c->loc = 0; c->pay = 0; c->key = 0;
-        if (interior) { if (lim < 4) return 0; q += 4; }
+        if (interior) { if (lim < 4) { E->ncd = ncd0; return 0; } q += 4; }
         if (f == 5) {                                          /* table interior: child, key */
-            l = sq_getvar(d + q, U - q, &c->key); if (!l || sq_varlen(c->key) != l) return 0;
+            l = sq_getvar(d + q, U - q, &c->key); if (!l || sq_varlen(c->key) != l) { E->ncd = ncd0; return 0; }
             q += (uint32_t)l;
         } else {
-            l = sq_getvar(d + q, U - q, &c->pay); if (!l || sq_varlen(c->pay) != l || c->pay > ((uint64_t)1 << 40)) return 0;
+            l = sq_getvar(d + q, U - q, &c->pay); if (!l || sq_varlen(c->pay) != l || c->pay > ((uint64_t)1 << 40)) { E->ncd = ncd0; return 0; }
             q += (uint32_t)l;
-            if (f == 13) { l = sq_getvar(d + q, U - q, &c->key); if (!l || sq_varlen(c->key) != l) return 0; q += (uint32_t)l; }
+            if (f == 13) { l = sq_getvar(d + q, U - q, &c->key); if (!l || sq_varlen(c->key) != l) { E->ncd = ncd0; return 0; } q += (uint32_t)l; }
             c->hsz = q - off;
             uint64_t loc = sq_local(c->pay, U, index);
-            if (loc > U - q || (loc < c->pay && loc + 4 > U - q)) return 0;
+            if (loc > U - q || (loc < c->pay && loc + 4 > U - q)) { E->ncd = ncd0; return 0; }
             c->loc = (uint32_t)loc;
-            if (loc < c->pay) {
-                uint32_t ov = sq_be32(d + q + loc);
-                if (spill && ov >= 2 && ov <= npages) spill[ov - 1] |= 2;   /* chain head: followed by the caller */
-                q += 4;
+            if (loc < c->pay && pass1) {                       /* a spilling cell: the caller follows its chain */
+                if (E->ncd == E->cdcap) {
+                    size_t nc2 = E->cdcap ? E->cdcap * 2 : 256; sq_cand *nb = realloc(E->cd, nc2 * sizeof *nb);
+                    if (!nb) { E->fail = 1; E->ncd = ncd0; return 0; }
+                    E->cd = nb; E->cdcap = nc2;
+                }
+                E->cd[E->ncd++] = (sq_cand){pg, off, q, (uint32_t)loc, sq_be32(d + q + loc), 0, c->pay, (uint8_t)index, 0};
             }
-            q += (uint32_t)loc;
+            q += (uint32_t)loc + (loc < c->pay ? 4 : 0);
         }
         c->size = q - off;
-        for (uint32_t k = off; k < q; k++) { if (cov[k]) return 0; cov[k] = 1; }
+        for (uint32_t k = off; k < q; k++) { if (cov[k]) { E->ncd = ncd0; return 0; } cov[k] = 1; }
     }
     if (!write) return 1;
     /* records: grouped by kind and column count; a cell keeps its payload as bytes when its record does not parse */
+    while (E->cur < E->ncd && E->cd[E->cur].pg < pg) E->cur++;
     for (uint32_t i = 0; i < nc; i++) {
         sq_cell *c = &C[i];
-        if (f == 5 || c->loc != c->pay) continue;
+        if (f == 5) continue;
+        if (c->loc != c->pay) {                                /* spilling: split only when pass 1 gave it its chain */
+            sq_cand *cd = E->cur < E->ncd && E->cd[E->cur].pg == pg && E->cd[E->cur].off == c->off ? &E->cd[E->cur++] : NULL;
+            if (cd && cd->owned) { c->rec = 2; c->ncols = cd->ncols; c->cand = cd; }
+            continue;
+        }
         uint32_t k;
         if (!sq_record_ok(d + c->off + c->hsz, c->loc, R, &k)) {
             int g = sq_group(E, index, k);
@@ -244,8 +280,17 @@ static int sq_btree(sq_enc *E, const uint8_t *d, uint32_t h, uint8_t *cov, sq_ce
                 int g = sq_group(E, index, c->ncols);
                 sq_wv(E, nw, (int64_t)c->ncols + 1);
                 if (f == 13) { sq_ws *w = sq_gs(E, g, -1, SQ_INTS); if (w) sq_wv(E, w, (int64_t)c->key); }
-                uint32_t k; sq_record_ok(p + c->hsz, c->loc, R, &k);
-                sq_record_put(E, g, p + c->hsz, R, k);
+                uint32_t k;
+                if (c->rec == 2) {                             /* the whole payload, then the chain head and last tail */
+                    const sq_cand *cd = c->cand; uint32_t tail = 0, last = sq_assemble(E, cd, &tail);
+                    if (!last || sq_record_ok(E->pay, (size_t)cd->pay, R, &k)) { E->fail = 1; return 0; }
+                    sq_record_put(E, g, E->pay, R, k);
+                    sq_wv(E, &E->g[SQ_OVFP], cd->head);
+                    sq_wb(E, &E->g[SQ_OVTAIL], E->s + (size_t)(last - 1) * E->P + 4 + tail, U - 4 - tail);
+                } else {
+                    sq_record_ok(p + c->hsz, c->loc, R, &k);
+                    sq_record_put(E, g, p + c->hsz, R, k);
+                }
             } else {
                 sq_wv(E, nw, 0);
                 sq_wv(E, &E->g[SQ_RAWLEN], (int64_t)c->pay);
@@ -341,29 +386,49 @@ static uint8_t *sq_transform(const uint8_t *s, size_t n, size_t *tn) {
         for (uint32_t f = 0; f < npages && !E->fail; f++) {
             const uint8_t *fh = s + 32 + (size_t)f * (P + 24), *d = fh + 24; const uint32_t h = sq_be32(fh) == 1 ? 100 : 0;
             sq_wb(E, &E->g[SQ_WALHDR], fh, 24);
-            if (sq_btree(E, d, h, cov, C, R, NULL, 0, 1)) { if (h) sq_wb(E, &E->g[SQ_HDR100], d, 100); continue; }
+            if (sq_btree(E, f, d, h, cov, C, R, 0, 1)) { if (h) sq_wb(E, &E->g[SQ_HDR100], d, 100); continue; }
             sq_wb(E, &E->g[SQ_PKIND], (const uint8_t *)"\0", 1);
             sq_wb(E, &E->g[SQ_RAWPG], d, P);
         }
         npages = 0;                                            /* no database pages below */
     }
-    /* pass 1: overflow chains from every page that parses */
-    for (uint32_t pg = 0; pg < npages; pg++) sq_btree(E, s + (size_t)pg * P, pg ? 0 : 100, cov, C, R, spill, npages, 0);
-    for (uint32_t pg = 1; pg < npages; pg++) {
-        if (!(spill[pg] & 2)) continue;
-        uint32_t q = pg + 1, steps = 0;                        /* 1-based page number */
-        while (q >= 2 && q <= npages && !(spill[q - 1] & 4) && steps++ < npages) { spill[q - 1] |= 4; q = sq_be32(s + (size_t)(q - 1) * P); }
+    E->s = s; E->npages = npages;
+    /* pass 1: the spilling cells of every page that parses, and their overflow chains. spill[]: bit 2 an overflow page,
+     * bits 4-7 how many chains reach it (saturating); bit 1 an overflow page whose data a record rebuilds */
+    for (uint32_t pg = 0; pg < npages; pg++) sq_btree(E, pg, s + (size_t)pg * P, pg ? 0 : 100, cov, C, R, 1, 0);
+    if (E->fail) goto fail;
+    uint64_t budget = 2 * (uint64_t)npages;                    /* chain steps: legitimate chains are disjoint */
+    for (size_t k = 0; k < E->ncd; k++) {
+        sq_cand *c = &E->cd[k]; uint64_t rem = c->pay - c->loc; uint32_t q = c->head; int ok = 1;
+        if (rem > (uint64_t)npages * (P - 4) || (rem + P - 5) / (P - 4) > budget) { c->owned = 0; continue; }
+        budget -= (rem + P - 5) / (P - 4);
+        while (rem) {
+            if (q < 2 || q > npages) { ok = 0; break; }
+            uint8_t *m = &spill[q - 1]; *m |= 4; if ((*m >> 4) < 15) *m = (uint8_t)(*m + 16);
+            rem -= rem < P - 4 ? rem : P - 4; q = sq_be32(s + (size_t)(q - 1) * P);
+        }
+        c->owned = (uint8_t)ok;
+    }
+    for (size_t k = 0; k < E->ncd; k++) {                      /* owned: its chain is whole and reached by it alone */
+        sq_cand *c = &E->cd[k]; uint64_t rem = c->pay - c->loc; uint32_t q = c->head, tail;
+        if (!c->owned || (spill[c->pg] & 4)) { c->owned = 0; continue; }
+        while (rem && (spill[q - 1] >> 4) == 1 && q - 1 != c->pg) { rem -= rem < P - 4 ? rem : P - 4; q = sq_be32(s + (size_t)(q - 1) * P); }
+        uint32_t k2;
+        c->owned = !rem && sq_assemble(E, c, &tail) && !sq_record_ok(E->pay, (size_t)c->pay, R, &k2) && sq_group(E, c->index, k2) >= 0;
+        if (E->fail) goto fail;
+        c->ncols = k2;
+        if (c->owned) { rem = c->pay - c->loc; q = c->head; while (rem) { spill[q - 1] |= 2; rem -= rem < P - 4 ? rem : P - 4; q = sq_be32(s + (size_t)(q - 1) * P); } }
     }
     /* pass 2 */
     for (uint32_t pg = 0; pg < npages && !E->fail; pg++) {
         const uint8_t *d = s + (size_t)pg * P;
-        if (pg && (spill[pg] & 4)) {
-            sq_wb(E, &E->g[SQ_PKIND], (const uint8_t *)"\2", 1);
+        if (pg && (spill[pg] & 4)) {                           /* overflow page: kind 3 when a record holds its data */
+            sq_wb(E, &E->g[SQ_PKIND], spill[pg] & 2 ? (const uint8_t *)"\3" : (const uint8_t *)"\2", 1);
             sq_wv(E, &E->g[SQ_OVNEXT], (int64_t)sq_be32(d) - (int64_t)(pg + 2));
-            sq_wb(E, &E->g[SQ_OVDATA], d + 4, P - 4);
+            if (!(spill[pg] & 2)) sq_wb(E, &E->g[SQ_OVDATA], d + 4, P - 4);
             continue;
         }
-        if (sq_btree(E, d, pg ? 0 : 100, cov, C, R, NULL, npages, 1)) { if (!pg) sq_wb(E, &E->g[SQ_HDR100], d, 100); continue; }
+        if (sq_btree(E, pg, d, pg ? 0 : 100, cov, C, R, 0, 1)) { if (!pg) sq_wb(E, &E->g[SQ_HDR100], d, 100); continue; }
         sq_wb(E, &E->g[SQ_PKIND], (const uint8_t *)"\0", 1);
         sq_wb(E, &E->g[SQ_RAWPG], d, P);
     }
@@ -410,7 +475,7 @@ fail:
             for (size_t k = 0; k < (size_t)(E->G[g].ncols + 1) * SQ_GST; k++) if (E->G[g].s[k]) { free(E->G[g].s[k]->b); free(E->G[g].s[k]->v); free(E->G[g].s[k]); }
             free(E->G[g].s);
         }
-        free(E->G); free(E);
+        free(E->G); free(E->cd); free(E->pay); free(E);
     }
     free(cov); free(spill); free(C); free(R);
     if (out) {                                                 /* the layout is kept only when it rebuilds the input */
@@ -445,32 +510,44 @@ static int sq_rflt(sq_rd *r, uint8_t *p) {
 static int sq_rdone(const sq_rd *r) { return r->i == r->n; }
 
 typedef struct { uint32_t key, ncols; sq_rd **s; } sq_dgrp;
-typedef struct { sq_rd g[SQ_NGLOB]; sq_dgrp *G; uint32_t ng; sq_rd *all; size_t ns; int f4; uint32_t U; int16_t gi[2][SQ_MAXCOL + 1]; } sq_dec;
+typedef struct {
+    sq_rd g[SQ_NGLOB]; sq_dgrp *G; uint32_t ng; sq_rd *all; size_t ns; int f4; uint32_t U; int16_t gi[2][SQ_MAXCOL + 1];
+    uint8_t *out, *kind; uint32_t npages; size_t lim;       /* the pages; each page's kind (4: an overflow page filled) */
+} sq_dec;
+/* a buffer that grows up to a limit (a record is at most the size of the file) */
+typedef struct { uint8_t *p; size_t cap; } sq_buf;
+static int sq_need(sq_buf *b, size_t k, size_t lim) {
+    if (k > lim) return -1;
+    if (k <= b->cap) return 0;
+    size_t c = b->cap * 2; if (c < k) c = k; if (c > lim) c = lim;
+    uint8_t *q = realloc(b->p, c + 64); if (!q) return -1;
+    b->p = q; b->cap = c; return 0;
+}
 
 static sq_rd *sq_dgs(sq_dec *D, int g, int col, int st) { return D->G[g].s[(size_t)(col + 1) * SQ_GST + st]; }
 static int sq_dfind(const sq_dec *D, uint32_t kind, uint32_t ncols) {
     return kind < 2 && ncols <= SQ_MAXCOL ? D->gi[kind][ncols] : -1;
 }
-/* one record into rec (capacity cap), its bodies built first in bb (capacity cap): returns its length or -1 */
-static int64_t sq_drecord(sq_dec *D, int g, uint8_t *rec, uint8_t *bb, size_t cap) {
-    uint32_t nc = D->G[g].ncols; uint8_t hb[SQ_MAXCOL * 9 + 9]; size_t h = 0, body = 0, bcap = cap;
+/* one record into rec, its bodies built first in bb (both at most D->lim bytes): returns its length or -1 */
+static int64_t sq_drecord(sq_dec *D, int g, sq_buf *rb, sq_buf *bf) {
+    uint32_t nc = D->G[g].ncols; uint8_t hb[SQ_MAXCOL * 9 + 9]; size_t h = 0, body = 0; const size_t lim = D->lim; uint8_t *bb;
     for (uint32_t j = 0; j < nc; j++) {
         const uint8_t *c; if (sq_rbytes(sq_dgs(D, g, (int)j, SQ_TYPES), 1, &c)) return -1;
         uint64_t st = 0; int64_t v = 0, len; const uint8_t *p;
         switch (*c) {
         case 0: st = 0; break;
         case 1: if (sq_rval(sq_dgs(D, g, (int)j, SQ_INTS), &v)) return -1; st = sq_intst(v, D->f4); break;
-        case 2: st = 7; if (bcap - body < 8 || sq_rflt(sq_dgs(D, g, (int)j, SQ_FLT), bb + body)) return -1; body += 8; break;
+        case 2: st = 7; if (sq_need(bf, body + 8, lim) || sq_rflt(sq_dgs(D, g, (int)j, SQ_FLT), bf->p + body)) return -1; body += 8; break;
         case 3: {
             sq_rd *r = sq_dgs(D, g, (int)j, SQ_TXT); if (!r || r->i >= r->n) return -1;
             const uint8_t *e = memchr(r->b + r->i, '\n', r->n - r->i); if (!e) return -1;
-            size_t l = (size_t)(e - (r->b + r->i)); if (bcap - body < l) return -1;
-            memcpy(bb + body, r->b + r->i, l); body += l; r->i += l + 1; st = 13 + 2 * (uint64_t)l; break;
+            size_t l = (size_t)(e - (r->b + r->i)); if (l > lim || sq_need(bf, body + l, lim)) return -1;
+            memcpy(bf->p + body, r->b + r->i, l); body += l; r->i += l + 1; st = 13 + 2 * (uint64_t)l; break;
         }
         case 4: case 5:
-            if (sq_rval(sq_dgs(D, g, (int)j, SQ_LEN), &len) || len < 0 || (uint64_t)len > bcap - body) return -1;
+            if (sq_rval(sq_dgs(D, g, (int)j, SQ_LEN), &len) || len < 0 || (uint64_t)len > lim || sq_need(bf, body + (size_t)len, lim)) return -1;
             if (sq_rbytes(sq_dgs(D, g, (int)j, *c == 4 ? SQ_TXT : SQ_BLOB), (size_t)len, &p)) return -1;
-            memcpy(bb + body, p, (size_t)len); body += (size_t)len; st = (*c == 4 ? 13 : 12) + 2 * (uint64_t)len; break;
+            memcpy(bf->p + body, p, (size_t)len); body += (size_t)len; st = (*c == 4 ? 13 : 12) + 2 * (uint64_t)len; break;
         case 6:
             if (sq_rval(&D->g[SQ_EXC], &v) || v < 1 || v > 11 || v == 7) return -1;
             st = (uint64_t)v;
@@ -479,19 +556,33 @@ static int64_t sq_drecord(sq_dec *D, int g, uint8_t *rec, uint8_t *bb, size_t ca
         default: return -1;
         }
         if (*c == 1 || (*c == 6 && st <= 6)) {
-            uint64_t w = sq_stsize(st); if (bcap - body < w) return -1;
+            uint64_t w = sq_stsize(st); if (sq_need(bf, body + (size_t)w, lim)) return -1;
+            bb = bf->p;
             for (uint64_t q = 0; q < w; q++) bb[body + q] = (uint8_t)((uint64_t)v >> (8 * (w - 1 - q)));
             body += (size_t)w;
         }
         h += (size_t)sq_putvar(hb + h, st);
     }
     uint64_t hs = sq_hsize(h); size_t hl = (size_t)sq_varlen(hs);
-    if (hs + body > cap) return -1;
-    sq_putvar(rec, hs); memcpy(rec + hl, hb, h); memcpy(rec + hs, bb, body);
+    if (hs > lim || sq_need(rb, (size_t)hs + body, lim)) return -1;
+    sq_putvar(rb->p, hs); memcpy(rb->p + hl, hb, h); if (body) memcpy(rb->p + hs, bf->p, body);
     return (int64_t)(hs + body);
 }
+/* the rest of a spilled record into its overflow chain from page q (1-based): each page of the chain an overflow page
+ * not yet filled; the last page's unused bytes from the tail stream */
+static int sq_dchain(sq_dec *D, uint32_t q, const uint8_t *p, uint64_t rem) {
+    const uint32_t P = D->U;
+    while (rem) {
+        if (q < 2 || q > D->npages || D->kind[q - 1] != 3) return -1;
+        uint8_t *d = D->out + (size_t)(q - 1) * P; uint32_t k = rem < P - 4 ? (uint32_t)rem : P - 4;
+        memcpy(d + 4, p, k); p += k; rem -= k; D->kind[q - 1] = 4;
+        if (!rem) { const uint8_t *t; if (sq_rbytes(&D->g[SQ_OVTAIL], P - 4 - k, &t)) return -1; memcpy(d + 4 + k, t, P - 4 - k); }
+        q = sq_be32(d);
+    }
+    return 0;
+}
 /* one b-tree page (flag f read by the caller) into d */
-static int sq_dbtree(sq_dec *D, uint8_t *d, uint32_t h, uint8_t *cov, uint8_t *cell, uint8_t *rec, uint8_t *bb) {
+static int sq_dbtree(sq_dec *D, uint8_t *d, uint32_t h, uint8_t *cov, uint8_t *cell, sq_buf *rec, sq_buf *bb) {
     const uint32_t U = D->U; const uint8_t *f, *fr; int64_t nc, fb, v;
     if (sq_rbytes(&D->g[SQ_PFLAG], 1, &f)) return -1;
     if (*f != 2 && *f != 5 && *f != 10 && *f != 13) return -1;
@@ -512,12 +603,17 @@ static int sq_dbtree(sq_dec *D, uint8_t *d, uint32_t h, uint8_t *cov, uint8_t *c
             if (k) {
                 int g = sq_dfind(D, (uint32_t)index, (uint32_t)(k - 1)); if (g < 0) return -1;
                 if (*f == 13 && sq_rval(sq_dgs(D, g, -1, SQ_INTS), &rowid)) return -1;
-                int64_t pl = sq_drecord(D, g, rec, bb, U);
-                if (pl < 0 || sq_local((uint64_t)pl, U, index) != (uint64_t)pl) return -1;
+                int64_t pl = sq_drecord(D, g, rec, bb); if (pl < 0) return -1;
+                uint64_t loc = sq_local((uint64_t)pl, U, index);  /* below pl: the record spills to its chain */
                 z += (size_t)sq_putvar(cell + z, (uint64_t)pl);
                 if (*f == 13) z += (size_t)sq_putvar(cell + z, (uint64_t)rowid);
-                if ((uint64_t)pl > U - z) return -1;
-                memcpy(cell + z, rec, (size_t)pl); z += (size_t)pl;
+                if (loc + (loc < (uint64_t)pl ? 4 : 0) > U - z) return -1;
+                memcpy(cell + z, rec->p, (size_t)loc); z += (size_t)loc;
+                if (loc < (uint64_t)pl) {
+                    if (sq_rval(&D->g[SQ_OVFP], &v) || v < 0 || v > UINT32_MAX) return -1;
+                    sq_put32(cell + z, (uint32_t)v); z += 4;
+                    if (sq_dchain(D, (uint32_t)v, rec->p + loc, (uint64_t)pl - loc)) return -1;
+                }
             } else {
                 int64_t pl; const uint8_t *p;
                 if (sq_rval(&D->g[SQ_RAWLEN], &pl) || pl < 0 || pl > ((int64_t)1 << 40)) return -1;
@@ -565,7 +661,7 @@ static int sq_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
     if (total != tn - hn) return -1;
     sq_dec D; memset(&D, 0, sizeof D); memset(D.gi, -1, sizeof D.gi); D.f4 = t[5] & 1; D.U = P;
     int ret = -1; size_t i = SQ_HDR; uint64_t ng, ns, gcols = 0;
-    uint8_t *cov = NULL, *cell = NULL, *rec = NULL, *bb = NULL;
+    uint8_t *cov = NULL, *cell = NULL; sq_buf rec = {NULL, 0}, bb = {NULL, 0};
     if (sq_rleb(t, hn, &i, &ng) || ng > SQ_MAXG) return -1;
     D.G = calloc(ng ? ng : 1, sizeof *D.G); if (!D.G) return -1;
     for (uint64_t g = 0; g < ng; g++) {
@@ -603,33 +699,43 @@ static int sq_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
         if (at != tn || i != hn) goto out;
         for (int c = 0; c < SQ_CLS; c++) if (cl[c] != sq_le64(t + 16 + 8 * c)) goto out;   /* the class lengths (plan/meta.c) */
     }
-    cov = malloc(P); cell = malloc((size_t)P + 64); rec = malloc((size_t)P + 64); bb = malloc((size_t)P + 64);
-    if (!cov || !cell || !rec || !bb) goto out;
+    cov = malloc(P); cell = malloc((size_t)P + 64); D.kind = malloc(npages);
+    D.out = out; D.npages = npages; D.lim = n;
+    if (!cov || !cell || !D.kind || sq_need(&rec, P, n) || sq_need(&bb, P, n)) goto out;
     if (wal) { const uint8_t *p; if (sq_rbytes(&D.g[SQ_WALHDR], 32, &p)) goto out; memcpy(out, p, 32); }
+    /* pass A: every page's kind; pages kept as bytes and overflow pages (kind 3: the next pointer only, its data comes
+     * with the record that owns it); pass B: the b-tree pages, in order */
     for (uint32_t pg = 0; pg < npages; pg++) {
-        uint8_t *d = out + (size_t)pg * P; const uint8_t *k, *p; int64_t v; uint32_t h = pg ? 0 : 100;
+        uint8_t *d = out + (size_t)pg * P; const uint8_t *k, *p; int64_t v;
         if (wal) {                                             /* a log frame: its header, then the page image */
             uint8_t *fh = out + 32 + (size_t)pg * (P + 24);
             if (sq_rbytes(&D.g[SQ_WALHDR], 24, &p)) goto out;
-            memcpy(fh, p, 24); d = fh + 24; h = sq_be32(fh) == 1 ? 100 : 0;
+            memcpy(fh, p, 24); d = fh + 24;
         }
         if (sq_rbytes(&D.g[SQ_PKIND], 1, &k)) goto out;
+        D.kind[pg] = *k;
         if (*k == 0) { if (sq_rbytes(&D.g[SQ_RAWPG], P, &p)) goto out; memcpy(d, p, P); }
-        else if (*k == 2) {
+        else if (*k == 2 || *k == 3) {
             if (!pg || wal || sq_rval(&D.g[SQ_OVNEXT], &v)) goto out;
-            v += (int64_t)pg + 2; if (v < 0 || v > UINT32_MAX || sq_rbytes(&D.g[SQ_OVDATA], P - 4, &p)) goto out;
-            sq_put32(d, (uint32_t)v); memcpy(d + 4, p, P - 4);
-        } else if (*k == 1) {
-            if (h) { if (sq_rbytes(&D.g[SQ_HDR100], 100, &p)) goto out; memcpy(d, p, 100); }
-            if (sq_dbtree(&D, d, h, cov, cell, rec, bb)) goto out;
-        } else goto out;
+            v += (int64_t)pg + 2; if (v < 0 || v > UINT32_MAX) goto out;
+            sq_put32(d, (uint32_t)v);
+            if (*k == 2) { if (sq_rbytes(&D.g[SQ_OVDATA], P - 4, &p)) goto out; memcpy(d + 4, p, P - 4); }
+        } else if (*k != 1) goto out;
     }
+    for (uint32_t pg = 0; pg < npages; pg++) {
+        if (D.kind[pg] != 1) continue;
+        uint8_t *d = out + (size_t)pg * P; const uint8_t *p; uint32_t h = pg ? 0 : 100;
+        if (wal) { uint8_t *fh = out + 32 + (size_t)pg * (P + 24); d = fh + 24; h = sq_be32(fh) == 1 ? 100 : 0; }
+        if (h) { if (sq_rbytes(&D.g[SQ_HDR100], 100, &p)) goto out; memcpy(d, p, 100); }
+        if (sq_dbtree(&D, d, h, cov, cell, &rec, &bb)) goto out;
+    }
+    for (uint32_t pg = 0; pg < npages; pg++) if (D.kind[pg] == 3) goto out;   /* every owned overflow page filled */
     for (int k = 0; k < SQ_NGLOB; k++) if (!sq_rdone(&D.g[k])) goto out;
     for (uint64_t k = 0; k < ns; k++) if (D.all[k].b && !sq_rdone(&D.all[k])) goto out;
     ret = 0;
 out:
     for (uint32_t g = 0; g < D.ng; g++) free(D.G[g].s);
-    free(D.G); free(D.all); free(cov); free(cell); free(rec); free(bb);
+    free(D.G); free(D.all); free(cov); free(cell); free(rec.p); free(bb.p); free(D.kind);
     return ret;
 }
 static const kolmo_codec codec_sqlite = { C_SQL, "sqlite", NULL, NULL, NULL, NULL };
