@@ -29,6 +29,48 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
     return (int64_t)tot;
 }
+#ifndef KOLMO_SRB_MODES
+#define KOLMO_SRB_MODES 0x30   /* modes in which the stream-rebuild route (codec 58) runs: max (levels 8-9) and ultra */
+#endif
+#ifndef KOLMO_SRB_MAX
+#define KOLMO_SRB_MAX ((size_t)1 << 30)   /* largest input the route considers */
+#endif
+static __thread int srb_active;   /* the route runs once per call: never inside its own nested or reference frames */
+/* Stream rebuilds (codec 58): bzip2 streams, GIF and TIFF LZW, TIFF PackBits and PSD RLE (algo/srb.c) become their
+ * decoded content and a recipe that re-encodes them exactly; the SRB1 layout is coded as a nested Kolmo frame with
+ * the caller's parameters, and the whole file becomes one block whose payload is that frame (FORMAT.md 7.5). The
+ * normal frame of the same input is made too, and the smaller of the two is written (keep-smaller per file). Returns
+ * the length written to dst (or output_fd), or 0 when the route does not apply (the caller then codes the input). */
+static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *q) {
+    if (srb_active || n < 64 || n > KOLMO_SRB_MAX || !((KOLMO_SRB_MODES >> q->mode) & 1)) return 0;
+    uint8_t *t = NULL; size_t tn = 0; srb_stats st;
+    if (srb_forward(s, n, NULL, &t, &tn, &st) || st.comp_bytes * 8 < n || st.comp_bytes < 1024) { free(t); return 0; }
+    srb_active = 1;
+    size_t ic = kolmo_bound(tn, q), bc = kolmo_bound(n, q), tot = 0;
+    uint8_t *in = malloc(ic), *ref = output_fd >= 0 ? malloc(bc) : dst;
+    int64_t z = in ? compress_impl(t, -1, tn, in, -1, ic, q) : -1;
+    free(t);
+    int64_t b = ref ? compress_impl(s, -1, n, ref, -1, output_fd >= 0 ? bc : cap, q) : KOLMO_ERR_ALLOC;
+    srb_active = 0;
+    if (b <= 0) { free(in); if (ref != dst) free(ref); return b < 0 ? b : 0; }
+    if (z > 0) tot = HDR + IDX + 4 + (size_t)z;
+    if (z <= 0 || tot >= (size_t)b || tot > cap) {   /* the normal frame is smaller: it is the output */
+        free(in);
+        if (output_fd >= 0) { int r = write_block(output_fd, ref, (size_t)b, 0); free(ref); return r ? r : b; }
+        return b;
+    }
+    if (ref != dst) free(ref);
+    uint8_t *f = output_fd >= 0 ? malloc(tot) : dst;
+    if (!f) { free(in); return KOLMO_ERR_ALLOC; }
+    memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)q->mode;
+    f[11] = kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn + (16u << 20));   /* nested frame, layout, output, rebuild */
+    put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
+    uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, blk_sum(s, n)); e[12] = C_SRB;
+    f[HDR + IDX] = T_NONE; memcpy(f + HDR + IDX + 4, in, (size_t)z); free(in);
+    uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
+    if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
+    return (int64_t)tot;
+}
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
  * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF and KOLMO_T_COLUMNS. */
 static int kolmo_params_valid(const kolmo_params *p) {
@@ -76,6 +118,13 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         int64_t vr = vs && !memcmp(vs, "YUV4MPEG2 ", 10) ? vid_compress_frame(vs, n, dst, output_fd, cap, &q) : 0;
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
+    }
+    if (!srb_active && q.mode != KOLMO_RT && ((KOLMO_SRB_MODES >> q.mode) & 1) && n >= 64 && n <= KOLMO_SRB_MAX) {   /* codec 58 */
+        const uint8_t *rs = src; void *rm = MAP_FAILED;
+        if (input_fd >= 0) { rm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); rs = rm == MAP_FAILED ? NULL : rm; }
+        int64_t rr = rs ? srb_compress_frame(rs, n, dst, output_fd, cap, &q) : 0;
+        if (rm != MAP_FAILED) munmap(rm, n);
+        if (rr) return rr;
     }
     int threads = p->threads > 0 ? p->threads : default_threads();
     uint32_t B = p->block ? p->block : kolmo_default_block(p, n);   /* slow modes: larger blocks; speed modes: ~8 balanced blocks */

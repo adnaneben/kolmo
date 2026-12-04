@@ -252,6 +252,63 @@ ultra level 2, whose header mode is 5. In a frame whose header mode is not 5 a d
 before the Unreleased fix accepted them under any mode, so a frame's mode said nothing about its decode cost; no
 encoder wrote such a frame. With this rule a frame of modes 0 to 4 never runs a context-mixing coder.
 
+### 7.6 Stream-rebuild frame (codec 58)
+
+*Written by the R17 lane build (levels 8, 9 and ultra); not written by 0.0.2.* A frame whose single block has codec 58
+follows the rules of a video frame (§7.3): `nblocks = 1`, `raw = orig`, flag bit 0 clear, tflag 0, plan `0,0,0,0`, and
+the rest of the payload is a complete nested version-12 frame, which must not itself have a single block of codec 20 or
+58. The nested frame decodes to an *SRB1 layout* of at most `64 · raw + 2 MiB` bytes (a larger one is corrupt); the
+outer block's checksum covers the original.
+
+```
+layout  := "SRB1" uvarint(recipe_length) recipe body
+recipe  := uvarint(count) record{count}           (exactly recipe_length bytes)
+record  := uvarint(gap) uvarint(decoded_length) kind u8 parameters
+body    := ( gap bytes, decoded_length bytes ){count} tail
+```
+
+uvarints are little-endian base 128 in their shortest form. The original is, for each record, its gap bytes, then the
+stream that the record's kind and parameters make from its decoded bytes; then the tail. Any record that does not
+fit (a count, length or parameter out of range, a stream that cannot be made, an output longer than `raw`) is corrupt.
+
+| kind | stream | parameters |
+|---|---|---|
+| 1 | bzip2 stream | `level | flags << 4` (level 1-9; flag 1: code lengths up to 20, flag 2: input given with `BZ_FINISH`), uvarint(n), n × (uvarint(block − previous block), uvarint(original pointer)) |
+| 2 | GIF image data: sub-blocks and their 0 terminator | form u8 (0: 255-byte sub-blocks, the last one shorter; 1: uvarint(k) and k sizes 1-255), then LZW parameters |
+| 3 | LZW stream (TIFF strip or tile) | LZW parameters |
+| 4 | PackBits stream (TIFF strip or tile) | PackBits parameters |
+| 5 | PSD/PSB RLE image data: the row byte-count table (big-endian, `width` 2 or 4 bytes per row), then the rows | uvarint(rows), uvarint(row length), width u8, PackBits parameters (rows are coded one by one) |
+
+**bzip2 (kind 1).** The stream is what libbzip2 1.0.x (1.0.3 and later; 1.0.0-1.0.2 with flag 1) writes for the
+decoded bytes with `blockSize100k = level`, given as one `BZ_RUN` input followed by `BZ_FINISH` (flag 2: the whole input
+given with `BZ_FINISH`, as `BZ2_bzBuffToBuffCompress` does, so that a block filled by the last byte also takes the
+pending run). Every choice is libbzip2's: blocks of `100000 · level − 19` bytes after the first run-length stage, the
+move-to-front and RUNA/RUNB stage, 2-6 tables chosen by the number of symbols, the initial partition, four refinement
+passes over 50-symbol groups, code lengths by `BZ2_hbMakeCodeLengths` with maximum 17 (20 with flag 1), canonical codes,
+and the bit layout. The rotations of a block are sorted exactly; among equal rotations the order is that of the
+suffixes of the block written twice, and the listed blocks (counted from 0) take the listed original pointer instead.
+`src/algo/kbz2.c` is the reference.
+
+**LZW (kinds 2 and 3).** Parameters: `variant | mcs << 4` (variant 0: GIF, codes packed from the least significant
+bit; 1: most significant bit first with early change, TIFF and PDF EarlyChange 1; 2: most significant bit first, PDF
+EarlyChange 0; mcs 2-8, 8 unless GIF), flags u8 (1: an end code follows, 2: literal base), pad u8, uvarint(c) and c
+uvarint clear counts, uvarint(e) and e × (uvarint(index − previous index), uvarint(code)), uvarint(t) and t tail bytes.
+With `clear = 2^mcs`, codes `clear` and `clear + 1` are the clear and end codes and the dictionary starts at
+`clear + 2`; it gains one entry per data code after the first since the last clear, up to 4096 entries. A code is
+written with `w` bits, the smallest `w ≥ mcs + 1` (at most 12) with `next + e < 2^w`, where `next` is the next free
+entry before the code and `e` is 1 for variant 1, else 0. Before each data code, and after the last, a clear code is
+written while the number of data codes since the previous clear (or the start) equals the next clear count. The data
+code is the longest dictionary string that matches the input (literal base: the input byte), unless the next exception
+has this code's index (all data codes counted from 0), in which case it is the exception's code. Then the end code if
+flag 1, then the bits left in the last byte set to `pad`, then the tail. `src/algo/klzw.c` is the reference.
+
+**PackBits (kinds 4 and 5).** Parameters: mode u8. Modes 2 and 3 are the reference encoder with minimum run `m`: at
+each position, a run of at least `m` equal bytes (at most 128) is written as `257 − r` and the byte; otherwise a
+literal of the following bytes up to the next such run, at most 128, as `length − 1` and the bytes. Mode 0 is followed
+by uvarint(h) and the h header bytes in order: each header is written with the data it implies (h < 128: h + 1 literal
+bytes; h > 128: one byte repeated 257 − h times; 128: nothing). For kind 4, headers of 128 left after the last data are
+written at the end. `src/algo/kpackbits.c` is the reference.
+
 ## 8. Codec registry
 
 ### 8.1 Block and leaf codecs
@@ -283,6 +340,7 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
+| 58 | SRB (stream-rebuild frame: bzip2, LZW, PackBits) | block | written (R17 lane: levels 8, 9, ultra) | **§7.6** |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;

@@ -101,6 +101,14 @@
 
 ### Added
 
+- **Stream rebuilds of bzip2, LZW and PackBits (codec 58, FORMAT.md §7.6; levels 8, 9 and ultra).** A file that
+  holds bzip2 streams (`.bz2`, and inside tar or zip), GIF images, TIFF strips or tiles coded with LZW or PackBits, or
+  PSD/PSB RLE image data is coded as its decoded data plus the few parameters that rebuild every stream byte for
+  byte (`src/algo/srb.c`, `kbz2.c`, `klzw.c`, `kpackbits.c`). bzip2 streams are rebuilt when libbzip2 wrote them
+  (block sizes 1-9, `bzip2`, Python's `bz2`); LZW in its GIF, TIFF and PDF (EarlyChange 0 and 1) forms from any
+  encoder, by listing the codes where it differs from a greedy one. A stream that cannot be rebuilt stays as it is,
+  and the frame is written only when it is smaller than the normal one. Levels 1-7 are unchanged
+  (`KOLMO_SRB_MODES`). 0.0.2 cannot read these frames. New fuzz target `fuzz_srb`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded
