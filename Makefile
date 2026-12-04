@@ -144,8 +144,9 @@ check-pdfflate: build/test-pdfflate build/test-pdfflate-asan build/test-pdfroute
 	./build/test-pdfflate-asan tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf
 .PHONY: check-pdfflate
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic check-pdfflate
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic check-pdfflate build/test-kreflate
 	./build/test-levels
+	./build/test-kreflate
 	sh tests/check_no_abort.sh
 	./build/test-elastic
 	python3 tests/test_cli.py build/kolmo
@@ -366,7 +367,25 @@ check-memdyn: build/test-memdyn build/test-memdyn-asan
 	./build/test-memdyn
 	./build/test-memdyn-asan --quick
 .PHONY: check-memdyn
-check-rc: check-decoder-hardening check-meta check-memdyn check-features-b check-native check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-rc-options check-fqfam check-dispatch check-asm check-arch check-format2 check-profile
+# kreflate (src/algo/kreflate.c): exact reconstruction of deflate streams from their content plus a diff. A standalone
+# module, not yet part of the library (the PDF lane will call it). The unit test makes its own deflate streams; the
+# fuzz target runs under ASan/UBSan with the local driver for a few seconds over fuzz/corpus/kreflate.
+KRFSRC := src/algo/kreflate.c src/algo/kreflate.h
+build/test-kreflate: tests/test_kreflate.c $(KRFSRC)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(INC) tests/test_kreflate.c src/algo/kreflate.c -o $@
+build/test-kreflate-asan: tests/test_kreflate.c $(KRFSRC)
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(INC) tests/test_kreflate.c src/algo/kreflate.c -o $@
+build/fuzz-kreflate-asan: fuzz/fuzz_kreflate.c fuzz/run_local.c $(KRFSRC)
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(INC) -Ifuzz fuzz/fuzz_kreflate.c fuzz/run_local.c src/algo/kreflate.c -o $@
+check-kreflate: build/test-kreflate build/test-kreflate-asan build/fuzz-kreflate-asan
+	./build/test-kreflate
+	./build/test-kreflate-asan
+	./build/fuzz-kreflate-asan -20 fuzz/corpus/kreflate/*
+.PHONY: check-kreflate
+check-rc: check-kreflate check-decoder-hardening check-meta check-memdyn check-features-b check-native check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-rc-options check-fqfam check-dispatch check-asm check-arch check-format2 check-profile
 .PHONY: check-meta check-rc check-features-b check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-fqfam check-dispatch check-asm check-arch check-format2
 # size ledger and level-order gate on the committed corpus (benchmark/ledger/ledger.py; --write to refresh)
 check-ledger: build/kolmo
