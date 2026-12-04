@@ -47,6 +47,12 @@ for t in fuzz_codecs fuzz_ext fuzz_profile; do
   $CXX $CFLAGS $LIB_FUZZING_ENGINE $t.o build/libkolmoarch.a -lpthread -lm -o "$OUT/$t"
 done
 
+# fuzz_pdfflate: the PDF FlateDecode rebuild (src/algo/pdfflate.c) on its own. PDFD_CHECK: every encoder run verifies
+# that it left its hash heads cleared.
+$CC $FLAGS -DPDFD_CHECK -c src/algo/pdfflate.c -o pdfflate_fuzz.o
+$CC $FLAGS -c fuzz/fuzz_pdfflate.c -o fuzz_pdfflate.o
+$CXX $CFLAGS $LIB_FUZZING_ENGINE fuzz_pdfflate.o pdfflate_fuzz.o -lpthread -lm -o "$OUT/fuzz_pdfflate"
+
 # Seed corpora (zip -j stores flat names).
 # fuzz/regressions/TARGET/ holds inputs that once failed TARGET; they join its seeds, so every run replays them first.
 seeds() {   # seeds NAME FILE... : $OUT/NAME_seed_corpus.zip
@@ -69,11 +75,11 @@ seeds fuzz_stream "${FRAMES_FLAT[@]}"            # single frames are rejected ea
 seeds fuzz_stream_limited "${FRAMES_FLAT[@]}"
 seeds fuzz_roundtrip "${RAW[@]}"
 seeds fuzz_native "${NATIVE[@]}"
-for t in fuzz_nplane fuzz_codecs fuzz_ext fuzz_profile; do seeds $t; done
+for t in fuzz_nplane fuzz_codecs fuzz_ext fuzz_profile fuzz_pdfflate; do seeds $t; done
 rm -rf "$tmp"
 # fuzz_nplane, fuzz_codecs, fuzz_ext and fuzz_profile take their own input layouts and start from their regressions
 # and random inputs (their round-trip modes make valid streams). Every target: inputs up to 1 MiB, 2.5 GiB of memory, 60 s per input.
 for t in fuzz_decompress fuzz_limited fuzz_stream fuzz_stream_limited fuzz_roundtrip fuzz_native fuzz_nplane \
-         fuzz_codecs fuzz_ext fuzz_profile; do
+         fuzz_codecs fuzz_ext fuzz_profile fuzz_pdfflate; do
   printf '[libfuzzer]\nmax_len = 1048576\nrss_limit_mb = 2560\ntimeout = 60\n' > "$OUT/$t.options"
 done

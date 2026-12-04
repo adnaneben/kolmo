@@ -120,7 +120,18 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic
+# PDF FlateDecode rebuild (algo/pdfflate.c): zlib streams re-created byte for byte. PDFD_CHECK makes every encoder
+# run verify that it left its hash heads cleared (the next run depends on it).
+build/test-pdfflate: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h
+	$(CC) $(CFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c -o $@ $(LIBS)
+build/test-pdfflate-asan: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h
+	$(CC) $(SANFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c -o $@ $(LIBS)
+check-pdfflate: build/test-pdfflate build/test-pdfflate-asan
+	./build/test-pdfflate tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf
+	./build/test-pdfflate-asan tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf
+.PHONY: check-pdfflate
+
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic check-pdfflate
 	./build/test-levels
 	sh tests/check_no_abort.sh
 	./build/test-elastic

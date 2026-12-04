@@ -97,7 +97,8 @@ and the move mechanical:
   `codec.c`, the registry and `codec_bound`/`codec_compress`/`codec_decompress`. `audio.c` and `video.c` come with
   the format2 lane.
 - **algo/**: `decimal.c` (decimal parse and format: the references of the decimal kernels), `hist.c` (byte
-  histogram), `varint.h`; `lzp.c`, `qlfc.c` (+ `qlfc_model.h`, `qlfc_tables.h`, `rangecoder.h`), `par.c` (fork-join and the thread crew) and `sais/` (the libsais subset): ported from libbsc and libsais by the bwt lane, compiled on their own.
+  histogram), `varint.h`; `pdfflate.c` (PDF FlateDecode streams re-created byte for byte by zlib's deflate at a
+  found setting; not yet wired into the frame, tests and fuzz target only); `lzp.c`, `qlfc.c` (+ `qlfc_model.h`, `qlfc_tables.h`, `rangecoder.h`), `par.c` (fork-join and the thread crew) and `sais/` (the libsais subset): ported from libbsc and libsais by the bwt lane, compiled on their own.
 - **arch/**: `cpu.h` (CPUID dispatch, target attributes, host byte order), `crc32c.c` (reference and dispatch),
   `decimal.c` (dispatch of the formatters), `xxh3.c` (was `vendor/xxhash/kolmo_xxh3.c`), `asm.h`;
   `x86_64/`: `crc32c_sse42.c decimal_avx2.c int_inv_sse2.c int_inv_avx2.c hist_x86_64.S`;
