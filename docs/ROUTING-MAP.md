@@ -307,6 +307,48 @@ Each type: what it is in the corpus, the detection signal and route, the measure
 
 **Against the leaders:** −7% to −13% against the general tools. Mac: `balanced` −0.8% vs ZipNN (10 threads) at 2.1× its compress and 4.8× its decode speed. `-x` on bf16 runs CM for 208 s for −0.7% (plan item 11).
 
+#### Weights lane (R12, 2026-12): declared element types, every tensor format
+
+**Corpus:** 31 public or generated tensor files, 451 MB, split by a hash of the name. The dev split is 16 files (158 MB) and the holdout split 15 files (294 MB). They cover safetensors, GGUF (F16, BF16, Q8_0, Q4_0, and a real Q4_K/Q6_K model), PyTorch zip, ONNX (raw_data, float_data, fp16, int8, qint8) and TFLite (f32, f16, int8). The sources are SmolLM2-135M, GPT-2, Qwen2.5-0.5B, MiniLM-L6, magika and Devstral blocks. Formats are read in `plan/meta.c` (docs/METADATA.md). Sizes only, one thread per tool, every frame round-tripped.
+
+**Routes:**
+- **Levels 1-2:** a part whose element type the file declares takes the FLOAT graph with Huffman or stored leaves. 8-bit and quantised parts take one Huffman or stored leaf. Each block is also checked against the plain block.
+- **Levels 3-9:** a declared float part gets the float graph, and level 2's coding is tried per block as well. GGUF quantised blocks go through the RECORDS node (graph op 8), which separates fp16 scales from quants.
+- **Ultra:** unchanged, except for GGUF records.
+
+Ratio is output/input. "Build" is this lane against main 44164f46; the third figure is build/main.
+
+| level | dev main | dev build | build/main | holdout main | holdout build | build/main |
+|---|---:|---:|---:|---:|---:|---:|
+| -1 | 0.8409 | 0.6715 | 0.799 | 0.9373 | 0.7642 | 0.815 |
+| -2 | 0.7034 | 0.6547 | 0.931 | 0.8216 | 0.7572 | 0.922 |
+| -3 | 0.6585 | 0.6467 | 0.982 | 0.7661 | 0.7519 | 0.982 |
+| -5 | 0.6491 | 0.6344 | 0.977 | 0.7587 | 0.7443 | 0.981 |
+| -9 | 0.6334 | 0.6241 | 0.985 | 0.7444 | 0.7395 | 0.993 |
+| -U | 0.6184 | 0.6175 | 0.998 | 0.7345 | 0.7339 | 0.999 |
+
+The leaders on the same files:
+
+| tool | dev | holdout |
+|---|---:|---:|
+| zstd -19 | 0.6865 | 0.8087 |
+| xz -9e | 0.6611 | 0.7889 |
+| brotli -q11 -w24 | 0.6572 | 0.7855 |
+| ZipNN-style bound | 0.6913 | 0.7748 |
+
+The ZipNN-style bound is computed as follows: words are rotated as ZipNN does, bytes are grouped into planes, and each 256 KiB plane is costed at its order-0 entropy plus a table. It is a lower bound for ZipNN's Huffman path. Level 1 is now 3% under that bound on dev and 1.4% over it on holdout. On holdout the gap comes from the quantised GGUF and the qint8 ONNX, where the bound is applied to bytes.
+
+**Where the build is larger than main** (all from the cut moving block boundaries):
+- tflite int8: +0.01% at `-3`, +0.05% at `-8`, +0.07% at `-9`.
+- Two int8 ONNX files at `-8`: +0.01% and +0.02%.
+
+**Level order:**
+- New inversions at levels 6-9 against `-5`: 0.13% to 1.2%. Main has the same pattern on 27 other files.
+- `tflite_qwen_f16 -3` is 0.10% over `-2`.
+- `onnx_smollm_f16 -4..-7` is 0.7% to 0.95% over `-3`.
+
+Rows: `$V/formats/weights/results/{main,weights,leaders,brotli,zipnn}.tsv`, summary `results/summary.txt`.
+
 ### Images, 8-bit
 
 **Corpus:** Kodak photographs as PPM (RGB) and PGM (grey). **Route:** IMG8 graph (median predictor per channel, row length from the header or a lag search); `ratio`: + block-sorted leaves; `-x`: CM image model (codec 17).
@@ -526,6 +568,8 @@ held-out split, and explained. Bytes never depend on the thread count.
 | ... and not on a block that starts with a tar header | same | `ustar` at offset 257 | A tar block's first 256 KiB is headers and member starts. No tar block won (Canterbury 1.003-1.010, mozilla 0.996-1.008, against 0.67-0.98 for the winners). | same |
 | relaxed float-trial widths (#64) skipped on small inputs where a typed graph already saves a fifth | `plan/planner.c` `make_plan`, inputs under 256 KiB (`kg_float_trial_w`, relax) | input size, the chosen plan and its score | Integer series pass the float trial's exponent test but are coded by the integer graph; the large path keeps the relaxed widths, which win on fp16 weights and on raw video (holdout video__foreman). | PR #121; R15 float class and video__foreman byte-identical; population-i64 -3..-7 back to +1-5% over v0.0.2 |
 | small-input x86 trial (#82) skipped where a typed graph already saves a fifth | `plan/planner.c` `make_plan`, inputs under 256 KiB | the chosen plan and its score | Integer series reach the E8/E9 opcode density. Executables are never in that state. | PR #121; R18's 150 tools byte-identical |
+| level-1/2 tensor route: plain coding of a block over 256 KiB only when three 64 KiB plain slices come within 2% of the route's rate | `core/blocks.c` (`pl.fastf == 1`) | three slice sizes against the route's block rate | The route loses only where the plain coder finds repeats (zero padding, widened types), and those show in every slice. Q8_0 GGUF was +1.2% before the probe and 0.96x of main after it. | weights lane; dev and holdout, levels 1-2: no file larger than main |
+| PyTorch type split at levels 1-2 only; ONNX and TFLite at 1-9, not ultra | `plan/meta.c` (`rt` of the cut) | the level | At 3 and up the PyTorch member cut was 0.1-0.7% larger than the plain cut even with the float graph. At ultra the ONNX cut was 0.05-0.25% larger. | weights lane, results/summary.txt |
 
 ## Evidence index
 
