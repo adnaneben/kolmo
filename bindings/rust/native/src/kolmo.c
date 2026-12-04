@@ -66,6 +66,7 @@ int kolmo_force_c;
 #include "codecs/cm.c"
 #include "codecs/cm_image.c"
 #include "codecs/kimg.c"             /* codec 31: lossless 8-bit images (ratio, ultra) */
+#include "codecs/kjpg.c"             /* codec 52: JPEG files and streams, recompressed (ratio, ultra) */
 #include "codecs/gr6.c"
 #include "codecs/cm_par.c"
 #include "transforms/shuffle.c"

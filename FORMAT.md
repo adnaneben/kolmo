@@ -283,6 +283,7 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
+| 52 | KJPG (JPEG files and streams) | block | written from 0.0.3 (level 9, ultra); 0.0.1 and 0.0.2 refuse it | **§25** (layout; the model is not yet written out: `src/codecs/kjpg.c` decides) |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;
@@ -416,7 +417,8 @@ Every payload that section 13 used to list now has its own section:
 - section 21: KLZMA (24);
 - section 22: the BWT stream (18): LZP, inverse BWT and QLFC with libbsc's tables as normative data;
 - section 23: kimg (31);
-- section 24: context mixing: CM (7), CMI (17) and CMP (25), with the mixer priors as normative data.
+- section 24: context mixing: CM (7), CMI (17) and CMP (25), with the mixer priors as normative data;
+- section 25: kjpg (52): the stream layout and what the decoder must do; the model's tables are not yet written out.
 
 The other ids of the registry (section 8.1) are specified in SPEC.md, as their rows say. Where SPEC.md leaves a detail
 open, the reference implementation at tag `v0.0.2` decides it, and a change to such a decoder that changes the decoded
@@ -2063,3 +2065,77 @@ The 0.0.2 encoder writes models 1 and 4 only. Models 2 and 3, the tuned headers 
 older encoders, so only the vectors cover them. Against the 0.0.2 C decoders, 6,000 mutated streams were decoded
 identically, comparing acceptance, refusal and every output byte. The mutations included header fields, coded bytes,
 truncation, extension and wrong lengths.
+
+## 25. kjpg (codec 52)
+
+A kjpg block holds a JPEG file (or the bytes of a PDF `DCTDecode` stream): the decoder gives back the block's `raw_len`
+bytes exactly. The 0.0.3 encoder writes it at level 9 and ultra for a block that starts with `FF D8 FF`, when the
+block is covered (below) and the kjpg stream is smaller than the block's other coding. The block has no transform
+(tflag 0). 0.0.1 and 0.0.2 decoders refuse the id.
+
+**Status of this section.** It fixes the layout and the decoder's obligations. The context model (which counters a bit
+is coded under, the mixer and its constants) is not yet written out here bit by bit, and there is no independent
+Python decoder yet: until both exist, `src/codecs/kjpg.c` at the commit that added this section is the definition, as
+SPEC.md payloads are (section 13). Both must land before a release writes this id.
+
+### 25.1 Layout
+
+```
+kjpg := part+
+part := version u8 (1) | flags u8 | nmeta v | nscan v | nblocks v | [stop v] | [raw v | coded v] | coded bytes
+```
+
+`v` is a LEB128 varint (7 bits per byte, low group first). Flags: bit 0 is the value of the pad bits that end each
+entropy-coded segment; bit 1: the last coded scan stops early, after `stop` MCUs (`stop` is present); bit 2: another
+part follows, and `raw` (the bytes of the file this part gives back) and `coded` (the bytes of its coded data) are
+present. Bits 3-7 must be 0. The last part covers the rest of the block and of the stream. A file that holds several
+images one after the other is one part per image.
+
+A decoder must refuse a part when: `version` is not 1; `nscan` is 0; `nmeta` is less than 4 or more than the part's
+file bytes; `nblocks` is more than `2 × file bytes + 65536` or more than 2^24; `raw` or `coded` reach past the block or
+the stream; the frame the metadata describes has a block count other than `nblocks`; a value that cannot occur is
+decoded; or the bytes produced are not exactly the part's file bytes.
+
+### 25.2 What the coded bytes hold
+
+One binary range coder (32 bits, carry-less, 12-bit probabilities) codes, in order:
+
+1. **The metadata**, `nmeta` bytes: every byte of the file that is not entropy-coded data of one of the first `nscan`
+   scans. That is the marker segments (tables, frame and scan headers, application segments), and everything after
+   the point where the coded scans end: the end marker, trailing bytes, or the rest of a truncated or damaged file.
+   Bytes are coded most significant bit first under three hashed contexts of the one, two and three bytes before. The
+   model is primed with a fixed 623-byte header (`src/codecs/kjpg_prime.inc`).
+2. **The quantised DCT coefficients** of the frame the metadata describes: component by component in frame order,
+   blocks in raster order over the component's padded block grid. Per block, the 63 AC coefficients in zigzag order,
+   then the DC as a residual against a prediction from the blocks above and to the left.
+
+All of the model's arithmetic is on integers, so the bytes do not depend on the platform, the compiler or the thread
+count.
+
+### 25.3 Rebuilding the file
+
+The decoder walks the metadata as a JPEG marker stream. Each segment is copied to the output. After each of the first
+`nscan` scan headers it writes the scan's entropy-coded data from the coefficients: Huffman codes from the tables in
+force, in the scan's MCU order, with byte stuffing, restart markers every restart interval, and pad bits of the value
+in flags bit 0. A progressive scan is written as the IJG encoder writes it (ITU T.81 Annex G; end-of-band runs up to
+32767 flushed before a block that has a coefficient to code, a restart, or the end of the scan; correction bits
+buffered per block and flushed with the run when more than 937 are pending). When flags bit 1 is set, the last of
+these scans ends after `stop` MCUs, at the last whole byte of its data. The rest of the metadata follows.
+
+### 25.4 What the encoder covers
+
+The encoder decodes the scans, writes them again as 25.3 says, and uses kjpg only when that gives the file's own bytes
+(it also decodes its own stream before keeping it). Covered: baseline, extended sequential and progressive Huffman
+JPEG, 8-bit samples, 1 to 4 components (grey, YCbCr, CMYK and Adobe YCCK), any sampling factors, restart intervals,
+several scans, spectral selection and successive approximation, 8- and 16-bit quantisation tables, fill bytes,
+trailing bytes, several images in one file. A file that is truncated or damaged inside its scans is coded up to the
+last whole MCU before the damage, and the rest is metadata. Not covered, and left to the block's normal coding:
+arithmetic-coded, lossless, hierarchical and 12-bit JPEG, a `DNL` segment, a file with no whole MCU of scan data,
+and a file whose Huffman-coded data another encoder wrote in a way 25.3 does not reproduce.
+
+### 25.5 Test coverage
+
+`tests/test_kjpg.c` and `tests/test_kjpg.sh` (in `make check`; `make check-kjpg` under ASan/UBSan) code 47 JPEG
+variants of one generated picture (`tests/jpeg`, made by `benchmark/jpeg/make_variants.sh`) directly and through the
+command line at -9 and -U with 1 and 4 threads, and decode cut and damaged streams. `fuzz/fuzz_kjpg.c` runs the decoder
+on arbitrary streams and the round trip on arbitrary files. `benchmark/determinism` pins two kjpg frames.

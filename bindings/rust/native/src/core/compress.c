@@ -206,6 +206,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
             J.img_on = 1; J.img_w = (uint32_t)iw; J.img_ch = ic; J.img_off = ih; J.img_end = ih + (n - ih) / iw * iw;
         }
     }
+    J.jpg_on = p->mode >= KOLMO_MAX;                          /* kjpg (codec 52, ratio and ultra): tried per block (core/blocks.c) */
     if (planning_map != MAP_FAILED) {
         munmap(planning_map, n); planning_map = MAP_FAILED; src = NULL;
     }

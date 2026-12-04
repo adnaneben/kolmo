@@ -2,12 +2,15 @@
  * progressive, 8-bit, 1-4 components, any sampling, restart intervals, several scans).
  *
  * The encoder walks the marker segments, Huffman-decodes every scan into quantised DCT coefficients, and codes the
- * coefficients with an adaptive binary range coder under mixed context models: per block the number of non-zero
- * coefficients of the 7x7 interior, the interior in zigzag order, the first row and the first column (each predicted
- * from the neighbouring block across the shared pixel edge), then the DC (predicted from the pixel gradients of the
- * blocks above and to the left). Contexts come from the same coefficient in the blocks above, left, above-left and
- * above-right, from the coefficients already coded in the block, and from the block at the same place in the earlier
- * component. All arithmetic is integer, so every platform codes the same bytes. Everything that is not entropy-coded
+ * coefficients with an adaptive binary range coder under mixed context models. Per block: the AC coefficients in
+ * zigzag order, each preceded (after a non-zero one, and at the start) by a flag "another non-zero coefficient
+ * follows"; every coefficient outside the DC's row and column has two predictions from the continuity of the image
+ * across the block edges (the blocks above and to the left, less what the block's coefficients already coded
+ * account for), which drive both magnitude and sign; then the DC, predicted from the pixel gradients across the same
+ * edges. Contexts also come from the same coefficient in the blocks above, left, above-left and above-right, from
+ * the coefficients already coded in the block, and from the block at the same place in the component before. Every
+ * counter feeds the mixer at two adaptation rates.
+ * All arithmetic is integer, so every platform codes the same bytes. Everything that is not entropy-coded
  * scan data (the "metadata": markers, tables, EXIF, and whatever follows the last scan that was coded) is coded by a
  * small order-1..3 byte model primed with the standard tables.
  *
@@ -18,9 +21,11 @@
  * scans another encoder wrote differently is not coded at all (kjpg_compress returns 0 and the caller keeps its
  * normal coding). With KJPG_VERIFY (default) the encoder also decodes its own output and compares.
  *
- * Stream: version u8 (1) | flags u8 (bit 0: pad bit value, bit 1: the last scan stops early) | varints: metadata
- *         bytes, scans coded, blocks of the frame (all components), [MCUs of the last scan, when it stops early] |
- *         range-coded metadata, then coefficients (component by component, blocks in raster order).
+ * Stream, per part (a file holding several images is a chain of parts): version u8 (1) | flags u8 (bit 0: pad bit
+ *         value, bit 1: the last scan stops early, bit 2: another part follows) | varints: metadata bytes, scans
+ *         coded, blocks of the frame (all components), [MCUs of the last scan, when it stops early], [bytes of the
+ *         file and of the stream this part covers, when another follows] | range-coded metadata, then coefficients
+ *         (component by component, blocks in raster order).
  * Entry points: kjpg_compress, kjpg_decompress, kjpg_need (the decoder's working memory, from the stream header).
  * A container route (PDF DCTDecode streams) calls the same three on the stored stream bytes.
  * Original code; nothing copied from Lepton, packJPG, brunsli, libjxl or paq8px. The scan emitter follows the
@@ -38,13 +43,10 @@
 #define KJPG_MIN 128                    /* bytes below which a block is not tried */
 #define KJPG_MAX_BLOCKS (1u << 24)      /* 8x8 blocks of a frame, all components (about 2.1 GiB of working memory) */
 #define KJ_ALL UINT32_MAX
-#ifdef KJPG_RESEARCH                   /* benchmark/jpeg/kjpg_tool.c: knobs and a cost breakdown */
-static int kj_P[64];
+#ifdef KJPG_RESEARCH                   /* benchmark/jpeg/kjpg_tool.c: where the bits go */
 static double kj_cost[16]; static int kj_cat;
-#define KJ_KNOB(i, d) (kj_P[i])
 #define KJ_CAT(c) (kj_cat = (c))
 #else
-#define KJ_KNOB(i, d) (d)
 #define KJ_CAT(c) ((void)0)
 #endif
 
@@ -63,6 +65,7 @@ static const int16_t kj_B[8][8] = {
 };
 static inline int kj_bitlen(uint32_t v) { int n = 0; while (v) { n++; v >>= 1; } return n; }
 static inline int kj_abs(int v) { return v < 0 ? -v : v; }
+static inline int kj_pop(uint64_t v) { int n = 0; while (v) { v &= v - 1; n++; } return n; }
 /* magnitude buckets: 0 1 2 3 | 4-5 6-7 | 8-11 12-15 | 16-23 ... (two per octave), capped */
 static inline int kj_bk(uint32_t m, int cap) {
     int b; if (m < 4) b = (int)m; else { int l = kj_bitlen(m); b = 2 * l - 2 + (int)((m >> (l - 2)) & 1); }
@@ -470,29 +473,24 @@ static int kj_walk_run(kj_walk *W) {
 }
 
 /* ------------------------------------------------------------------ the model */
-typedef struct { uint16_t p; uint8_t n, pad; } kj_ctr;             /* p ^ 0x8000 = P(1) in 1/65536, n = updates (rate 1 / (n + 1.5)) */
+typedef struct { uint16_t p, f; uint8_t n, pad; } kj_ctr;             /* p ^ 0x8000 = P(1) in 1/65536, n = updates (rate 1 / (n + 1.5)) */
 enum { KJ_NN = 12,                                                /* magnitude nodes: zero flag, then "longer than i bits" */
-       KJ_NI = 8,                                                 /* mixer inputs at most (the last is the bias) */
+       KJ_NI = 24,                                                /* mixer inputs at most (the last is the bias) */
        KJ_DN = 18 };                                              /* DC residual nodes */
-#define KJ_W0 (KJ_KNOB(0, 22000))                                  /* initial weight (16.16), stored weights are offsets from it */
+#define KJ_W0 8000                                 /* initial weight (16.16), stored weights are offsets from it */
 typedef struct {
     int enc; uint32_t x1, x2, x; const uint8_t *in, *end; uint8_t *out, *oend; int err;
     int16_t st[4096], sq[4096]; uint16_t dt[256];
     /* metadata bytes: orders 1-3, hashed with the bit position */
     kj_ctr h1[1 << 16], h2[1 << 18], h3[1 << 18]; int32_t hw[256][4];
-    /* interior */
-    kj_ctr nz0[2][51][64], nz1[2][11][11][64], nz2[3][51][64]; int32_t nzw[2][6][KJ_NI];
-    kj_ctr i0[2][49][12][12][KJ_NN], i1[2][49][8][8][KJ_NN], i2[2][49][8][6][KJ_NN], i3[2][49][8][8][KJ_NN],
-           i4[2][12][4][8][KJ_NN], i5[2][49][12][KJ_NN], i6[3][49][KJ_NN];
-    int32_t iw[2][12][KJ_NN][KJ_NI];
-    kj_ctr isg[2][49][3][3], ima[2][8][16][16];
-    /* first row and first column */
-    kj_ctr ec0[2][2][12][9][8], ec1[2][2][9][9][8]; int32_t ecw[2][2][3][KJ_NI];
-    kj_ctr e0[2][14][16][8][KJ_NN], e1[2][14][12][8][KJ_NN], e2[2][14][8][8][KJ_NN], e3[2][14][8][8][KJ_NN], e4[2][14][33][KJ_NN], e5[3][14][KJ_NN];
-    int32_t ew[2][16][KJ_NN][KJ_NI];
-    kj_ctr esg[2][14][3][8], ema[2][14][16][16];
+    /* AC */
+    kj_ctr z0[2][64][12][12][KJ_NN], z1[2][64][8][8][KJ_NN], z2[2][64][8][6][KJ_NN], z3[2][64][8][8][KJ_NN], z4[2][12][4][8][KJ_NN],
+           z5[2][64][12][KJ_NN], z6[3][64][KJ_NN], z7[2][64][33][4][KJ_NN], z8[2][64][33][4][KJ_NN], z9[2][64][16][3][KJ_NN], z10[2][64][32][4][KJ_NN];
+    int32_t zw[2][12][KJ_NN][KJ_NI], zw2[2][64][KJ_NN][KJ_NI]; uint16_t zap[2][64][KJ_NN][33];
+    kj_ctr zsg[2][64][3][3][6], zma[2][64][16][16], zs0[2][64][33][4], zs1[2][64][33][4], zs2[2][64][3][3][3]; int32_t zsw[2][64][KJ_NI];
+    kj_ctr zm0[2][64][12][8], zm1[2][64][8][8], zm2[2][64][12], zm3[3][64][8], zm4[2][64][65]; int32_t zmw[2][64][KJ_NI], zmw2[2][12][KJ_NI];
     /* DC */
-    kj_ctr d0[2][20][KJ_DN], d1[2][12][12][KJ_DN], d2[2][12][6][KJ_DN], d3[3][12][KJ_DN], d4[2][33][KJ_DN]; int32_t dw[2][8][KJ_DN][KJ_NI];
+    kj_ctr d0[2][20][KJ_DN], d1[2][12][12][KJ_DN], d2[2][12][6][KJ_DN], d3[3][12][KJ_DN], d4[2][33][KJ_DN]; int32_t dw[2][8][KJ_DN][KJ_NI]; uint16_t dap[2][KJ_DN][33];
     kj_ctr dsg[2][33][3], dma[2][18][18];
 } kj_model;
 
@@ -507,6 +505,10 @@ static void kj_model_init(kj_model *M) {                           /* M zeroed (
     for (int x = -2047; x <= 2047; x++) { const int v = M->sq[x + 2048]; for (int j = pi; j <= v; j++) M->st[j] = (int16_t)x; pi = v + 1; }
     for (int j = pi; j < 4096; j++) M->st[j] = 2047;
     for (int i = 0; i < 256; i++) M->dt[i] = (uint16_t)(131072 / (2 * i + 3));
+    {                                                             /* the adaptive maps start as the identity */
+        uint16_t *a[2] = { &M->dap[0][0][0], &M->zap[0][0][0][0] }; const size_t na[2] = { sizeof M->dap / 66, sizeof M->zap / 66 };
+        for (int t = 0; t < 2; t++) for (size_t i = 0; i < na[t]; i++) for (int j = 0; j < 33; j++) a[t][i * 33 + j] = (uint16_t)(M->sq[j == 32 ? 4095 : j * 128] * 16);
+    }
 }
 /* binary range coder (carry-less, 32 bits, 12-bit probability of a 1) */
 static inline int kj_code(kj_model *M, int p, int bit) {
@@ -532,39 +534,67 @@ static inline void kj_upd(kj_model *M, kj_ctr *c, int bit, int lim) {
     const int p = c->p ^ 0x8000, t = bit ? 65535 : 0;
     c->p = (uint16_t)((p + (((t - p) * (int)M->dt[c->n]) >> 16)) ^ 0x8000);
     if (c->n < lim) c->n++;
+    { const int f = c->f ^ 0x8000; c->f = (uint16_t)((f + ((t - f) >> 4)) ^ 0x8000); }
 }
 /* one bit under a single counter */
 static inline int kj_bit1(kj_model *M, kj_ctr *c, int bit) {
     int p = (c->p ^ 0x8000) >> 4; p = p < 1 ? 1 : p > 4094 ? 4094 : p;
-    bit = kj_code(M, p, bit); kj_upd(M, c, bit, KJ_KNOB(1, 250)); return bit;
+    bit = kj_code(M, p, bit); kj_upd(M, c, bit, 250); return bit;
 }
-/* one bit under n counters mixed in the logistic domain by the weight set w (n + 1 weights, the last for the bias) */
-static inline int kj_mix(kj_model *M, kj_ctr **c, int n, int32_t *w, int bit) {
-    int st[KJ_NI]; int64_t dot = 0;
-    for (int i = 0; i < n; i++) { st[i] = M->st[(c[i]->p ^ 0x8000) >> 4]; dot += (int64_t)(w[i] + KJ_W0) * st[i]; }
+/* one bit under n counters mixed in the logistic domain by the weight set w (n + 1 weights, the last for the bias),
+ * and by a second set w2 chosen by another context when given (the two are averaged in the logistic domain); the
+ * result is then refined by the adaptive map ap (33 points over the logistic domain) when given */
+static inline int kj_mix(kj_model *M, kj_ctr **c, int n0, int32_t *w, int32_t *w2, uint16_t *ap, int bit) {
+    int st[KJ_NI]; int64_t dot = 0, dot2 = 0; const int n = 2 * n0;
+    for (int i = 0; i < n0; i++) { st[2 * i] = M->st[(c[i]->p ^ 0x8000) >> 4]; st[2 * i + 1] = M->st[(c[i]->f ^ 0x8000) >> 4]; }
+    for (int i = 0; i < n; i++) dot += (int64_t)(w[i] + KJ_W0) * st[i];
     dot += (int64_t)w[n] * 256;
     int d = (int)(dot >> 16); d = d > 2047 ? 2047 : d < -2047 ? -2047 : d;
-    int p = M->sq[d + 2048]; p = p < 1 ? 1 : p > 4094 ? 4094 : p;
+    int p1 = M->sq[d + 2048], p2 = 0, d2 = 0;
+    if (w2) {
+        for (int i = 0; i < n; i++) dot2 += (int64_t)(w2[i] + KJ_W0) * st[i];
+        dot2 += (int64_t)w2[n] * 256;
+        d2 = (int)(dot2 >> 16); d2 = d2 > 2047 ? 2047 : d2 < -2047 ? -2047 : d2;
+        p2 = M->sq[d2 + 2048]; d = (d + d2) >> 1;
+    }
+    int p = M->sq[d + 2048], ai = 0, aw = 0;
+    if (ap) {
+        const int x = d + 2048; ai = x >> 7; aw = x & 127;
+        const int pa = (ap[ai] * (128 - aw) + ap[ai + 1] * aw) >> 11;
+        p = (p + pa + 1) >> 1;
+    }
+    p = p < 1 ? 1 : p > 4094 ? 4094 : p;
     bit = kj_code(M, p, bit);
-    const int err = ((bit << 12) - p) * KJ_KNOB(2, 10);
-    for (int i = 0; i < n; i++) { w[i] += (st[i] * err + 0x4000) >> 15; kj_upd(M, c[i], bit, KJ_KNOB(3, 250)); }
+    const int err = ((bit << 12) - p1) * 12;
+    for (int i = 0; i < n; i++) w[i] += (st[i] * err + 0x4000) >> 15;
+    for (int i = 0; i < n0; i++) kj_upd(M, c[i], bit, 250);
     w[n] += (256 * err + 0x4000) >> 15;
+    if (w2) {
+        const int e2 = ((bit << 12) - p2) * 12;
+        for (int i = 0; i < n; i++) w2[i] += (st[i] * e2 + 0x4000) >> 15;
+        w2[n] += (256 * e2 + 0x4000) >> 15;
+    }
+    if (ap) {
+        const int t = bit ? 65535 : 0, r = 6;
+        ap[ai] = (uint16_t)(ap[ai] + ((t - ap[ai]) >> r)); ap[ai + 1] = (uint16_t)(ap[ai + 1] + ((t - ap[ai + 1]) >> r));
+    }
     return bit;
 }
-/* a magnitude under n context sets (c[i]: KJ_NN counters) and weight sets w[node]: zero flag (unless nz), bit length in
- * unary, then the bits below the top one under ma[length][position]. Returns the magnitude (at most 32767). */
-static inline int kj_mag(kj_model *M, kj_ctr **cs, int n, int32_t (*w)[KJ_NI], kj_ctr (*ma)[16], int a, int nz) {
+/* a magnitude under n context sets (c[i]: KJ_NN counters), weight sets w[node] and w2[node] and maps ap[node]: zero
+ * flag (unless nz), bit length in unary, then the bits below the top one under ma[length][position]. Returns the
+ * magnitude (at most 32767). */
+static inline int kj_mag(kj_model *M, kj_ctr **cs, int n, int32_t (*w)[KJ_NI], int32_t (*w2)[KJ_NI], uint16_t (*ap)[33], kj_ctr (*ma)[16], int a, int nz) {
     kj_ctr *c[KJ_NI]; int e;
     if (!nz) {
         for (int i = 0; i < n; i++) c[i] = cs[i];
-        if (!kj_mix(M, c, n, w[0], a != 0)) return 0;
+        if (!kj_mix(M, c, n, w[0], w2[0], ap[0], a != 0)) return 0;
     }
     e = M->enc ? kj_bitlen((uint32_t)a) : 0;
     int ee = 1;
     for (; ee < 15; ee++) {
         const int nd = ee < KJ_NN ? ee : KJ_NN - 1;
         for (int i = 0; i < n; i++) c[i] = cs[i] + nd;
-        if (!kj_mix(M, c, n, w[nd], e > ee)) break;
+        if (!kj_mix(M, c, n, w[nd], w2[nd], ap[nd], e > ee)) break;
     }
     e = ee;
     int m = 1;
@@ -587,159 +617,107 @@ static inline void kj_px(const int32_t *f, int cols, int a, int b, int64_t *oa, 
 
 typedef struct {
     kj_model *M; kj_frame *F; int16_t **coef;
-    uint8_t *nz[4];                                               /* per block: interior count, row count << 4 | column count */
-    uint8_t *nze[4];
+    uint8_t *nz[4];                                               /* per block: non-zero AC coefficients */
     int16_t *dcr[4];                                              /* per block: the DC residual (clamped) */
-    uint8_t ik[49], iu[49], il[49], id[49];                       /* interior positions in zigzag order: index, and of the ones above / left / diagonal (0: none) */
-    uint8_t iz[64];
+    uint8_t iz[64];                                               /* natural position -> zigzag index */
 } kj_coder;
 static void kj_coder_init(kj_coder *K) {
     for (int k = 0; k < 64; k++) K->iz[kj_zz[k]] = (uint8_t)k;
-    int n = 0;
-    for (int k = 1; k < 64; k++) {
-        const int r = kj_zz[k] >> 3, c = kj_zz[k] & 7; if (!r || !c) continue;
-        K->ik[n] = (uint8_t)k; K->iu[n] = r > 1 ? K->iz[(r - 1) * 8 + c] : 0; K->il[n] = c > 1 ? K->iz[r * 8 + c - 1] : 0;
-        K->id[n] = r > 1 && c > 1 ? K->iz[(r - 1) * 8 + c - 1] : 0; n++;
-    }
 }
 static inline int kj_sgn(int v) { return v > 0 ? 1 : v < 0 ? 2 : 0; }
 /* signed bucket of a prediction: 0 none/zero .. 16 positive magnitudes, 17..32 negative */
 static inline int kj_sbk(int v) { const int b = kj_bk((uint32_t)kj_abs(v), 16); return !v ? 0 : v > 0 ? b : 16 + b; }
 
-/* one block of component ci at (bx, by): coded from, or decoded into, its coefficients. Returns -1 on a value that
- * cannot occur (decoder only). */
-static int kj_code_block(kj_coder *K, int ci, uint32_t bx, uint32_t by) {
-    kj_model *M = K->M; kj_frame *F = K->F; const kj_comp *cp = &F->cp[ci];
-    const int enc = M->enc, cls = ci > 0, c3 = ci > 2 ? 2 : ci;
-    const size_t bi = (size_t)by * cp->bw + bx;
-    int16_t *z = K->coef[ci] + bi * 64;
-    const int16_t *A = by ? z - (size_t)cp->bw * 64 : NULL, *L = bx ? z - 64 : NULL;
-    const int16_t *AL = A && L ? A - 64 : NULL, *AR = A && bx + 1 < cp->bw ? A + 64 : NULL;
-    const uint16_t *q = F->mq[cp->tq];
-    /* the block at the same place in the component before (the first component for the second) */
-    const int16_t *X = NULL; size_t xi = 0; int xc = 0;
-    if (ci > 0) {
-        xc = ci - 1; const kj_comp *xp = &F->cp[xc];
-        uint32_t x0 = (uint32_t)((uint64_t)bx * xp->h / cp->h), y0 = (uint32_t)((uint64_t)by * xp->v / cp->v);
-        if (x0 >= xp->bw) x0 = xp->bw - 1;
-        if (y0 >= xp->bh) y0 = xp->bh - 1;
-        xi = (size_t)y0 * xp->bw + x0; X = K->coef[xc] + xi * 64;
-    }
-    uint8_t *nzb = K->nz[ci], *nzeb = K->nze[ci];
-    kj_ctr *cs[KJ_NI];
-
-    /* ---- the number of non-zero coefficients in the 7x7 interior */
+typedef struct {                                                  /* one block and its neighbours */
+    int ci, cls, c3, xc; size_t bi, xi; uint32_t bw;
+    int16_t *z; const int16_t *A, *L, *AL, *AR, *X; const uint16_t *q;
+} kj_blk;
+/* the AC coefficients in zigzag order: the number of non-zero ones, then each until the count is used up. Every
+ * coefficient (v, u) has up to two predictions from the continuity of the image across the block edges: along
+ * column u with the block above (the above block's frequency-u amplitude at the shared edge, less what the
+ * coefficients of the column already coded account for), and along row v with the block to the left. Returns the
+ * count, or -1. */
+static int kj_code_ac(kj_coder *K, const kj_blk *B) {
+    kj_model *M = K->M; const int enc = M->enc, cls = B->cls, c3 = B->c3;
+    int16_t *z = B->z; const int16_t *A = B->A, *L = B->L, *AL = B->AL, *AR = B->AR, *X = B->X; const uint16_t *q = B->q;
+    uint8_t *nzb = K->nz[B->ci]; kj_ctr *cs[KJ_NI];
     KJ_CAT(1);
-    int nz77 = 0;
-    if (enc) for (int i = 0; i < 49; i++) nz77 += z[K->ik[i]] != 0;
-    {
-        const int nA = A ? nzb[bi - cp->bw] : -1, nL = L ? nzb[bi - 1] : -1;
-        const int avg = nA >= 0 && nL >= 0 ? (nA + nL + 1) / 2 : nA >= 0 ? nA : nL >= 0 ? nL : 50;
-        const int bA = nA < 0 ? 10 : kj_bk((uint32_t)nA, 9), bL = nL < 0 ? 10 : kj_bk((uint32_t)nL, 9);
-        const int nX = X ? K->nz[xc][xi] : (AL ? (nzb[bi - cp->bw - 1] + (AR ? nzb[bi - cp->bw + 1] : nzb[bi - cp->bw - 1]) + 1) / 2 : 50);
-        int node = 1;
-        for (int i = 5; i >= 0; i--) {
-            cs[0] = &M->nz0[cls][avg][node]; cs[1] = &M->nz1[cls][bA][bL][node]; cs[2] = &M->nz2[c3][nX][node];
-            const int bit = kj_mix(M, cs, 3, M->nzw[cls][5 - i], enc ? (nz77 >> i) & 1 : 0);
-            node = node * 2 + bit;
+    int nz = 0;
+    if (enc) for (int k = 1; k < 64; k++) nz += z[k] != 0;
+    const int nA = A ? nzb[B->bi - B->bw] : -1, nL = L ? nzb[B->bi - 1] : -1;
+    const int navg = nA >= 0 && nL >= 0 ? (nA + nL + 1) / 2 : nA >= 0 ? nA : nL >= 0 ? nL : 64;
+    uint64_t mA = 0, mL = 0, mX = 0;                              /* where the neighbours have non-zero coefficients */
+    for (int k = 1; k < 64; k++) { if (A && A[k]) mA |= (uint64_t)1 << k; if (L && L[k]) mL |= (uint64_t)1 << k; if (X && X[k]) mX |= (uint64_t)1 << k; }
+    /* what the neighbours show at the shared edges, per frequency along the edge (half a sample past their last
+     * row or column: the basis there is c(v) (-1)^v, and c(v) on this block's side) */
+    int64_t RA[8], RL[8]; int32_t fn[64];
+    if (A) { kj_deq(A, q, fn); for (int u = 0; u < 8; u++) { int64_t g = 0; for (int v = 0; v < 8; v++) g += (int64_t)fn[v * 8 + u] * (v ? (v & 1 ? -4096 : 4096) : 2896); RA[u] = g; } }
+    if (L) { kj_deq(L, q, fn); for (int v = 0; v < 8; v++) { int64_t g = 0; for (int u = 0; u < 8; u++) g += (int64_t)fn[v * 8 + u] * (u ? (u & 1 ? -4096 : 4096) : 2896); RL[v] = g; } }
+    int left = nz, zrun = 0, prev = 0, esum = 0, more = 1, sofar = 0, klast = 0;
+    for (int k = 1; k < 64; k++) {
+        const int nat = kj_zz[k], v = nat >> 3, u = nat & 7;
+        const int pa = kj_pop(mA >> k), pl = kj_pop(mL >> k);
+        if (more) {                                    /* is there another non-zero coefficient from here on? */
+            KJ_CAT(1);
+            cs[0] = &M->zm0[cls][klast][kj_bk((uint32_t)sofar, 11)][kj_b8((uint32_t)prev)];
+            cs[1] = &M->zm1[cls][k][kj_b8((uint32_t)pa)][kj_b8((uint32_t)pl)];
+            cs[2] = &M->zm2[cls][k][kj_bk((uint32_t)esum, 11)];
+            cs[3] = &M->zm3[c3][k][kj_b8((uint32_t)kj_pop(mX >> k))];
+            cs[4] = &M->zm4[cls][klast][navg];
+            if (!kj_mix(M, cs, 5, M->zmw[cls][k], M->zmw2[cls][kj_bk((uint32_t)sofar, 11)], NULL, enc ? left > 0 : 0)) break;
+            more = 0;
         }
-        if (!enc) nz77 = node - 64;
-        if (nz77 > 49) return -1;
-        nzb[bi] = (uint8_t)nz77;
+        const int a = A ? kj_abs(A[k]) : 0, l = L ? kj_abs(L[k]) : 0, al = AL ? kj_abs(AL[k]) : 0, ar = AR ? kj_abs(AR[k]) : 0;
+        const int s = A && L ? 3 * (a + l) + al + ar : A ? 6 * a + 2 * ar : 8 * l;
+        const int m1 = kj_bk((uint32_t)(s + 1) >> 2, 11);
+        const int up = nat > 8 ? kj_abs(z[K->iz[nat - 8]]) : 0, lf = u && nat > 1 ? kj_abs(z[K->iz[nat - 1]]) : 0, dg = u && v && nat > 9 ? kj_abs(z[K->iz[nat - 9]]) : 0;   /* never the DC */
+        const int x = X ? kj_abs(X[k]) : 0, lb = kj_bk((uint32_t)(pa + pl), 11);
+        const int64_t qk = q[k] ? q[k] : 1;
+        int pA = 0, pL = 0; const int hA = A && u, hL = L && v;    /* column 0 and row 0 hold the DC, coded last */
+        if (hA) { const int64_t pv = kj_rdiv(RA[u], (v ? 4096 : 2896) * qk); pA = pv > 2047 ? 2047 : pv < -2047 ? -2047 : (int)pv; }
+        if (hL) { const int64_t pv = kj_rdiv(RL[v], (u ? 4096 : 2896) * qk); pL = pv > 2047 ? 2047 : pv < -2047 ? -2047 : (int)pv; }
+        int uA = 0, uL = 0;
+        if (hA) { int t = 0; for (int w = v + 1; w < 8; w++) t += kj_abs(A[K->iz[w * 8 + u]]); uA = t > 7 ? 3 : t > 2 ? 2 : t > 0; }
+        if (hL) { int t = 0; for (int w = u + 1; w < 8; w++) t += kj_abs(L[K->iz[v * 8 + w]]); uL = t > 7 ? 3 : t > 2 ? 2 : t > 0; }
+        const int pc = hA && hL ? (pA + pL) / 2 : hA ? pA : pL;
+        const int pat = (a != 0) | (l != 0) << 1 | (al != 0) << 2 | (ar != 0) << 3 | (x != 0) << 4;
+        const int agree = hA && hL ? (kj_sgn(pA) == kj_sgn(pL) ? 1 : 2) : 0;
+        KJ_CAT(u && v ? 2 : 5);
+        cs[0] = M->z0[cls][k][m1][lb];
+        cs[1] = M->z1[cls][k][kj_b8((uint32_t)up)][kj_b8((uint32_t)lf)];
+        cs[2] = M->z2[cls][k][kj_b8((uint32_t)x)][m1 > 5 ? 5 : m1];
+        cs[3] = M->z3[cls][k][kj_b8((uint32_t)a)][kj_b8((uint32_t)l)];
+        cs[4] = M->z4[cls][lb][zrun > 3 ? 3 : zrun][kj_b8((uint32_t)prev)];
+        cs[5] = M->z5[cls][k][kj_bk((uint32_t)(esum + dg), 11)];
+        cs[6] = M->z6[c3][k];
+        cs[7] = M->z7[cls][k][hA ? kj_sbk(pA) : 0][uA];
+        cs[8] = M->z8[cls][k][hL ? kj_sbk(pL) : 0][uL];
+        cs[10] = M->z10[cls][k][pat][zrun > 3 ? 3 : zrun];
+        cs[9] = M->z9[cls][k][kj_bk((uint32_t)kj_abs(pc), 15)][agree];
+        const int c = z[k];
+        const int mag = kj_mag(M, cs, 11, M->zw[cls][m1], M->zw2[cls][k], M->zap[cls][k], M->zma[cls][k], kj_abs(c), k == 63);
+        if (!mag) { if (!enc) z[k] = 0; zrun++; prev = 0; continue; }
+        KJ_CAT(u && v ? 3 : 6);
+        cs[0] = &M->zs0[cls][k][hA ? kj_sbk(pA) : 0][uA]; cs[1] = &M->zs1[cls][k][hL ? kj_sbk(pL) : 0][uL];
+        cs[2] = &M->zs2[cls][k][A ? kj_sgn(A[k]) : 0][L ? kj_sgn(L[k]) : 0][kj_sgn(pc)];
+        cs[3] = &M->zsg[cls][k][kj_sgn(pA)][kj_sgn(pL)][kj_bk((uint32_t)kj_abs(pc), 5)];
+        const int neg = kj_mix(M, cs, 4, M->zsw[cls][k], NULL, NULL, c < 0);
+        const int val = neg ? -mag : mag;
+        if (!enc) z[k] = (int16_t)val;
+        { int64_t fq = (int64_t)val * q[k]; fq = fq > (1 << 20) ? (1 << 20) : fq < -(1 << 20) ? -(1 << 20) : fq; if (A) RA[u] -= fq * (v ? 4096 : 2896); if (L) RL[v] -= fq * (u ? 4096 : 2896); }
+        left--; zrun = 0; prev = mag; esum += mag; more = 1; sofar++; klast = k;
     }
-    /* ---- the interior, zigzag order, until the count is used up */
-    {
-        int left = nz77, zrun = 0, prev = 0, esum = 0;
-        const int nzb10 = kj_bk((uint32_t)nz77, 11);
-        (void)nzb10;
-        for (int i = 0; i < 49 && left > 0; i++) {
-            const int k = K->ik[i];
-            const int a = A ? kj_abs(A[k]) : 0, l = L ? kj_abs(L[k]) : 0, al = AL ? kj_abs(AL[k]) : 0, ar = AR ? kj_abs(AR[k]) : 0;
-            const int s = A && L ? 3 * (a + l) + al + ar : A ? 6 * a + 2 * ar : 8 * l;
-            const int m1 = kj_bk((uint32_t)(s + 1) >> 2, 11);
-            const int u = K->iu[i] ? kj_abs(z[K->iu[i]]) : 0, lf = K->il[i] ? kj_abs(z[K->il[i]]) : 0, dg = K->id[i] ? kj_abs(z[K->id[i]]) : 0;
-            const int x = X ? kj_abs(X[k]) : 0;
-            const int lb = kj_bk((uint32_t)left, 11);
-            KJ_CAT(2);
-            cs[0] = M->i0[cls][i][m1][lb];
-            cs[1] = M->i1[cls][i][kj_b8((uint32_t)u)][kj_b8((uint32_t)lf)];
-            cs[2] = M->i2[cls][i][kj_b8((uint32_t)x)][m1 > 5 ? 5 : m1];
-            cs[3] = M->i3[cls][i][kj_b8((uint32_t)a)][kj_b8((uint32_t)l)];
-            cs[4] = M->i4[cls][lb][zrun > 3 ? 3 : zrun][kj_b8((uint32_t)prev)];
-            cs[5] = M->i5[cls][i][kj_bk((uint32_t)(esum + dg), 11)];
-            cs[6] = M->i6[c3][i];
-            const int v = z[k];
-            const int forced = left == 49 - i;                    /* as many positions as coefficients left: all non-zero */
-            const int mag = kj_mag(M, cs, 7, M->iw[cls][m1], M->ima[cls][((kj_zz[k] >> 3) + (kj_zz[k] & 7)) >> 1], kj_abs(v), forced);
-            if (!mag) { if (!enc) z[k] = 0; zrun++; prev = 0; continue; }
-            KJ_CAT(3);
-            const int neg = kj_bit1(M, &M->isg[cls][i][A ? kj_sgn(A[k]) : 0][L ? kj_sgn(L[k]) : 0], v < 0);
-            if (!enc) z[k] = (int16_t)(neg ? -mag : mag);
-            left--; zrun = 0; prev = mag; esum += mag;
-        }
-        if (left) return -1;
-    }
-    /* ---- the first row (horizontal frequencies, edge shared with the block above) and the first column */
-    int32_t f[64], fn[64];
-    kj_deq(z, q, f);                                              /* interior known; the edges are zero (decoder) or skipped below */
-    int nzrc = 0;
-    for (int e = 0; e < 2; e++) {
-        const int16_t *N = e ? L : A, *O = e ? A : L;             /* the neighbour across the edge, and the other one */
-        int cnt = 0;
-        if (enc) for (int j = 1; j < 8; j++) cnt += z[K->iz[e ? j * 8 : j]] != 0;
-        KJ_CAT(4);
-        {
-            const int nN = N ? (e ? nzeb[bi - 1] & 15 : nzeb[bi - cp->bw] >> 4) : 8, nO = O ? (e ? nzeb[bi - cp->bw] & 15 : nzeb[bi - 1] >> 4) : 8;
-            const int nX = X ? (e ? K->nze[xc][xi] & 15 : K->nze[xc][xi] >> 4) : 8;
-            int node = 1;
-            for (int i = 2; i >= 0; i--) {
-                cs[0] = &M->ec0[cls][e][kj_bk((uint32_t)nz77, 11)][nN][node]; cs[1] = &M->ec1[cls][e][nO][nX][node];
-                const int bit = kj_mix(M, cs, 2, M->ecw[cls][e][2 - i], enc ? (cnt >> i) & 1 : 0);
-                node = node * 2 + bit;
-            }
-            if (!enc) cnt = node - 8;
-        }
-        nzrc = nzrc << 4 | cnt;
-        if (N) kj_deq(N, q, fn);
-        int left = cnt, prev = 0;
-        for (int j = 1; j < 8 && left > 0; j++) {
-            const int nat = e ? j * 8 : j, k = K->iz[nat], ei = e * 7 + j - 1;
-            int pred = 0, hasp = 0;
-            if (N) {                                              /* continuity of the frequency-j component across the edge */
-                int64_t g = 0, h = 0;
-                if (KJ_KNOB(4, 0)) {                              /* half a sample past the edge: c(v) (-1)^v and c(v) */
-                    for (int v = 0; v < 8; v++) g += (int64_t)(e ? fn[j * 8 + v] : fn[v * 8 + j]) * (v ? (v & 1 ? -4096 : 4096) : 2896);
-                    for (int v = 1; v < 8; v++) h += (int64_t)(e ? f[j * 8 + v] : f[v * 8 + j]) * 4096;
-                } else {
-                    for (int v = 0; v < 8; v++) g += (int64_t)(e ? fn[j * 8 + v] : fn[v * 8 + j]) * kj_B[v][7];
-                    for (int v = 1; v < 8; v++) h += (int64_t)(e ? f[j * 8 + v] : f[v * 8 + j]) * kj_B[v][0];
-                }
-                const int64_t pv = kj_rdiv(g - h, (int64_t)2896 * (q[k] ? q[k] : 1));
-                pred = pv > 2047 ? 2047 : pv < -2047 ? -2047 : (int)pv; hasp = 1;
-            }
-            const int a = N ? kj_abs(N[k]) : 0, o = O ? kj_abs(O[k]) : 0, x = X ? kj_abs(X[k]) : 0;
-            const int in1 = kj_abs(z[K->iz[e ? j * 8 + 1 : 8 + j]]), in2 = kj_abs(z[K->iz[e ? j * 8 + 2 : 16 + j]]);
-            const int pb = hasp ? kj_bk((uint32_t)kj_abs(pred), 14) : 15;
-            const int m1 = kj_bk((uint32_t)(N && O ? a + o : 2 * (a + o)), 11);
-            KJ_CAT(5);
-            cs[0] = M->e0[cls][ei][pb][left];
-            cs[1] = M->e1[cls][ei][m1][kj_b8((uint32_t)prev)];
-            cs[2] = M->e2[cls][ei][kj_b8((uint32_t)(in1 * 2 + in2))][kj_b8((uint32_t)x)];
-            cs[3] = M->e3[cls][ei][kj_b8((uint32_t)a)][kj_b8((uint32_t)o)];
-            cs[4] = M->e4[cls][ei][hasp ? kj_sbk(pred) : 0];
-            cs[5] = M->e5[c3][ei];
-            const int v = z[k];
-            const int mag = kj_mag(M, cs, 6, M->ew[cls][pb], M->ema[cls][ei], kj_abs(v), left == 8 - j);
-            if (!mag) { if (!enc) z[k] = 0; prev = 0; continue; }
-            KJ_CAT(6);
-            const int neg = kj_bit1(M, &M->esg[cls][ei][kj_sgn(pred)][hasp ? kj_bk((uint32_t)kj_abs(pred), 7) : 0], v < 0);
-            if (!enc) z[k] = (int16_t)(neg ? -mag : mag);
-            left--; prev = mag;
-        }
-        if (left) return -1;
-    }
-    nzeb[bi] = (uint8_t)nzrc;
-    /* ---- the DC, predicted from the pixel gradients across the edges to the blocks above and to the left */
+    nzb[B->bi] = (uint8_t)sofar;
+    return sofar;
+}
+
+/* the DC, predicted from the pixel gradients across the edges to the blocks above and to the left (every AC
+ * coefficient of the block is known); nzac: the block's non-zero AC coefficients */
+static int kj_code_dc(kj_coder *K, const kj_blk *B, int nzac) {
+    kj_model *M = K->M; const int enc = M->enc, ci = B->ci, cls = B->cls, c3 = B->c3, xc = B->xc; const size_t bi = B->bi, xi = B->xi;
+    int16_t *z = B->z; const int16_t *A = B->A, *L = B->L, *AL = B->AL, *X = B->X; const uint16_t *q = B->q;
+    const struct { uint32_t bw; } cpv = { B->bw }, *cp = &cpv;
+    kj_ctr *cs[KJ_NI]; int32_t f[64], fn[64];
     {
         KJ_CAT(7);
         kj_deq(z, q, f); f[0] = 0;
@@ -760,7 +738,7 @@ static int kj_code_block(kj_coder *K, int ci, uint32_t bx, uint32_t by) {
             alt = (dal >= hi ? lo : dal <= lo ? hi : da + dl - dal) - pred;
         }
         const int rA = A ? K->dcr[ci][bi - cp->bw] : 0, rL = L ? K->dcr[ci][bi - 1] : 0, rX = X ? K->dcr[xc][xi] : 0;
-        const int act = kj_bk((uint32_t)(nz77 + (nzrc >> 4) + (nzrc & 15)), 11);
+        const int act = kj_bk((uint32_t)nzac, 11);
         const int ub = unc > 18 ? 7 : unc / 3 > 6 ? 6 : unc / 3;
         cs[0] = M->d0[cls][unc];
         cs[1] = M->d1[cls][kj_bk((uint32_t)kj_abs(rA), 11)][kj_bk((uint32_t)kj_abs(rL), 11)];
@@ -771,9 +749,9 @@ static int kj_code_block(kj_coder *K, int ci, uint32_t bx, uint32_t by) {
         /* magnitude: as kj_mag, with KJ_DN nodes */
         kj_ctr *c[KJ_NI]; int res = 0;
         for (int i = 0; i < 5; i++) c[i] = cs[i];
-        if (kj_mix(M, c, 5, M->dw[cls][ub][0], r != 0)) {
+        if (kj_mix(M, c, 5, M->dw[cls][ub][0], NULL, M->dap[cls][0], r != 0)) {
             int e = enc ? kj_bitlen((uint32_t)kj_abs(r)) : 0, ee = 1;
-            for (; ee < 17; ee++) { for (int i = 0; i < 5; i++) c[i] = cs[i] + ee; if (!kj_mix(M, c, 5, M->dw[cls][ub][ee], e > ee)) break; }
+            for (; ee < 17; ee++) { for (int i = 0; i < 5; i++) c[i] = cs[i] + ee; if (!kj_mix(M, c, 5, M->dw[cls][ub][ee], NULL, M->dap[cls][ee], e > ee)) break; }
             e = ee;
             int m = 1;
             for (int i = e - 2; i >= 0; i--) m = (m << 1) | kj_bit1(M, &M->dma[cls][e][i], (kj_abs(r) >> i) & 1);
@@ -784,6 +762,26 @@ static int kj_code_block(kj_coder *K, int ci, uint32_t bx, uint32_t by) {
         K->dcr[ci][bi] = (int16_t)(res > 32767 ? 32767 : res < -32767 ? -32767 : res);
     }
     return 0;
+}
+
+/* one block of component ci at (bx, by): coded from, or decoded into, its coefficients. Returns -1 on a value that
+ * cannot occur (decoder only). */
+static int kj_code_block(kj_coder *K, int ci, uint32_t bx, uint32_t by) {
+    kj_frame *F = K->F; const kj_comp *cp = &F->cp[ci]; kj_blk B;
+    B.ci = ci; B.cls = ci > 0; B.c3 = ci > 2 ? 2 : ci; B.bw = cp->bw; B.bi = (size_t)by * cp->bw + bx;
+    B.z = K->coef[ci] + B.bi * 64;
+    B.A = by ? B.z - (size_t)cp->bw * 64 : NULL; B.L = bx ? B.z - 64 : NULL;
+    B.AL = B.A && B.L ? B.A - 64 : NULL; B.AR = B.A && bx + 1 < cp->bw ? B.A + 64 : NULL;
+    B.q = F->mq[cp->tq]; B.X = NULL; B.xi = 0; B.xc = 0;
+    if (ci > 0) {                                                 /* the block at the same place in the component before */
+        B.xc = ci - 1; const kj_comp *xp = &F->cp[B.xc];
+        uint32_t x0 = (uint32_t)((uint64_t)bx * xp->h / cp->h), y0 = (uint32_t)((uint64_t)by * xp->v / cp->v);
+        if (x0 >= xp->bw) x0 = xp->bw - 1;
+        if (y0 >= xp->bh) y0 = xp->bh - 1;
+        B.xi = (size_t)y0 * xp->bw + x0; B.X = K->coef[B.xc] + B.xi * 64;
+    }
+    const int nzac = kj_code_ac(K, &B);
+    return nzac < 0 ? -1 : kj_code_dc(K, &B, nzac);
 }
 
 /* the metadata bytes: a typical header, seen by the model before the first byte is coded */
@@ -797,7 +795,7 @@ static void kj_meta_byte(kj_model *M, uint32_t *hist, uint8_t *b, int code) {
     for (int i = 7; i >= 0; i--) {
         kj_ctr *c[3] = { &M->h1[c1 << 8 | (uint32_t)node], &M->h2[kj_h(c2, (uint32_t)node) & 0x3ffff], &M->h3[kj_h(c3 + 0x1000000u, (uint32_t)node) & 0x3ffff] };
         int bit = (*b >> i) & 1;
-        if (code) bit = kj_mix(M, c, 3, M->hw[node], bit);
+        if (code) bit = kj_mix(M, c, 3, M->hw[node], NULL, NULL, bit);
         else for (int j = 0; j < 3; j++) kj_upd(M, c[j], bit, 250);
         node = node * 2 + bit;
     }
@@ -856,8 +854,8 @@ static int kj_code_all(kj_model *M, kj_walk *W, uint8_t *meta, size_t nmeta, int
     kj_frame *F = &W->F;
     for (int ci = 0; ci < F->nc; ci++) {
         const size_t nb = (size_t)F->cp[ci].bw * F->cp[ci].bh;
-        K->nz[ci] = calloc(nb, 1); K->nze[ci] = calloc(nb, 1); K->dcr[ci] = calloc(nb, sizeof(int16_t));
-        if (!K->nz[ci] || !K->nze[ci] || !K->dcr[ci]) goto done;
+        K->nz[ci] = calloc(nb, 1); K->dcr[ci] = calloc(nb, sizeof(int16_t));
+        if (!K->nz[ci] || !K->dcr[ci]) goto done;
     }
     ret = -1;
     for (int ci = 0; ci < F->nc; ci++)
@@ -867,7 +865,7 @@ static int kj_code_all(kj_model *M, kj_walk *W, uint8_t *meta, size_t nmeta, int
         }
     ret = 0;
 done:
-    for (int ci = 0; ci < 4; ci++) { free(K->nz[ci]); free(K->nze[ci]); free(K->dcr[ci]); }
+    for (int ci = 0; ci < 4; ci++) { free(K->nz[ci]); free(K->dcr[ci]); }
     free(K);
     return ret;
 }

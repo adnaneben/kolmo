@@ -101,6 +101,31 @@
 
 ### Added
 
+- **JPEG files are recompressed at level 9 and ultra (kjpg, codec 52).** A block that starts a JPEG file is decoded to
+  its quantised DCT coefficients, which are coded with a context model (edge-continuity predictions from the blocks
+  above and to the left, the co-located block of the component before, mixed counters at two rates); the decoder
+  writes the Huffman-coded scans again and gives the file back byte for byte. Covered: baseline, extended and
+  progressive Huffman JPEG, 8-bit, grey/YCbCr/CMYK, any sampling, restart intervals, multiple scans, trailing bytes,
+  several images in one file; truncated or damaged files are coded up to the damage. Arithmetic-coded, lossless,
+  hierarchical and 12-bit JPEG, and any file the codec cannot reproduce exactly, take the normal path as before: the
+  encoder checks the exact bytes before it keeps a kjpg block. Sizes, one thread, 296 JPEG files in a fixed split
+  (extracted PDF `DCTDecode` streams and photographs; `benchmark/jpeg`):
+
+  | tool | dev (145 files, 24,263,261 B) | held-out (151 files, 14,100,839 B) |
+  |---|---:|---:|
+  | Kolmo -9 before | 23,133,033 (95.3%) | 13,328,540 (94.5%) |
+  | Kolmo -U before | 22,854,362 (94.2%) | 13,243,890 (93.9%) |
+  | `cjxl --lossless_jpeg=1` (0.13.0) | 19,117,966 (78.8%) | 10,811,933 (76.7%) |
+  | **Kolmo -9 and -U now** | **16,896,870 (69.6%)** | **9,791,405 (69.4%)** |
+  | paq8px -8 | 16,157,208 (66.6%) | 9,106,343 (64.6%) |
+
+  Lepton and packJPG were not installed and are not measured. Speed is not measured yet (a timing run is queued); the
+  codec is a bit-wise context mixer, so expect megabytes per second at best, both ways. Levels 1-8 are unchanged. Format:
+  codec id 52 is new; 0.0.1 and 0.0.2 refuse a frame that holds it (FORMAT.md section 25; the model is not yet written
+  out bit by bit there and has no independent Python decoder, both required before a release writes the id).
+  Decoder memory is known from the block header (`kolmo_frame_cost` counts kjpg as model bytes). Entry points for a
+  container route (PDF `DCTDecode`): `kjpg_compress`, `kjpg_decompress`, `kjpg_need` in `src/codecs/kjpg.c`.
+
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded

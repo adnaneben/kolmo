@@ -4,7 +4,6 @@
  *   kjpg_tool d in.kjp out.jpg size   decode to size bytes
  *   kjpg_tool t file...               code, decode, compare; one line per file: name, bytes, coded bytes (0: not coded),
  *                                     and with KJPG_RESEARCH the bits spent per part
- *   KJP=i=v,i=v,...                   research knobs (KJ_KNOB in the codec)
  * Build: cc -O2 -DKJPG_RESEARCH -o kjpg_tool benchmark/jpeg/kjpg_tool.c -lm
  * No timing here: sizes only. */
 #include <stdio.h>
@@ -19,12 +18,6 @@ static uint8_t *readf(const char *p, size_t *n) {
 static void writef(const char *p, const uint8_t *b, size_t n) { FILE *f = fopen(p, "wb"); if (!f || fwrite(b, 1, n, f) != n) { perror(p); exit(1); } fclose(f); }
 
 int main(int argc, char **argv) {
-#ifdef KJPG_RESEARCH
-    static const int def[64] = { 22000, 250, 10, 250, 0 };
-    memcpy(kj_P, def, sizeof def);
-    const char *e = getenv("KJP");
-    while (e && *e) { int i, v; if (sscanf(e, "%d=%d", &i, &v) == 2 && i >= 0 && i < 64) kj_P[i] = v; e = strchr(e, ','); if (e) e++; }
-#endif
     if (argc < 3) { fprintf(stderr, "usage: kjpg_tool c in out | d in out size | t file...\n"); return 1; }
     if (argv[1][0] == 'c' && argc == 4) {
         size_t n; uint8_t *b = readf(argv[2], &n), *o = malloc(n + 1024);
