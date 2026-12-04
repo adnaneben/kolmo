@@ -120,8 +120,9 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-font
 	./build/test-levels
+	./build/test-font
 	sh tests/check_no_abort.sh
 	./build/test-elastic
 	python3 tests/test_cli.py build/kolmo
@@ -182,6 +183,14 @@ build/test-lines-asan: tests/test_lines.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUD
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_lines.c build/libkolmoarch-asan.a -o $@ $(LIBS)
 check-lines: build/test-lines-asan
 	./build/test-lines-asan
+# the font table transform (route R19, codec 54): synthetic fonts round-trip, damaged layouts decode safely; with
+# FONTS=dir the files there too (make check-font FONTS=/System/Library/Fonts)
+build/test-font: tests/test_font.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_font.c build/libkolmoarch.a -o $@ $(LIBS)
+build/test-font-asan: tests/test_font.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_font.c build/libkolmoarch-asan.a -o $@ $(LIBS)
+check-font: build/test-font-asan
+	./build/test-font-asan $(if $(FONTS),$(wildcard $(FONTS)/*.ttf $(FONTS)/*.otf $(FONTS)/*.ttc))
 build/test-dec64-asan: tests/test_dec64.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_dec64.c build/libkolmoarch-asan.a -o $@ $(LIBS)
 check-dec64: build/test-dec64-asan
