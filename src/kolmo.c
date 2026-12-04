@@ -82,6 +82,7 @@ int kolmo_force_c;
 /* format 2: audio and video blocks, per-plane and zero-run graph leaves */
 #include "codecs/audio.c"
 #include "codecs/video.c"
+#include "codecs/mp3.c"               /* codec 56: lossless MP3 (Layer III) recoding (max, ultra) */
 #include "codecs/planes_leaf.c"
 #include "codecs/zrun_leaf.c"
 #include "codecs/nplane.c"
