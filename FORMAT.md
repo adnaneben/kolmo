@@ -267,16 +267,16 @@ Layout (integers little-endian; `uv` is LEB128, at most 10 bytes):
 |---:|---:|---|
 | 0 | 4 | `KSQL` |
 | 4 | 1 | version 1 |
-| 5 | 1 | `f4`: 1 when integers 0 and 1 take serial types 8 and 9 (schema format 4), else 0 |
+| 5 | 1 | flags, 0 to 3: bit 0 `f4`, integers 0 and 1 take serial types 8 and 9 (schema format 4); bit 1 `wal`, the original is a write-ahead log |
 | 6 | 1 | `log2(P)`, 9 to 16: the page size |
 | 7 | 1 | 8: the number of classes |
 | 8 | 4 | `hn`: bytes of header, group table and directory; the streams start here |
-| 12 | 4 | `npages`; `npages · P = raw` |
+| 12 | 4 | `npages` (≥ 1); `npages · P = raw`, or with `wal` the frames: `32 + npages · (P + 24) = raw` |
 | 16 | 64 | 8 × `u64`: bytes of each class, in order; they sum to the layout length − `hn` |
 | 80 | | `ng uv` (≤ 1024), then `ng` group keys `uv` (`kind << 16 | ncols`; kind 0 table, 1 index; ncols ≤ 2047; no key twice; Σ(ncols + 1) ≤ 262144) |
 | | | `ns uv`, then `ns` entries: `id uv`, `mode u8`, `len uv` (non-zero) |
 
-The streams follow in directory order, which is by class, then by id. An id below 21 is a global stream; an id `64 + (g·2048
+The streams follow in directory order, which is by class, then by id. An id below 22 is a global stream; an id `64 + (g·2048
 + c)·8 + k` is stream `k` of column `c − 1` of group `g` (`c = 0`, the rowid, has `k = 1` only). Each id appears once.
 
 | id / k | Stream | Class | Values |
@@ -289,6 +289,7 @@ The streams follow in directory order, which is by class, then by id. An id belo
 | 11, 12, 13, 14 | payload length, rowid (cells kept as bytes); serial types of type code 6; overflow pointers | 0, 2, 0, 0 | values |
 | 15, 16, 17, 18 | payload bytes of cells kept as bytes; the 100-byte header; residue; pages kept as bytes | 5, 0, 6, 7 | bytes |
 | 19, 20 | overflow page: next pointer − (page index + 2); its other `P − 4` bytes | 0, 7 | values, bytes |
+| 21 | `wal`: the log's 32-byte header, then each frame's 24-byte header | 0 | bytes |
 | k 0 | type codes, one byte per value | 1 | bytes |
 | k 1 | integers (and rowids for `c = 0`) | 2 | values |
 | k 2, 3, 5 | floats (8 big-endian bytes); text; blobs | 3, 4, 5 | bytes |
@@ -298,8 +299,10 @@ A value stream has mode 0 (each value is the zigzag `uv` of a signed 64-bit valu
 difference from the previous value, modulo 2^64, starting from 0). Byte streams have mode 0.
 
 Pages are rebuilt in order, every stream read from its start; at the end every stream must be consumed exactly.
+- **Logs** (`wal`): the 32-byte header first; before each page, its frame's 24-byte header, whose first `u32`
+  (big-endian) is the page number. A page image of page 1 has `h = 100` (below); kind 2 is refused.
 - **Kind 0:** `P` bytes. **Kind 2** (not page 0): next pointer (`u32` big-endian), then `P − 4` bytes.
-- **Kind 1:** on page 0 the 100 header bytes come first and the b-tree header starts at `h = 100`, else at 0. Read
+- **Kind 1:** on page 0 (in a log, an image of page 1) the 100 header bytes come first and the b-tree header starts at `h = 100`, else at 0. Read
   the flag, cell count `nc`, fragmented bytes, first freeblock, and for interior pages (2, 5) the right child; the
   cell pointer array ends at `pe = h + (12 or 8) + 2·nc ≤ P`. Then for each cell `i`: its bytes (below), `z` of them;
   `pred = prev − max(z, 4)` (`prev` starts at `P`; 0 when negative); the cell sits at `pred + delta`, inside
