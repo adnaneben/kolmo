@@ -30,7 +30,7 @@
 #define CM_NSLOT 32             /* research build (benchmark/impact): contexts 30 and 31, the token classes of the rc3w3 prior
                                  * lane (a hand-written lexer), as model 4 mask bits 30 and 31 */
 #else
-#define CM_NSLOT CM_NM3         /* per-context arrays */
+#define CM_NSLOT 32             /* per-context arrays: model 3's contexts and the two document contexts (30, 31: CM4_DOC) */
 #endif
 #ifndef CM_MCAND
 #define CM_MCAND 16              /* model 3: match candidates examined */
@@ -38,6 +38,7 @@
 #define CM_NMOD(v) ((v) == 3 ? CM_NM3 : (v) ? CM_NMX : CM_NM)
 #define CM4_NIP 64              /* model 4: mixer inputs per row, padded (2 * 30 + 3 at most) */
 #define CM4_RA2 (CM_W1 + CM_W2 + CM_W3 + CM_W4)   /* model 4: the APM rows' flags after the mixers' */
+#define CM4_RDY (CM4_RA2 + 2 * 65536 + CM_W2D)    /* ... then the second mixer's rows with the document contexts */
 #ifndef CM_BB
 #define CM_BB 20                /* log2 buckets per hashed model in legacy streams (no size field) */
 #endif
@@ -47,6 +48,7 @@
 _Static_assert(CM_LIM * 15 < 64, "CM_LIM too large for the rate table");
 #define CM_W1 (256 * 3)
 #define CM_W2 (4 * 8 * 4)
+#define CM_W2D (4 * 8 * 8)      /* model 4 with the document contexts: 8 classes in place of the last byte's top two bits */
 #define CM_W3 (256 * 8)         /* model 2: byte 2 x bit position */
 #define CM_W4 65536             /* model 2: order 1 (partial byte, previous byte) */
 #define CM_WF 1024              /* model 2: final mixer, by partial byte x match length */
@@ -182,6 +184,7 @@ typedef struct {
                                                            * line, bytes into the token, tokens of the previous line, classes of the last 8 tokens */
     uint32_t k_st[128], k_pst[128];                       /* token starts (offsets in the line) of this line and the line before */
 #endif
+    struct cm_doc_s *doc;                                 /* model 4, mask bit 0 (CM4_DOC): the document lexer's state (cm_doc.h) */
     uint32_t iw, ich, ih, i_pred, i_cls, i_act, i_n, i_med, i_wn;   /* image model: row bytes, channels, head; mixer selectors */
     uint32_t mc[64];
     int mci;
@@ -204,6 +207,7 @@ typedef struct {
 } cm_t;
 
 static inline uint32_t cm_hmix(uint32_t a) { a ^= a >> 15; a *= 0x2C1B3C6Du; a ^= a >> 12; a *= 0x297A2D39u; a ^= a >> 15; return a; }
+#include "cm_doc.h"             /* cm_doc_t: the document lexer and its contexts (model 4, mask bit 0) */
 
 /* Memory: a model reserves its tables with the governor (core/memory.c) unless the thread is inside a unit of work
  * whose reservation already covers it (a block job, a trial, a part). Concurrent coders then wait instead of swapping;
@@ -246,6 +250,10 @@ static int cm_bits_for(size_t n);
 #endif
 /* model 4's contexts, chosen by backward elimination on 1 MB samples (benchmark/w4/cm/RESULTS.md): text (and logs, CSV,
  * JSON) and everything else */
+#define CM4_DOC 1u               /* mask bit 0: the document lexer feeds the word contexts and contexts 25-31 (cm_doc.h) */
+#define CM4_DOC_CTX 0xC0000000u /* contexts 30 and 31: with CM4_DOC only */
+#define CM4_MASK_DOC (0x3f60f758u | CM4_DOC | CM4_DOC_CTX)   /* document content: the text contexts, read by the lexer */
+static int cm4_mask_ok(uint32_t mask) { return !(mask & ~(CM_MASK3 | ((mask & CM4_DOC) ? CM4_DOC | CM4_DOC_CTX : 0))); }
 #define CM4_MASK_TEXT 0x3f60f758u   /* orders 3, 4, 5, 7; word, column, words; indirect; orders 12, 20; expected byte; structure */
 #define CM4_MASK_BIN  0x019f74d8u   /* orders 3, 4, 7; word; column; sparse; indirect; record contexts; expected byte */
 /* log2 buckets of hashed context i (1..29) for tables of 2^bb: the model-2 contexts (16+) half, the structure contexts
@@ -355,7 +363,8 @@ static void cm_big_free(void *p, size_t n) { (void)n; free(p); }
 static void cm_free_parts(cm_t *m) {
     for (int i = 1; i < CM_NSLOT; i++) if (m->tbi[i]) cm_big_free(m->t[i], m->tbi[i]);
     cm_big_free(m->w3, sizeof(*m->w3) * CM_W3); cm_big_free(m->w4, sizeof(*m->w4) * CM_W4);
-    cm_big_free(m->rdy, CM4_RA2 + 2 * 65536); cm_big_free(m->q1, sizeof(*m->q1) * CM_W1); cm_big_free(m->q2, sizeof(*m->q2) * CM_W2); cm_big_free(m->q3, sizeof(*m->q3) * CM_W3); cm_big_free(m->q4, sizeof(*m->q4) * CM_W4);
+    free(m->doc);
+    cm_big_free(m->rdy, CM4_RDY); cm_big_free(m->q1, sizeof(*m->q1) * CM_W1); cm_big_free(m->q2, sizeof(*m->q2) * CM_W2D); cm_big_free(m->q3, sizeof(*m->q3) * CM_W3); cm_big_free(m->q4, sizeof(*m->q4) * CM_W4);
     cm_big_free(m->a3, sizeof(*m->a3) * CM_A3); cm_big_free(m->mt, ((size_t)m->mmask + 1) * 4); cm_big_free(m->mprev, m->mprev_n); free(m);
 }
 #ifdef KOLMO_CM_COMPACT
@@ -517,6 +526,7 @@ static cm_t *cm_new_xm(uint8_t *buf, int bb, int v2, size_t chain, int lx, uint3
     if (v2 >= 4) { m->mid[nm++] = 0; for (int i = 1; i < CM_NSLOT; i++) if (mask >> i & 1) m->mid[nm++] = (uint8_t)i; }
     else for (nm = 0; nm < CM_NMOD(v2); nm++) m->mid[nm] = (uint8_t)nm;
     m->nmod = nm; m->mask = mask;
+    if (v2 == 4 && (mask & CM4_DOC)) { m->doc = calloc(1, sizeof(cm_doc_t)); if (!m->doc) goto fail; memset(m->doc->vd, 255, sizeof m->doc->vd); }
     m->kk = cm_kk_override ? cm_kk_override : kolmo_kernels_get();
     m->sh = 32 - bb; m->mem = resv; m->v2 = v2; m->sq = lx ? cm_sqx : cm_sq; m->st = lx ? cm_stx : cm_st;
     m->tb = sizeof(cm_bucket) << bb;
@@ -533,8 +543,8 @@ static cm_t *cm_new_xm(uint8_t *buf, int bb, int v2, size_t chain, int lx, uint3
         m->t[i] = cm_big(m->tbi[i]); if (!m->t[i]) goto fail;
     }
     if (v2 == 4) {   /* the 16-bit mixer's rows, each weight 1/4 (rows are set from the templates when first used) */
-        m->q1 = cm_big(sizeof(*m->q1) * CM_W1); m->q2 = cm_big(sizeof(*m->q2) * CM_W2); m->q3 = cm_big(sizeof(*m->q3) * CM_W3); m->q4 = cm_big(sizeof(*m->q4) * CM_W4);
-        m->rdy = cm_big(CM4_RA2 + 2 * 65536);
+        m->q1 = cm_big(sizeof(*m->q1) * CM_W1); m->q2 = cm_big(sizeof(*m->q2) * CM_W2D); m->q3 = cm_big(sizeof(*m->q3) * CM_W3); m->q4 = cm_big(sizeof(*m->q4) * CM_W4);
+        m->rdy = cm_big(CM4_RDY);
         if (!m->q1 || !m->q2 || !m->q3 || !m->q4 || !m->rdy) goto fail;
         for (int k = 0; k < 4; k++) for (int j = 0; j < CM4_NIP; j++) m->q0[k][j] = 1024;
         for (int j = 0; j < 33; j++) m->a0[j] = (uint16_t)(cm_SQ(m->sq, (j - 16) * 128) * 16);
@@ -709,8 +719,9 @@ static inline __attribute__((always_inline)) int cm_predict(cm_t *m, const int v
     int cls = ((c1 | 32) >= 'a' && (c1 | 32) <= 'z') ? 0 : (c1 >= '0' && c1 <= '9') ? 1 : 2;
     if (img) { cls = (int)m->i_cls; c1 = m->i_pred; }
     m->w1i = (int)c0 + 256 * cls;
-    m->w2i = (ml * 8 + bp) * 4 + (int)(img ? m->i_act : c1 >> 6);
-    const int32_t *w1 = m->w1[m->w1i], *w2 = m->w2[m->w2i];   /* models 1-3 (model 4: q1, q2) */
+    const int dcx = v2 == 4 && m->doc;                        /* document contexts: the second mixer's set by the lexer's class */
+    m->w2i = dcx ? (ml * 8 + bp) * 8 + (int)m->doc->st : (ml * 8 + bp) * 4 + (int)(img ? m->i_act : c1 >> 6);
+    const int32_t *w1 = m->w1[m->w1i], *w2 = m->w2[v2 == 4 ? 0 : m->w2i];   /* models 1-3 (model 4: q1, q2) */
     int st;
     if (!v2) {
         int64_t sd[4]; m->kk->cm_dot(m->x, ni, w1, w2, NULL, NULL, sd);
@@ -722,7 +733,7 @@ static inline __attribute__((always_inline)) int cm_predict(cm_t *m, const int v
         const int32_t *wf = m->wf[m->wfi];
         int d[4];
         if (v2 == 4) {
-            cm4_row(m->q1[m->w1i], m->q0[0], m->rdy + m->w1i); cm4_row(m->q2[m->w2i], m->q0[1], m->rdy + CM_W1 + m->w2i);
+            cm4_row(m->q1[m->w1i], m->q0[0], m->rdy + m->w1i); cm4_row(m->q2[m->w2i], m->q0[1], m->rdy + (dcx ? CM4_RA2 + 2 * 65536 : CM_W1) + m->w2i);
             cm4_row(m->q3[m->w3i], m->q0[2], m->rdy + CM_W1 + CM_W2 + m->w3i); cm4_row(m->q4[m->w4i], m->q0[3], m->rdy + CM_W1 + CM_W2 + CM_W3 + m->w4i);
             int32_t s4[4]; m->kk->cm_dot16(m->x16, (ni + 15) & ~15, m->q1[m->w1i], m->q2[m->w2i], m->q3[m->w3i], m->q4[m->w4i], s4);
             for (int k = 0; k < 4; k++) d[k] = s4[k] >> 4;
@@ -804,7 +815,7 @@ static inline __attribute__((always_inline)) void cm_update(cm_t *m, int y, cons
     }
     if (m->mci >= 0) { uint32_t *c = &m->mc[m->mci]; *c = (uint32_t)((int64_t)*c + ((((int64_t)y << 16) - (int64_t)*c) >> m->mc_sh)); }
     int e1 = (y << 12) - m->pr1, e2 = (y << 12) - m->pr2;                  /* learning rate 1/2048 in 16.16 weights */
-    int32_t *w1 = m->w1[m->w1i], *w2 = m->w2[m->w2i];
+    int32_t *w1 = m->w1[m->w1i], *w2 = m->w2[v2 == 4 ? 0 : m->w2i];
     if (!v2) { const int e[4] = {e1, e2, 0, 0}; m->kk->cm_train(m->x, ni, w1, w2, NULL, NULL, e, m->lr); }
     else {
         int k = 64 - (int)(m->pos >> m->lrd); if (k < m->lrk) k = m->lrk;
@@ -848,7 +859,8 @@ static inline __attribute__((always_inline)) void cm_update(cm_t *m, int y, cons
         m->buf[m->pos++] = c;
         m->c8 = (m->c8 << 8) | (m->c4 >> 24); m->c4 = (m->c4 << 8) | c;
         m->c0 = 1; m->bitpos = 0;
-        if (((c | 32) >= 'a' && (c | 32) <= 'z') || c >= 128) m->word = (m->word + (c | 32) + 1) * 0x3D4D51CBu;
+        if (v2 == 4 && m->doc) cm_doc_lex(m, c);              /* document contexts: the lexer feeds the words */
+        else if (((c | 32) >= 'a' && (c | 32) <= 'z') || c >= 128) m->word = (m->word + (c | 32) + 1) * 0x3D4D51CBu;
         else if (m->word) { m->word2 = m->word1; m->word1 = m->word; m->word = 0; }
         uint32_t c4 = m->c4;
         if (CM_HON(1)) m->h[1] = cm_hmix((c4 & 0xff) + 0x1000000u);
@@ -896,7 +908,8 @@ static inline __attribute__((always_inline)) void cm_update(cm_t *m, int y, cons
         if (CM_HON(8)) m->h[8] = cm_hmix(cm_hmix(c4 * 0x9E3779B1u) + (m->c8 & 0xff) * 0x85EBCA6Bu + 8);          /* order 5 */
         if (CM_HON(9)) m->h[9] = cm_hmix(cm_hmix(c4 + 0x51ED27u) + (m->c8 & 0xffffff) * 0xC2B2AE35u + 9);     /* order 7 */
 #endif
-        if (v2 >= 3) {
+        if (v2 == 4 && m->doc) cm_doc_ctx(m);                 /* document contexts take 25-31 */
+        else if (v2 >= 3) {
             /* model 3, structure: the key a value belongs to ("key": in JSON, key= in logs and attributes, the tag
              * after '<'), and the field of a delimited line, with the byte above it in the same field of the line before */
             const int tk = (c >= '0' && c <= '9') || ((c | 32) >= 'a' && (c | 32) <= 'z') || c == '_' || c == '-' || c == '.' || c >= 128;
@@ -927,7 +940,7 @@ static inline __attribute__((always_inline)) void cm_update(cm_t *m, int y, cons
             (void)kq;
         }
 #ifdef KOLMO_IMPACT
-        if (v2 == 4 && (CM_HON(30) || CM_HON(31))) {
+        if (v2 == 4 && !m->doc && (CM_HON(30) || CM_HON(31))) {
             /* research (rc3w3 prior lane, docs/PRIORS.md on claude/rc3w3-prior-20261118): token shapes, what a regular
              * expression calls character classes: a digit, a letter (or '_', or a byte >= 128), a space or tab, or a
              * punctuation byte of its own; a token is a run of one class. Contexts: the classes of the last 8 tokens with
@@ -1032,6 +1045,7 @@ static inline __attribute__((always_inline)) void cm_update(cm_t *m, int y, cons
             uint32_t eb = m->mlen ? m->buf[m->mptr] : 256, lq = m->mlen == 0 ? 0 : m->mlen < 8 ? 1 : m->mlen < 12 ? 2 : m->mlen < 16 ? 3 : m->mlen < 24 ? 4 : m->mlen < 32 ? 5 : m->mlen < 64 ? 6 : 7;
             if (CM_HON(23)) m->h[23] = cm_hmix((eb << 3 | lq) * 0x9E3779B1u + (m->c4 & 0xff) * 0x85EBCA6Bu + 23);
             if (CM_HON(24)) m->h[24] = cm_hmix((eb << 3 | lq) * 0xC2B2AE35u + (m->c4 & 0xffff) * 0x9E3779B1u + 24);
+            if (v2 == 4 && m->doc) cm_doc_ctx_match(m, eb, lq);
         }
         if (v2 >= 4) for (int k = 1; k < m->nmod; k++) m->hc[k] = m->h[m->mid[k]];   /* h[23], h[24] are new */
     }
@@ -1135,7 +1149,7 @@ static size_t cm_compress_t(const uint8_t *in, size_t n, uint8_t *out, size_t ca
 /* model 4's prior for a context set: the binary one for masks that hold the record contexts and not the structure ones */
 static uint8_t cm4_prior_for(uint32_t mask) { return (mask >> 18 & 1) && !(mask >> 29 & 1) ? 2 : 1; }
 static size_t cm_compress_m4(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int bbcap, cm_tune_t tune, uint32_t mask) {
-    if (cap < 16 || n >= ((size_t)1 << 28) || (mask & ~CM_MASK3) || tune.b2 > CM4_B2MAX) return 0;
+    if (cap < 16 || n >= ((size_t)1 << 28) || !cm4_mask_ok(mask) || tune.b2 > CM4_B2MAX) return 0;
     int bb = cm4_shift_for(n, mask); (void)bbcap;
     uint8_t *hist = malloc(n + 8); cm_t *m = hist ? cm_new_xm(hist, bb, 4, cm4_chain(n), 1, mask, n) : NULL;
     if (!m) { free(hist); return 0; }
@@ -1265,7 +1279,7 @@ static int cm_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n) {
             if (in[7] > CM4_B2MAX) return -1;
             tune.b0 = in[5]; tune.b1 = in[6]; tune.b2 = in[7];
             for (int k = 0; k < 4; k++) mask |= (uint32_t)in[8 + k] << 8 * k;
-            if (mask & ~CM_MASK3) return -1;
+            if (!cm4_mask_ok(mask)) return -1;
             lx = 1; bb = (in[4] & 15) + 2; in += 8; cn -= 8;
         } else if (f == 8) {                              /* extended header: model nibble 3 (legacy tables), 5, 6, 7 (exact), 14, 15 (exact, tuned) */
             int mb = cn < 9 ? 0 : in[4] >> 4;
@@ -1298,7 +1312,7 @@ static uint64_t cm_stream_need(const uint8_t *in, size_t cn, size_t n) {
         uint32_t f = n32 >> 28;
         if (f == 8 && cn >= 16 && in[4] >> 4 == 9) {      /* model 4 */
             uint32_t mask = 0; for (int k = 0; k < 4; k++) mask |= (uint32_t)in[8 + k] << 8 * k;
-            if (in[7] > CM4_B2MAX || (mask & ~CM_MASK3)) return 0;
+            if (in[7] > CM4_B2MAX || !cm4_mask_ok(mask)) return 0;
             return cm_mem4(n, (in[4] & 15) + 2, mask) + cm4_chain(n);
         }
         if (f == 8) {
@@ -1327,10 +1341,11 @@ static size_t cm_bound(size_t n) { return n + n / 16 + 64; }
 /* research: KOLMO_CM_LEX=1 adds the token-class contexts (30, 31) to text streams, =2 to every stream */
 static uint32_t cm4_mask_for(const uint8_t *in, size_t n) {
     const char *e = getenv("KOLMO_CM_LEX"); const int lex = e ? atoi(e) : 0, txt = looks_text(in, n);
+    if (!lex && cm_doc_detect(in, n)) return CM4_MASK_DOC;
     return (txt ? CM4_MASK_TEXT : CM4_MASK_BIN) | ((lex == 1 && txt) || lex == 2 ? 0xC0000000u : 0);
 }
 #else
-static uint32_t cm4_mask_for(const uint8_t *in, size_t n) { return looks_text(in, n) ? CM4_MASK_TEXT : CM4_MASK_BIN; }
+static uint32_t cm4_mask_for(const uint8_t *in, size_t n) { return cm_doc_detect(in, n) ? CM4_MASK_DOC : looks_text(in, n) ? CM4_MASK_TEXT : CM4_MASK_BIN; }
 #endif
 /* the planner's probe: model 4 with six contexts (orders 3 and 4, word, column, current word, field and byte above), about
  * three times as fast, to compare a transform with the plain bytes on a sample */
