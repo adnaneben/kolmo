@@ -156,8 +156,8 @@ refused. `-x` writes these streams (the settings are chosen by a race of presets
 `docs/TWOPASS.md`); a frame that holds one, as a block or as a graph leaf, is version 11. **Model 4 (format 2, w4):** model
 nibble 9. The low nibble `g` of that byte gives the table size shift `s = g + 2`; then `b0 b1 b2` as above (`b2`: 0 = every
 weight 1/4, 1 = the text prior, 2 = the binary prior, `cm_prior4` in `src/codecs/cm_prior.inc`; other values are refused),
-then a context mask u32 (little-endian): bit `i` (1 to 29) selects hashed context `i` of model 3, bits 0 and 30-31 must be
-clear; the coded bytes follow. Model 4 is model 3 restricted to the contexts of the mask, with these differences: each
+then a context mask u32 (little-endian): bit `i` (1 to 29) selects hashed context `i` of model 3; bit 0 selects the
+document contexts (below), and bits 30-31 must be clear unless bit 0 is set; the coded bytes follow. Model 4 is model 3 restricted to the contexts of the mask, with these differences: each
 context's table is a list of 64-byte lines (`n >> s` lines for an `n`-byte stream, half that for contexts 16-24, a quarter
 for 25-29, between 2^12 and 2^22; a hash `h` selects line `h * lines >> 32`); a line holds four buckets, their four check
 bytes (`h & 255`) first and then their 15 bit-history states each (one state per node of the nibble's binary tree, no
@@ -169,6 +169,25 @@ signed by the bit) and the stretched state-map probability (state and bit positi
 The match table has 2^16 to 2^22 slots (the smallest power of two not below `n`), and the match chain keeps the last 2^24
 positions. Model 4 is not raced: `-x` writes `b0 b1 b2` = `dc b4 01` (text contexts) or `dc b4 02`. A frame that holds a
 model-4 stream is version 11; rc3 readers before w4 refuse the stream (unknown model nibble) with `KOLMO_ERR_CORRUPT`.
+**Model 4, document contexts (mask bit 0; DRAFT, not in a release).** A model-4 stream whose mask has bit 0 is read
+through a lexer of PDF and PostScript syntax, run on every byte after it is coded (`cm_doc_lex` in
+`src/codecs/cm_doc.h`, which is the specification until `FORMAT.md` carries the text). The stream layout, tables, mixers
+and coder are model 4's. The differences: (1) the word hashes of contexts 6, 12 and 13 take the letters of string bytes
+only (literal strings with their escapes and nesting, at most 1024 bytes), and a word ends at a string byte that is not
+a letter and, when no string has held a space for 64 letters, at an operator or a number of three digits or more;
+(2) contexts 25-29, and 30-31 when their mask bits are set, are computed by `cm_doc_ctx` from the lexer's regime:
+string bytes (orders 2 to 6 over the string bytes alone; hexadecimal strings by their digits), tokens outside strings
+(the token so far with the last operator and operand index or the last name; the token last seen in that place; the
+number two back; the decimal text of 2a - b for the last two numbers a, b of that place), binary data (at least a
+quarter of the recent bytes outside the text range: the definitions of contexts 7, 16, 17, 18, 19, 20 and 23), and sfnt
+font programs (recognised by the header's version, table count, search range and entry selector; tables followed from
+the directory; record length 2, or 4 for `hmtx`, `vmtx` and a long `loca`, the device record for `hdmx`, 1 for byte
+tables; contexts 8 and 9 and, in 16-bit tables, 25-30 take the previous records and their extrapolation); (3) the second
+mixer has 256 weight sets, selected by match-length class, bit position and the lexer's class (8 values) in place of
+the last byte's top two bits. Contexts 30 and 31 use tables a quarter the size, as 25-29. The encoder writes the mask
+`0xff60f759` for content its detector takes for a document (`cm_doc_detect`: PDF operators and object syntax at one per 128 sampled bytes, or a stream that starts `%PDF-` with
+fewer than four of sixteen samples of packed data) at `-U`; no other level writes it. Readers before this
+change refuse the stream (mask bit 0) with `KOLMO_ERR_CORRUPT`.
 **Model nibble registry (codec 7 extended header, `f = 8`).** Assigned: 3 = model 3 (legacy tables); 5, 6, 7 = models
 1, 2, 3 with exact tables; 9 = model 4 (w4); 14, 15 = models 2 and 3 with learning settings, where `b2` is 0 or 1 only.
 Reserved, refused by every decoder: 0-2, 4, 8, 10-13, and `b2` values other than 0 and 1 under nibbles 14 and 15 (bit 7
