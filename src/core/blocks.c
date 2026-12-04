@@ -88,6 +88,7 @@ typedef struct {
     int psum;               /* checksums over stored bytes (rt) instead of decoded bytes */
     int aud_prof, aud_ch, aud_be; uint64_t aud_off, aud_end;   /* aud_be: AIFF, big-endian samples (swapped for kaud; plan prefix 0, 1) */
     int img_on; uint32_t img_w, img_ch; uint64_t img_off, img_end;   /* kimg (codec 31): 8-bit image rows of img_w bytes, pixels [off, end) */
+    int jpg_on;             /* kjpg (codec 52): blocks that start like a JPEG file are also coded by it */
       /* format 2: 16-bit PCM WAV (kaud profile, channels, sample bytes [off, end)); aud_prof < 0: none */
     uint64_t memcap;        /* the call's limit for the governor (explicit, auto or unlimited) */
     uint64_t xcap;          /* the explicit cap only (0: none): the one memory figure format decisions may read */
@@ -638,6 +639,18 @@ coded:;
                     memcpy(sl, alt, kz); cl = kz; codec = C_KIMG; tflag = 0; meta = 0; modes = 128;
                     slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
                 }
+            }
+        }
+        if (J->jpg_on && J->default_level && len >= KJPG_MIN && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF) {
+            /* kjpg: a block that starts a JPEG file (a file, an archive member, a stored zip entry) is also coded as
+             * one (codec 52: the coefficients under a context model); the smaller coding is kept. One thread, so
+             * the bytes do not depend on the thread count. */
+            uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+            size_t cur = cl && cl + meta < len ? cl + meta : len;
+            size_t kz = alt ? kjpg_compress(raw, len, alt, cur < J->slot ? cur : J->slot) : 0;
+            if (kz && kz < cur) {
+                memcpy(sl, alt, kz); cl = kz; codec = C_KJPG; tflag = 0; meta = 0; modes = 128;
+                slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
             }
         }
 #ifdef KOLMO_IMPACT
