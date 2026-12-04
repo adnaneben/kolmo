@@ -19,6 +19,39 @@
 
 enum { MK_DATA = 0, MK_PACKED = 1, MK_CODE = 2, MK_HEADER = 3, MK_A64 = 4, MK_TENSOR = 8 };   /* MK_A64: ARM64 code; bits 8-19 of a kind: its page phase */
 #define META_MINSEG ((uint64_t)64 << 10)   /* parts shorter than this join the part before them */
+/* Element types of tensor parts, from the file's own declaration (safetensors dtype, GGUF type, PyTorch storage class,
+ * ONNX data_type, TFLite TensorType), read when the level runs an analysis (the rt flag of the cut; the name is from
+ * level 1, where it began): bits 8-15 of an MK_TENSOR kind hold the type, bits 16-18 the offset of the part's first
+ * element modulo 8, so that its words can be found from any block start. MD_Q + t: a GGUF quantised block type t
+ * (block records, not elements). */
+enum { MD_NONE = 0, MD_F32 = 1, MD_F16 = 2, MD_BF16 = 3, MD_F64 = 4, MD_I8 = 5, MD_U8 = 6, MD_I16 = 7, MD_I32 = 8, MD_I64 = 9,
+       MD_Q = 64 };
+/* the levels with the tensor route: minimal analysis at level 1 (KLZ) and level 2 (fast KLZH2). Level 2 takes it so
+ * that it is never larger than level 1 on weights (its plain coder alone was 17% larger on bf16 than the route) */
+static inline int meta_tensor_route(const kolmo_params *p) { return p->transforms == 3 && (p->mode == KOLMO_RT || p->mode == KOLMO_FAST); }
+static inline unsigned mt_dtype(uint32_t kind) { return (kind & 0xFF) >= MK_TENSOR ? (kind >> 8) & 0xFF : MD_NONE; }
+static inline uint32_t mt_kind_key(uint32_t kind) { return (kind & 0xFF) >= MK_TENSOR ? kind & ~(0x1FFu << 16) : kind; }   /* without the head */
+static inline unsigned mt_head(uint32_t kind) { return (kind & 0xFF) >= MK_TENSOR ? (kind >> 16) & 7 : 0; }
+/* GGUF quantised blocks (ggml block_q* structs): the field widths of a block, in order (d and dmin are fp16);
+ * returns the count of fields, 0 for a type without a layout here. Levels 3 and up split the blocks of a part
+ * into its fields (the graph's RECORDS node): bits 16-24 of the kind hold the offset of the first block modulo the
+ * block size, bits 25-31 the absolute offset of the tensor modulo the block size (low 7 bits), so that tensors whose
+ * blocks are not in step (alignment padding between them) do not share a part. */
+static int mt_q_layout(unsigned t, uint8_t *w) {
+    static const uint8_t L[][6] = {
+        [2] = {2, 16}, [3] = {2, 2, 16}, [6] = {2, 4, 16}, [7] = {2, 2, 4, 16}, [8] = {2, 32}, [9] = {2, 2, 32},
+        [10] = {16, 64, 2, 2}, [11] = {32, 64, 12, 2}, [12] = {2, 2, 12, 128}, [13] = {2, 2, 12, 32, 128}, [14] = {128, 64, 16, 2}};
+    if (t >= sizeof L / sizeof L[0] || !L[t][0]) return 0;
+    int k = 0; while (k < 6 && L[t][k]) { w[k] = L[t][k]; k++; }
+    return k;
+}
+static inline unsigned mt_q_size(unsigned t) { uint8_t w[6]; int k = mt_q_layout(t, w); unsigned P = 0; for (int f = 0; f < k; f++) P += w[f]; return P; }
+static inline unsigned mt_qhead(uint32_t kind) { return (kind >> 16) & 0x1FF; }
+/* bytes per element of the float types (0: not a float type) */
+static inline int mt_float_w(unsigned md) { return md == MD_F32 ? 4 : md == MD_F16 || md == MD_BF16 ? 2 : md == MD_F64 ? 8 : 0; }
+static inline int mt_elem_w(unsigned md) {
+    return md == MD_F64 || md == MD_I64 ? 8 : md == MD_F32 || md == MD_I32 ? 4 : md == MD_F16 || md == MD_BF16 || md == MD_I16 ? 2 : 1;
+}
 
 static inline uint16_t mt_le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 static inline uint32_t mt_le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -179,9 +212,13 @@ static int meta_image8(const uint8_t *s, size_t n, size_t *W, unsigned *C, size_
 
 /* ---- segments ---- */
 
-typedef struct { uint64_t *ss, *se; uint32_t *kind; uint32_t k, maxs; size_t exemin; } mt_segs;   /* kind: MK_* | phase << 8; exemin: least executable size cut into parts */
+typedef struct { uint64_t *ss, *se; uint32_t *kind; uint32_t k, maxs; size_t exemin; int rt; } mt_segs;   /* kind: MK_* | phase << 8 (MK_A64) or
+                                                                                                      * | dtype << 8 | head << 16 (tensors, rt only);
+                                                                                                      * exemin: least executable size cut into parts; rt: 1 levels 1-2 (tensor route), 2 analysis levels, 3 ultra */
 /* append part [a, b) of a kind; a part shorter than META_MINSEG, or one that may join and has the previous part's
  * kind, extends the previous part. Parts must come in order; a gap becomes a data part. */
+typedef struct { uint64_t a, b; uint8_t kind, md; uint16_t nl; uint64_t nm; } mt_part;   /* md: element type (MD_*); zip: name s[nm, nm+nl) */
+static void mt_heads(mt_segs *g, const mt_part *P, size_t np);
 static void mt_emit(mt_segs *g, uint64_t a, uint64_t b, uint32_t kind, int join) {
     if (b <= a) return;
     if (g->k && a > g->se[g->k - 1]) mt_emit(g, g->se[g->k - 1], a, MK_DATA, 1);
@@ -217,7 +254,7 @@ static int mt_tar(const uint8_t *s, size_t n, mt_segs *g) {
         const int known = reg && size >= META_MINSEG && mt_known(m, size);
         if (reg && (size >= (1u << 20) || known)) {
             if (off + 512 > last) { g->ss[g->k] = last; g->se[g->k] = off + 512; g->kind[g->k] = MK_DATA; g->k++; }
-            uint32_t k0 = g->k; mt_segs t = {g->ss + k0, g->se + k0, g->kind + k0, 0, g->maxs - k0 - 1, g->exemin};
+            uint32_t k0 = g->k; mt_segs t = {g->ss + k0, g->se + k0, g->kind + k0, 0, g->maxs - k0 - 1, g->exemin, g->rt};
             if (known && t.maxs >= 4 && mt_nested(m, size, &t) && t.k) {     /* the member cut by its own format */
                 t.se[t.k - 1] = size;
                 for (uint32_t i = 0; i < t.k; i++) { t.ss[i] += off + 512; t.se[i] += off + 512; }
@@ -231,9 +268,177 @@ static int mt_tar(const uint8_t *s, size_t n, mt_segs *g) {
     return 1;
 }
 
+/* PyTorch checkpoints (torch.save since 1.6: .pt, .pth, .ckpt, pytorch_model.bin) are zip files whose data.pkl
+ * pickles the state dict and whose data/<key> members hold the tensors' storages. The pickle is read, never run: its
+ * opcodes drive a small stack of values that tracks only strings, storage classes (a GLOBAL torch <Type>Storage) and
+ * tuples, enough to see each persistent id ('storage', <class>, '<key>', ...) and so the element type of every
+ * storage. Anything else is an opaque value; an opcode it does not know ends the read (the members keep the plain
+ * zip cut). Stack, memo and records are capped; every length is checked against the pickle's size. */
+typedef struct { uint8_t t, md; uint32_t a, b; } mt_pv;   /* t: 0 other, 1 mark, 2 string [a, a+b), 3 storage class md,
+                                                           * 4 persistent id: key [a, a+b), class md */
+typedef struct { uint32_t a, b; uint8_t md; } mt_pkey;    /* a storage: key p[a, a+b), element type */
+static unsigned mt_storage_md(const uint8_t *nm, size_t l) {
+    static const struct { const char *s; uint8_t md; } T[] = {{"FloatStorage", MD_F32}, {"HalfStorage", MD_F16},
+        {"BFloat16Storage", MD_BF16}, {"DoubleStorage", MD_F64}, {"CharStorage", MD_I8}, {"ByteStorage", MD_U8}, {"BoolStorage", MD_U8},
+        {"ShortStorage", MD_I16}, {"IntStorage", MD_I32}, {"LongStorage", MD_I64}};
+    for (size_t i = 0; i < sizeof T / sizeof T[0]; i++) if (strlen(T[i].s) == l && !memcmp(T[i].s, nm, l)) return T[i].md;
+    return MD_NONE;
+}
+#define MT_PK_MAXST 4096
+#define MT_PK_MAXMEMO ((uint64_t)1 << 20)
+/* the storages (key, element type) of a pickle into K[0..maxk); returns their count, 0 when the pickle does not read */
+static size_t mt_pickle(const uint8_t *p, size_t n, mt_pkey *K, size_t maxk) {
+    mt_pv *st = malloc(MT_PK_MAXST * sizeof *st), *memo = NULL; uint8_t *mset = NULL;
+    size_t sp = 0, nk = 0, i = 0, mcap = 0, mlen = 0; int ok = 0;
+    const mt_pv OTHER = {0, 0, 0, 0};
+    if (!st || n > UINT32_MAX) goto end;
+#define PK_NEED(k) do { if ((uint64_t)(k) > n - i) goto end; } while (0)
+#define PK_PUSH(v) do { if (sp >= MT_PK_MAXST) goto end; st[sp++] = (v); } while (0)
+#define PK_POP(k) do { if (sp < (size_t)(k)) goto end; sp -= (k); } while (0)
+#define PK_TOMARK() do { size_t m_ = sp; while (m_ && st[m_ - 1].t != 1) m_--; if (!m_) goto end; sp = m_ - 1; } while (0)
+    while (i < n) {
+        const uint8_t op = p[i++]; uint64_t L = 0;
+        switch (op) {
+            case 0x80: PK_NEED(1); i += 1; break;                                 /* PROTO */
+            case 0x95: PK_NEED(8); i += 8; break;                                 /* FRAME */
+            case '.': ok = 1; goto end;                                           /* STOP */
+            case '(': PK_PUSH(((mt_pv){1, 0, 0, 0})); break;                      /* MARK */
+            case '0': PK_POP(1); break;                                           /* POP */
+            case '1': PK_TOMARK(); break;                                         /* POP_MARK */
+            case '2': { if (!sp) goto end; const mt_pv d_ = st[sp - 1]; PK_PUSH(d_); break; }             /* DUP */
+            case 'J': PK_NEED(4); i += 4; PK_PUSH(OTHER); break;                  /* BININT */
+            case 'K': PK_NEED(1); i += 1; PK_PUSH(OTHER); break;                  /* BININT1 */
+            case 'M': PK_NEED(2); i += 2; PK_PUSH(OTHER); break;                  /* BININT2 */
+            case 'G': PK_NEED(8); i += 8; PK_PUSH(OTHER); break;                  /* BINFLOAT */
+            case 0x8a: PK_NEED(1); L = p[i]; i += 1; PK_NEED(L); i += (size_t)L; PK_PUSH(OTHER); break;          /* LONG1 */
+            case 0x8b: PK_NEED(4); L = mt_le32(p + i); i += 4; PK_NEED(L); i += (size_t)L; PK_PUSH(OTHER); break; /* LONG4 */
+            case 'N': case 0x88: case 0x89: case ')': case ']': case '}': case 0x8f: case 0x97: PK_PUSH(OTHER); break;
+            case 0x98: break;                                                     /* READONLY_BUFFER */
+            case 'I': case 'L': case 'F': case 'S': case 'V': case 'P': case 'g': case 'p': {   /* a text argument to a newline */
+                const uint8_t *e = memchr(p + i, '\n', n - i); if (!e) goto end;
+                const size_t a = i; i = (size_t)(e - p) + 1;
+                if (op == 'p' || op == 'g') {                                     /* PUT, GET */
+                    uint64_t k = 0; if (i - a < 2) goto end;
+                    for (size_t t = a; t + 1 < i; t++) { if (p[t] < '0' || p[t] > '9' || k >= MT_PK_MAXMEMO) goto end; k = k * 10 + (p[t] - '0'); }
+                    L = k; if (op == 'p') goto put; goto get;
+                }
+                if (op == 'S' && i - a >= 3 && (p[a] == '\'' || p[a] == '"')) PK_PUSH(((mt_pv){2, 0, (uint32_t)a + 1, (uint32_t)(i - a - 3)}));
+                else if (op == 'V') PK_PUSH(((mt_pv){2, 0, (uint32_t)a, (uint32_t)(i - a - 1)}));
+                else PK_PUSH(OTHER);
+                break;
+            }
+            case 'X': case 'T': case 'B': PK_NEED(4); L = mt_le32(p + i); i += 4; goto str;      /* BINUNICODE, BINSTRING, BINBYTES */
+            case 0x8c: case 'U': case 'C': PK_NEED(1); L = p[i]; i += 1; goto str;               /* SHORT_BINUNICODE, _BINSTRING, _BINBYTES */
+            case 0x8d: case 0x8e: case 0x96: PK_NEED(8); L = mt_le64(p + i); i += 8; goto str;   /* BINUNICODE8, BINBYTES8, BYTEARRAY8 */
+            str: PK_NEED(L); PK_PUSH(((mt_pv){2, 0, (uint32_t)i, (uint32_t)L})); i += (size_t)L; break;
+            case 0x85: case 0x86: case 0x87: case 't': {                          /* TUPLE1-3, TUPLE */
+                size_t b0;
+                if (op == 't') { size_t m = sp; while (m && st[m - 1].t != 1) m--; if (!m) goto end; b0 = m; }
+                else { const size_t k = (size_t)(op - 0x84); if (sp < k) goto end; b0 = sp - k; }
+                mt_pv v = OTHER;                                                  /* ('storage', <class>, '<key>', ...) */
+                if (sp - b0 >= 3 && st[b0].t == 2 && st[b0].b == 7 && !memcmp(p + st[b0].a, "storage", 7) && st[b0 + 1].t == 3 && st[b0 + 2].t == 2)
+                    v = (mt_pv){4, st[b0 + 1].md, st[b0 + 2].a, st[b0 + 2].b};
+                sp = op == 't' ? b0 - 1 : b0; PK_PUSH(v); break;
+            }
+            case 'l': case 'd': case 0x91: case 'o': PK_TOMARK(); PK_PUSH(OTHER); break;           /* LIST, DICT, FROZENSET, OBJ */
+            case 'a': case 'b': PK_POP(1); break;                                 /* APPEND, BUILD */
+            case 's': PK_POP(2); break;                                           /* SETITEM */
+            case 'e': case 'u': case 0x90: PK_TOMARK(); break;                    /* APPENDS, SETITEMS, ADDITEMS */
+            case 'R': case 0x81: PK_POP(2); PK_PUSH(OTHER); break;                /* REDUCE, NEWOBJ */
+            case 0x92: PK_POP(3); PK_PUSH(OTHER); break;                          /* NEWOBJ_EX */
+            case 'c': case 'i': {                                                 /* GLOBAL, INST: module \n name \n */
+                const uint8_t *e1 = memchr(p + i, '\n', n - i); if (!e1) goto end;
+                const uint8_t *nm = e1 + 1; if (nm >= p + n) goto end;
+                const uint8_t *e2 = memchr(nm, '\n', n - (size_t)(nm - p)); if (!e2) goto end;
+                const size_t ml = (size_t)(e1 - (p + i)), nl = (size_t)(e2 - nm);
+                const unsigned md = ml == 5 && !memcmp(p + i, "torch", 5) ? mt_storage_md(nm, nl) : MD_NONE;
+                i = (size_t)(e2 - p) + 1;
+                if (op == 'i') { PK_TOMARK(); PK_PUSH(OTHER); }
+                else PK_PUSH(md ? ((mt_pv){3, (uint8_t)md, 0, 0}) : OTHER);
+                break;
+            }
+            case 0x93: {                                                          /* STACK_GLOBAL: module, name */
+                if (sp < 2) goto end;
+                const mt_pv m = st[sp - 2], nm = st[sp - 1]; sp -= 2;
+                const unsigned md = m.t == 2 && nm.t == 2 && m.b == 5 && !memcmp(p + m.a, "torch", 5) ? mt_storage_md(p + nm.a, nm.b) : MD_NONE;
+                PK_PUSH(md ? ((mt_pv){3, (uint8_t)md, 0, 0}) : OTHER); break;
+            }
+            case 'Q':                                                             /* BINPERSID */
+                if (!sp) goto end;
+                if (st[sp - 1].t == 4 && nk < maxk) { K[nk].a = st[sp - 1].a; K[nk].b = st[sp - 1].b; K[nk].md = st[sp - 1].md; nk++; }
+                st[sp - 1] = OTHER; break;
+            case 'q': PK_NEED(1); L = p[i]; i += 1; goto put;                     /* BINPUT */
+            case 'r': PK_NEED(4); L = mt_le32(p + i); i += 4; goto put;           /* LONG_BINPUT */
+            case 0x94: L = mlen; goto put;                                        /* MEMOIZE: the next index */
+            put:
+                if (!sp || L >= MT_PK_MAXMEMO) goto end;
+                if (L >= mcap) {
+                    size_t c = mcap ? mcap : 256; while (c <= L) c *= 2;
+                    mt_pv *M = realloc(memo, c * sizeof *M); if (!M) goto end; memo = M;
+                    uint8_t *S = realloc(mset, c); if (!S) goto end; mset = S;
+                    memset(mset + mcap, 0, c - mcap); mcap = c;
+                }
+                if (!mset[L]) { mset[L] = 1; mlen++; }
+                memo[L] = st[sp - 1];
+                break;
+            case 'h': PK_NEED(1); L = p[i]; i += 1; goto get;                     /* BINGET */
+            case 'j': PK_NEED(4); L = mt_le32(p + i); i += 4; goto get;           /* LONG_BINGET */
+            get: if (L >= mcap || !mset[L]) goto end; PK_PUSH(memo[L]); break;
+            case 0x82: PK_NEED(1); i += 1; PK_PUSH(OTHER); break;                 /* EXT1, EXT2, EXT4 */
+            case 0x83: PK_NEED(2); i += 2; PK_PUSH(OTHER); break;
+            case 0x84: PK_NEED(4); i += 4; PK_PUSH(OTHER); break;
+            default: goto end;
+        }
+    }
+end:
+#undef PK_NEED
+#undef PK_PUSH
+#undef PK_POP
+#undef PK_TOMARK
+    free(st); free(memo); free(mset);
+    return ok ? nk : 0;
+}
+/* a key's slot in an open-addressed table of 2^bits entries (FNV-1a), holding indices + 1 into K; 0 empty */
+static uint32_t mt_pk_hash(const uint8_t *k, size_t l) { uint32_t h = 2166136261u; for (size_t i = 0; i < l; i++) h = (h ^ k[i]) * 16777619u; return h; }
+static int mt_pk_find(const uint8_t *p, const mt_pkey *K, const uint32_t *H, unsigned bits, const uint8_t *k, size_t l) {
+    const uint32_t m = (1u << bits) - 1;
+    for (uint32_t h = mt_pk_hash(k, l) & m;; h = (h + 1) & m) {
+        if (!H[h]) return -1;
+        const mt_pkey *e = &K[H[h] - 1];
+        if (e->b == l && !memcmp(p + e->a, k, l)) return (int)(H[h] - 1);
+    }
+}
+
+/* level 1: a PyTorch checkpoint's storages: the stored members <prefix>data/<key> named in <prefix>data.pkl take their
+ * element type (P[i].md; the others are left as they are) */
+static void mt_torch(const uint8_t *s, mt_part *P, size_t np) {
+    size_t k = 0;
+    for (; k < np; k++) if (P[k].md == 0xFF && P[k].nl >= 8 && !memcmp(s + P[k].nm + P[k].nl - 8, "data.pkl", 8)
+                            && (P[k].nl == 8 || s[P[k].nm + P[k].nl - 9] == '/')) break;
+    if (k == np || P[k].b - P[k].a > ((uint64_t)64 << 20)) return;
+    const uint8_t *pk = s + P[k].a; const size_t pre = P[k].nl - 8;
+    mt_pkey *K = malloc(np * sizeof *K); size_t nk = K ? mt_pickle(pk, (size_t)(P[k].b - P[k].a), K, np) : 0;
+    unsigned bits = 1; while ((1u << bits) < 2 * nk) bits++;
+    uint32_t *H = nk ? calloc((size_t)1 << bits, sizeof *H) : NULL;
+    if (H) {
+        for (size_t j = 0; j < nk; j++) {
+            uint32_t m = (1u << bits) - 1, h = mt_pk_hash(pk + K[j].a, K[j].b) & m;
+            if (mt_pk_find(pk, K, H, bits, pk + K[j].a, K[j].b) >= 0) continue;     /* a key seen twice: the first stands */
+            while (H[h]) h = (h + 1) & m;
+            H[h] = (uint32_t)j + 1;
+        }
+        for (size_t i = 0; i < np; i++) {
+            const uint8_t *nm = s + P[i].nm; const size_t nl = P[i].nl;
+            if (P[i].md != 0xFF || nl <= pre + 5 || memcmp(nm, s + P[k].nm, pre) || memcmp(nm + pre, "data/", 5)) continue;
+            int j = mt_pk_find(pk, K, H, bits, nm + pre + 5, nl - pre - 5);
+            if (j >= 0 && K[j].md) P[i].md = K[j].md;
+        }
+    }
+    free(H); free(K);
+}
+
 /* zip (and NPZ): members from the central directory; stored members are parts with their own plans (an NPY member
  * then starts its part, so its header gives the array's type and shape), compressed members are packed parts */
-typedef struct { uint64_t a, b; uint8_t kind; } mt_part;
 static int mt_part_cmp(const void *x, const void *y) { const mt_part *p = x, *q = y; return p->a < q->a ? -1 : p->a > q->a; }
 static int mt_zip(const uint8_t *s, size_t n, mt_segs *g) {
     if (n < 22 + 30 || memcmp(s, "PK\3\4", 4)) return 0;
@@ -266,20 +471,25 @@ static int mt_zip(const uint8_t *s, size_t n, mt_segs *g) {
         if (lo > n - 30 || memcmp(s + lo, "PK\3\4", 4)) continue;
         uint64_t d = lo + 30 + (uint64_t)mt_le16(s + lo + 26) + mt_le16(s + lo + 28);
         if (d > n || csz > n - d || !csz) continue;
-        P[np].a = d; P[np].b = d + csz; P[np].kind = method == 0 ? (meta_packed(s + d, csz) ? MK_PACKED : MK_DATA) : MK_PACKED; np++;
+        P[np].a = d; P[np].b = d + csz; P[np].kind = method == 0 ? (meta_packed(s + d, csz) ? MK_PACKED : MK_DATA) : MK_PACKED;
+        P[np].md = method == 0 ? 0xFF : 0; P[np].nm = p - cl - xl - nl; P[np].nl = (uint16_t)nl; np++;   /* md 0xFF: stored, type not yet known */
     }
+    if (g->rt == 1) mt_torch(s, P, np);   /* levels 1-2 (at 3 and up the plain member cut measured 0.1-0.7% smaller, with the float graph too) */
+    for (size_t i = 0; i < np; i++) if (P[i].md == 0xFF) P[i].md = 0;
     qsort(P, np, sizeof *P, mt_part_cmp);
     int any = 0;
     for (size_t i = 0; i < np; i++) {
         if (P[i].b - P[i].a < META_MINSEG) continue;             /* small members stay with the headers around them */
         if (g->k && P[i].a < g->se[g->k - 1]) continue;
         mt_emit(g, g->k ? g->se[g->k - 1] : 0, P[i].a, MK_HEADER, 1);
-        mt_emit(g, P[i].a, P[i].b, P[i].kind, P[i].kind == MK_PACKED);
+        const uint32_t kd = P[i].md ? (uint32_t)(MK_TENSOR + P[i].md) | (uint32_t)P[i].md << 8 : P[i].kind;
+        mt_emit(g, P[i].a, P[i].b, kd, P[i].kind == MK_PACKED || P[i].md);
         any = 1;
     }
-    free(P);
-    if (!any) { g->k = 0; return 0; }
+    if (!any) { free(P); g->k = 0; return 0; }
     mt_emit(g, g->se[g->k - 1], n, MK_HEADER, 1);
+    mt_heads(g, P, np);
+    free(P);
     return 1;
 }
 
@@ -360,7 +570,7 @@ static int mt_fat(const uint8_t *s, size_t n, mt_segs *g) {
     for (size_t i = 0; i < np; i++) {
         if (g->k && P[i].a < g->se[g->k - 1]) continue;
         mt_emit(g, g->k ? g->se[g->k - 1] : 0, P[i].a, MK_HEADER, 1);
-        uint32_t k0 = g->k; mt_segs t = {g->ss + k0, g->se + k0, g->kind + k0, 0, g->maxs - k0 - 1, g->exemin};
+        uint32_t k0 = g->k; mt_segs t = {g->ss + k0, g->se + k0, g->kind + k0, 0, g->maxs - k0 - 1, g->exemin, g->rt};
         if (t.maxs >= 4 && mt_macho(s + P[i].a, (size_t)(P[i].b - P[i].a), &t) && t.k) {
             t.se[t.k - 1] = P[i].b - P[i].a;
             for (uint32_t q = 0; q < t.k; q++) { t.ss[q] += P[i].a; t.se[q] += P[i].a; }
@@ -385,16 +595,39 @@ static int mt_pe(const uint8_t *s, size_t n, mt_segs *g) {
     return mt_code_parts(s, n, g, P, np, mach == 0xAA64 ? MK_A64 : MK_CODE);   /* IMAGE_FILE_MACHINE_ARM64 */
 }
 
+/* level 1: the offset (modulo 8) of the first element of each tensor part's type in it, from the parts P[0..np) in
+ * order (bits 16-18 of its kind) */
+static void mt_heads(mt_segs *g, const mt_part *P, size_t np) {
+    if (!g->rt) return;
+    size_t i = 0;
+    for (uint32_t k = 0; k < g->k; k++) {
+        const unsigned md = mt_dtype(g->kind[k]); if (!md) continue;
+        while (i < np && P[i].a < g->ss[k]) i++;
+        for (size_t j = i; j < np && P[j].a < g->se[k]; j++)
+            if (P[j].md == md) {
+                const unsigned qb = md >= MD_Q && g->rt >= 2 ? mt_q_size(md - MD_Q) : 0;
+                g->kind[k] |= (uint32_t)(qb ? (P[j].a - g->ss[k]) % qb : (P[j].a - g->ss[k]) & 7) << 16; break;
+            }
+    }
+}
+
 /* safetensors: an 8-byte header length, a JSON header {"name": {"dtype": "BF16", "shape": [...], "data_offsets": [a, b]},
  * ...}, then the tensors. Neighbouring tensors of one type form a part (one plan per run of a type): a plan per tensor
  * of 1 MiB or more was 0.035% smaller over the four tensor files measured but planned twice as long (RESULTS.md). */
+static unsigned mt_st_dtype(const uint8_t *a, size_t l) {
+    static const struct { const char *s; uint8_t md; } T[] = {{"F32", MD_F32}, {"F16", MD_F16}, {"BF16", MD_BF16}, {"F64", MD_F64},
+        {"I8", MD_I8}, {"U8", MD_U8}, {"BOOL", MD_U8}, {"F8_E4M3", MD_U8}, {"F8_E5M2", MD_U8}, {"I16", MD_I16}, {"U16", MD_I16},
+        {"I32", MD_I32}, {"U32", MD_I32}, {"I64", MD_I64}, {"U64", MD_I64}};
+    for (size_t i = 0; i < sizeof T / sizeof T[0]; i++) if (strlen(T[i].s) == l && !memcmp(T[i].s, a, l)) return T[i].md;
+    return MD_NONE;
+}
 static int mt_safetensors(const uint8_t *s, size_t n, mt_segs *g) {
     if (n < 16) return 0;
     uint64_t hl = mt_le64(s);
     if (hl < 2 || hl > ((uint64_t)100 << 20) || hl > n - 8 || s[8] != '{') return 0;
     const uint8_t *j = s + 8, *je = j + hl; const uint64_t base = 8 + hl;
     size_t cap = 1024, np = 0; mt_part *P = malloc(cap * sizeof *P); if (!P) return 0;
-    int depth = 0, key = 0, ok = 1; uint8_t dt = 0; int64_t o0 = -1, o1 = -1; const uint8_t *ks = NULL; size_t kl = 0;
+    int depth = 0, key = 0, ok = 1; uint8_t dt = 0, md = 0; int64_t o0 = -1, o1 = -1; const uint8_t *ks = NULL; size_t kl = 0;
     for (const uint8_t *q = j; q < je && ok; q++) {
         uint8_t c = *q;
         if (c == '"') {                                           /* a string: a key, or the dtype's value */
@@ -402,10 +635,10 @@ static int mt_safetensors(const uint8_t *s, size_t n, mt_segs *g) {
             if (q >= je) { ok = 0; break; }
             size_t l = (size_t)(q - a);
             if (key) { ks = a; kl = l; key = 0; }
-            else if (depth == 2 && ks && kl == 5 && !memcmp(ks, "dtype", 5)) { dt = 0; for (size_t t = 0; t < l; t++) dt = (uint8_t)(dt * 31 + a[t]); dt |= 1; }
+            else if (depth == 2 && ks && kl == 5 && !memcmp(ks, "dtype", 5)) { dt = 0; for (size_t t = 0; t < l; t++) dt = (uint8_t)(dt * 31 + a[t]); dt |= 1; md = (uint8_t)mt_st_dtype(a, l); }
             continue;
         }
-        if (c == '{') { depth++; key = 1; if (depth == 2) { dt = 0; o0 = o1 = -1; } ks = NULL; continue; }
+        if (c == '{') { depth++; key = 1; if (depth == 2) { dt = md = 0; o0 = o1 = -1; } ks = NULL; continue; }
         if (c == ',') { if (depth >= 1) key = 1; continue; }
         if (c == ':') { key = 0; continue; }
         if (c == '[' && depth == 2 && ks && kl == 12 && !memcmp(ks, "data_offsets", 12)) {
@@ -423,7 +656,7 @@ static int mt_safetensors(const uint8_t *s, size_t n, mt_segs *g) {
         if (c == '}') {
             if (depth == 2 && o0 >= 0 && o1 > o0 && (uint64_t)o1 <= n - base) {
                 if (np == cap) { mt_part *R = cap < 65536 ? realloc(P, 2 * cap * sizeof *P) : NULL; if (!R) { ok = 0; break; } P = R; cap *= 2; }
-                P[np].a = base + (uint64_t)o0; P[np].b = base + (uint64_t)o1; P[np].kind = dt; np++;
+                P[np].a = base + (uint64_t)o0; P[np].b = base + (uint64_t)o1; P[np].kind = dt; P[np].md = md; np++;
             }
             depth--; if (depth < 0) ok = 0;
             continue;
@@ -434,10 +667,11 @@ static int mt_safetensors(const uint8_t *s, size_t n, mt_segs *g) {
     mt_emit(g, 0, base, base >= META_MINSEG ? MK_HEADER : MK_DATA, 0);   /* a short header joins the first tensors */
     for (size_t i = 0; i < np; i++) {
         if (P[i].a < g->se[g->k - 1]) continue;
-        mt_emit(g, P[i].a, P[i].b, (uint8_t)(MK_TENSOR + P[i].kind % 200), 1);
+        mt_emit(g, P[i].a, P[i].b, (uint8_t)(MK_TENSOR + P[i].kind % 200) | (g->rt ? (uint32_t)P[i].md << 8 : 0), 1);
     }
-    free(P);
     mt_emit(g, g->se[g->k - 1], n, MK_DATA, 1);
+    mt_heads(g, P, np);
+    free(P);
     return 1;
 }
 
@@ -457,6 +691,14 @@ static int mt_gguf_skip(const uint8_t *s, size_t n, size_t *p, uint32_t ty, int 
     }
     return 0;
 }
+/* GGUF (ggml) tensor types: 0 F32, 1 F16, 30 BF16, 24-28 I8, I16, I32, I64, F64; the others are quantised blocks */
+static unsigned mt_gguf_dtype(uint32_t t) {
+    switch (t) {
+        case 0: return MD_F32; case 1: return MD_F16; case 30: return MD_BF16; case 24: return MD_I8; case 25: return MD_I16;
+        case 26: return MD_I32; case 27: return MD_I64; case 28: return MD_F64;
+    }
+    return t < 64 ? MD_Q + t : MD_NONE;
+}
 static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
     if (n < 64 || memcmp(s, "GGUF", 4)) return 0;
     uint32_t ver = mt_le32(s + 4); if (ver != 2 && ver != 3) return 0;
@@ -473,7 +715,7 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
         if (p + 8 > n) { free(P); return 0; } uint64_t kl = mt_le64(s + p); if (kl > 65536 || kl > n - p - 12) { free(P); return 0; }
         p += 8 + kl; uint32_t nd = mt_le32(s + p); p += 4;
         if (nd > 8 || p + 8 * (uint64_t)nd + 12 > n) { free(P); return 0; }
-        p += 8 * (size_t)nd; P[i].kind = (uint8_t)mt_le32(s + p); P[i].a = mt_le64(s + p + 4); p += 12;
+        p += 8 * (size_t)nd; uint32_t ty = mt_le32(s + p); P[i].kind = (uint8_t)ty; P[i].md = (uint8_t)mt_gguf_dtype(ty); P[i].a = mt_le64(s + p + 4); p += 12;
     }
     uint64_t base = (p + align - 1) / align * align;
     if (base > n) { free(P); return 0; }
@@ -483,10 +725,161 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
     mt_emit(g, 0, base, base >= META_MINSEG ? MK_HEADER : MK_DATA, 0);   /* a short header joins the first tensors */
     for (uint64_t i = 0; i < nt; i++) {
         if (P[i].b <= P[i].a) continue;
-        mt_emit(g, P[i].a, P[i].b, (uint8_t)(MK_TENSOR + P[i].kind % 200), 1);
+        const unsigned qb = g->rt >= 2 && P[i].md >= MD_Q ? mt_q_size(P[i].md - MD_Q) : 0;   /* blocks in step share a part */
+        mt_emit(g, P[i].a, P[i].b, (uint8_t)(MK_TENSOR + P[i].kind % 200) | (g->rt ? (uint32_t)P[i].md << 8 : 0) | (qb ? (uint32_t)(P[i].a % qb & 127) << 25 : 0), 1);
     }
+    mt_heads(g, P, (size_t)nt);
     free(P);
     return 1;
+}
+
+/* tensor parts P[0..np) (sorted here) as segments: a part per tensor run of one type, the bytes between them as
+ * header parts; 0 when no part is long enough to stand alone */
+static int mt_tensor_parts(const uint8_t *s, size_t n, mt_segs *g, mt_part *P, size_t np) {
+    (void)s; qsort(P, np, sizeof *P, mt_part_cmp);
+    int any = 0;
+    for (size_t i = 0; i < np; i++) {
+        if (P[i].b - P[i].a < META_MINSEG && !(any && P[i].md == mt_dtype(g->kind[g->k - 1]))) continue;
+        if (g->k && P[i].a < g->se[g->k - 1]) continue;
+        mt_emit(g, g->k ? g->se[g->k - 1] : 0, P[i].a, MK_HEADER, 1);
+        mt_emit(g, P[i].a, P[i].b, (uint32_t)(MK_TENSOR + P[i].md) | (uint32_t)P[i].md << 8, 1);
+        any = 1;
+    }
+    if (!any) { g->k = 0; return 0; }
+    mt_emit(g, g->se[g->k - 1], n, MK_HEADER, 1);
+    mt_heads(g, P, np);
+    return 1;
+}
+
+/* ONNX (a protobuf ModelProto): the tensors of the graph's initializers and of Constant nodes, with raw_data (field 9)
+ * or packed float_data / double_data (fields 4, 10), typed by data_type (field 2). There is no magic number: the file
+ * is claimed only when every top-level field parses to its end, a graph is present and its tensors are found. Tensors
+ * kept in external data files are not in the file and are left alone. */
+static int mt_pb_key(const uint8_t *s, size_t e, size_t *p, uint64_t *v) {   /* a varint in s[*p, e) */
+    uint64_t x = 0;
+    for (int sh = 0; sh < 64; sh += 7) {
+        if (*p >= e) return 0;
+        const uint8_t c = s[(*p)++]; x |= (uint64_t)(c & 0x7F) << sh;
+        if (!(c & 0x80)) { *v = x; return 1; }
+    }
+    return 0;
+}
+/* next field of the message s[*p, e): number, wire type, and for LEN fields the payload [*a, *b); 0 at the end or on error (*err) */
+static int mt_pb_next(const uint8_t *s, size_t e, size_t *p, uint32_t *f, int *wt, uint64_t *val, size_t *a, size_t *b, int *err) {
+    uint64_t k, v;
+    if (*p >= e) return 0;
+    if (!mt_pb_key(s, e, p, &k) || (k >> 3) == 0 || (k >> 3) > 536870911u) { *err = 1; return 0; }
+    *f = (uint32_t)(k >> 3); *wt = (int)(k & 7);
+    switch (*wt) {
+        case 0: if (!mt_pb_key(s, e, p, &v)) { *err = 1; return 0; } *val = v; return 1;
+        case 1: if (e - *p < 8) { *err = 1; return 0; } *p += 8; return 1;
+        case 5: if (e - *p < 4) { *err = 1; return 0; } *p += 4; return 1;
+        case 2: if (!mt_pb_key(s, e, p, &v) || v > e - *p) { *err = 1; return 0; } *a = *p; *b = *p + (size_t)v; *p = *b; return 1;
+    }
+    *err = 1; return 0;
+}
+static unsigned mt_onnx_dtype(uint64_t t) {
+    switch (t) {
+        case 1: return MD_F32; case 10: return MD_F16; case 16: return MD_BF16; case 11: return MD_F64; case 3: return MD_I8;
+        case 2: case 9: case 17: case 18: case 19: case 20: return MD_U8; case 4: case 5: return MD_I16;
+        case 6: case 12: return MD_I32; case 7: case 13: return MD_I64;
+    }
+    return MD_NONE;
+}
+typedef struct { mt_part *P; size_t np, cap; } mt_plist;
+static int mt_plist_add(mt_plist *L, uint64_t a, uint64_t b, unsigned md) {
+    if (L->np == L->cap) { size_t c = L->cap ? 2 * L->cap : 256; if (c > ((size_t)1 << 22)) return 0; mt_part *R = realloc(L->P, c * sizeof *R); if (!R) return 0; L->P = R; L->cap = c; }
+    L->P[L->np++] = (mt_part){a, b, 0, (uint8_t)md, 0, 0}; return 1;
+}
+static int mt_onnx_tensor(const uint8_t *s, size_t a, size_t e, mt_plist *L) {
+    size_t p = a, x, y, ra = 0, rb = 0; uint32_t f; int wt, err = 0; uint64_t v, dt = 0; unsigned md = MD_NONE;
+    while (mt_pb_next(s, e, &p, &f, &wt, &v, &x, &y, &err)) {
+        if (f == 2 && wt == 0) dt = v;
+        else if (wt == 2 && (f == 9 || f == 4 || f == 10)) { ra = x; rb = y; md = f == 4 ? MD_F32 : f == 10 ? MD_F64 : MD_NONE; }
+    }
+    if (err) return 0;
+    if (rb > ra && !md) md = mt_onnx_dtype(dt);
+    if (rb > ra && md && !mt_plist_add(L, ra, rb, md)) return 0;
+    return 1;
+}
+static int mt_onnx(const uint8_t *s, size_t n, mt_segs *g) {
+    if (n < META_MINSEG || s[0] != 0x08 || s[1] == 0 || s[1] > 32) return 0;   /* ir_version first, as every writer puts it */
+    size_t p = 0, x, y, ga = 0, gb = 0; uint32_t f; int wt, err = 0; uint64_t v;
+    while (mt_pb_next(s, n, &p, &f, &wt, &v, &x, &y, &err)) if (f == 7 && wt == 2) { ga = x; gb = y; }
+    if (err || p != n || gb <= ga) return 0;
+    mt_plist L = {0}; int ok = 1;
+    p = ga;
+    while (ok && mt_pb_next(s, gb, &p, &f, &wt, &v, &x, &y, &err)) {
+        if (f == 5 && wt == 2) ok = mt_onnx_tensor(s, x, y, &L);                     /* initializer */
+        else if (f == 1 && wt == 2) {                                               /* node: attribute (5) t (5) */
+            size_t q = x, ax, ay; uint32_t nf; int nwt; uint64_t nv;
+            while (ok && mt_pb_next(s, y, &q, &nf, &nwt, &nv, &ax, &ay, &err)) {
+                if (nf != 5 || nwt != 2) continue;
+                size_t r = ax, tx, ty; uint32_t af; int awt; uint64_t av;
+                while (ok && mt_pb_next(s, ay, &r, &af, &awt, &av, &tx, &ty, &err)) if (af == 5 && awt == 2) ok = mt_onnx_tensor(s, tx, ty, &L);
+            }
+        }
+    }
+    int r = ok && !err && L.np && mt_tensor_parts(s, n, g, L.P, L.np);
+    free(L.P);
+    return r;
+}
+
+/* TFLite (a flatbuffer, identifier TFL3): Model.buffers (field 4), each a byte vector (field 0) or, past 2 GiB, an
+ * offset and size into the file (fields 1, 2); the element type of a buffer is that of the first tensor
+ * (subgraphs, field 2; tensors, field 0; Tensor.type field 1, buffer field 2) that names it. */
+static uint64_t mt_fb_field(const uint8_t *s, size_t n, uint64_t t, unsigned slot, unsigned size) {   /* position, or 0 */
+    if (t > n - 4) return 0;
+    const int64_t vt = (int64_t)t - (int32_t)mt_le32(s + t);
+    if (vt < 0 || (uint64_t)vt > n - 4) return 0;
+    const unsigned vs = mt_le16(s + vt); if (vs < 4 || (uint64_t)vt + vs > n || 4 + 2 * slot + 2 > vs) return 0;
+    const unsigned fo = mt_le16(s + vt + 4 + 2 * slot); if (!fo || t + fo + size > n) return 0;
+    return t + fo;
+}
+static uint64_t mt_fb_ref(const uint8_t *s, size_t n, uint64_t at) {   /* follow a uoffset, 0 when out of range */
+    if (!at || at > n - 4) return 0; uint64_t r = at + mt_le32(s + at); return r <= n - 4 ? r : 0;
+}
+static unsigned mt_tfl_dtype(unsigned t) {
+    switch (t) {
+        case 0: return MD_F32; case 1: return MD_F16; case 18: return MD_BF16; case 10: return MD_F64; case 9: return MD_I8;
+        case 3: case 6: return MD_U8; case 7: case 16: return MD_I16; case 2: case 15: return MD_I32; case 4: case 12: return MD_I64;
+    }
+    return MD_NONE;
+}
+static int mt_tflite(const uint8_t *s, size_t n, mt_segs *g) {
+    if (n < META_MINSEG || memcmp(s + 4, "TFL3", 4)) return 0;
+    const uint64_t m = mt_le32(s); if (m < 8 || m > n - 4) return 0;
+    const uint64_t bv = mt_fb_ref(s, n, mt_fb_field(s, n, m, 4, 4)); if (!bv) return 0;
+    const uint64_t nb = mt_le32(s + bv); if (!nb || nb > (n - bv - 4) / 4) return 0;
+    uint8_t *ty = malloc(nb); if (!ty) return 0;
+    memset(ty, 0xFF, nb);
+    const uint64_t sv = mt_fb_ref(s, n, mt_fb_field(s, n, m, 2, 4));
+    const uint64_t ns = sv ? mt_le32(s + sv) : 0;
+    for (uint64_t i = 0; sv && i < ns && i < (n - sv - 4) / 4 && i < 4096; i++) {
+        const uint64_t sg = mt_fb_ref(s, n, sv + 4 + 4 * i), tv = sg ? mt_fb_ref(s, n, mt_fb_field(s, n, sg, 0, 4)) : 0;
+        const uint64_t nt = tv ? mt_le32(s + tv) : 0;
+        for (uint64_t j = 0; tv && j < nt && j < (n - tv - 4) / 4; j++) {
+            const uint64_t t = mt_fb_ref(s, n, tv + 4 + 4 * j); if (!t) continue;
+            const uint64_t ft = mt_fb_field(s, n, t, 1, 1), fb = mt_fb_field(s, n, t, 2, 4);
+            const unsigned tt = ft ? s[ft] : 0; const uint64_t b = fb ? mt_le32(s + fb) : 0;
+            if (b < nb && ty[b] == 0xFF) ty[b] = (uint8_t)mt_tfl_dtype(tt);
+        }
+    }
+    mt_plist L = {0}; int ok = 1;
+    for (uint64_t i = 0; ok && i < nb; i++) {
+        if (ty[i] == 0xFF || !ty[i]) continue;
+        const uint64_t b = mt_fb_ref(s, n, bv + 4 + 4 * i); if (!b) continue;
+        const uint64_t d = mt_fb_ref(s, n, mt_fb_field(s, n, b, 0, 4));
+        uint64_t a = 0, e = 0;
+        if (d) { const uint64_t l = mt_le32(s + d); if (l <= n - d - 4) { a = d + 4; e = a + l; } }
+        else { const uint64_t fo = mt_fb_field(s, n, b, 1, 8), fs = mt_fb_field(s, n, b, 2, 8);
+               if (fo && fs) { a = mt_le64(s + fo); const uint64_t l = mt_le64(s + fs); if (a > 1 && a <= n && l <= n - a) e = a + l; } }
+        if (e > a) ok = mt_plist_add(&L, a, e, ty[i]);
+    }
+    free(ty);
+    int r = ok && L.np && mt_tensor_parts(s, n, g, L.P, L.np);
+    free(L.P);
+    return r;
 }
 
 /* a member of an archive cut by its own format (no nested archives) */
@@ -498,6 +891,8 @@ static int mt_nested(const uint8_t *s, size_t n, mt_segs *g) {
     g->k = 0; if (mt_pe(s, n, g)) return 1;
     g->k = 0; if (mt_safetensors(s, n, g)) return 1;
     g->k = 0; if (mt_gguf(s, n, g)) return 1;
+    g->k = 0; if ((g->rt == 1 || g->rt == 2) && mt_onnx(s, n, g)) return 1;   /* not ultra (3): +0.05% to +0.25% there */
+    g->k = 0; if ((g->rt == 1 || g->rt == 2) && mt_tflite(s, n, g)) return 1;
     g->k = 0; return 0;
 }
 
@@ -509,8 +904,8 @@ static int mt_nested(const uint8_t *s, size_t n, mt_segs *g) {
  * cut alone cost those tools 0.5% there. */
 #define MT_EXE_MIN ((size_t)4 << 10)
 #define MT_EXE_MIN_SPEED ((size_t)1 << 20)
-static uint32_t meta_segments_x(const uint8_t *s, size_t n, uint64_t *ss, uint64_t *se, uint32_t *kind, uint32_t maxs, size_t exemin) {
-    uint32_t kk[1]; mt_segs g = {ss, se, kind, 0, maxs, exemin};
+static uint32_t meta_segments_x(const uint8_t *s, size_t n, uint64_t *ss, uint64_t *se, uint32_t *kind, uint32_t maxs, size_t exemin, int rt) {
+    uint32_t kk[1]; mt_segs g = {ss, se, kind, 0, maxs, exemin, rt};
     if (!kind) { g.kind = kk; g.maxs = 1; }
     if (s && n && kind && maxs >= 4) {
         if (mt_tar(s, n, &g)) return g.k;
@@ -521,11 +916,13 @@ static uint32_t meta_segments_x(const uint8_t *s, size_t n, uint64_t *ss, uint64
         g.k = 0; if (mt_pe(s, n, &g)) return g.k;
         g.k = 0; if (mt_safetensors(s, n, &g)) return g.k;
         g.k = 0; if (mt_gguf(s, n, &g)) return g.k;
+        g.k = 0; if ((rt == 1 || rt == 2) && mt_onnx(s, n, &g)) return g.k;
+        g.k = 0; if ((rt == 1 || rt == 2) && mt_tflite(s, n, &g)) return g.k;
         g.k = 0;
     }
     ss[0] = 0; se[0] = n; g.kind[0] = s && n && meta_packed(s, n) ? MK_PACKED : MK_DATA;
     return 1;
 }
 static uint32_t meta_segments(const uint8_t *s, size_t n, uint64_t *ss, uint64_t *se, uint32_t *kind, uint32_t maxs) {
-    return meta_segments_x(s, n, ss, se, kind, maxs, MT_EXE_MIN);
+    return meta_segments_x(s, n, ss, se, kind, maxs, MT_EXE_MIN, 0);
 }

@@ -47,6 +47,11 @@ element width the sampler already finds.**
 | gzip, xz, zstd, bzip2, LZ4, 7z, RAR, PNG, JPEG, WebP, JPEG XL, ISO media, FLAC, Ogg, MP3, Matroska; compressed zip members | magic numbers | no analysis; a block is stored without running its coder when a collision-entropy and LZ4 probe finds it incompressible | `hc` 16-46× and `max` 50-140× faster to compress on such files (`hc` 1.92 s → 0.04 s on an 11 MB NPZ of deflated members); size equal (+65 B on a 6 KB JPEG zstd squeezed 13 B from) |
 | safetensors | JSON header (dtype, offsets) | the header and each run of one dtype planned apart | one dtype: unchanged (a short header joins the first tensors); fp16 + uint8: −0.02%, `hc` 11.2 s → 1.0 s |
 | GGUF v2/v3 | key/values, tensor infos, alignment | the same per run of a ggml type | q4_0: −0.04%, `hc` 3.5 s → 1.9 s; a one-type 1.2 MB file unchanged |
+| GGUF quantised blocks (weights lane) | the ggml type of each tensor (Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q8_1, Q2_K-Q6_K) and its offset | levels 3 and up: the RECORDS graph node splits each block into its fields (fp16 scales apart from quants, the scales' exponent in a plane of its own), each block also coded plainly and the smaller kept; tensors whose blocks are out of step (alignment padding) get separate parts | −1.7% to −2.9% at `-3`, `-5` and `-9` on Q8_0, Q4_0 and Q4_K/Q6_K files |
+| PyTorch zip (`.pt`, `.pth`, `.ckpt`, weights lane) | `data.pkl`: the pickle's opcodes are read (protocols 0-5), never executed; each persistent id `('storage', <torch.XStorage>, key, ...)` gives a storage's element type | levels 1-2: each stored member `data/<key>` gets its storage's type, so float storages take the tensor route | level 1: bf16 −33%, f32 −11% to −18% vs main |
+| ONNX (weights lane) | protobuf: `graph.initializer` and the tensor attributes of nodes; `data_type`, `raw_data` (field 9), `float_data`, `double_data` | every level: each tensor's bytes are a part with its type; at levels 3 and up a float part the analysis left plain takes the float graph (verified against plain coding) | `-3` −0.2% to −13%, `-5` −0.1% to −12%, `-9` up to −9.4%; never larger |
+| TFLite (weights lane) | flatbuffer: `buffers`, the subgraphs' tensors (type, buffer index), buffer data inline or by offset/size | levels 1-2: each buffer is a part with its tensor's type | level 1: f16 −32%, int8 −25% vs main |
+| safetensors, GGUF, the above: level 1-2 tensor route (weights lane) | the element type of each part | float parts: the FLOAT graph node (exponent plane apart) with Huffman or stored leaves, 8-bit and quantised parts: one Huffman or stored leaf (`kg_encode_fast`); a NEON split and merge on arm64. Level 2 takes the same route so that it is never larger than level 1 | level 1 −11% to −34% on float files vs main, never larger |
 | WAV, Y4M | `fmt `, stream header | already exact before this lane (codecs 19, 20) | — |
 | CSV / TSV, JSON | header row, keys | already read by the table and JSON transforms | — |
 | Parquet, Arrow, Avro, HDF5 | — | not parsed: their pages are mostly compressed (Parquet: snappy/zstd) and Kolmo's output is the input + 52 to 272 B; the packed path is not taken for them because some pages are plain (a text Parquet compresses 13% at `balanced`, 18% at `hc`) | none larger by more than the container's bytes |
@@ -90,6 +95,7 @@ On x86 nothing new was needed: the call/jump transform exists, and the gain come
   segment start. Routing per member there needs the archive to pass member boundaries to the compressor (an API
   change), left to the features-b owner.
 - **WAV inside tar** gets its own plan (the int16 graph) but not codec 19, which is chosen for a whole WAV file only.
-- **ONNX** (protobuf, tensors in `raw_data` fields) is not parsed; its tensors are found by sampling as before.
+- **ONNX** is parsed since the weights lane (above). ONNX external data (`.onnx_data` beside the model) is a plain
+  tensor file, found by sampling as before.
 - **16-bit PGM/PNG-like samples**: the IMG16 detector already searches widths 16 to its maximum on every input; no
   case was found where it missed.
