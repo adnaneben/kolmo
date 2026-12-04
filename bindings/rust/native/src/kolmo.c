@@ -72,6 +72,7 @@ int kolmo_force_c;
 #include "codecs/fastq.c"
 #include "transforms/x86.c"
 #include "transforms/arm64.c"         /* ARM64 branch transform (plan type 11, tflag 14; plan/meta.c chooses it) */
+#include "transforms/font.c"          /* font table transform (R19, codec 54: core/compress.c font_compress_frame) */
 #include "codecs/store.c"
 #include "codecs/bwt.c"
 #include "algo/varint.h"

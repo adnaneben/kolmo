@@ -58,10 +58,14 @@ static int64_t font_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int
     for (int k = 0; k < np; k++) ic += kolmo_bound(cut[k] - (k ? cut[k - 1] : 0), q);
     uint8_t *in = np ? malloc(ic) : NULL, *plain = malloc(pc), *f = NULL; int64_t z = -1, zp = -1;
     font_route_busy = 1;
+    /* The layout parts skip the analysis planner at max and ultra: on concatenated font streams it misfires
+     * (dev sample of 30 files: -9 6,423,477 -> 6,397,838, -U 5,857,948 -> 5,764,624; one PDF font 62,960 -> 44,043).
+     * Below max it is neutral (-3: +0.03%), so lower modes keep the caller's parameters. */
+    kolmo_params q0 = *q; if (q->mode >= KOLMO_MAX) q0.transforms = 0;
     if (in) {
         z = 0;
         for (int k = 0; k < np && z >= 0; k++) {
-            size_t a = k ? cut[k - 1] : 0; int64_t y = compress_impl(t + a, -1, cut[k] - a, in + z, -1, ic - (size_t)z, q);
+            size_t a = k ? cut[k - 1] : 0; int64_t y = compress_impl(t + a, -1, cut[k] - a, in + z, -1, ic - (size_t)z, &q0);
             if (y <= 0) { z = -1; break; }
             if (kmem_declared(in[z + 11]) > mem) mem = kmem_declared(in[z + 11]);
             z += y;

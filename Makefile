@@ -198,6 +198,11 @@ build/test-font-asan: tests/test_font.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_font.c build/libkolmoarch-asan.a -o $@ $(LIBS)
 check-font: build/test-font-asan
 	./build/test-font-asan $(if $(FONTS),$(wildcard $(FONTS)/*.ttf $(FONTS)/*.otf $(FONTS)/*.ttc))
+# fuzz_font under ASan/UBSan with the local driver (fuzz/run_local.c): make fuzz-font [SECS=600] [SEEDS="files..."]
+build/fuzz-font-asan: fuzz/fuzz_font.c fuzz/run_local.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) -DKOLMO_FUZZ_NO_CM fuzz/fuzz_font.c fuzz/run_local.c build/libkolmoarch-asan.a -o $@ $(LIBS)
+fuzz-font: build/fuzz-font-asan
+	./build/fuzz-font-asan -$(or $(SECS),60) $(SEEDS)
 build/test-dec64-asan: tests/test_dec64.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_dec64.c build/libkolmoarch-asan.a -o $@ $(LIBS)
 check-dec64: build/test-dec64-asan
