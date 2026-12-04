@@ -29,6 +29,65 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
     return (int64_t)tot;
 }
+static int kolmo_params_valid(const kolmo_params *p);
+static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
+#ifndef KOLMO_SQL_MODES
+#define KOLMO_SQL_MODES 0x3E   /* modes (bit = kolmo_mode) in which a SQLite database takes its route (codec 53): all but rt */
+#endif
+/* Format 2, SQLite (codec 53): a whole SQLite 3 database becomes one block whose payload is a Kolmo frame of its
+ * page-split layout (transforms/sqlite.c), coded with the caller's parameters; the layout's classes of streams are its
+ * segments (plan/meta.c). The normal path is coded too, bounded by the route's size, and the smaller frame is written,
+ * so the route never makes a database larger. Returns the frame length written (dst or output_fd), a negative error,
+ * or 0 when the route does not apply (the caller then runs the normal path). */
+static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+    if (!p || !kolmo_params_valid(p) || n < 512 || n > UINT32_MAX || !((KOLMO_SQL_MODES >> p->mode) & 1)) return 0;
+    if (!(p->transforms & 3) || (p->transforms & (KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS))) return 0;
+    const uint8_t *s = src; void *m = MAP_FAILED;
+    if (input_fd >= 0) {                                        /* map the file only when it starts like a database */
+        uint8_t h[16];
+        if (pread(input_fd, h, 16, 0) != 16 || !sq_magic(h, 16)) return 0;
+        m = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); if (m == MAP_FAILED) return 0;
+        s = m;
+    } else if (!src || !sq_magic(src, n)) return 0;
+    int64_t ret = 0; size_t tn = 0; uint8_t *t = sq_transform(s, n, &tn), *in = NULL, *alt = NULL, *f = NULL;
+    if (!t) goto done;
+    {
+        size_t ic = kolmo_bound(tn, p); in = malloc(ic);
+        int64_t z = in ? compress_impl(t, -1, tn, in, -1, ic, p) : -1;   /* the layout is not a database: no recursion */
+        free(t); t = NULL;
+        if (z <= 0) goto done;
+        size_t tot = HDR + IDX + 4 + (size_t)z;
+        if (tot >= n) goto done;
+        /* the normal path, kept when it is smaller than the route's frame */
+        alt = malloc(tot - 1); if (!alt) goto done;
+        int64_t r = compress_core(s, -1, n, alt, -1, tot - 1, p);
+        if (r > 0) {
+            if (output_fd >= 0) { int w = write_block(output_fd, alt, (size_t)r, 0); ret = w ? w : r; }
+            else if ((size_t)r <= cap) { memcpy(dst, alt, (size_t)r); ret = r; }
+            else ret = KOLMO_ERR_DSTSIZE;
+            goto done;
+        }
+        f = output_fd >= 0 ? malloc(tot) : tot <= cap ? dst : NULL;
+        if (!f) { ret = output_fd >= 0 ? KOLMO_ERR_ALLOC : KOLMO_ERR_DSTSIZE; goto done; }
+        memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)p->mode;
+        f[11] = kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn);   /* the nested frame's figure, the layout and the output */
+        put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
+        uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, blk_sum(s, n)); e[12] = C_SQL;
+        f[HDR + IDX] = T_NONE; memcpy(f + HDR + IDX + 4, in, (size_t)z);
+        uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
+        if (output_fd >= 0) { int w = write_block(output_fd, f, tot, 0); ret = w ? w : (int64_t)tot; free(f); }
+        else ret = (int64_t)tot;
+    }
+done:
+    free(t); free(in); free(alt);
+    if (m != MAP_FAILED) munmap(m, n);
+    return ret;
+}
+static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+    kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1};
+    int64_t r = sql_compress_frame(src, input_fd, n, dst, output_fd, cap, p ? p : &d);
+    return r ? r : compress_core(src, input_fd, n, dst, output_fd, cap, p);
+}
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
  * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF and KOLMO_T_COLUMNS. */
 static int kolmo_params_valid(const kolmo_params *p) {
@@ -38,7 +97,7 @@ static int kolmo_params_valid(const kolmo_params *p) {
     return t >= 0 && t <= 3;
 }
 /* Every frame written is version 12 (KOLMO_MAX_VERSION): Kolmo's own coders only, no dictionary, no profile. */
-static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
     kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1}; if (!p) p = &d;
     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
