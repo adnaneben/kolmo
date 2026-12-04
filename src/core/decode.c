@@ -126,7 +126,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
-    if (codec == C_VID) return KOLMO_ERR_CORRUPT;                /* video frames are decoded whole, by run_decode */
+    if (codec == C_VID || codec == C_FONT) return KOLMO_ERR_CORRUPT;   /* video and font frames are decoded whole, by run_decode */
     if (codec == C_AUD) {                                       /* audio (kaud) block (version 11) */
         if (pl.t != T_NONE || pl.a > 1 || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
         if (aud_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
@@ -343,7 +343,8 @@ static int frame_admit(const parsed_t *P, uint64_t maxraw, uint64_t memcap) {
 }
 static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, int threads, uint64_t lo, uint64_t hi, int range,
                           const kolmo_decode_limits *limits);
-/* the single codec-20 block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the kvid layout */
+/* the single codec-20 (or 54) block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the kvid
+ * layout (or of the font layout, transforms/font.c) */
 static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
                                 uint64_t lo, uint64_t hi, int range, const kolmo_decode_limits *limits) {
     const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]);
@@ -357,8 +358,21 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
     if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
     /* the nested frame is never itself a video frame (no recursion); the layout is the input plus 4 bytes and one
      * byte per strip, at most one per sample */
-    if (get32(pay + 4 + 20) == 1 && pay[4 + HDR + 12] == C_VID) goto out;
-    int64_t tn = kolmo_original_size(pay + 4, cl - 4);
+    if (get32(pay + 4 + 20) == 1 && (pay[4 + HDR + 12] == C_VID || pay[4 + HDR + 12] == C_FONT)) goto out;
+    /* a font frame (54): the layout is coded as up to KFN_NS + 1 frames one after the other (core/compress.c), none
+     * of them a video or font frame; their original sizes add up to the layout's */
+    uint64_t pend[KFN_NS + 1], porig[KFN_NS + 1]; int np = 0;
+    int64_t tn = 0;
+    if (e[12] == C_FONT) {
+        uint64_t at = 0;
+        while (at < cl - 4) {
+            uint64_t o, en; const uint8_t *q = pay + 4 + at;
+            if (np == KFN_NS + 1 || frame_head(q, cl - 4 - at, &o, &en) || !en || o > 2 * (uint64_t)raw + 4096) goto out;
+            if (get32(q + 20) == 1 && (q[HDR + 12] == C_VID || q[HDR + 12] == C_FONT)) goto out;
+            at += en; tn += (int64_t)o; pend[np] = at; porig[np++] = o;
+        }
+        if (!np) goto out;
+    } else tn = kolmo_original_size(pay + 4, cl - 4);
     if (tn <= 0 || (uint64_t)tn > 2 * (uint64_t)raw + 4096) goto out;
     /* Memory (docs/MEMORY-MODEL.md): the layout (tn), the output and the inverse's copy (2 raw) are this frame's own
      * buffers, as the encoder counts them in the figure it declares (core/compress.c); the nested frame decodes under
@@ -370,10 +384,20 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
     {   /* the caller's limits apply inside (the size limit to the outer frame, already checked: tn is bounded by raw) */
         kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
         if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
-        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
-        if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+        if (e[12] == C_FONT) {
+            uint64_t to = 0;
+            for (int k = 0; k < np; k++) {
+                uint64_t a = k ? pend[k - 1] : 0;
+                int64_t d = run_decode(pay + 4 + a, -1, (size_t)(pend[k] - a), t + to, -1, threads, 0, 0, 0, &in);
+                if (d < 0 || (uint64_t)d != porig[k]) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+                to += porig[k];
+            }
+        } else {
+            int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
+            if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+        }
     }
-    if (kv_inverse(t, (size_t)tn, full, raw, threads > 0 ? threads : default_threads())) goto out;
+    if (e[12] == C_FONT ? kfont_inv(t, (size_t)tn, full, raw) : kv_inverse(t, (size_t)tn, full, raw, threads > 0 ? threads : default_threads())) goto out;
     if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
     if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
     else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }
@@ -384,7 +408,7 @@ out:
 static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, int threads, uint64_t lo, uint64_t hi, int range,
                           const kolmo_decode_limits *limits) {
     parsed_t P; int r = parse(src, n, &P, limits); if (r) return r;
-    if (P.nb == 1 && P.idx[12] == C_VID) {                      /* format 2: a video frame, decoded whole (codec 20) */
+    if (P.nb == 1 && (P.idx[12] == C_VID || P.idx[12] == C_FONT)) {   /* format 2: a video (20) or font (54) frame, decoded whole */
         /* admitted like every frame before anything is allocated (its declared figure covers the nested frame) */
         int a = frame_admit(&P, P.orig, kmem_limit_of(limits ? limits->max_memory : 0));
         if (a) { free(P.poff); free(P.roff); return a; }
