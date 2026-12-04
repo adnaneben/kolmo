@@ -108,6 +108,10 @@ A negative figure means 0.0.3 is smaller. `0` means every frame is byte-identica
   thread, Apple M5); -8 takes about as long as with 0.0.2 (22 to 30 s), where the release candidate before the
   fix took 7 s. No other file of the 42 changes, and levels 1 to 7 are not affected.
 - **Ultra is unchanged** on these files, apart from 0.1% on model weights.
+- **Levels 5 to 7 encode faster again, with three small size changes** (#121, *Fixed* below). Measured over 398
+  files at every level against the candidate before #121: 3 of 3,980 frames differ. `owid_energy` (f64) at -7 is
+  0.06% larger, and `records.bin` (a 144 KB size-ledger file) at -5 is 0.37% larger, 18,287 bytes against
+  18,220: that frame is again byte-identical to 0.0.2's.
 - **Files with a field over 64 KiB are larger at levels 3 to 9**, because they no longer use the table transform:
   the corpus example grows 80% at level 3 and 21% at level 9 (`longfield.csv`). This is the price of files that 0.0.1
   and 0.0.2 can read.
@@ -121,6 +125,20 @@ A negative figure means 0.0.3 is smaller. `0` means every frame is byte-identica
 A compressed file's hash was never stable across releases (COMPATIBILITY.md): hash the original.
 
 ### Fixed
+
+- **Levels 5 to 7 no longer encode up to a third slower than 0.0.2** (#121). The KLZH2 literal-floor warm-up
+  parses (two extra parses on every optimal-parse block of 16 KiB or more) made levels 3 to 7 slower than 0.0.2:
+  1.22 to 1.34 times 0.0.2's instructions at -5 to -7 on the dev split of the impact corpus. They now run only on
+  whole blocks over 256 KiB where the 2-bit literal floor binds, not inside graph leaves, and not on a block that
+  starts with a tar header (no tar block ever gained from them). At level 6 and 7 the 1-bit warm-up replays the
+  2-bit one's match-finder answers. Instructions at -5 to -7 are now 0.77 to 0.87 times those of the candidate
+  before the fix, and 0.96 to 1.05 times 0.0.2's. The size gains the warm-ups were made for are kept (kennedy.xls
+  -47.5% at -7). Wall-clock timing is pending a quiet machine; the figures are instructions retired at `-T 1`.
+- **Two planner trials on small inputs are skipped where they cannot win** (#121): the relaxed float widths of #64
+  and the x86 trial of #82 no longer run on a small input when an integer or typed graph already saves a fifth.
+  Encoder only; no frame of the impact corpus changes.
+- **A zero-length `memcpy` from or into the empty warm-up record** (undefined behaviour, found in review) is gone,
+  with a UBSan test in `make check-native` (#121).
 
 - **Levels 8 and 9 are no longer larger than 0.0.2 on bf16 weights.** A 47 MB bf16 safetensors file came out at
   27,186,418 bytes at -9 (0.0.2: 26,168,919, +3.9%) and 26,942,578 at -8 (0.0.2: 26,234,980, +2.7%). Cause: the
@@ -318,7 +336,7 @@ fixes change.
   to the same bytes. Identifiers never change meaning. New features use identifiers older releases refuse. Reading
   version 12 is never removed.
 - **Frozen corpus of 0.0.3 frames.** `tests/v12/r0.0.3/` adds 274 frames written by the 0.0.3 release binary from
-  the same 42 inputs and options as `r0.0.2/`. 185 are byte-identical to 0.0.2's. `tests/v12/MANIFEST` is now pinned
+  the same 42 inputs and options as `r0.0.2/`. 186 are byte-identical to 0.0.2's. `tests/v12/MANIFEST` is now pinned
   as append-only (`tests/check_v12_pinned.py`), so a release can add its lines and no earlier line can change.
 - **Frozen corpus of 0.0.2 frames.** `tests/v12/r0.0.2/` adds 246 frames written by the 0.0.2 release binary, with
   their originals: every level, the format-changing options, the stream wrapper, and inputs that reach most block

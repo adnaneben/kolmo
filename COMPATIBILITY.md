@@ -62,7 +62,7 @@ it covers is specified in [FORMAT.md](FORMAT.md).
     - two (`longfield.csv.*`) that 0.0.2 writes but cannot read itself. 0.0.3 and later read them (CHANGELOG,
       0.0.3), and the corpus tests check that they do.
   - `r0.0.3/`: 274 frames written by the 0.0.3 release binary from the same 42 inputs with the same options, so the
-    two directories pair frame for frame. 185 of them are byte-identical to 0.0.2's; the others come from the encoder
+    two directories pair frame for frame. 186 of them are byte-identical to 0.0.2's; the others come from the encoder
     changes of 0.0.3 (CHANGELOG). The two `longfield.csv.*` frames no longer hold a table block.
   - **Not in the corpus:** table v1 (tflag 3), which no release writes (FORMAT.md 20.9 has test vectors instead),
     and the read-only codecs 5 and 29. The promise covers them all the same.

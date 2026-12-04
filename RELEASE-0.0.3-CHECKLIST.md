@@ -9,6 +9,32 @@ review. The frame format is unchanged (container version 12).
 
 ## 1. Done in this pull request
 
+### Release candidate update (2026-12-04): #121 added
+
+The owner approved adding **#121** (the KLZH2 literal-floor warm-up gates that fix the level 5-7 encode slowdown,
+the tar-header gate, the #64/#82 small-input planner gates, a UBSan fix and the ROUTING-MAP entries). Its eight
+commits were cherry-picked onto abf8d6d5 without conflicts; the files #121 touches are identical to its head 48dd4b21.
+The previous candidate is kept as `release/0.0.3-prep-backup-20261204`.
+
+Known byte changes against the candidate before: `owid_energy` (f64) -7 +0.06% (not in the repository) and
+`records.bin` -5 +0.37% (the size ledger row was refreshed by #121).
+
+Checks on the candidate build (Apple M5, macOS, 2026-12-04, `nice -n 15`, `make -j2`, a timing job running alongside):
+
+| Check | Result |
+|---|---|
+| `make check` | passed (exit 0) |
+| `tests/v12/r0.0.3/` encoded again from the candidate, same options | 273 of 274 byte-identical. **`records.bin.L5.kolmo` changed** (18,220 to 18,287 bytes; block summary unchanged): regenerated with `tests/make_v12_frames.py` (only that frame; its MANIFEST line was already there and is unchanged). The new frame is byte-identical to `r0.0.2/records.bin.L5.kolmo`, so 186 of the 274 frames now match 0.0.2's (CHANGELOG and COMPATIBILITY.md updated) |
+| `tests/v12.sha256` | two pins changed: `r0.0.3/records.bin.L5.kolmo` and `r0.0.3/frames.json`. Nothing else under tests/v12 changed |
+| `python3 tests/check_v12_pinned.py` | passed, 734 files. With `--base` main's pin file (what CI runs): passed. With `--base` abf8d6d5's pin file: fails on exactly those two pins, as designed (r0.0.3 is not released, and main pins nothing under it) |
+| test-v12-corpus, `check_v12_frames.py`, format, coder, BWT, kimg and CM references | passed (630 / 548 / 632 frames) |
+| `python3 benchmark/determinism/check.py build/kolmo build/determinism` | 152 frames, OK; `expected.sha256` unchanged |
+| `python3 benchmark/ledger/ledger.py build/kolmo` | passed, 580 entries, no size change against `sizes.tsv` |
+| `python3 tests/check_release_docs.py build/kolmo` | OK (version 0.0.3) |
+| 0.0.2 tag binary decodes the 274 frames of `r0.0.3/` | 274 of 274 to the original |
+| 0.0.1 tag binary (built from `v0.0.1`) decodes them | 274 of 274 to the original |
+| Wall-clock timing of #121 | pending (quiet window); the speed figures are instructions retired |
+
 ### Release candidate (2026-11-27)
 
 The candidate is Codex's a2e430fe (this branch's release preparation 862731ae merged with main a1d39559 and the

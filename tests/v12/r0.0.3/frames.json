@@ -3561,8 +3561,8 @@
    "input": "in/records.bin",
    "options": "-5",
    "written_by": "kolmo 0.0.3 (container version 12, Kolmo-native codecs)",
-   "frame_sha256": "48bf62b4dbf9296d1dbec1c4583fc9ab44b350eaa26b77b538da746a78d6b706",
-   "frame_bytes": 18220,
+   "frame_sha256": "c19b9dea91713a201454522acc89c8cefd1db3e68830fbe3a946e916aa572a9f",
+   "frame_bytes": 18287,
    "decoded_sha256": "c85494ab5d42e40e3d456c8d88d4f638f15aabfa4cefeaaccec80f33e97a513b",
    "decoded_bytes": 144000,
    "summary": {
