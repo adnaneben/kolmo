@@ -40,6 +40,56 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
     return (int64_t)tot;
 }
+/* Format 2, fonts (codec 54, route R19): a whole TrueType/OpenType/TTC file or bare CFF program becomes one block
+ * whose payload is the transforms/font.c layout coded with the caller's parameters as one or more Kolmo frames, one
+ * after the other (kfont_cuts: each large stream its own frame, so each gets its own plan and coder). The file is
+ * also coded the normal way and the smaller frame is written, so the route never makes a font larger. Both codings
+ * are pure functions of the input and the parameters (never of the thread count). Returns the frame length written,
+ * or 0 when the input is not a font the transform reads (the caller then codes it normally). */
+#ifndef KOLMO_FONT_MAX
+#define KOLMO_FONT_MAX (64u << 20)
+#endif
+static __thread int font_route_busy;                    /* the normal coding inside the route: no route again */
+static int64_t font_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *q) {
+    if (n < 64 || n > KOLMO_FONT_MAX || q->mode == KOLMO_RT || !kfont_sniff(s, n)) return 0;
+    size_t tn = 0; uint8_t *t = kfont_fwd(s, n, &tn); if (!t) return 0;
+    size_t cut[KFN_NS + 1]; int np = kfont_cuts(t, tn, cut);    /* the layout in parts, each its own nested frame */
+    int64_t ret = 0; size_t ic = 0, pc = kolmo_bound(n, q), tot = 0; uint64_t mem = 0;
+    for (int k = 0; k < np; k++) ic += kolmo_bound(cut[k] - (k ? cut[k - 1] : 0), q);
+    uint8_t *in = np ? malloc(ic) : NULL, *plain = malloc(pc), *f = NULL; int64_t z = -1, zp = -1;
+    font_route_busy = 1;
+    /* The layout parts skip the analysis planner at max and ultra: on concatenated font streams it misfires
+     * (dev sample of 30 files: -9 6,423,477 -> 6,397,838, -U 5,857,948 -> 5,764,624; one PDF font 62,960 -> 44,043).
+     * Below max it is neutral (-3: +0.03%), so lower modes keep the caller's parameters. */
+    kolmo_params q0 = *q; if (q->mode >= KOLMO_MAX) q0.transforms = 0;
+    if (in) {
+        z = 0;
+        for (int k = 0; k < np && z >= 0; k++) {
+            size_t a = k ? cut[k - 1] : 0; int64_t y = compress_impl(t + a, -1, cut[k] - a, in + z, -1, ic - (size_t)z, &q0);
+            if (y <= 0) { z = -1; break; }
+            if (kmem_declared(in[z + 11]) > mem) mem = kmem_declared(in[z + 11]);
+            z += y;
+        }
+    }
+    if (plain) zp = compress_impl(s, -1, n, plain, -1, pc, q);
+    font_route_busy = 0;
+    free(t);
+    if (zp <= 0) { ret = zp < 0 ? zp : KOLMO_ERR_ALLOC; goto out; }
+    if (z > 0 && (tot = HDR + IDX + 4 + (size_t)z) < (size_t)zp && (f = malloc(tot))) {
+        memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)q->mode;
+        f[11] = kmem_code(mem + 2 * (uint64_t)n + tn);         /* the nested frames' largest figure, the layout and the output */
+        put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
+        uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, blk_sum(s, n)); e[12] = C_FONT;
+        f[HDR + IDX] = T_NONE; memcpy(f + HDR + IDX + 4, in, (size_t)z);
+        uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
+    } else { f = plain; plain = NULL; tot = (size_t)zp; }   /* the normal frame is smaller (or as small) */
+    if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); ret = r ? r : (int64_t)tot; }
+    else if (tot > cap) ret = KOLMO_ERR_DSTSIZE;
+    else { memcpy(dst, f, tot); ret = (int64_t)tot; }
+out:
+    free(in); free(plain); free(f);
+    return ret;
+}
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
  * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF, KOLMO_T_COLUMNS and
  * KOLMO_T_REBUILD. */
@@ -91,6 +141,18 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         int64_t vr = vs && !memcmp(vs, "YUV4MPEG2 ", 10) ? vid_compress_frame(vs, n, dst, output_fd, cap, &q) : 0;
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
+    }
+    if (q.mode != KOLMO_RT && !font_route_busy && n >= 64 && n <= KOLMO_FONT_MAX) {   /* format 2: font route (codec 54) */
+        const uint8_t *fs = src; void *fm = MAP_FAILED;
+        if (input_fd >= 0) {                                    /* map the file only when it starts like a font */
+            uint8_t m[12];
+            if (pread(input_fd, m, 12, 0) == 12 && kfont_sniff(m, 12)) {
+                fm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); fs = fm == MAP_FAILED ? NULL : fm;
+            } else fs = NULL;
+        }
+        int64_t fr = fs && kfont_sniff(fs, n) ? font_compress_frame(fs, n, dst, output_fd, cap, &q) : 0;
+        if (fm != MAP_FAILED) munmap(fm, n);
+        if (fr) return fr;
     }
     int threads = p->threads > 0 ? p->threads : default_threads();
     uint32_t B = p->block ? p->block : kolmo_default_block(p, n);   /* slow modes: larger blocks; speed modes: ~8 balanced blocks */
