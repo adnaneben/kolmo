@@ -38,6 +38,12 @@ int main(int argc, char **argv) {
         memset(k3_stats, 0, sizeof k3_stats);
         free(in); free(z); free(o);
     }
+#ifdef K3_COST
+    { static const struct { const char *nm; int a, b; } cat[] = { {"side", 2, 24}, {"sf", 30, 38}, {"count1", 40, 42}, {"escape", 100, 133},
+        {"sign", 140, 143}, {"stuff", 150, 153}, {"crc/opq/mdb/gap/pad", 170, 177}, {"big", 180, 197}, {"header", 200, 232}, {"zero", 512, 528}, {"mag", 528, 1024} };
+      double t = 0; for (int i = 0; i < K3_NSET; i++) t += k3_cost[i];
+      for (size_t c = 0; c < sizeof cat / sizeof cat[0]; c++) { double v = 0; for (int i = cat[c].a; i < cat[c].b; i++) v += k3_cost[i]; printf("  %-22s %10.0f bytes %5.1f%%\n", cat[c].nm, v / 8, 100 * v / t); } }
+#endif
     if (argc > 1) printf("TOTAL %zu -> %zu (%.2f%%)\n", tin, tout, tin ? 100.0 * tout / tin : 0);
     if (argc == 1) {   /* random bytes and truncated / garbage payloads only exercise the guards */
         for (int it = 0; it < 50; it++) {

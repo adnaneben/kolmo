@@ -22,7 +22,7 @@
 #define K3_HDR 16
 #define K3_MINRUN 2                     /* chained frames for a run */
 #define K3_HBITS 22                     /* context slots: 2^22 x 4 bytes */
-#define K3_NI 8                         /* model inputs (7 contexts + bias) */
+#define K3_NI 12                        /* model inputs (9 contexts + bias) */
 #ifdef K3_DEBUG
 #define K3_FAIL do { fprintf(stderr, "kmp3 fail line %d\n", __LINE__); goto done; } while (0)
 #define K3_DBG fprintf(stderr, "kmp3 frame fail line %d\n", __LINE__)
@@ -72,6 +72,7 @@ static uint8_t k3_tmax[18];            /* values per coordinate (table dimension
 static int k3_ready;
 static int16_t k3_st[4096], k3_sq[4096];
 static uint16_t k3_rate[1024];
+static int16_t k3_lg[1024];   /* 16 log2(x), x < 1024 (k3_lg[0] = -16) */
 static int k3_tins(int t, int *nn, uint32_t code, int len, int sym) {
     int nd = 0;
     for (int b = len - 1; b >= 0; b--) {
@@ -122,6 +123,7 @@ static void k3_init(void) {
         for (int x = -2047; x <= 2047; x++) { int v = k3_squash(x); for (int j = pi; j <= v; j++) k3_st[j] = (int16_t)x; pi = v + 1; }
         for (int j = pi; j < 4096; j++) k3_st[j] = 2047;
         for (int i = 0; i < 1024; i++) k3_rate[i] = (uint16_t)(65536 * 2 / (2 * i + 3));
+        k3_lg[0] = -16; for (int i = 1; i < 1024; i++) { int l = 0; while ((2 << l) <= i) l++; k3_lg[i] = (int16_t)(16 * l + (16 * (i - (1 << l)) + (1 << l) / 2) / (1 << l)); }
         __atomic_store_n(&k3_ready, 1, __ATOMIC_RELEASE);
     }
     pthread_mutex_unlock(&mu);
@@ -149,10 +151,30 @@ K3_AI int k3_get(k3_rc *r, int p) {
 
 /* ---------------------------------------------------------------- model: hashed counters, a gated mixer, an APM */
 #define K3_NSET 1024
+#ifndef K3_LR
+#define K3_LR 1
+#endif
+#ifndef K3_LS
+#define K3_LS 12
+#endif
+#ifndef K3_W0
+#define K3_W0 8
+#endif
+#ifndef K3_LIM
+#define K3_LIM 400
+#endif
+#ifndef K3_APW
+#define K3_APW 2
+#endif
+#ifdef K3_COST
+#include <math.h>
+static double k3_cost[K3_NSET];
+#endif
 typedef struct {
     uint32_t *t;                    /* p16 << 16 | count */
-    int32_t w[K3_NSET][K3_NI];
-    uint16_t apm[256][33];
+    int32_t w[K3_NSET][K3_NI], w2[K3_NSET][K3_NI];
+    int ms2;                        /* second mixer's set for the next decision (-1: none) */
+    uint16_t apm[1024][33];
     k3_rc rc; int dec;
 } k3_m;
 K3_AI uint32_t k3_h(uint32_t a, uint32_t b) { uint32_t h = (a ^ 0x5bd1e995u) * 0x9E3779B1u; h ^= h >> 15; h = (h ^ b) * 0x85EBCA77u; h ^= h >> 13; return h; }
@@ -164,36 +186,42 @@ static int k3_m_init(k3_m *m) {
     m->t = malloc(sizeof(uint32_t) << K3_HBITS);
     if (!m->t) return -1;
     for (size_t i = 0; i < (size_t)1 << K3_HBITS; i++) m->t[i] = 0x80000000u;
-    for (int s = 0; s < K3_NSET; s++) for (int i = 0; i < K3_NI; i++) m->w[s][i] = (1 << 16) / 4;
-    for (int c = 0; c < 256; c++) for (int j = 0; j < 33; j++) m->apm[c][j] = (uint16_t)(k3_squash((j - 16) * 128) * 16);
+    for (int s = 0; s < K3_NSET; s++) for (int i = 0; i < K3_NI; i++) m->w[s][i] = m->w2[s][i] = (1 << 16) / K3_W0;
+    m->ms2 = -1;
+    for (int c = 0; c < 1024; c++) for (int j = 0; j < 33; j++) m->apm[c][j] = (uint16_t)(k3_squash((j - 16) * 128) * 16);
     return 0;
 }
 /* one binary decision under n context hashes (n <= K3_NI - 1), mixer set ms, APM context ac; *bit in (encode) or out */
 static int k3_code(k3_m *m, int bit, const uint32_t *h, int n, int ms, int ac) {
-    uint32_t *sl[K3_NI]; int st[K3_NI]; int64_t dot = 0;
-    int32_t *w = m->w[ms & (K3_NSET - 1)];
+    uint32_t *sl[K3_NI]; int st[K3_NI]; int64_t dot = 0, dot2 = 0;
+    int32_t *w = m->w[ms & (K3_NSET - 1)], *w2 = m->ms2 >= 0 ? m->w2[m->ms2 & (K3_NSET - 1)] : NULL;
     for (int i = 0; i < n; i++) {
         sl[i] = &m->t[(h[i] + (uint32_t)i * 0x3C6EF372u) >> (32 - K3_HBITS)];
         st[i] = k3_st[*sl[i] >> 20];
         dot += (int64_t)w[i] * st[i];
     }
     st[n] = 256; dot += (int64_t)w[n] * 256;
-    int pm = k3_squash((int)(dot >> 16));
+    int pm1 = k3_squash((int)(dot >> 16)), pm2 = pm1, pm = pm1;
+    if (w2) { for (int i = 0; i <= n; i++) dot2 += (int64_t)w2[i] * st[i]; pm2 = k3_squash((int)(dot2 >> 16)); pm = k3_squash((int)((dot + dot2) >> 17)); }
     /* APM: interpolate on the stretched mixer output */
-    int s = k3_st[pm] + 2048, lo = s >> 7, wt = s & 127; uint16_t *a = m->apm[ac & 255];
+    int s = k3_st[pm] + 2048, lo = s >> 7, wt = s & 127; uint16_t *a = m->apm[ac & 1023];
     int pa = (a[lo] * (128 - wt) + a[lo + 1] * wt) >> 11;
-    int p = (pm + 3 * pa) >> 2;
+    int p = (pm * (4 - K3_APW) + K3_APW * pa) >> 2;
     if (p < 1) p = 1; if (p > 4095) p = 4095;
     if (m->dec) bit = k3_get(&m->rc, p); else k3_put(&m->rc, p, bit);
+#ifdef K3_COST
+    if (!m->dec) k3_cost[ms & (K3_NSET - 1)] += -log2((bit ? p : 4096 - p) / 4096.0);
+#endif
 #ifdef K3_DEBUG
     if (getenv("K3_BITS")) fprintf(stderr, "%c %d %d %d %d\n", m->dec ? 'D' : 'E', bit, p, ms, ac);
 #endif
-    int err = ((bit << 12) - pm) * 6;
-    for (int i = 0; i <= n; i++) w[i] += (st[i] * err) >> 10;
+    int err = ((bit << 12) - pm1) * K3_LR;
+    for (int i = 0; i <= n; i++) w[i] += (st[i] * err) >> K3_LS;
+    if (w2) { int e2 = ((bit << 12) - pm2) * K3_LR; for (int i = 0; i <= n; i++) w2[i] += (st[i] * e2) >> K3_LS; m->ms2 = -1; }
     for (int i = 0; i < n; i++) {
         uint32_t v = *sl[i], cnt = v & 0xffff, pv = v >> 16;
         int r = k3_rate[cnt < 1023 ? cnt : 1023];
-        if (r < 65536 / 400) r = 65536 / 400;
+        if (r < 65536 / K3_LIM) r = 65536 / K3_LIM;
         if (bit) pv += (uint32_t)(((65535 - pv) * (uint32_t)r) >> 16); else pv -= (uint32_t)((pv * (uint32_t)r) >> 16);
         if (cnt < 1023) cnt++;
         *sl[i] = pv << 16 | cnt;
@@ -220,7 +248,7 @@ static uint32_t k3_big(k3_m *m, uint32_t v, uint32_t ctx) {
     int k = 1;
     for (; k < 32; k++) { uint32_t h[1] = { K3_H2(ctx, (uint32_t)k) }; if (!k3_code(m, nb > k, h, 1, 180 + (k & 15), 32 + k)) break; }
     uint32_t x = 1;
-    for (int b = k - 2; b >= 0; b--) { uint32_t h[1] = { K3_H3(ctx + 1, (uint32_t)k, (uint32_t)(b < 4 ? x : b)) }; x = x << 1 | (uint32_t)k3_code(m, (int)((v + 1) >> b) & 1, h, 1, 196, 96 + (b & 31)); }
+    for (int b = k - 2; b >= 0; b--) { uint32_t h[1] = { K3_H3(ctx + 1, (uint32_t)k, (uint32_t)(b < 4 ? x : b)) }; x = x << 1 | (uint32_t)k3_code(m, (int)((v + 1) >> b) & 1, h, 1, 196, 256 + (b & 31)); }
     return x - 1;
 }
 /* ---------------------------------------------------------------- bit I/O on byte buffers (MSB first) */
@@ -459,6 +487,7 @@ typedef struct {
     uint8_t psf[2][40];
     k3_gi pg[2];                     /* previous granule's side information per channel */
     int pgg[2];
+    int16_t pex[2][576];             /* the previous granule's step exponents per channel */
     int pgap, popq;                  /* previous frame: a gap before its main data, opaque */
 } k3_st_t;
 static inline int k3_qz(int x) { return x < 3 ? x : x < 5 ? 3 : x < 8 ? 4 : x < 14 ? 5 : x < 24 ? 6 : 7; }
@@ -491,6 +520,24 @@ static void k3_side(k3_st_t *S, k3_fr *f, int full) {
     }
 #undef K3F
 }
+/* step exponent per line (FFmpeg's exponents_from_scale_factors, in quarter steps of log2): a larger exponent, a
+ * coarser quantiser, so smaller lines; a model context only */
+static void k3_exps(const k3_fr *f, const k3_gi *q, const uint8_t *sf, int pre, int16_t *ex) {
+    int gain = q->gg - 210, sh = q->sfs + 1, le, ss;
+    if (q->ws && q->bt == 2) { if (q->mx) { le = f->sr9 <= 2 ? 8 : 6; ss = 3; } else { le = 0; ss = 0; } } else { le = 22; ss = 13; }
+    int i = 0;
+    for (int b = 0; b < le && i < 576; b++) {
+        int v = gain - ((sf[b < 21 ? b : 21 - 1] * (b < 21) + (pre ? k3_pretab[b] : 0)) << sh);
+        for (int j = 0; j < k3_bsl[f->sr9][b] && i < 576; j++) ex[i++] = (int16_t)v;
+    }
+    int k = le;
+    for (int b = ss; b < 13 && i < 576; b++) for (int w = 0; w < 3; w++) {
+        int v = gain - (q->sbg[w] << 3) - ((k < 39 ? sf[k] : 0) << sh); k++;
+        for (int j = 0; j < k3_bss[f->sr9][b] && i < 576; j++) ex[i++] = (int16_t)v;
+    }
+    for (; i < 576; i++) ex[i] = (int16_t)gain;
+}
+static inline int k3_log(int x) { if (x < 1024) return k3_lg[x]; int s = 0; while (x >= 1024) { x >>= 1; s += 16; } return k3_lg[x] + s; }
 /* the lines and the rest of one decoded granule / channel */
 static void k3_lines(k3_st_t *S, const k3_fr *f, int g, int c, k3_gd *d, uint8_t *stuff) {
     k3_m *m = &S->m; const k3_gi *q = &f->g[g][c];
@@ -503,6 +550,8 @@ static void k3_lines(k3_st_t *S, const k3_fr *f, int g, int c, k3_gd *d, uint8_t
         d->sf[i] = (uint8_t)k3_num(m, d->sf[i], w[i], K3_H4(0x300, w[i], i, S->psf[c][i]), K3_H4(0x301, w[i], i, i ? d->sf[i - 1] : 99), 30 + (i & 7));
     }
     for (int i = 0; i < d->nsf; i++) if (w[i] == 0xff) d->sf[i] = S->psf[c][i];   /* copied (scfsi): the model's view only */
+    int16_t ex[576]; k3_exps(f, q, d->sf, pre, ex);
+    const int16_t *pex = S->pex[c];
     int e[3]; k3_regions(f, q, e);
     const int16_t *pv = S->prev[c];
     const int16_t *oc = c == 1 ? (const int16_t *)S->prev[0] : NULL;   /* channel 0 of this granule (already coded) */
@@ -537,6 +586,15 @@ static void k3_lines(k3_st_t *S, const k3_fr *f, int g, int c, k3_gd *d, uint8_t
             int Pn = (i ? k3_abs(pv[i - 1]) : 0) + (i < 575 ? k3_abs(pv[i + 1]) : 0), O = oc ? k3_abs(oc[i]) : 0;
             int pos = i < 8 ? i : i < 64 ? 8 + (i >> 3) : i < 256 ? 16 + (i >> 5) : 24 + (i >> 6);
             int cap = lb ? 16 : tmax - 1;   /* largest magnitude before the escape */
+            int dend = (e[2] - i) >> 1;
+            int run8 = 0, prun8 = 0;
+            for (int j = 1; j <= 8 && j <= i; j++) run8 += k3_abs(d->ix[i - j]);
+            for (int j = -3; j <= 4; j++) if (i + j >= 0 && i + j < 576) prun8 += k3_abs(pv[i + j]);
+            /* the previous granule's line, rescaled to this granule's step: 16 log2 of the expected magnitude */
+            int dex = pex[i] - ex[i]; if (dex > 80) dex = 80; if (dex < -80) dex = -80;
+            int lp = P + (Pn >> 1) ? k3_log(2 * P + (Pn >> 1)) + 3 * dex - 16 : -64;
+            int lq = lp < -24 ? 0 : lp > 72 ? 13 : (lp + 32) >> 3;
+            int ln = A + B ? k3_log(2 * A + B) - 16 : -64; int lnq = ln < -24 ? 0 : ln > 72 ? 13 : (ln + 32) >> 3;
             int k = 0;
             for (;;) {
                 if (k >= cap) break;
@@ -548,8 +606,13 @@ static void k3_lines(k3_st_t *S, const k3_fr *f, int g, int c, k3_gd *d, uint8_t
                     K3_H4(0x530 + kk, band, q->ts[r < 3 ? r : 0] | r << 5, c),
                     K3_H4(0x540 + kk, k3_qz(A + B + P), ggq, bt),
                     K3_H4(0x550 + kk, pos, k3_qz((A + B + 1) >> 1), tmax),
-                    K3_H3(0x560 + kk, k3_qz(A + B + P + Pn + O), q->gg >> 2) };
-                int bit = k3_code(m, a > k, h, 7, (kk < 7 ? kk : 7) * 8 + (r == 3 ? 7 : k3_qz(A)), kk * 8 + k3_qz(A + P));
+                    K3_H3(0x560 + kk, k3_qz(A + B + P + Pn + O), q->gg >> 2),
+                    K3_H4(0x570 + kk, lq, k3_qz(A), r == 3),
+                    K3_H4(0x580 + kk, lq, lnq, oc ? k3_qz(O) + 1 : 0),
+                    K3_H4(0x590 + kk, k3_qz(A), (uint32_t)(dend < 0 ? 15 : dend < 8 ? dend : 8 + k3_qz(dend >> 3)), r == 3),
+                    K3_H4(0x5A0 + kk, (uint32_t)(k3_log(run8 + 1) >> 2), (uint32_t)(k3_log(prun8 + 1) >> 2), (uint32_t)k3_qz(A)) };
+                m->ms2 = kk * 64 + (r == 3 ? 63 : band * 2 + (bt == 2));
+                int bit = k3_code(m, a > k, h, 11, 512 + (kk < 7 ? kk : 7) * 16 + lq, 512 + kk * 16 + lnq);
                 if (!bit) break;
                 k++;
             }
@@ -560,14 +623,15 @@ static void k3_lines(k3_st_t *S, const k3_fr *f, int g, int c, k3_gd *d, uint8_t
                     if (!m->dec) { uint32_t t = x; while (t) { nb++; t >>= 1; } }
                     uint32_t nbo = 1;
                     for (; nbo < (uint32_t)lb; nbo++) {
-                        uint32_t h[2] = { K3_H3(0x600, nbo, lb), K3_H3(0x601, nbo, k3_qz(A)) };
-                        if (!k3_code(m, nb > nbo, h, 2, 100 + (int)nbo, 210 + (int)nbo)) break;
+                        int la = k3_log(A + 1) >> 3, lpp = k3_log(P + 1) >> 3;
+                        uint32_t h[4] = { K3_H3(0x600, nbo, lb), K3_H3(0x601, nbo, (uint32_t)la), K3_H3(0x602, nbo, (uint32_t)lq), K3_H4(0x603, nbo, (uint32_t)lpp, (uint32_t)(k3_log(B + 1) >> 3)) };
+                        if (!k3_code(m, nb > nbo, h, 4, 100 + (int)nbo, 210 + (int)nbo)) break;
                     }
                     nb = nbo;
                     uint32_t xv = 1;
                     for (int bb = (int)nb - 2; bb >= 0; bb--) {
-                        uint32_t h[2] = { K3_H3(0x610, nb, (uint32_t)bb), K3_H3(0x611, nb, xv) };
-                        xv = xv << 1 | (uint32_t)k3_code(m, (int)(x >> bb) & 1, h, 2, 120 + bb, 230 + bb);
+                        uint32_t h[3] = { K3_H3(0x610, nb, (uint32_t)bb), K3_H4(0x611, nb, (uint32_t)bb, xv), K3_H4(0x612, nb, (uint32_t)bb, (uint32_t)(k3_log(A + P + 1) >> 2)) };
+                        xv = xv << 1 | (uint32_t)k3_code(m, (int)(x >> bb) & 1, h, 3, 120 + bb, 230 + bb);
                     }
                     a = 15 + (int)xv;
                 } else a = 15;
@@ -577,7 +641,7 @@ static void k3_lines(k3_st_t *S, const k3_fr *f, int g, int c, k3_gd *d, uint8_t
                 int ps = i ? (d->ix[i - 1] > 0) - (d->ix[i - 1] < 0) + 1 : 1;
                 int pps = (pv[i] > 0) - (pv[i] < 0) + 1;
                 uint32_t h[2] = { K3_H3(0x700, ps, pos), K3_H3(0x701, pps, oc ? (oc[i] > 0) - (oc[i] < 0) + 1 : 3) };
-                sg = k3_code(m, v < 0, h, 2, 140 + ps, 240 + pps);
+                sg = k3_code(m, v < 0, h, 2, 140 + ps, 300 + pps);
             }
             d->ix[i] = (int16_t)(sg ? -a : a);
         }
@@ -602,6 +666,7 @@ static void k3_lines(k3_st_t *S, const k3_fr *f, int g, int c, k3_gd *d, uint8_t
     S->pend[c] = endl; S->pq[c] = d->q; S->pgg[c] = q->gg;
     memcpy(S->psf[c], d->sf, sizeof d->sf);
     memcpy(S->prev[c], d->ix, sizeof d->ix);
+    memcpy(S->pex[c], ex, sizeof ex);
 }
 
 /* ---------------------------------------------------------------- run finder */
@@ -654,7 +719,7 @@ static void k3_header(k3_st_t *S, uint8_t *h) {
     for (int b = 0; b < 32; b++) {
         int pb = (S->ph[b >> 3] >> (7 - (b & 7))) & 1;
         uint32_t hh[2] = { K3_H4(0x900, (uint32_t)b, (uint32_t)pb, (uint32_t)same), K3_H3(0x901, (uint32_t)b, (uint32_t)(h[b >> 3] >> (8 - (b & 7))) & 0xff) };
-        int bit = k3_code(m, (h[b >> 3] >> (7 - (b & 7))) & 1, hh, 2, 160 + (b & 31), (b & 31) | (same << 5) | 128);
+        int bit = k3_code(m, (h[b >> 3] >> (7 - (b & 7))) & 1, hh, 2, 200 + (b & 31), (b & 31) | (same << 5) | 128);
         if (m->dec) { if (bit) h[b >> 3] |= (uint8_t)(0x80 >> (b & 7)); else h[b >> 3] &= (uint8_t)~(0x80 >> (b & 7)); }
         same &= bit == pb;
     }
