@@ -199,8 +199,8 @@ the head of its payload, the same on both sides (`blk_dec_need`, `src/core/memne
   frame's mode is ultra, whose level 2 may code leaves with context mixing);
 
 where `t` is the codec's output (the block, or the transformed block up to `raw + raw / 8 + 16384`). `memd` codes the
-largest figure of the frame, rounded up. A video frame (codec 20) declares the nested frame's figure plus `2 × orig`
-and the layout.
+largest figure of the frame, rounded up. A video frame (codec 20) or a columnar frame (codec 57) declares the nested
+frame's figure plus `2 × orig` and the layout.
 
 A reader:
 - rejects a frame whose largest block's buffers exceed `memd` (when `memd` is not 0);
@@ -262,6 +262,7 @@ version number; it was not tagged or published. 1.2.0 is this build, a release c
 | 28 | KLZ (byte-aligned LZ77) | blocks and graph leaves; version 12: `speed` (level 1; level 3 for the LZ4-HC role); format in `src/algo/klz.h` | rc3 wave 2 |
 | 29 | KLZH (LZ77 with Huffman-coded streams) | blocks and graph leaves; read, not written by version 12 (KLZH2 is); format in `src/algo/klz.h` | rc3 wave 2 |
 | 32 | KLZH2 (KLZH with a mode byte per stream: Huffman, or KRANS static rANS for the sequence-code streams) | blocks and graph leaves; version 12: `balanced` (level 3), `hc` (level 9) and `eco` (level 7), the roles of zstd and Brotli; formats in `src/algo/klz.h` and `src/algo/krans.h` | night 2 (2026-11-21) |
+| 57 | KCOL (columnar layout + nested frame) | the only block of a version 12 frame; written for Parquet files by every mode but `rt` when smaller than the normal path's frame | 0.0.3 (columnar lane) |
 
 **ARM64 branch filter (plan type 11, tflag 14, version 11; rc3 wave 2)**: the plan prefix is `11, a, b, 0`, where
 `a | (b & 15) << 8` is the block's *page phase* P (0-4095). The payload is the coded stream of the filtered block,
@@ -598,6 +599,40 @@ left, upper and upper-left samples. Predictors 1 and 2 are invalid in the first 
 zigzag((sample - prediction) mod 256 as int8). The writer takes this route for a whole Y4M file in every mode but
 `rt`, coding the layout with the caller's mode and threads, when the result is smaller than the file. A reader decodes
 the nested frame, inverts the layout and checks the block checksum; a range read decodes the whole file first.
+
+## Columnar frames (codec 57, version 12)
+
+A frame whose only block has codec 57 is a Parquet file (`PAR1` at both ends) coded by the columnar front end
+(`src/codecs/kcol.c`). As for video frames, the block's raw length is the file size, its plan prefix `0, 0, 0, 0`, tflag
+0, its checksum over the file, and the payload after the plan prefix a complete Kolmo frame (not itself codec 20 or 57)
+of the **layout**:
+
+```
+layout  := "KCL1" | varint ncol | varint length of each of the 6 + 4 ncol streams | the streams in order
+streams := CTRL | HDR | LEV | GAP | FOOT | KEEP | then per column c: VAL c | LEN c | BYT c | OTH c
+CTRL    := op*, ending with op 2
+op      := 0 len                                   bytes of GAP (outside the column chunks)
+         | 1 hlen form ...                         a page: hlen bytes of HDR (its Thrift header), then by form:
+             form 0 len                            len bytes of KEEP (the body as the file has it)
+             form 1 col pre lev kind n             plain body: pre + lev bytes of LEV, then the values
+             form 2 var col pre lev kind n         pre bytes of LEV, then Snappy(variant var) of: lev bytes of LEV and
+                                                   the values
+         | 2                                       end: the FOOT stream (footer, its length, "PAR1") closes the file
+values  := kind 0: n bytes of OTH col | kind 1: n bytes of VAL col
+         | kind 2: n values, each a u32 length from LEN col (written as is) and that many bytes of BYT col
+```
+
+Every varint is unsigned LEB128. The Snappy variants (`src/algo/snappy.c`) are the reference compressor's level 1
+(google/snappy `CompressFragment`, 64 KiB fragments, the table cleared per fragment, the least power-of-two table of
+at least 256 entries up to the variant's maximum) with: bits 0-1 the table index, 0 `((w × 0x1e35a7bd) >> 16 &
+2(t − 1)) / 2` (table up to 2^15), 1 `crc32c_u32(w, 2(t − 1)) & 2(t − 1)) / 2` (the CRC-32C instruction, no
+inversion; up to 2^15), 2 `(w × 0x1e35a7bd) >> 18 & (t − 1)` (up to 2^14), 3 `(w × 0x1e35a7bd) >> (32 − log2 t)` (up to
+2^14); bit 2 the skip rule, 0 `step = skip >> 5, skip += step`, 1 `step = skip++ >> 5`. A reader rejects a layout whose
+lengths do not add up to the rest of it, an op, form, variant, column or kind out of range, a read past a stream, a
+write past the file size, or a stream not used up exactly. The writer takes this route for a whole Parquet file in
+every mode but `rt` when the file's footer parses, the file is not encrypted, at least one page could be split (an
+uncompressed page, or a Snappy page that one variant re-creates byte for byte) and the frame is smaller than the one
+the normal path writes for the same input and parameters; it decodes the layout and compares before it is used.
 
 ## FASTQ family blocks (codec 16, version 10)
 

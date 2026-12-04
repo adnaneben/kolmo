@@ -82,6 +82,8 @@ int kolmo_force_c;
 /* format 2: audio and video blocks, per-plane and zero-run graph leaves */
 #include "codecs/audio.c"
 #include "codecs/video.c"
+#include "algo/snappy.c"            /* Snappy: decoder and the reference compressor, for exact page rebuilds */
+#include "codecs/kcol.c"            /* codec 57: columnar files (Parquet), whole-file layout (format 2)*/
 #include "codecs/planes_leaf.c"
 #include "codecs/zrun_leaf.c"
 #include "codecs/nplane.c"

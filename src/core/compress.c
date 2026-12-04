@@ -29,6 +29,44 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
     return (int64_t)tot;
 }
+#ifndef KOLMO_KCOL_MODES
+#define KOLMO_KCOL_MODES 0x3E   /* modes (bit = kolmo_mode) in which a Parquet or Arrow file takes the columnar route (codec 57): all but rt */
+#endif
+static _Thread_local int kc_off;   /* set while the normal path of a columnar input is coded, for the comparison */
+/* Format 2, columnar (codec 57): a whole Parquet or Arrow IPC file becomes one block whose payload is a Kolmo frame of the column
+ * layout (codecs/kcol.c), coded with the caller's parameters p. The frame is kept only when it is smaller than the
+ * frame the normal path writes for the same input (coded here too: the route never makes a file larger).
+ * Returns the frame length written to dst (or output_fd), or 0 when the route does not apply or does not win. */
+static int64_t kc_compress_frame(const uint8_t *s, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+    if (n < 64 || n > UINT32_MAX || !((KOLMO_KCOL_MODES >> p->mode) & 1) || !kc_magic(s, s + n - 6)) return 0;
+    size_t tn; uint8_t *t = kc_transform(s, n, &tn, NULL); if (!t) return 0;
+    if (tn > (uint64_t)(KC_GROW + 2) * n + (1u << 20)) { free(t); return 0; }   /* the decoder's bound */
+    size_t ic = kolmo_bound(tn, p), tot; uint8_t *in = malloc(ic), *f = NULL; int64_t z = -1;
+    if (in) z = compress_impl(t, -1, tn, in, -1, ic, p);
+    free(t);
+    if (z <= 0 || (tot = HDR + IDX + 4 + (size_t)z) >= n) { free(in); return 0; }
+    /* the normal path's frame for the same input and parameters (into dst when it is the caller's buffer) */
+    size_t nc = output_fd >= 0 ? kolmo_bound(n, p) : cap; uint8_t *nf = output_fd >= 0 ? malloc(nc) : dst;
+    int64_t zn = KOLMO_ERR_ALLOC;
+    if (nf) { kc_off = 1; zn = compress_impl(s, input_fd >= 0 ? input_fd : -1, n, nf, -1, nc, p); kc_off = 0; }
+    if (zn < 0 || (size_t)zn <= tot || tot > cap) {             /* the normal frame wins (or the route's is too large) */
+        free(in);
+        if (zn < 0) { if (nf != dst) free(nf); return zn; }
+        if (output_fd >= 0) { int r = write_block(output_fd, nf, (size_t)zn, 0); free(nf); return r ? r : zn; }
+        return zn;
+    }
+    if (nf != dst) free(nf);
+    f = output_fd >= 0 ? malloc(tot) : dst;
+    if (!f) { free(in); return KOLMO_ERR_ALLOC; }
+    memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)p->mode;
+    f[11] = kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn);   /* the nested frame's figure, the layout and the output */
+    put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
+    uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, blk_sum(s, n)); e[12] = C_KCOL;
+    f[HDR + IDX] = T_NONE; memcpy(f + HDR + IDX + 4, in, (size_t)z); free(in);
+    uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
+    if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
+    return (int64_t)tot;
+}
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
  * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF and KOLMO_T_COLUMNS. */
 static int kolmo_params_valid(const kolmo_params *p) {
@@ -41,6 +79,18 @@ static int kolmo_params_valid(const kolmo_params *p) {
 static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
     kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1}; if (!p) p = &d;
     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
+    if (!kc_off && n >= 64 && n <= UINT32_MAX && cap >= HDR + IDX && ((KOLMO_KCOL_MODES >> p->mode) & 1)) {   /* format 2: columnar route (codec 57) */
+        const uint8_t *cs = src; void *cm = MAP_FAILED;
+        if (input_fd >= 0) {                                    /* map the file only when it starts and ends like Parquet or Arrow */
+            uint8_t a[6], b[6];
+            if (pread(input_fd, a, 6, 0) == 6 && pread(input_fd, b, 6, (off_t)n - 6) == 6 && kc_magic(a, b)) {
+                cm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); cs = cm == MAP_FAILED ? NULL : cm;
+            } else cs = NULL;
+        }
+        int64_t cr = cs ? kc_compress_frame(cs, input_fd, n, dst, output_fd, cap, p) : 0;
+        if (cm != MAP_FAILED) munmap(cm, n);
+        if (cr) return cr;
+    }
     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
      * other use of transforms sees the analysis level alone. The native leaf applies to balanced (KOLMO_FAST) with
      * analysis on; elsewhere it is ignored. */

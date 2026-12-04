@@ -6,7 +6,7 @@
 static const kolmo_codec *const kolmo_codecs[] = {
     [C_STORE] = &codec_store, [C_BSC5] = &codec_bwt5, [C_CM] = &codec_cm, [C_GRAPH] = &codec_graph,
     [C_RANS] = &codec_rans, [C_NPLANE] = &codec_nplane, [C_FQ] = &codec_fastq, [C_CMI] = &codec_cm_image, [C_BWT] = &codec_bwt,
-    [C_AUD] = &codec_audio, [C_VID] = &codec_video, [C_PLANES] = &codec_planes, [C_ZRUN] = &codec_zrun,
+    [C_AUD] = &codec_audio, [C_VID] = &codec_video, [C_PLANES] = &codec_planes, [C_ZRUN] = &codec_zrun, [C_KCOL] = &codec_kcol,
     [C_GR6] = &codec_gr6,
     [C_CMP] = &codec_cm_par,
     [C_KLZMA] = &codec_klzma, [C_KHUF] = &codec_khuf, [C_KLZ] = &codec_klz, [C_KLZH] = &codec_klzh,
