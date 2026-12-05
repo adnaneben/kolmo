@@ -340,7 +340,7 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
-| 58 | SRB (stream-rebuild frame: bzip2, LZW, PackBits) | block | written (R17 lane: levels 8, 9, ultra) | **§7.6** |
+| 58 | SRB (stream-rebuild frame: bzip2, LZW, PackBits) | block | written (R17 lane: levels 8, 9, ultra; kinds 1-3 by default, 4-5 read) | **§7.6** |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;

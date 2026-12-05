@@ -30,6 +30,10 @@ typedef struct {
 int kbz2_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out, size_t *outn, size_t *used, uint32_t **ptrs,
                 uint32_t *nblocks);
 
+/* A bounded look at a stream before kbz2_analyse: decodes the symbols of the first block only (no inverse BWT, no
+ * CRC check) and gives that block's length after the run-length stage and the bytes it took, header included, from
+ * which a caller estimates the stream's ratio. Returns 0, or -1 when the first block does not decode, -2 out of memory. */
+int kbz2_probe(const uint8_t *in, size_t n, uint32_t *nblock, size_t *bytes);
 /* Decode the stream at comp[0..n) and find parameters that rebuild it exactly. Returns 0 (raw, *rawn, *used and *p
  * set), -1 when no parameters rebuild it, -2 out of memory, -3 over max_out. *work (may be NULL) accumulates the bytes
  * processed, for callers that bound their effort. */

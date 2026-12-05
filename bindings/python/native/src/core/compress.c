@@ -35,6 +35,19 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
 #ifndef KOLMO_SRB_MAX
 #define KOLMO_SRB_MAX ((size_t)1 << 30)   /* largest input the route considers */
 #endif
+#ifndef KOLMO_SRB_KINDS
+#define KOLMO_SRB_KINDS 0x0Eu   /* bzip2, GIF and TIFF LZW (algo/srb.h); PackBits and PSD RLE gain 0-2% for their cost */
+#endif
+/* A bzip2 stream whose first block bzip2 codes to more than this share of its length (thousandths; kbz2_probe, a few ms)
+ * is left as it is, before any analysis. Levels 8-9: on the R17 dev split the streams of 0.65-0.82 (a tar of mixed
+ * files) gained nothing; on the holdout split this skips the one tar.bz2 that gained nothing and gives up 8% of the
+ * level-9 bzip2 gain (photographs, float arrays). Ultra: streams over 0.80 gain 1-6%. */
+#define KOLMO_SRB_BZ2_PM_MAX 650u
+#define KOLMO_SRB_BZ2_PM_ULTRA 800u
+/* the nested frame of an ultra rebuild is made with this explicit memory limit (or the caller's, when lower): the
+ * decoded content of a small file can be large, and ultra's tables grow with it (a 200 KB LZW TIFF: 2.3 MB of pixels,
+ * 1.2 GB unbounded, 160 MB at this limit, 18 bytes larger) */
+#define KOLMO_SRB_ULTRA_MEM ((uint64_t)256 << 20)
 static __thread int srb_active;   /* the route runs once per call: never inside its own nested or reference frames */
 /* Stream rebuilds (codec 58): bzip2 streams, GIF and TIFF LZW, TIFF PackBits and PSD RLE (algo/srb.c) become their
  * decoded content and a recipe that re-encodes them exactly; the SRB1 layout is coded as a nested Kolmo frame with
@@ -44,11 +57,25 @@ static __thread int srb_active;   /* the route runs once per call: never inside 
 static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *q) {
     if (srb_active || n < 64 || n > KOLMO_SRB_MAX || !((KOLMO_SRB_MODES >> q->mode) & 1)) return 0;
     uint8_t *t = NULL; size_t tn = 0; srb_stats st;
-    if (srb_forward(s, n, NULL, &t, &tn, &st) || st.comp_bytes * 8 < n || st.comp_bytes < 1024) { free(t); return 0; }
+    const int ultra = q->mode == KOLMO_ULTRA;
+    srb_opts so = {KOLMO_SRB_KINDS, 0, ultra ? KOLMO_SRB_BZ2_PM_ULTRA : KOLMO_SRB_BZ2_PM_MAX};
+    if (srb_forward(s, n, &so, &t, &tn, &st) || st.comp_bytes * 8 < n || st.comp_bytes < 1024) { free(t); return 0; }
     srb_active = 1;
-    size_t ic = kolmo_bound(tn, q), bc = kolmo_bound(n, q), tot = 0;
+    /* the nested frame; at ultra also the level-9 one (keep the smaller: ultra is never larger than level 9 here) */
+    kolmo_params qn = *q;
+    if (ultra && (!q->mem_limit || q->mem_limit == KOLMO_MEM_MAX || q->mem_limit > KOLMO_SRB_ULTRA_MEM)) qn.mem_limit = KOLMO_SRB_ULTRA_MEM;
+    size_t ic = kolmo_bound(tn, &qn), bc = kolmo_bound(n, q), tot = 0;
     uint8_t *in = malloc(ic), *ref = output_fd >= 0 ? malloc(bc) : dst;
-    int64_t z = in ? compress_impl(t, -1, tn, in, -1, ic, q) : -1;
+    int64_t z = -1, z9 = -1; uint8_t *in9 = NULL;
+    if (ultra && in) {   /* level 9 first: its buffers are gone before ultra's tables are allocated */
+        kolmo_params q9 = *q; q9.mode = KOLMO_MAX; q9.level = 0;
+        size_t ic9 = kolmo_bound(tn, &q9); in9 = malloc(ic9);
+        z9 = in9 ? compress_impl(t, -1, tn, in9, -1, ic9, &q9) : -1;
+        if (z9 <= 0) { free(in9); in9 = NULL; }
+        else { uint8_t *sh = realloc(in9, (size_t)z9); if (sh) in9 = sh; }
+    }
+    if (in) z = compress_impl(t, -1, tn, in, -1, ic, &qn);
+    if (in9 && (z <= 0 || z9 < z)) { free(in); in = in9; z = z9; } else free(in9);
     free(t);
     int64_t b = ref ? compress_impl(s, -1, n, ref, -1, output_fd >= 0 ? bc : cap, q) : KOLMO_ERR_ALLOC;
     srb_active = 0;

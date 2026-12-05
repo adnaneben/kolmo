@@ -45,10 +45,16 @@ static void list_add(srb_list *L, size_t off, size_t len, int kind, uint8_t *raw
 }
 
 /* ---- bzip2 ---- */
-static size_t try_bz2(const uint8_t *in, size_t n, size_t i, size_t maxraw, srb_list *L, uint64_t budget, srb_stats *st) {
+static size_t try_bz2(const uint8_t *in, size_t n, size_t i, size_t maxraw, srb_list *L, uint64_t budget, srb_stats *st, unsigned maxpm) {
     static const uint8_t blk[6] = {0x31, 0x41, 0x59, 0x26, 0x53, 0x59}, eos[6] = {0x17, 0x72, 0x45, 0x38, 0x50, 0x90};
     if (n - i < 14 || in[i + 3] < '1' || in[i + 3] > '9' || (memcmp(in + i + 4, blk, 6) && memcmp(in + i + 4, eos, 6))) return 0;
     if (st) st->found[SRB_K_BZ2]++;
+    if (maxpm) {   /* the first block's ratio: a stream bzip2 already codes near its best is left as it is */
+        uint32_t nb; size_t fb;
+        int pr = kbz2_probe(in + i, n - i, &nb, &fb);
+        if (pr == -2) { L->oom = 1; return 0; }
+        if (pr || (nb && (uint64_t)fb * 1000 > (uint64_t)maxpm * nb)) return 0;
+    }
     uint8_t *raw; size_t rawn, used; kbz2_params p;
     int r = kbz2_analyse(in + i, n - i, maxraw, &raw, &rawn, &used, &p, NULL);
     if (r == -2) { L->oom = 1; return 0; }
@@ -155,7 +161,7 @@ static void tiff_strip(const uint8_t *in, size_t n, size_t off, size_t len, int 
     list_add(L, off, len, kind, raw, rawn, par, pn, budget);
     if (st && L->n > before) st->rebuilt[kind]++;
 }
-static void try_tiff(const uint8_t *in, size_t n, size_t maxraw, srb_list *L, uint64_t budget, srb_stats *st) {
+static void try_tiff(const uint8_t *in, size_t n, size_t maxraw, srb_list *L, uint64_t budget, srb_stats *st, unsigned kinds) {
     if (n < 16) return;
     tiffr t = {in, n, 0};
     if (!memcmp(in, "II*\0", 4)) t.be = 0; else if (!memcmp(in, "MM\0*", 4)) t.be = 1; else return;
@@ -173,7 +179,7 @@ static void try_tiff(const uint8_t *in, size_t n, size_t maxraw, srb_list *L, ui
             else if ((tag == 273 || tag == 324) && !off) off = tiff_values(&t, e, &no);
             else if ((tag == 279 || tag == 325) && !cnt) cnt = tiff_values(&t, e, &nc);
         }
-        if ((comp == 5 || comp == 32773) && off && cnt && no == nc)
+        if (((comp == 5 && (kinds & 1u << SRB_K_LZW)) || (comp == 32773 && (kinds & 1u << SRB_K_PB))) && off && cnt && no == nc)
             for (uint32_t s = 0; s < no && !L->oom; s++) tiff_strip(in, n, off[s], cnt[s], (int)comp, maxraw, L, budget, st);
         free(off); free(cnt);
         ifd = t32(&t, ifd + 2 + 12 * (size_t)ne);
@@ -313,16 +319,20 @@ int srb_forward(const uint8_t *in, size_t n, const srb_opts *opts, uint8_t **out
     size_t maxraw = budget > SIZE_MAX ? SIZE_MAX : (size_t)budget;
     srb_list L = {0};
     if (kinds & (1u << SRB_K_PSD)) try_psd(in, n, maxraw, &L, budget, stats);
-    if (kinds & (1u << SRB_K_LZW | 1u << SRB_K_PB)) try_tiff(in, n, maxraw, &L, budget, stats);
+    if (kinds & (1u << SRB_K_LZW | 1u << SRB_K_PB)) try_tiff(in, n, maxraw, &L, budget, stats, kinds);
     if (kinds & (1u << SRB_K_BZ2 | 1u << SRB_K_GIF)) {
-        size_t i = 0;
+        /* ib, ig: the next 'B' and 'G' at or after i; each is searched again only once i has passed it */
+        const unsigned maxpm = opts ? opts->bz2_max_permille : 0;
+        const uint8_t *b0 = kinds & (1u << SRB_K_BZ2) ? memchr(in, 'B', n) : NULL, *g0 = kinds & (1u << SRB_K_GIF) ? memchr(in, 'G', n) : NULL;
+        size_t i = 0, ib = b0 ? (size_t)(b0 - in) : n, ig = g0 ? (size_t)(g0 - in) : n;
         while (i + 6 <= n && !L.oom) {
-            const uint8_t *b = memchr(in + i, 'B', n - i), *g = memchr(in + i, 'G', n - i);
-            size_t ib = b ? (size_t)(b - in) : n, ig = g ? (size_t)(g - in) : n, j = ib < ig ? ib : ig;
+            if (ib < i) { const uint8_t *b = memchr(in + i, 'B', n - i); ib = b ? (size_t)(b - in) : n; }
+            if (ig < i) { const uint8_t *g = memchr(in + i, 'G', n - i); ig = g ? (size_t)(g - in) : n; }
+            size_t j = ib < ig ? ib : ig;
             if (j + 6 > n) break;
             size_t adv = 0;
             if (j == ib && (kinds & (1u << SRB_K_BZ2)) && in[j + 1] == 'Z' && in[j + 2] == 'h') {
-                size_t before = L.n; adv = try_bz2(in, n, j, budget - L.added > SIZE_MAX ? SIZE_MAX : (size_t)(budget - L.added), &L, budget, stats);
+                size_t before = L.n; adv = try_bz2(in, n, j, budget - L.added > SIZE_MAX ? SIZE_MAX : (size_t)(budget - L.added), &L, budget, stats, maxpm);
                 if (stats && L.n > before) stats->rebuilt[SRB_K_BZ2]++;
             } else if (j == ig && (kinds & (1u << SRB_K_GIF)) && in[j + 1] == 'I' && in[j + 2] == 'F') adv = try_gif(in, n, j, maxraw, &L, budget, stats);
             i = j + (adv ? adv : 1);

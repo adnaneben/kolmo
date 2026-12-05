@@ -32,6 +32,8 @@ enum { SRB_K_BZ2 = 1, SRB_K_GIF = 2, SRB_K_LZW = 3, SRB_K_PB = 4, SRB_K_PSD = 5 
 typedef struct {
     unsigned kinds;          /* SRB_KINDS_ALL when 0 */
     uint64_t max_layout;     /* 0: the default above; otherwise also capped by it */
+    unsigned bz2_max_permille;   /* 0: every bzip2 stream; else a stream whose first block takes more than this many
+                                  * thousandths of its decoded length is left as it is (kbz2_probe, before analysis) */
 } srb_opts;
 typedef struct {
     uint32_t found[6], rebuilt[6];    /* by kind */

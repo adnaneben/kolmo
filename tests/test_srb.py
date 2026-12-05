@@ -2,10 +2,11 @@
 """Stream-rebuild route (codec 58, FORMAT.md 7.6) through the command line.
 
 Inputs are made here: bzip2 streams from Python's bz2 (levels 1 and 9, several streams, inside a tar), a GIF and a
-TIFF whose LZW is written by a plain greedy encoder (GIF form, and TIFF form with early change), and a TIFF with
-PackBits strips. Every input must round-trip at -5, -9 and -U; at -9 and -U the frame must be a rebuild frame
-(`kolmo -l` names the engine `rebuild`) that is smaller than at -5 for the bzip2 and LZW inputs; output must not
-depend on the thread count; levels 1-7 never write codec 58; damaged rebuild frames fail with an error, never a crash.
+TIFF whose LZW is written by a plain greedy encoder (GIF form, and TIFF form with early change). Every input must
+round-trip at -5, -9 and -U; at -9 and -U the frame must be a rebuild frame (`kolmo -l` names the engine `rebuild`)
+smaller than at -5; -U is never larger than -9; output must not depend on the thread count; levels 1-7 never write
+codec 58; damaged rebuild frames fail with an error, never a crash. Two inputs must not be routed: a TIFF with PackBits
+strips (not looked for by default) and a bzip2 stream of random bytes (left as it is by the first-block probe).
 usage: test_srb.py build/kolmo"""
 import bz2, io, os, random, struct, subprocess, sys, tarfile, tempfile
 
@@ -147,6 +148,7 @@ inputs = {
     'img.gif': (gif(300, 200), True),
     'lzw.tif': (tiff(256, 192, 5), True),
     'pb.tif': (tiff(256, 192, 32773), False),
+    'random.bz2': (bz2.compress(bytes(rng.getrandbits(8) for _ in range(200000)), 9), False),
 }
 
 
@@ -160,18 +162,22 @@ def engine(frame):
 
 
 fail = 0
-for name, (data, smaller) in inputs.items():
+for name, (data, routed) in inputs.items():
     src = os.path.join(tmp, name); open(src, 'wb').write(data)
     f5 = run(['-5', '-T1', '-c', src]).stdout
     if 'rebuild' in engine(f5):
         print('FAIL %s: level 5 wrote a rebuild frame' % name); fail += 1
+    size9 = None
     for lv in ('-9', '-U'):
         fr = [run([lv, '-T%d' % t, '-c', src]).stdout for t in (1, 4, 10)]
+        if size9 is None: size9 = len(fr[0])
+        elif len(fr[0]) > size9:
+            print('FAIL %s -U: %d bytes, larger than -9 (%d)' % (name, len(fr[0]), size9)); fail += 1
         if not (fr[0] == fr[1] == fr[2]):
             print('FAIL %s %s: output depends on the thread count' % (name, lv)); fail += 1
-        if 'rebuild' not in engine(fr[0]):
-            print('FAIL %s %s: not a rebuild frame' % (name, lv)); fail += 1
-        if smaller and len(fr[0]) >= len(f5):
+        if ('rebuild' in engine(fr[0])) != routed:
+            print('FAIL %s %s: %s' % (name, lv, 'not a rebuild frame' if routed else 'a rebuild frame')); fail += 1
+        if routed and len(fr[0]) >= len(f5):
             print('FAIL %s %s: %d bytes, not below level 5 (%d)' % (name, lv, len(fr[0]), len(f5))); fail += 1
         p = os.path.join(tmp, 'f.kolmo'); open(p, 'wb').write(fr[0])
         for t in (1, 4):
@@ -192,4 +198,4 @@ for name, (data, smaller) in inputs.items():
         print('FAIL %s -5: round trip' % name); fail += 1
 if fail:
     sys.exit('test_srb: %d failures' % fail)
-print('stream rebuilds: ok (%d inputs: bzip2, GIF and TIFF LZW, TIFF PackBits)' % len(inputs))
+print('stream rebuilds: ok (%d inputs: bzip2, GIF and TIFF LZW; PackBits and random bzip2 not routed)' % len(inputs))

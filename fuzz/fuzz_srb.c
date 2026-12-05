@@ -3,7 +3,7 @@
  * must rebuild its input exactly:
  *   0  srb_inverse on an arbitrary layout (a recipe and a body that are not an output of srb_forward): 0 or an error
  *   1  srb_forward on arbitrary bytes (GIF, TIFF, PSD and bzip2 headers come from the seeds), then srb_inverse: the input
- *   2  kbz2_analyse, then kbz2_encode: the stream
+ *   2  kbz2_probe (bounded), kbz2_analyse, then kbz2_encode: the stream
  *   3  klzw_analyse (variant and minimum code size from the next byte), then klzw_encode: the stream
  *   4  kpb_analyse_seg, kpb_finish, kpb_encode_seg: the stream
  *   5  parameter records read from the bytes, then the encoders run on the rest (malformed parameters must fail cleanly)
@@ -23,13 +23,15 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (sel == 0) {
         if (srb_inverse(d, n, CAP, &o, &on) == 0) free(o);
     } else if (sel == 1) {
-        srb_opts op = {0, CAP};
+        /* the options come from the length: every kind or the default three, with or without the bzip2 probe */
+        srb_opts op = {n & 1 ? 0 : 0x0Eu, CAP, n & 2 ? 650u : 0u};
         if (srb_forward(d, n, &op, &o, &on, NULL) == 0) {
             check(srb_inverse(o, on, n, &r, &rn) == 0 && rn == n && (!n || !memcmp(r, d, n)));
             free(o); free(r);
         }
     } else if (sel == 2) {
-        size_t used; kbz2_params p;
+        size_t used; kbz2_params p; uint32_t nb; size_t fb;
+        if (kbz2_probe(d, n, &nb, &fb) == 0) check(fb <= n);
         if (kbz2_analyse(d, n, CAP, &o, &on, &used, &p, NULL) == 0) {
             check(kbz2_encode(o, on, &p, &r, &rn) == 0 && rn == used && !memcmp(r, d, used));
             free(r); free(o); kbz2_params_free(&p);

@@ -420,7 +420,10 @@ static int bo_need(bzout *o, size_t k) {
     o->p = q; o->cap = c; return 0;
 }
 
-int kbz2_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out, size_t *outn, size_t *used, uint32_t **ptrs, uint32_t *nblocks) {
+/* probe: stop after the symbols of the first block, with its length after the run-length stage in *nblocks and the
+ * bytes read so far in *used (no output, no inverse BWT, no CRC) */
+static int bz_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out, size_t *outn, size_t *used, uint32_t **ptrs,
+                     uint32_t *nblocks, int probe) {
     *out = NULL; *outn = 0; *used = 0; *ptrs = NULL; *nblocks = 0;
     if (n < 14 || in[0] != 'B' || in[1] != 'Z' || in[2] != 'h' || in[3] < '1' || in[3] > '9') return -1;
     bz_crc_init();
@@ -535,6 +538,7 @@ int kbz2_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out, size
             unz[uc]++; tt[nblock++] = uc;
         }
         if (orig >= nblock) goto done;
+        if (probe) { *used = r.pos; pn = nblock; ret = 0; goto done; }
         /* inverse BWT */
         uint32_t cftab[257]; cftab[0] = 0;
         for (int i = 1; i <= 256; i++) cftab[i] = cftab[i - 1] + unz[i - 1];
@@ -560,10 +564,21 @@ int kbz2_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out, size
     }
 done:
     free(tt); free(sel);
+    if (probe && !ret) { free(o.p); free(pv); *nblocks = pn; return 0; }
     if (ret) { free(o.p); free(pv); *used = 0; return ret; }
     *out = o.p ? o.p : malloc(1); *outn = o.n; *ptrs = pv; *nblocks = pn;
     if (!*out) { free(pv); *ptrs = NULL; return -2; }
     return 0;
+}
+
+int kbz2_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out, size_t *outn, size_t *used, uint32_t **ptrs, uint32_t *nblocks) {
+    return bz_decode(in, n, max_out, out, outn, used, ptrs, nblocks, 0);
+}
+
+int kbz2_probe(const uint8_t *in, size_t n, uint32_t *nblock, size_t *bytes) {
+    uint8_t *o; size_t on; uint32_t *pv;
+    *nblock = 0; *bytes = 0;
+    return bz_decode(in, n, 0, &o, &on, bytes, &pv, nblock, 1);
 }
 
 int kbz2_analyse(const uint8_t *comp, size_t n, size_t max_out, uint8_t **raw, size_t *rawn, size_t *used, kbz2_params *p, uint64_t *work) {
