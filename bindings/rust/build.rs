@@ -53,7 +53,7 @@ fn main() {
     // the block-sorting pipeline, also compiled on its own (LZP, QLFC, the libsais subset, the BWT stream formats)
     for f in ["algo/lzp.c", "algo/qlfc.c", "algo/par.c", "codecs/bwt_stream.c"] { files.push(src.join(f)); }
     // Kolmo's own coders (codecs 24, 27-29, 32) and kolmo_khash64, also compiled on their own
-    for f in ["algo/khuf.c", "algo/krans.c", "algo/klz.c", "algo/klzma.c", "algo/khash.c"] { files.push(src.join(f)); }
+    for f in ["algo/khuf.c", "algo/krans.c", "algo/klz.c", "algo/klzma.c", "algo/khash.c", "algo/pdfflate.c", "algo/kreflate.c", "algo/klzw.c"] { files.push(src.join(f)); }
     list(&src.join("algo/sais"), "c", &mut files);
     // Kolmo's own assembly kernels for the target ISA.
     let isa = if is_x86_64 { Some("x86_64") } else if arch == "aarch64" { Some("aarch64") } else { None };

@@ -100,7 +100,7 @@ def khash64(p, seed):
 # ---- the frame (FORMAT.md 3-7, 9-10)
 class Bad(Exception): pass
 
-MAXF = {0: 0, 1: 2, 2: 2, 3: 4, 4: 10, 5: 6, 6: 7, 7: 8, 8: 9, 9: 0, 10: 12, 11: 14}
+MAXF = {0: 0, 1: 2, 2: 2, 3: 4, 4: 10, 5: 6, 6: 7, 7: 8, 8: 9, 9: 0, 10: 12, 11: 14}   # plan 12: PDF frames only (7.5)
 STEPS = [1048576, 1143481, 1246975, 1359835, 1482911, 1617126, 1763488, 1923097]
 V12_CODECS = {0, 5, 7, 12, 14, 16, 17, 18, 19, 20, 24, 25, 26, 27, 28, 29, 31, 32}
 LEAF_ONLY = {14, 15, 21, 23, 27}   # 14 and 27: refused as block codecs from the Unreleased fix (FORMAT.md 8.1)
@@ -153,8 +153,13 @@ def check_frame(f, orig=None, nested=False):
         if floor > memd_bytes(f[11]): raise Bad("memd below the buffer floor")
     if nb == 1 and blocks[0][3] == 20:   # video: one block, plan bytes 0, then a nested frame (section 7.3)
         raw, comp, ck, codec, tflag, p0, _ = blocks[0]
-        if rt or tflag or raw != o or f[p0:p0 + 4] != b"\0\0\0\0": raise Bad("video block")
-        check_frame(f[p0 + 4:p0 + comp], None, nested=True)
+        if tflag == 15:   # PDF frame (section 7.5): plan 12, a, 0, 0 with a = what the recipe holds (bits 0 and 1)
+            if rt or raw != o or f[p0] != 12 or f[p0 + 1] > 3 or f[p0 + 2:p0 + 4] != b"\0\0": raise Bad("PDF block")
+        elif rt or tflag or raw != o or f[p0:p0 + 4] != b"\0\0\0\0": raise Bad("video block")
+        g = f[p0 + 4:p0 + comp]
+        if len(g) >= 32 + 16 and r32(g, 20) == 1 and g[32 + 12] == 20: raise Bad("nested codec 20 frame")
+        check_frame(g, None, nested=True)
+        if tflag == 15 and not 6 <= r64(g, 12) <= 16 * o + (2 << 20): raise Bad("PDF layout length")
         if orig is not None:
             if (khash64(orig, 0x637a6e31) & 0xFFFFFFFF) != ck: raise Bad("video checksum")
             checked += 1
@@ -269,6 +274,8 @@ def mutations(f):
     yield "retired codec 3", put(32 + 12, 3)
     yield "unknown codec 30", put(32 + 12, 30)
     yield "tflag 6 under plan 0", put(32 + 13, 6)
+    yield "tflag 15 on an ordinary block", put(32 + 13, 15)
+    yield "plan type 12 on an ordinary block", put(32 + 16 * r32(f, 20), 12, crc=False)
     yield "codec 14 as a block", put(32 + 12, 14)
     yield "codec 27 as a block", put(32 + 12, 27)
     yield "orig one more", fix(f[:12] + struct.pack("<Q", r64(f, 12) + 1) + f[20:])
@@ -293,6 +300,14 @@ def main():
     probe = open(os.path.join(root, "r0.0.2", "text.txt.L3.kolmo"), "rb").read()   # one block, codec 32, plan 0
     for name, g in mutations(probe):
         try: check_frame(g); sys.exit("reference accepted a broken frame: " + name)
+        except (Bad, struct.error): pass
+    # a PDF frame (section 7.5; written from 0.0.3 on, so not in a release folder yet): the fuzz seed and its original
+    here = os.path.dirname(os.path.abspath(__file__))
+    pdf = open(os.path.join(here, "..", "fuzz", "corpus", "pdf", "frame-zlib_settings.L5"), "rb").read()[1:]
+    if check_frame(pdf, open(os.path.join(here, "pdfflate", "zlib_settings.pdf"), "rb").read()) != 1: sys.exit("PDF frame: checksum not verified")
+    for off, val, name in ((32 + 16, 0, "plan 0"), (32 + 17, 4, "plan parameter a"), (32 + 18, 1, "plan parameter b"), (32 + 13, 14, "tflag 14")):
+        g = bytearray(pdf); g[off] = val; g[28:32] = struct.pack("<I", crc32c(bytes(g[:28] + g[32:48])))
+        try: check_frame(bytes(g)); sys.exit("reference accepted a broken PDF frame: " + name)
         except (Bad, struct.error): pass
     sprobe = open(os.path.join(root, "r0.0.2", STREAM_PROBE), "rb").read()
     for name, g, good in member_cases(sprobe, probe):
