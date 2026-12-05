@@ -21,6 +21,19 @@
 #include "mp3_tables.inc"
 #define K3_HDR 16
 #define KMP3_BLOCK (8u << 20)           /* largest block for MP3 inputs (core/compress.c) */
+/* ultra only (core/blocks.c): kmp3 is kept without the stock ultra trials when kmp3 <= NUM/DEN x a quick stock
+ * reference (codec, level below); otherwise both are coded and the smaller is kept */
+#ifndef KMP3_DIRECT_NUM
+#define KMP3_DIRECT_NUM 19              /* corpus (formats/mp3, 69 files): stock ultra / reference 0.928-1.0, kmp3 wins */
+#endif                                  /* at 0.69-0.953, its one loss at 1.095 */
+#define KMP3_DIRECT_DEN 20
+#define KMP3_REF_CODEC R_LZH
+#define KMP3_REF_LEVEL 3
+#ifdef K3_REFLOG
+#define k3_ref_log 1
+#else
+#define k3_ref_log 0
+#endif
 #define K3_MINRUN 2                     /* chained frames for a run */
 #define K3_MINFR 48                     /* shortest frame (MPEG-2.5, 8 kbit/s at 12 kHz); free format below it is left raw */
 #define K3_HBITS 22                     /* context slots: 2^22 x 4 bytes */

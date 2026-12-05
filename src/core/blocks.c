@@ -293,6 +293,26 @@ static void *compress_worker(void *arg) {
         /* trials run beside context mixing (ultra, core/trials.c), and whether this block is FASTQ for the family coder */
         enum { XT_ALT, XT_ALTS, XT_A1, XT_FQ, XT_ALTB, XT_N }; xtrial_t xt[XT_N]; memset(xt, 0, sizeof xt);
         const int xfq = J->codec == C_CM && J->level != 1 && len >= 64 && kf_fastq_like(raw, len);
+        uint8_t *mp3z = NULL; size_t mp3n = 0;
+        if (J->mp3_on && len >= 4096) {
+            /* ultra, MP3 frames: kmp3 (codec 56) first. When it beats a quick stock reference (fast LZ) by the margin
+             * below, the block keeps it and the context-mixing, LZMA2 and block-sorting trials are not run: on MP3
+             * stock ultra was at most 7.2% below the quick reference on the corpus, so a kmp3 payload at 95% of it or
+             * less is kept as is. Otherwise kmp3's payload is kept aside and the block is coded as usual; the
+             * smaller wins at the end (formats/mp3 lane; timing mp3-kmp3 found the double coding at 0.45-0.5x). */
+            uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+            size_t kz = alt ? kmp3_compress(raw, len, alt, len < J->slot ? len : J->slot) : 0;
+            if (kz) {
+                size_t ref = codec_compress(xp, KMP3_REF_CODEC, KMP3_REF_LEVEL, raw, len, sl, J->slot);
+                if (!ref || ref >= len) ref = len;
+                if (k3_ref_log) fprintf(stderr, "kmp3 block %u: len %zu kmp3 %zu ref %zu\n", i, len, kz, ref);
+                if ((uint64_t)kz * KMP3_DIRECT_DEN <= (uint64_t)ref * KMP3_DIRECT_NUM) {
+                    memcpy(sl, alt, kz); cl = kz; codec = C_MP3; tflag = 0; meta = 0; modes = 128; in = raw; inlen = len;
+                    slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0; goto coded;
+                }
+                if ((mp3z = malloc(kz))) { memcpy(mp3z, alt, kz); mp3n = kz; }
+            }
+        }
         if (pl.packed && meta_incompressible(raw, len)) { cl = 0; goto coded; }   /* compressed content: stored */
         if (xfq && len >= (64u << 10)) {
             /* ultra, a FASTQ block: the family coder first, with every thread the block has. It has beaten context
@@ -641,14 +661,13 @@ coded:;
                 }
             }
         }
-        if (J->mp3_on && len >= 4096) {                               /* kmp3: MP3 frames recoded (codec 56) */
-            uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+        if (mp3z) {                                                   /* kmp3 (coded above) when it is smaller */
             size_t cur = cl && cl + meta < len ? cl + meta : len;
-            size_t kz = alt ? kmp3_compress(raw, len, alt, cur < J->slot ? cur : J->slot) : 0;
-            if (kz && kz < cur) {
-                memcpy(sl, alt, kz); cl = kz; codec = C_MP3; tflag = 0; meta = 0; modes = 128;
+            if (mp3n < cur) {
+                memcpy(sl, mp3z, mp3n); cl = mp3n; codec = C_MP3; tflag = 0; meta = 0; modes = 128;
                 slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
             }
+            free(mp3z); mp3z = NULL;
         }
 #ifdef KOLMO_IMPACT
         impact_block(i, xp, S, J->slot, level, raw, len, slot, &codec, &tflag, &meta, &cl, in, inlen);   /* research build only */
