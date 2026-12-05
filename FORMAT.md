@@ -2400,20 +2400,25 @@ offset.
   main data, fits `p23` and parses cleanly. Other frames are opaque.
 - **Raw bytes** are coded by KLZMA when that is smaller.
 - **Verification.** A block is written as kmp3 only when it decodes back exactly.
-- **Ultra.** The block is first coded by kmp3. When that payload is at most 90% of a quick stock reference (R_LZH
-  level 3), the other ultra coders are not tried (stock ultra was never below 92.8% of the reference on the MP3 lane
-  corpus). Otherwise the kmp3 payload is dropped and the block is coded exactly as without kmp3.
-- **Blocks.** Ultra tries kmp3 when the first 256 KiB hold chained frames. An input of at most 8 MiB keeps ultra's
-  block size (one block). A larger input takes kmp3 only when chained frames cover at least 7/8 of it and kmp3 passes
-  the bar above on its first MiB, and is then cut into 8 MiB blocks (one thread each); otherwise it is coded as
-  without kmp3, in ultra's own blocks. A block that does not take kmp3 is therefore coded as without kmp3.
+- **Gate.** Before any trial encode, ultra reads the headers of the first run in the first 256 KiB (up to 64 frames).
+  It does not try kmp3 when no frame after the first uses the bit reservoir (`main_data_begin` is 0), when the first
+  frame is mono at 22.05 kHz or less, or when it is CRC-protected. On the MP3 lane corpus these rules caught all 8
+  files where kmp3 misses the bar below, and 1 of the 61 where it passes (0.18% of kmp3's gain). The input is then
+  coded exactly as without kmp3.
+- **Ultra.** Otherwise the block is first coded by kmp3. When that payload is at most 90% of a quick stock reference
+  (R_LZH level 3), the other ultra coders are not tried (stock ultra was never below 92.8% of the reference on the MP3
+  lane corpus). Otherwise the kmp3 payload is dropped and the block is coded exactly as without kmp3.
+- **Blocks.** Ultra tries kmp3 when the first 256 KiB hold chained frames that pass the gate. An input of at most
+  8 MiB keeps ultra's block size (one block). A larger input takes kmp3 only when chained frames cover at least 7/8 of
+  it and kmp3 passes the bar above on its first MiB, and is then cut into 8 MiB blocks (one thread each); otherwise it
+  is coded as without kmp3, in ultra's own blocks. A block that does not take kmp3 is therefore coded as without kmp3.
 
 ### 25.7 Test coverage
 
 `tests/v12/codecs/kmp3/` holds three kmp3 frames. The `claude/mp3-recode` build wrote them before 0.0.3 (`frames.json`
 names it), from small synthetic MP3s: tones and noise encoded by libmp3lame. Later encoders need not write them
-again: with the 90% bar, k3-edge and k3-mono-lsf are coded by stock ultra, and k3-st-vbr keeps the same kmp3 block
-under ultra's block size in the header. The frames stay valid and are decoded by every check.
+again: the gate sends k3-edge (CRC) and k3-mono-lsf (mono at 11025 Hz) to stock ultra, and k3-st-vbr keeps the same
+kmp3 block under ultra's block size in the header. The frames stay valid and are decoded by every check.
 - `k3-st-vbr.mp3`: MPEG-1 joint stereo VBR with an ID3v2 tag and a Xing frame. It has long, start, stop and short
   blocks, scfsi, escape tables, count1 tables A and B, stuffing bits and reservoir gaps.
 - `k3-mono-lsf.mp3`: MPEG-2.5 (11025 Hz) mono, with lsf scale factors.

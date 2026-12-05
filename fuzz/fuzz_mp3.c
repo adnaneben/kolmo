@@ -2,9 +2,9 @@
  * Input: sel u8 | rest.
  *   sel & 1 == 0: decode. rest = n (3 bytes, little-endian, the decoded length, capped at 1 MiB) | payload; the decoder
  *                 must return (any result) without reading or writing out of bounds.
- *   sel & 1 == 1: round trip. rest is an input file (MP3 seeds and their mutations): when kmp3 codes it, the payload
- *                 must decode back exactly (a mismatch traps: a real bug), then copies of the payload damaged at
- *                 positions taken from sel are decoded (any result is allowed).
+ *   sel & 1 == 1: round trip. rest is an input file (MP3 seeds and their mutations): the -U header reads run on it;
+ *                 when kmp3 codes it, the payload must decode back exactly (a mismatch traps: a real bug), then
+ *                 copies of the payload damaged at positions taken from sel are decoded (any result is allowed).
  * The whole library is included (one translation unit), so the static codec is reachable. */
 #include "../src/kolmo.c"
 
@@ -22,6 +22,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         return 0;
     }
     if (size > FZ_MAXN) size = FZ_MAXN;
+    (void)kmp3_detect(data, size); (void)kmp3_gate(data, size);       /* the -U route's header reads (core/compress.c) */
     size_t cap = size + 4096; uint8_t *z = malloc(cap), *o = malloc(size + 1);
     if (!z || !o) { free(z); free(o); return 0; }
     size_t zn = kmp3_compress(data, size, z, cap);
