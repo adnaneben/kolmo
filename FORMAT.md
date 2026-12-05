@@ -294,7 +294,7 @@ refused (corrupt).
 - 8-11 are experimental codecs of builds made with `-DKOLMO_FRONTIER`, outside this format;
 - 30 is held for a later khuf.
 
-Ids 14, 15, 21, 23 and 27 are valid only as graph leaves, and 20 only as in §7.3. (Decoders before the Unreleased fix
+Ids 14, 15, 21, 23 and 27 are valid only as graph leaves, and 20 and 57 only as in §7.3 (a graph leaf naming 20 or 57 is corrupt in every mode). (Decoders before the Unreleased fix
 also accepted 14 and 27 as block codecs; no encoder writes them there.)
 
 ### 8.2 Other identifiers
