@@ -312,25 +312,30 @@ Each type: what it is in the corpus, the detection signal and route, the measure
 **Corpus:** 31 public or generated tensor files, 451 MB, split by a hash of the name. The dev split is 16 files (158 MB) and the holdout split 15 files (294 MB). They cover safetensors, GGUF (F16, BF16, Q8_0, Q4_0, and a real Q4_K/Q6_K model), PyTorch zip, ONNX (raw_data, float_data, fp16, int8, qint8) and TFLite (f32, f16, int8). The sources are SmolLM2-135M, GPT-2, Qwen2.5-0.5B, MiniLM-L6, magika and Devstral blocks. Formats are read in `plan/meta.c` (docs/METADATA.md). Sizes only, one thread per tool, every frame round-tripped.
 
 **Routes:**
-- **Levels 1-2:** a float part whose element type the file declares takes the FLOAT graph with Huffman or stored leaves. Each block is also checked against the plain block. 8-bit and quantised parts are coded as on main: the route gained 0.02% (int8) and 4 bytes (Q8_0) at level 2 for 13-29% more memory (weights-r12 timing).
-- **Levels 3-9:** a declared float part gets the float graph at its declared element start (unless the analysis chose a byte shuffle: on the size ledger's bf16 safetensors the graph in its place was 0.6-1.2% larger at levels 4-7), and level 2's coding is tried per block as well. At levels 3-7, 8-bit ONNX/TFLite parts are cut too, and level 2's Huffman leaf is tried per block (not TFLite int8 at level 3). GGUF quantised blocks go through the RECORDS node (graph op 8), which separates fp16 scales from quants.
-- **Level ladder (levels 3 and up):** a declared tensor block, a GGUF records block and an ONNX/TFLite header are also coded with the settings of every lower level, and the smallest is kept. Level 4 cuts GGUF records into level 3's blocks. Levels 8, 9 and ultra cut float-graph parts into the 16 MiB blocks of levels 5-7. A level is then never larger than a lower one on the same block.
-- **Ultra:** GGUF records and TFLite float32/64 parts only.
+- **Levels 1-2:** a float part whose element type the file declares takes the FLOAT graph with Huffman or stored leaves. Each block is also checked against the plain block. 8-bit and quantised parts are coded as on main (PyTorch storages of other types stay plain members, as main has them): the route gained 0.02% (int8) and 4 bytes (Q8_0) at level 2 for 13-29% more memory (weights-r12 timing). ONNX and TFLite files are cut into their float tensors at these levels only.
+- **Levels 3-9 and ultra: main's coding**, with one cheap extra candidate, the smaller kept:
+  - safetensors and GGUF, a declared float part: level 2's coding of each block (FLOAT planes, Huffman or stored leaves; one block of buffers) is tried after the level's own (`core/blocks.c`, `fastf 2`).
+  - ONNX and TFLite with float tensors: the file is main's one part (cutting it at 3 and up made main's planner miss repeats across tensors: an f32 ONNX was 3.8% larger than main at levels 4-7). Level 2's whole frame is coded first, then the level's own into a buffer of that size; the smaller frame is written (`core/compress.c`, `meta_l2_tensor_file`).
+  - Off since #133's third round: the level ladder, the GGUF RECORDS cut (graph op 8 stays decodable), the float-graph override and its plain check, the int8 cuts.
+
+A level of 3 and up is thus at most main's own and at most level 2's on every file the route claims.
 
 Ratio is output/input. "Build" is this lane against main 44164f46; the third figure is build/main.
 
 | level | dev main | dev build | build/main | holdout main | holdout build | build/main |
 |---|---:|---:|---:|---:|---:|---:|
-| -1 | 0.8409 | 0.6932 | 0.824 | 0.9373 | 0.7864 | 0.839 |
+| -1 | 0.8409 | 0.6967 | 0.829 | 0.9373 | 0.7864 | 0.839 |
 | -2 | 0.7034 | 0.6547 | 0.931 | 0.8216 | 0.7573 | 0.922 |
-| -3 | 0.6585 | 0.6451 | 0.980 | 0.7661 | 0.7509 | 0.980 |
-| -4 | 0.6525 | 0.6387 | 0.979 | 0.7613 | 0.7471 | 0.981 |
-| -5 | 0.6491 | 0.6341 | 0.977 | 0.7587 | 0.7440 | 0.981 |
-| -6 | 0.6456 | 0.6297 | 0.975 | 0.7576 | 0.7423 | 0.980 |
-| -7 | 0.6449 | 0.6291 | 0.976 | 0.7572 | 0.7420 | 0.980 |
-| -8 | 0.6331 | 0.6239 | 0.985 | 0.7445 | 0.7388 | 0.992 |
-| -9 | 0.6334 | 0.6239 | 0.985 | 0.7444 | 0.7387 | 0.992 |
-| -U | 0.6184 | 0.6174 | 0.998 | 0.7345 | 0.7339 | 0.999 |
+| -3 | 0.6585 | 0.6525 | 0.991 | 0.7661 | 0.7557 | 0.986 |
+| -4 | 0.6525 | 0.6459 | 0.990 | 0.7613 | 0.7512 | 0.987 |
+| -5 | 0.6491 | 0.6423 | 0.990 | 0.7587 | 0.7486 | 0.987 |
+| -6 | 0.6456 | 0.6388 | 0.990 | 0.7576 | 0.7473 | 0.987 |
+| -7 | 0.6449 | 0.6382 | 0.990 | 0.7572 | 0.7470 | 0.987 |
+| -8 | 0.6331 | 0.6322 | 0.999 | 0.7445 | 0.7429 | 0.998 |
+| -9 | 0.6334 | 0.6325 | 0.999 | 0.7444 | 0.7430 | 0.998 |
+| -U | 0.6184 | 0.6184 | 1.000 | 0.7345 | 0.7345 | 1.000 |
+
+Per file at 3 and up: ONNX f32/f16 −5% to −12% at `-3`/`-5` (level 2's frame), `onnxf` and MiniLM-O4 −5.4% and −0.8% at `-9`; TFLite f32 −6.3% at `-5`, −5.7% at `-9`; `st_gpt2_f32` −2.3% / −1.9% / −1.2% at `-3`/`-5`/`-9` (the per-block candidate). Everything else at 3 and up, and every file at ultra, is main's frame byte for byte.
 
 The leaders on the same files:
 
@@ -341,22 +346,21 @@ The leaders on the same files:
 | brotli -q11 -w24 | 0.6572 | 0.7855 |
 | ZipNN-style bound | 0.6913 | 0.7748 |
 
-The ZipNN-style bound is computed as follows: words are rotated as ZipNN does, bytes are grouped into planes, and each 256 KiB plane is costed at its order-0 entropy plus a table. It is a lower bound for ZipNN's Huffman path. Level 1 is 0.3% over that bound on dev and 1.5% over it on holdout. The gap comes from the quantised GGUF and int8 files, which level 1 now codes as main does, and where the bound is applied to bytes.
+The ZipNN-style bound is computed as follows: words are rotated as ZipNN does, bytes are grouped into planes, and each 256 KiB plane is costed at its order-0 entropy plus a table. It is a lower bound for ZipNN's Huffman path. The quantised GGUF and int8 files, which levels 1-2 code as main does, keep level 1 above the bound on holdout.
 
-**Larger than main:** no file at any level (31 files × 10 levels, strict). Files the gates leave alone are byte-identical to main: tflite int8 at `-3`/`-8`/`-9`, int8 ONNX at `-8`/`-9`, fp16 ONNX under 32 MiB at `-8`/`-9`, ONNX at ultra.
+**Larger than main:** no file at any level (31 files × 10 levels, strict).
 
-**Level order** (a level is inverted on a file when it is larger than the smallest lower level; `tools/inv.py`):
-- Main has 98 such (file, level) pairs. The build keeps 26 of them and adds 1.
-- The one it adds: `tflite_smollm_f16 -U` is 0.065% over `-9`. Ultra is main's own coding here. The cut at ultra was 0.12% larger than main on the other fp16 TFLite file, so it stays off, and `-8`/`-9` are now below it.
-- Of the 26 kept, seven got wider because the lower level improved and the upper level stayed main's: `minilm_qint8 -8/-9` (0.27% → 0.64%), `onnx_qwen_int8 -8/-9` (+0.08 pt), `tflite_gpt2_int8 -8/-9` (+0.1 pt), and `pt_gpt2_int8 -3` over `-2` (0.79% → 1.06%). The upper level in each is byte-identical to main.
-- Fixed (were new in 093d5521): `onnx_gpt2_f32 -6..-9`, `onnxf -8/-9`, `minilm_O4 -8/-9`, `onnx_smollm_f16 -4`, `tflite_qwen_f16 -3`, `tflite_smollm_f16 -3`, `gguf_q8_0 -U`, `gguf_q4_0 -4`, `st_gpt2_f32 -U`, `tflite_gpt2_f32 -U`.
+**Level order** (a level is inverted on a file when it is larger than the smallest lower level; `tools/inv.py`): main has 98 such (file, level) pairs. The build adds none, keeps 79 and removes 19 (ONNX and TFLite levels 3-7 now at level 2's frame). Six kept pairs are wider: `st_gpt2_f32 -4..-9` over `-3` (+8.85%, main +7.7% to +8.6%), because level 3 gained from the candidate more than the upper levels did; each of them is still below main's own.
 
-**Memory (peak RSS against main, the weights-r12 cells; `results/rss5.txt`): not yet within 1.10x.**
-- Levels 1-2: within 1.10x except two cases. `f32-st -1` at T10 is 1.21x on encode and 1.12x on decode, and `f16-onnx -1` decode at T10 is 1.30x. Both come from the plane buffer, one block per thread.
-- Level 3 encode: `f16-onnx` 1.30x (T1) and 2.48x (T10), `q8` 2.21x (T10), `q4k` 1.20x. Level 3 decode of `q8` is 1.43x.
-- Levels 5 and 9: encode is 1.26-1.95x. The level ladder, the plain check and the graph planes are held together. Decode is 1.39-1.48x on float32 and q8 at level 5, and about 2x on q8 at level 9, where the RECORDS planes are added to the block.
+**Bytes at -T1, -T4 and -T10:** identical on all 31 files at levels 1, 2, 3, 4, 5, 9 and U (434 comparisons, `results/threads8.txt`).
 
-Rows: `$V/formats/weights/results/{main,weights5,leaders,brotli,zipnn}.tsv` (`weights.tsv`: 093d5521). The lists are `results/inv-{before,after}.txt`, and the summary is `results/summary.txt`.
+**Memory and wall against main** (peak RSS, `results/rss8.txt` and `results/rsswall9.txt`; wall is one run per cell, not a quiet window):
+- Levels 3 and up on safetensors bf16, GGUF, PyTorch and int8 TFLite: 0.94-1.09x on encode, decode at or below main. Wall 0.96-1.02x at `-5`/`-9`.
+- The per-block candidate (`st_gpt2_f32`): encode 1.12x at `-5`; decode 1.30x at `-5` and 1.60x at `-9` (16 MiB against 10) where the FLOAT planes won.
+- The ONNX/TFLite frame candidate (two frames in memory): encode 1.32x/1.56x at `-3` (T1/T10), 1.09x/1.22x at `-5`, 1.09x/1.18x at `-9` on the fp16 ONNX; TFLite f32 1.07-1.26x. Wall at `-5`/`-9` 0.90-1.05x: level 2's frame costs little beside the level's own.
+- Levels 1-2: as before, 0.77-1.20x encode (f32 safetensors at T10 1.20x), decode up to 1.30x (fp16 ONNX at T10).
+
+Rows: `$V/formats/weights/results/{main,weights8,leaders,brotli,zipnn}.tsv` (`weights5.tsv`: 199b713b; `weights.tsv`: 093d5521). The lists are `results/inv-after8.txt`, and the summary is `results/summary8.txt`.
 
 ### Images, 8-bit
 
@@ -578,8 +582,8 @@ held-out split, and explained. Bytes never depend on the thread count.
 | relaxed float-trial widths (#64) skipped on small inputs where a typed graph already saves a fifth | `plan/planner.c` `make_plan`, inputs under 256 KiB (`kg_float_trial_w`, relax) | input size, the chosen plan and its score | Integer series pass the float trial's exponent test but are coded by the integer graph; the large path keeps the relaxed widths, which win on fp16 weights and on raw video (holdout video__foreman). | PR #121; R15 float class and video__foreman byte-identical; population-i64 -3..-7 back to +1-5% over v0.0.2 |
 | small-input x86 trial (#82) skipped where a typed graph already saves a fifth | `plan/planner.c` `make_plan`, inputs under 256 KiB | the chosen plan and its score | Integer series reach the E8/E9 opcode density. Executables are never in that state. | PR #121; R18's 150 tools byte-identical |
 | level-1/2 tensor route: plain coding of a block over 256 KiB only when three 64 KiB plain slices come within 2% of the route's rate | `core/blocks.c` (`pl.fastf == 1`) | three slice sizes against the route's block rate | The route loses only where the plain coder finds repeats (zero padding, widened types), and those show in every slice. Floats only since #133's second round: 8-bit and quantised parts are byte-identical to main at levels 1-2. | weights lane; dev and holdout, levels 1-2: no file larger than main |
-| PyTorch type split at levels 1-2 only; ONNX and TFLite parts by dtype and level | `plan/meta.c` `mt_part_kept` (`rt` of the cut: 5 level 3, 2 levels 4-7, 4 levels 8-9, 3 ultra) | dtype, parser (ONNX or TFLite), file size | Each gate keeps the cut only where it was never larger than main's: integer parts other than 8-bit, and TFLite int8 at level 3, lost up to 0.07%. fp16 ONNX at 8-9 under 32 MiB lost 102 bytes (the cut of main's one block-sorting window). At ultra only TFLite f32/f64 gained; an f32 ONNX lost 0.06% and an fp16 TFLite 0.12%. At 3 and up the PyTorch member cut lost 0.1-0.7%. | weights lane: results/weights5.tsv, inv-after.txt; no file larger than main |
-| level ladder: a declared tensor block, a GGUF records block or an ONNX/TFLite header is also coded with every lower level's settings (graph leaves or plain coder), smallest kept; level 4 records and level 8/9/ultra float parts take the lower levels' block sizes | `core/blocks.c` `kg_ladder`, plain ladder before `coded:`; `core/compress.c` block size | the level's own coder (`kg_ladder_rank`) | Without it, levels 6-9 were 0.13-1.6% larger than level 5 on float planes (levels 6-7 leaves, max's 32 MiB block). Level 4 on q4_0 lost 42 bytes to level 3's two blocks. An fp16 part planned at head 1 was one byte off level 2's blocks. Encoder only: more encodes at levels 4 and up on these blocks, frames unchanged in kind | weights lane: new inversions 17 → 1, inv-after.txt |
+| PyTorch type split, ONNX and TFLite cuts at levels 1-2 only, float parts only | `plan/meta.c` `mt_torch`, `mt_part_kept`; `rt == 1` in `meta_segments_x` | the level, the element type | At 3 and up the cut made main's planner miss repeats across tensors (an f32 ONNX 3.8% larger than main at levels 4-7; the PyTorch member cut 0.1-0.7%). Other element types gain nothing from the float route, and their cut made `pt_gpt2_int8 -1` 0.5% larger than main. | weights lane: results/weights8.tsv; no file larger than main |
+| level 3 and up: level 2's coding as one more candidate, the smaller kept: per block on a declared float part of a safetensors/GGUF file; the whole level-2 frame on an ONNX/TFLite file with float tensors | `core/blocks.c` (`fastf 2`); `core/compress.c` with `plan/meta.c` `meta_l2_tensor_file` | the parser's element types | Replaces the level ladder, the RECORDS cut and the float-graph override (#133, third round). Main's coding is unchanged; the candidate costs one level-2 coding of the block or file. ONNX/TFLite hold two frames at once (encode RSS up to 1.56x at `-3` T10). | weights lane: 0 files larger than main, 0 new inversions (inv-after8.txt) |
 
 ## Evidence index
 

@@ -146,30 +146,11 @@ static void *plan_worker(void *arg) {
         else if (meta_tensor_route(p) && rt_tensor_plan(mk, &pl)) {}   /* levels 1-2, a declared tensor type */
         else {
             pl = plan_for(src, len, p, j->threads_per_plan, j->native_leaf);
-            /* levels 3 and up, a declared float tensor the analysis did not give the float graph (its sample missed
-             * the type, the part starts with a header, or an integer or shuffle plan scored better on the sample):
-             * the float graph, coded plainly too and the smaller kept (verify). Without it level 3 was up to 6%
-             * larger than level 2's tensor route on float32 ONNX. A byte shuffle the analysis chose stands: on a bf16
-             * safetensors file (the size ledger's) the float graph in its place was 0.6-1.2% larger at levels 4-7 */
+            /* levels 3 and up (ultra too), a declared float part: main's plan, and level 2's coding of each block as
+             * one more candidate, the smaller kept (core/blocks.c, fastf 2), so that no level is larger than level 2
+             * on it. fdw, fdh: the element width and the first element's offset */
             const int fw = mt_float_w(mt_dtype(mk));
-            if (fw && p->transforms && !(pl.t == T_KG && (pl.b & 16)) && pl.t != T_SHUF && !pl.packed && !pl.fs) {
-                free(pl.rec); pl = (plan_t){.t = T_KG, .b = 16 | fw, .c = (int)mt_head(mk), .verify = 1};   /* records too: 1.2% over level 2 on float32 */
-            }
-            if ((mk & 0xFF) == MK_HEADER && (mk & MK_TFILE) && p->transforms && pl.t == T_NONE && !pl.packed && !pl.fs && !pl.rec) pl.fastf = 3;   /* plain level ladder */
-            if ((mk & 0xFF) >= MK_TENSOR && (mt_dtype(mk) == MD_I8 || mt_dtype(mk) == MD_U8) && p->transforms && pl.t == T_NONE && !pl.packed && !pl.fs && !pl.rec)
-                pl.fastf = 4;   /* an 8-bit tensor part coded plainly: the plain level ladder and level 2's Huffman leaf too */
-            if (fw && pl.t == T_KG && !pl.a && (pl.b & (16 | 32 | 64 | 128)) == 16) {   /* level 2's coding too */
-                pl.fastf = 2;
-                if ((pl.b & 15) != fw) { pl.fdw = fw; pl.fdh = (int)mt_head(mk); }   /* the analysis chose another width (fp16 as
-                                                                                         * pairs): level 2's coding at the declared one */
-                else pl.c = (int)mt_head(mk);   /* the declared element start, not the sampled one: level 2's blocks (an fp16 TFLite
-                                                 * at head 1: every block one byte off level 2's, -3 0.03% over -2) */
-            }
-            /* a GGUF quantised type with a known block layout: the RECORDS graph (scales apart from quants), coded
-             * plainly too and the smaller kept; b: 128 | type << 8, kgw: block bytes, c: the first block's offset */
-            const unsigned md = mt_dtype(mk), qb = md >= MD_Q && p->transforms && !meta_tensor_route(p) ? mt_q_size(md - MD_Q) : 0;   /* levels 3 and up */
-            if (qb && pl.t == T_NONE && !pl.packed && !pl.fs && !pl.rec)
-                pl = (plan_t){.t = T_KG, .b = 128 | (int)(md - MD_Q) << 8, .c = (int)mt_qhead(mk), .kgw = qb, .verify = 1};
+            if (fw && p->transforms && !pl.packed) { pl.fastf = 2; pl.fdw = fw; pl.fdh = (int)mt_head(mk); }
         }
 #ifdef KOLMO_TIMING
         fprintf(stderr, "mp n=%zu ms=%.3f t=%d\n", len, (prof_now() - mp0_) * 1000, pl.t);
