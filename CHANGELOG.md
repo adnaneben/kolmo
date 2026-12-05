@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+### Added
+
+- **PDF frames: `kolmo -U file.pdf` stores a PDF's compressed streams in a form the coder can model and re-creates
+  them byte for byte on decode.** Ultra only: levels 1-9 write the bytes they wrote before. A PDF's content
+  streams are already deflated, so a compressor sees noise. For a PDF of 64 KiB and more whose bytes are mostly in
+  Flate streams (or JPEG streams the JPEG coder takes), the encoder codes the file with its streams (1 KiB and
+  more) rewritten, as a nested frame (the PDX1 layout, `src/algo/pdfflate.c`):
+  - *FlateDecode, written by zlib*: the inflated bytes plus the zlib setting (level, strategy, memLevel, window; or
+    stored blocks) that reproduces the stream exactly with a transcription of zlib 1.2.12's deflate.
+  - *FlateDecode, any other encoder*: the inflated bytes plus a diff against a reference encoder (kreflate,
+    `src/algo/kreflate.c`), tried after the zlib setting and kept when the diff is small.
+  - *Type 1 font programs*: the eexec section and the charstrings decrypted, when re-encryption gives the same bytes.
+  - *TrueType, OpenType and CFF font programs*: the font transform's layout (`src/transforms/font.c`).
+  - *DCTDecode (JPEG)*, only a stream whose headers define a restart interval (the JPEG coder's own gate): the
+    JPEG coder's stream (`src/codecs/kjpg.c`), kept only under that coder's own direct-path test (`kjpg_direct`):
+    the fast LZ coder leaves the stream at 95% of its size or more, and the JPEG coder's output is at most 78% of
+    what the LZ coder made. On such streams the general model was never under 85% of the LZ size, so the kept
+    stream is the smaller one; a smooth synthetic JPEG, which the general model codes far better, fails the test
+    and stays as it is.
+  - *LZWDecode*: the decoded bytes plus the LZW variant (`src/algo/klzw.c`).
+  Anything else stays verbatim. Which PDFs take the route is decided without coding the file twice: a census of
+  the stream dictionaries, then the share of the file the rewritten streams held; only a PDF frame above 80% of
+  the file is compared with the ordinary frame. 29 development PDFs at -U: 30,439,381 to 21,930,406 bytes
+  (-28.0%; 13 files routed, each 21% to 70% smaller, the others unchanged); 7 held-out PDFs: 11,966,278 to
+  8,925,341 (-25.4%; 4 routed). The nested frame is coded in 2 MiB blocks under a 256 MiB limit, and decoded under
+  the same bound. **The route is slow**: on the routed files a median of 2.6 times the instructions of the ordinary
+  ultra encode and 2.3 times those of its decode, up to 9 times (a timing run of an earlier state, which also routed levels 4-9, failed every
+  level's speed rule; that is why the route is at ultra only). Format: plan type 12 and tflag 15 on a codec-20
+  block (FORMAT.md 7.5); 0.0.1 and 0.0.2 refuse such a frame, and every earlier frame decodes as before. The
+  output does not depend on the thread count. The determinism set, the size ledger and the fuzz target
+  (`fuzz_pdfflate`) cover the new frames.
+
 ### Fixed
 
 - **Levels 8 and 9 are no longer larger than 0.0.2 on bf16 weights.** A 47 MB bf16 safetensors file came out at

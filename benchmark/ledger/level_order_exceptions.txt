@@ -40,3 +40,6 @@ r0.0.2/stations.csv    -9>-8   # bwt -> klzma (+6.7%)
 # Ultra larger than level 9 on small graph-coded inputs.
 v12/i64.bin            -U>-9   # graph (+0.7%)
 v12/img.ppm            -U>-9   # graph, 803 -> 950 B
+pdf/zlib_settings.pdf -8>-7  # ordinary frames (the PDF route runs at ultra only): block sorting on a 15 KB file of deflate data, +1.9%
+pdf/smooth_dct.pdf -2>-1  # ordinary frames (the PDF route runs at ultra only): a smooth synthetic JPEG beside Flate streams, +1.2%
+pdf/dct.pdf -2>-1  # ordinary frames (the PDF route runs at ultra only): JPEG streams beside a Flate stream, +1.0%

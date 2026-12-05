@@ -71,6 +71,7 @@ KIND = {
     "bigprog-arm64": "executable", "bigprog-x86_64": "executable",
     "bundle.tar": "archive", "mixed.bin": "binary", "records.bin": "binary",
     "concat.bin": "multiblock", "weights-bf16.st": "weights",
+    "zlib_settings.pdf": "pdf", "zlib_strategies.pdf": "pdf", "other_encoders.pdf": "pdf", "dct.pdf": "pdf", "fonts.pdf": "pdf", "smooth_dct.pdf": "pdf",
 }
 
 # bf16_weights(): the exponent field's distribution (per 65536 values) and the distance in ulps between the two halves
@@ -193,6 +194,9 @@ def main():
         with open(weights, "wb") as out:
             out.write(bf16_weights())
         files.append(("gen/weights-bf16.st", weights))
+        # PDF frames (plan type 12, tflag 15; ultra only, PDFs of 64 KiB and more): the fixtures of tests/pdfflate
+        for f in ("zlib_settings.pdf", "zlib_strategies.pdf", "other_encoders.pdf", "dct.pdf", "fonts.pdf", "smooth_dct.pdf"):
+            files.append(("pdf/" + f, os.path.join(ROOT, "tests", "pdfflate", f)))
         tasks = [(entry, path, s, 1) for entry, path in files for s in (LEVELS[:-1] if entry == "gen/weights-bf16.st" else LEVELS)]
         tasks += [("gen/concat.bin", concat, s, 4) for s in CONCAT_SETTINGS]
         tasks += [("gen/concat.bin", concat, s, 1) for s in THREAD_CHECKS]
