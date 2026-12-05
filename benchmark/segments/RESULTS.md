@@ -1,7 +1,17 @@
-# Levels 8-9: guarded segment merge (review 40, top-10 item 5)
+# Levels 8-9: guarded segment merge (review 40, top-10 item 5), an Ultra+ ingredient, off by default
 
-Change: `src/core/compress.c`. The equal-plan merge pass that levels 3-7 already run (neighbouring tar members and
-content runs with the same plain or word plan are coded as one unit) now also runs at levels 8 and 9, with a guard:
+**Placement (owner, 2026-12-05):** the merge does not ship at -8 or -9. At -9 it fails the high tier at `-T 10`
+(encode +149%, decode +344% on mozilla), and at -8 its gain (mozilla -0.40%) is under the 0.5% minimum. It stays in
+`src/core/compress.c` behind an internal bit of `transforms`, `KOLMO_T_XSEG_MERGE` (128; not in `kolmo.h`, no CLI
+flag), for the owner's Ultra+ tier to set.
+
+- **Bit off (the default):** levels 1-9 and ultra write main's exact bytes; see *Identity with the bit off*.
+- **Bit on:** the rule below runs at mode max (levels 8 and 9); see *With the bit on*. `xseg_merge.c` sets the bit
+  on top of `kolmo_params_for_level`: `build/xseg-merge LEVEL THREADS on|off IN OUT`, where `off` writes the same
+  frame as `kolmo -LEVEL`.
+
+The rule with the bit on. The equal-plan merge pass that levels 3-7 already run (neighbouring tar members and content
+runs with the same plain or word plan are coded as one unit) also runs at levels 8 and 9, with a guard:
 
 - two neighbours merge when both are at most 8 MiB (R03's interim rule), or when a repeat probe finds at least 0.4%
   of the later segment's content-defined 32-byte anchors in the last 16 MiB of the earlier one (`seg_repeat_permille`;
@@ -10,9 +20,9 @@ content runs with the same plain or word plan are coded as one unit) now also ru
   512 KiB slice of its middle, and that slice misjudged samba's two merged runs (KLZMA 2,719,103 B against
   2,537,128 B for the runs apart with block sorting, -8 +4.56% before the limit).
 
-No format change: every frame is container version 12. Base: `origin/main` a1d39559. Every output of this branch in
-the tables was decoded by the 0.0.2 binary (`/opt/homebrew/bin/kolmo`, 0.0.2) and checked by SHA-256 against its
-input. Timing: see *Encode time and memory* at the end.
+No format change: every frame is container version 12. The measurements below this section were taken on base
+a1d39559 with the merge on by default (before the bit existed), so "new" there means "bit on". Every such output was
+decoded by the 0.0.2 binary and checked by SHA-256 against its input.
 
 ## Choosing the guard (-9, `-T 10`, sizes in bytes)
 
