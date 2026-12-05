@@ -139,6 +139,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	python3 tests/bwt_reference.py tests/v12
 	python3 tests/kimg_reference.py tests/v12
 	python3 tests/cm_reference.py tests/v12
+	python3 tests/kjpg_reference.py tests/v12
 	./build/test-harden
 	./build/kolmoresource
 	./build/kolmoparallel

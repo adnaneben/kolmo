@@ -482,7 +482,8 @@ typedef struct {
     int enc; uint32_t x1, x2, x; const uint8_t *in, *end; uint8_t *out, *oend; int err;
     int16_t st[4096], sq[4096]; uint16_t dt[256];
     /* metadata bytes: orders 1-3, hashed with the bit position */
-    kj_ctr h1[1 << 16], h2[1 << 18], h3[1 << 18]; int32_t hw[256][4];
+    kj_ctr h1[1 << 16], h2[1 << 18], h3[1 << 18];
+    int32_t hw[256 * 4 + 4];                                      /* the weights of node n are cells 4n .. 4n + 6: neighbouring nodes share three (the format, FORMAT.md 25.4) */
     /* AC */
     kj_ctr z0[2][64][12][12][KJ_NN], z1[2][64][8][8][KJ_NN], z2[2][64][8][6][KJ_NN], z3[2][64][8][8][KJ_NN], z4[2][12][4][8][KJ_NN],
            z5[2][64][12][KJ_NN], z6[3][64][KJ_NN], z7[2][64][33][4][KJ_NN], z8[2][64][33][4][KJ_NN], z9[2][64][16][3][KJ_NN], z10[2][64][32][4][KJ_NN];
@@ -795,7 +796,7 @@ static void kj_meta_byte(kj_model *M, uint32_t *hist, uint8_t *b, int code) {
     for (int i = 7; i >= 0; i--) {
         kj_ctr *c[3] = { &M->h1[c1 << 8 | (uint32_t)node], &M->h2[kj_h(c2, (uint32_t)node) & 0x3ffff], &M->h3[kj_h(c3 + 0x1000000u, (uint32_t)node) & 0x3ffff] };
         int bit = (*b >> i) & 1;
-        if (code) bit = kj_mix(M, c, 3, M->hw[node], NULL, NULL, bit);
+        if (code) bit = kj_mix(M, c, 3, M->hw + 4 * node, NULL, NULL, bit);
         else for (int j = 0; j < 3; j++) kj_upd(M, c[j], bit, 250);
         node = node * 2 + bit;
     }

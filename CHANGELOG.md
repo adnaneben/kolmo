@@ -113,9 +113,11 @@
   about 1 MB/s. Main stores most JPEG files in milliseconds (level 9, and ultra on files without restart markers), so
   there the codec is 50 to 100 times slower and does not belong in a level; it would fit an archive mode. On the files
   with a restart interval main's ultra already runs its general model, and against that the codec was smaller and
-  about 2.5 times faster to decode; run in place of that model (not after it, as timed) it should encode about as
-  fast (0.9 to 1.2 times, estimated from the same rows; a second timing run is queued) and its peak memory was below
-  main's on every file checked (encode 0.64 to 0.82 times). The restart interval is the header property that
+  about 2.5 times faster to decode. Run in place of that model, and timed again on 12 files with a restart interval
+  (1, 4 and 10 threads): frames 0.62 to 0.84 times main's ultra (0.736 in total), encode 0.98 to 1.27 times as fast on
+  11 files (one 6.8 KB file takes 0.020 s for 0.011 s), decode 2.0 to 2.4 times as fast, peak memory 0.45 to 0.80
+  times (encode) and 0.32 to 0.74 times (decode). Without the gate the same build fails on the JPEG files main stores
+  (100 times slower) and passes the memory rule on only 6 of the 8 others, so the gate stays. The restart interval is the header property that
   separated the two groups on the 16 timed files (8 and 8); in the whole corpus main's ultra ends in context mixing on
   46 of the 48 files that have one. Frame bytes at -U, one thread, 296 JPEG files in a fixed split (`benchmark/jpeg`):
 
@@ -127,8 +129,9 @@
 
   No file is larger than before, and levels 1-9 write the same bytes as before on all 296. With the gate off, the codec
   alone takes the corpus to 69.6% / 69.4% (`cjxl --lossless_jpeg=1` 78.8% / 76.7%, paq8px -8 66.6% / 64.6%). Format:
-  codec id 52 is new; 0.0.1 and 0.0.2 refuse a frame that holds it (FORMAT.md section 25; the model is not yet written
-  out bit by bit there and has no independent Python decoder, both required before a release writes the id).
+  codec id 52 is new; 0.0.1 and 0.0.2 refuse a frame that holds it (FORMAT.md section 25 gives the model bit by
+  bit; `tests/kjpg_reference.py`, an independent Python decoder written from it, decodes ten pinned frames,
+  `tests/v12/r0.0.3-kjpg`, and twelve vectors, `tests/vectors/kjpg`, in `make check`).
   Decoder memory is known from the block header (`kolmo_frame_cost` counts kjpg as model bytes). Entry points for a
   container route (PDF `DCTDecode`): `kjpg_compress`, `kjpg_decompress`, `kjpg_need` in `src/codecs/kjpg.c`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows

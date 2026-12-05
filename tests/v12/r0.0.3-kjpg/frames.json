@@ -1,0 +1,245 @@
+{
+ "release": "0.0.3 (written before the release, see written_by)",
+ "frames": [
+  {
+   "file": "cmyk_adobe.jpg.LU.kolmo",
+   "input": "in/cmyk_adobe.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "6d0d9407a2a25dd2189558499d9dc765be9dfcd2a867f37a903cb0347317fbd5",
+   "frame_bytes": 52656,
+   "decoded_sha256": "ce18893c642e5fb2568aa040dc4cf10f213d17a40f0a167335c6fe0497bb6e2d",
+   "decoded_bytes": 78142,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 78142,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "damaged_rst_number.jpg.LU.kolmo",
+   "input": "in/damaged_rst_number.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "f6e7b5edca97d1f33a4130f4f8c3bde00ed31bc1b9cbc201ae3f1b66a063e506",
+   "frame_bytes": 4891,
+   "decoded_sha256": "ca5aa55ce976d1fdf9673685b04c1589d799f5398f86fe5b1abad3034211929b",
+   "decoded_bytes": 5854,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 5854,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "no_eoi.jpg.LU.kolmo",
+   "input": "in/no_eoi.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "34df7dcc40487d59a6721370177c2ae5333b34df8a5d3b002fe5685151ff34e4",
+   "frame_bytes": 3797,
+   "decoded_sha256": "98cdfdd3d5fe73695a3a659ec0b4b555aed741f72bc9edea6546087d74aa9f91",
+   "decoded_bytes": 5852,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 5852,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "prog_rst.jpg.LU.kolmo",
+   "input": "in/prog_rst.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "292b86a0f44b38702804b37bf9120850dc93f2017598efef3ca3f061e6616257",
+   "frame_bytes": 3928,
+   "decoded_sha256": "96aad9c3483c0c98f542af9befd77a53031ad63c340f5ec709cc7a90bf5b5370",
+   "decoded_bytes": 5529,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 5529,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "prog_rst5b.jpg.LU.kolmo",
+   "input": "in/prog_rst5b.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "1ec23d0c1eb09a845dabc5d2c3682b3d6be83df218c4706067d2a3326dfe9e84",
+   "frame_bytes": 4328,
+   "decoded_sha256": "a25a7ac4cbdab60ebfae4798d16c6fcf6b72657efd9537e1b53887088d500d1a",
+   "decoded_bytes": 7793,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 7793,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "rst_1b.jpg.LU.kolmo",
+   "input": "in/rst_1b.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "252741d47be5af19dc4c38bfba1d54050e2803b686bf68442872ae9fb322af08",
+   "frame_bytes": 5170,
+   "decoded_sha256": "f9c503078c922d1dae7c79eea698e742f13661e66ec0497f3431486f889c3f46",
+   "decoded_bytes": 9758,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 9758,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "rst_7b.jpg.LU.kolmo",
+   "input": "in/rst_7b.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "99ceb912496a34124013af7cc2d77ab43452203ae8615e3361d5deebb66745bb",
+   "frame_bytes": 3798,
+   "decoded_sha256": "e5641f4942e90cc489bf2d8587a1e6cd0acb23c2487de600df27b49f2659f44d",
+   "decoded_bytes": 5889,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 5889,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "rst_rows.jpg.LU.kolmo",
+   "input": "in/rst_rows.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "d1061bb492a3ff8ba727149cd5455fc78384f5c6ae8c6e7e4d9a74cfc78ba839",
+   "frame_bytes": 3798,
+   "decoded_sha256": "d4c7daf4016574bda86ebf07f504f56b8900c8dc798711af1db451c42da0c8b5",
+   "decoded_bytes": 5854,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 5854,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "tran_opt_rst.jpg.LU.kolmo",
+   "input": "in/tran_opt_rst.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "afa39a72f9c14adb1326a9e82aa2256fb2c088198c9821104083c21e2bc794f8",
+   "frame_bytes": 3202,
+   "decoded_sha256": "11070171863091b3d3fc7e0b72aa3de372323434cd32e23a9331ca5e754db665",
+   "decoded_bytes": 4556,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 4556,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "trunc_rst.jpg.LU.kolmo",
+   "input": "in/trunc_rst.jpg",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+   "frame_sha256": "15714579da6203ece157f966ae60ee29b6b188a638fe86d3e4656f591f4a323c",
+   "frame_bytes": 1925,
+   "decoded_sha256": "3e3383e4b10fe1d06acc31094a29d4aadedfaf7048163f660f1b842411ce367c",
+   "decoded_bytes": 2927,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 30,
+    "orig": 2927,
+    "blocks": [
+     [
+      52,
+      0,
+      0
+     ]
+    ]
+   }
+  }
+ ]
+}
