@@ -2,6 +2,7 @@
 #ifndef KOLMO_REORDER_MIN
 #define KOLMO_REORDER_MIN (64u << 20)   /* the dispatch window: at least this many input bytes, and 2 x threads blocks */
 #endif
+static _Thread_local int kw_l2_nest;            /* inside the level-2 keep-smaller of compress_impl (no second one) */
 static uint64_t kolmo_reorder_window;            /* tests: a fixed window in bytes (0: the default) */
 static size_t kolmo_reorder_held_max;            /* tests: the last call's reorder-buffer high-water mark, in bytes */
 static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
@@ -44,7 +45,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
      * other use of transforms sees the analysis level alone. The native leaf applies to balanced (KOLMO_FAST) with
      * analysis on; elsewhere it is ignored. */
-    kolmo_params q = *p;
+    kolmo_params q = *p; const kolmo_params *p0 = p;   /* p0: as given (the opt-in bits), for the level-2 keep-smaller */
 #ifdef KOLMO_IMPACT
     impact_params(&q);                                   /* research build only (core/impact.c) */
 #endif
@@ -77,6 +78,33 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
     }
+    /* Levels 3 and up (ultra too), an ONNX or TFLite file with float tensors (plan/meta.c meta_l2_tensor_file): the
+     * level's own frame is main's coding of the whole file, and level 2's frame (its tensor cut and FLOAT planes) is
+     * coded too; the smaller is kept (the level's own on a tie), so that no level is larger than main or than level 2
+     * on it. Level 2's frame is coded first, then the level's own into a buffer of that size (dropped as soon as it
+     * would not fit). Weights lane, #133 */
+    if (q.transforms && !meta_tensor_route(&q) && !kw_l2_nest && n >= 4096) {
+        const uint8_t *ws = src; void *wm = MAP_FAILED;
+        if (input_fd >= 0) { wm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); ws = wm == MAP_FAILED ? NULL : wm; }
+        if (ws && meta_l2_tensor_file(ws, n)) {
+            kolmo_params q2 = q; q2.mode = KOLMO_FAST; q2.level = -1; q2.transforms = 3;   /* level 2 (api.c) */
+            const size_t c2 = kolmo_bound(n, &q2); uint8_t *b2 = malloc(c2), *bm = NULL; int64_t z2 = -1, zm = -1; int r = 0;
+            kw_l2_nest = 1;
+            if (b2) z2 = compress_impl(ws, -1, n, b2, -1, c2, &q2);
+            if (z2 > 0 && (bm = malloc((size_t)z2))) zm = compress_impl(ws, -1, n, bm, -1, (size_t)z2, p0);
+            kw_l2_nest = 0;
+            if (wm != MAP_FAILED) munmap(wm, n);
+            if (z2 > 0) {
+                const uint8_t *f = zm > 0 ? bm : b2; const size_t fz = (size_t)(zm > 0 ? zm : z2);
+                if (output_fd >= 0) r = write_block(output_fd, f, fz, 0);
+                else if (fz > cap) r = KOLMO_ERR_DSTSIZE;
+                else memcpy(dst, f, fz);
+                free(b2); free(bm);
+                return r ? r : (int64_t)fz;
+            }
+            free(b2); free(bm);
+        } else if (wm != MAP_FAILED) munmap(wm, n);
+    }
     int threads = p->threads > 0 ? p->threads : default_threads();
     uint32_t B = p->block ? p->block : kolmo_default_block(p, n);   /* slow modes: larger blocks; speed modes: ~8 balanced blocks */
     if (B < 4096) B = 4096;
@@ -106,7 +134,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
 #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
     double pt0 = prof_now();
 #endif
-    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN);   /* members, sections, tensors, packed content (plan/meta.c) */
+    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN, meta_tensor_route(p) ? 1 : !p->transforms ? 0 : p->mode == KOLMO_ULTRA ? 3 : p->mode == KOLMO_MAX ? 4 : p->mode == KOLMO_FAST ? 5 : 2);   /* members, sections, tensors, packed content (plan/meta.c) */
     /* no structure in the headers: one segment per homogeneous run (plan/segment.c), for the modes where a plan per
      * kind of data pays (balanced, eco, hc, ratio; speed keeps its minimal analysis and -x's context mixing adapts on
      * its own). Packed (already compressed) inputs stay one segment. */
@@ -134,7 +162,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
             if (a->t == b->t && (a->t == T_NONE || a->t == T_WORD) && !a->fs && !b->fs && !a->rec && !b->rec && !a->cmpz && !b->cmpz
                 && a->verify == b->verify && a->packed == b->packed && a->lines == b->lines && !a->wide && !b->wide
                 && !a->experimental_dna && !b->experimental_dna && !a->experimental_table && !b->experimental_table
-                && !a->experimental_pcm && !b->experimental_pcm && skind[w - 1] == skind[g] && se[w - 1] == ss[g]) { se[w - 1] = se[g]; continue; }
+                && !a->experimental_pcm && !b->experimental_pcm && mt_kind_key(skind[w - 1]) == mt_kind_key(skind[g]) && se[w - 1] == ss[g]) { se[w - 1] = se[g]; continue; }
             if (w != g) { plans[w] = plans[g]; memset(&plans[g], 0, sizeof plans[g]); ss[w] = ss[g]; se[w] = se[g]; skind[w] = skind[g]; }
             w++;
         }
