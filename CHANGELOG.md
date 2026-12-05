@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- **SQLite databases and write-ahead logs (route R14, codec 53).** A file that starts with `SQLite format 3` (or a WAL
+  header) is split by page: b-tree headers and cell pointers, each table's and index's records cut into per-column
+  type codes, integers, floats, text and blobs, the unused bytes, overflow and other pages. The layout is coded as a
+  nested frame in two parts, structure and values (FORMAT.md §7.5). Ultra (`-U`) only: a size probe sends a database
+  to the route when its layout probes at most 0.90 of the file, the normal path is coded first and the route's frame
+  kept only when smaller (a database never comes out larger than without the route), and the encoder checks that the
+  layout rebuilds the file byte for byte; reserved bytes per page, partial pages and odd page sizes keep the normal
+  path. Levels 1-9 are unchanged. Codec 53 has no function in the codec table: only the frame decoder runs it, so a
+  graph leaf naming it is refused. The nested frame decodes on one thread (one context-mixing model in memory at a
+  time). `tests/sqlite_reference.py`, an independent Python decoder written from FORMAT.md §7.5, rebuilds the frozen
+  codec-53 frames (`tests/v12/codecs/sqlite/`) in `make check`. Sizes, time and memory on a generated corpus
+  (benchmark/sqlite): see the pull request.
+
 ### Fixed
 
 - **Levels 8 and 9 are no longer larger than 0.0.2 on bf16 weights.** A 47 MB bf16 safetensors file came out at

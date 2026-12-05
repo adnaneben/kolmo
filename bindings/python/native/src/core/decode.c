@@ -126,7 +126,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
-    if (codec == C_VID) return KOLMO_ERR_CORRUPT;                /* video frames are decoded whole, by run_decode */
+    if (codec == C_VID || codec == C_SQL) return KOLMO_ERR_CORRUPT;   /* video and SQLite frames are decoded whole, by run_decode */
     if (codec == C_AUD) {                                       /* audio (kaud) block (version 11) */
         if (pl.t != T_NONE || pl.a > 1 || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
         if (aud_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
@@ -373,14 +373,53 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
 out:
     free(pb); free(t); if (full != dst) free(full); return ret;
 }
+/* the single codec-53 block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the SQLite
+ * layout (transforms/sqlite.c), whose inverse rebuilds the database */
+static int64_t sql_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
+                                uint64_t lo, uint64_t hi, int range, const kolmo_decode_limits *limits) {
+    const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]); (void)threads;
+    if (P->psum || e[13] || cl < 4 + HDR + IDX || raw != P->orig) return KOLMO_ERR_CORRUPT;
+    uint8_t *pb = NULL, *t = NULL, *full = NULL; const uint8_t *pay; int64_t ret = KOLMO_ERR_CORRUPT;
+    if (input_fd >= 0) {
+        pb = malloc(cl); if (!pb) return KOLMO_ERR_ALLOC;
+        if (read_block(input_fd, pb, cl, (off_t)P->poff[0])) { free(pb); return KOLMO_ERR_IO; }
+        pay = pb;
+    } else pay = src + P->poff[0];
+    if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
+    /* the nested frame is never itself a SQLite or video frame (no recursion); the layout is at most 3 raw + 1 MiB */
+    if (get32(pay + 4 + 20) == 1 && (pay[4 + HDR + 12] == C_SQL || pay[4 + HDR + 12] == C_VID)) goto out;
+    int64_t tn = kolmo_original_size(pay + 4, cl - 4);
+    if (tn <= 0 || (uint64_t)tn > 3 * (uint64_t)raw + ((uint64_t)1 << 20)) goto out;
+    uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), own = 2 * (uint64_t)raw + (uint64_t)tn;
+    if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    t = malloc((size_t)tn); full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
+    if (!t || !full) { ret = KOLMO_ERR_ALLOC; goto out; }
+    {
+        kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
+        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
+        /* one thread: the layout's two parts (plan/meta.c, mt_ksql) decoded at once hold two context-mixing models
+         * besides the layout and the database (1.105x the normal path's decode peak at -T4 on an 8 MB database); one
+         * after the other the peak is the larger model, and the route still decodes faster than the normal path */
+        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, 1, 0, 0, 0, &in);
+        if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+    }
+    if (sq_inverse(t, (size_t)tn, full, raw)) goto out;
+    if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
+    if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
+    else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }
+    else ret = (int64_t)raw;
+out:
+    free(pb); free(t); if (full != dst) free(full); return ret;
+}
 static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, int threads, uint64_t lo, uint64_t hi, int range,
                           const kolmo_decode_limits *limits) {
     parsed_t P; int r = parse(src, n, &P, limits); if (r) return r;
-    if (P.nb == 1 && P.idx[12] == C_VID) {                      /* format 2: a video frame, decoded whole (codec 20) */
+    if (P.nb == 1 && (P.idx[12] == C_VID || P.idx[12] == C_SQL)) {   /* format 2: a video or SQLite frame, decoded whole (codecs 20, 53) */
         /* admitted like every frame before anything is allocated (its declared figure covers the nested frame) */
         int a = frame_admit(&P, P.orig, kmem_limit_of(limits ? limits->max_memory : 0));
         if (a) { free(P.poff); free(P.roff); return a; }
-        int64_t vr = vid_decode_frame(&P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits);
+        int64_t vr = P.idx[12] == C_VID ? vid_decode_frame(&P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits)
+                                        : sql_decode_frame(&P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits);
         free(P.poff); free(P.roff); return vr;
     }
     djob_t J = {0}; J.src = src; J.P = &P; J.input_fd = input_fd; J.dst = dst; J.output_fd = output_fd;

@@ -17,7 +17,7 @@ For every frame of the frozen corpus it decodes:
   - every graph leaf (FORMAT.md 7.4) whose codec is 24, 27, 28, 29 or 32, to exactly its raw length.
 It also checks that one stream for each of several refusal rules is refused.
 """
-import json, os, struct, sys
+import glob, json, os, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from format_reference import khash64  # noqa: E402  (FORMAT.md 2.2)
@@ -1154,6 +1154,8 @@ def main():
     for line in open(os.path.join(root, "MANIFEST")):
         if line.strip():
             fr, og = line.split()[:2]; entries.append((fr, og))
+    for mf in sorted(glob.glob(os.path.join(root, "codecs", "*", "MANIFEST"))):   # codec folders, root-relative paths
+        entries += [tuple(l.split()[:2]) for l in open(mf) if l.strip()]
     for rel in rels:
         for e in json.load(open(os.path.join(root, rel, "frames.json")))["frames"]:
             entries.append((rel + "/" + e["file"], rel + "/" + e["input"]))
