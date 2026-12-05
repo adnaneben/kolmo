@@ -260,7 +260,8 @@ be neither a video nor a SQLite frame. It decodes to the **layout** below, at mo
 inverse turns back into the database; the outer block's checksum covers the database. Codec 53 anywhere else is
 corrupt. The encoder (`src/transforms/sqlite.c`) writes it at ultra only, when the inverse of its layout gives back
 the input exactly, a size probe of the layout is at most 0.90 of the database's, and the frame is smaller than the
-input. A decoder accepts it under any mode.
+input; when the frame is above 0.60 of the database's probe, the normal path is coded too and the smaller frame is
+written. A decoder accepts it under any mode.
 
 Layout (integers little-endian; `uv` is LEB128, at most 10 bytes):
 

@@ -8,8 +8,9 @@
   WAL header) is split by page: b-tree headers and cell pointers, each table's and index's records cut into
   per-column type codes, integers, floats, text and blobs, the unused bytes, overflow and other pages. The layout is
   coded as a nested frame in two parts, structure and values (FORMAT.md §7.5). Ultra (`-U`) only: a size probe
-  sends a database to the route when its layout probes at most 0.90 of the file, and the encoder checks that the
-  layout rebuilds the file byte for byte; reserved bytes per page, partial pages and odd page sizes keep the normal
+  sends a database to the route when its layout probes at most 0.90 of the file, a safety net codes the normal path
+  too when the route's frame is large for the file (and keeps the smaller), and the encoder checks that the layout
+  rebuilds the file byte for byte; reserved bytes per page, partial pages and odd page sizes keep the normal
   path. Levels 1-9 are unchanged. Sizes, time and memory on a generated corpus (benchmark/sqlite): see the pull
   request.
 
