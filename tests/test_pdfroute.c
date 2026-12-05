@@ -199,6 +199,21 @@ int main(int argc, char **argv) {
             z = kolmo_compress(s, k, f, cap, &q); kolmo_pdf_off = 1; z2 = kolmo_compress(s, k, g, cap, &q); kolmo_pdf_off = 0;
             if (z <= 0 || is_pdf_frame(f, z) || z2 != z || memcmp(f, g, (size_t)z)) FAIL("ultra: a PDF under 64 KiB took the route");
         }
+        {   /* the route must not come out larger than the ordinary path on a JPEG built to beat the JPEG coder
+             * (formats/LANE_RULES: direct-path routes): smooth_dct.pdf at ultra, as shipped. The file is routed (its
+             * Flate streams), the JPEG stream stays as it is. */
+            size_t mn; uint8_t *ms = slurp("tests/pdfflate/smooth_dct.pdf", &mn); if (!ms) FAIL("fixture");
+            kolmo_params q = {0}; kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &q); q.threads = 1;
+            size_t mc = kolmo_bound(mn, &q); uint8_t *a = malloc(mc), *b = malloc(mc), *d = malloc(mn);
+            if (!a || !b || !d) FAIL("alloc");
+            int64_t za = kolmo_compress(ms, mn, a, mc, &q); kolmo_pdf_off = 1; int64_t zb = kolmo_compress(ms, mn, b, mc, &q); kolmo_pdf_off = 0;
+            if (za <= 0 || zb <= 0) FAIL("smooth: compress");
+            if (!is_pdf_frame(a, za)) FAIL("smooth: the file was not routed: the case tests nothing");
+            if (a[HDR + IDX + 1] & PDFD_HAS_JPEG) FAIL("smooth: the JPEG stream went through the JPEG coder");
+            if (za > zb) FAIL("smooth: the PDF frame (%lld) is larger than the ordinary frame (%lld)", (long long)za, (long long)zb);
+            if (kolmo_decompress(a, (size_t)za, d, mn, 1) != (int64_t)mn || memcmp(d, ms, mn)) FAIL("smooth: round trip");
+            free(a); free(b); free(d); free(ms);
+        }
         {   /* the kind gate: 100 KB of DCT data without a restart interval beside 24 KB of Flate text keeps the ordinary
              * path at ultra; the same file with the stream named Flate is offered to the route */
             size_t dn = 0; uint8_t *dp = dct_pdf(&dn); if (!dp) FAIL("alloc");
@@ -234,6 +249,20 @@ int main(int argc, char **argv) {
             if (!fs || kolmo_pdfd_forward(fs, fn, &op, &lay, &ln, &ps)) FAIL("dct: forward");
             if (ps.jpeg_seen != 3 || ps.jpeg != 2) FAIL("dct: %u JPEG streams seen, %u coded", ps.jpeg_seen, ps.jpeg);
             free(fs); free(lay);
+        }
+        {   /* a JPEG the general model codes far better than the JPEG coder (smooth_dct.pdf: a smooth synthetic picture
+             * with a restart interval, beside Flate streams for a fifth of the file). The coder alone would take the
+             * stream (and the frame would come out larger than the ordinary one); under the bound of 0.75 of the
+             * size probe it is left to the general model. */
+            size_t fn; uint8_t *fs = slurp("tests/pdfflate/smooth_dct.pdf", &fn), *lay = NULL; size_t ln = 0; kolmo_pdfd_stats ps;
+            kolmo_pdfd_codecs raw = pdf_codecs; raw.jpeg_enc = kjpg_compress;
+            kolmo_pdfd_opts op = {.min_comp = 1024, .codecs = &raw};
+            if (!fs || kolmo_pdfd_forward(fs, fn, &op, &lay, &ln, &ps)) FAIL("smooth: forward");
+            if (ps.jpeg_seen != 1 || ps.jpeg != 1) FAIL("smooth: the unbounded coder did not take the stream (%u of %u): the case tests nothing", ps.jpeg, ps.jpeg_seen);
+            free(lay); lay = NULL; op.codecs = &pdf_codecs;
+            if (kolmo_pdfd_forward(fs, fn, &op, &lay, &ln, &ps)) FAIL("smooth: forward");
+            if (ps.jpeg_seen != 1 || ps.jpeg != 0 || ps.rebuilt != 3) FAIL("smooth: %u JPEG streams coded of %u, %u Flate streams rebuilt", ps.jpeg, ps.jpeg_seen, ps.rebuilt);
+            free(lay); free(fs);
         }
         for (int i = 0; i < 3; i++) for (int l = i == 1 ? 3 : 0; l < 4; l++) {   /* the JPEG fixture: below ultra its JPEG streams stay and the ordinary frame is smaller */
             if (fixture_case(ox[i], levels[l])) return 1;

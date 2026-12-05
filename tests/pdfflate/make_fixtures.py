@@ -146,8 +146,9 @@ def jpeg(w, h, f, q, restart):   # restart: MCU rows per restart interval (jpegt
     subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", str(q), a, "--out", b], check=True, capture_output=True)
     subprocess.run(["jpegtran", "-restart", str(restart), "-outfile", r, b], check=True, capture_output=True); b = r
     return open(b, "rb").read()
-# (texture from a hash, as a photograph has: on a smooth synthetic picture the general model beats any JPEG coder)
-j1 = jpeg(560, 420, lambda x, y, c: (x // 3 + y // 2 + 40 * c + ((x // 16 + y // 16) % 2) * 60 + ((((x * 7919 + y * 104729 + c * 31) * 2654435761) >> 22) & 63)), 80, 2)
+# (texture from a hash, as a photograph has, and mild enough that the JPEG coder's stream is under the route's bound of
+# 0.75 of the size probe: 0.65 here, photographs in the corpus 0.51 to 0.81; smooth_dct.pdf below is the opposite case)
+j1 = jpeg(560, 420, lambda x, y, c: (x // 3 + y // 2 + 40 * c + ((x // 16 + y // 16) % 2) * 60 + ((((x * 7919 + y * 104729 + c * 31) * 2654435761) >> 22) & 15)), 80, 2)
 j2 = jpeg(96, 96, lambda x, y, c: (x * x + y * y) // (40 + 20 * c), 50, 0)
 out = bytearray(b"%PDF-1.4\n")
 out += b"1 0 obj\n<< /Type /XObject /Subtype /Image /Width 560 /Height 420 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n" % len(j1) + j1 + b"\nendstream\nendobj\n"
@@ -155,10 +156,25 @@ out += b"2 0 obj\n<< /Type /XObject /Subtype /Image /Width 96 /Height 96 /Filter
 z1 = zlib.compress(text, 6)
 out += b"4 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(z1) + z1 + b"\nendstream\nendobj\n"
 out += b"5 0 obj\n<< /Filter /DCTDecode /Length %d >>\nstream\n" % 3000 + lcg(3, 3000).replace(b"endstream", b"endstreaM") + b"\nendstream\nendobj\n"   # not a JPEG
-j3 = jpeg(200, 80, lambda x, y, c: (x * (2 + c) + (y * y) // 9 + ((x // 10) % 3) * 30), 70, 1)
+j3 = jpeg(320, 200, lambda x, y, c: (x * (2 + c) // 4 + (y * y) // 90 + ((x // 10) % 3) * 30 + ((((x * 104729 + y * 7919 + c * 17) * 2654435761) >> 22) & 7)), 80, 1)   # over 8 KiB, the smallest stream offered to the JPEG coder
 out += b"6 0 obj\n<< /Filter /DCTDecode /Length %d >>\nstream\n" % (len(j3) - 700) + j3[:-700] + b"\nendstream\nendobj\n"   # a JPEG cut short
 out += b"trailer\n<< /Size 7 >>\n%%EOF\n"
 open("tests/pdfflate/dct.pdf", "wb").write(out)
+# ---- smooth_dct.pdf: a JPEG the general model codes far better than a JPEG coder does (a smooth synthetic picture,
+# with a restart interval so that the JPEG gate accepts it). The route must not make this file larger than the
+# ordinary path does (tests/test_pdfroute.c).
+js = jpeg(560, 420, lambda x, y, c: (x * 3 + y * 2 + 40 * c + ((x // 16 + y // 16) % 2) * 60), 80, 2)
+sm = bytearray(b"%PDF-1.4\n")
+sm += b"1 0 obj\n<< /Type /XObject /Subtype /Image /Width 560 /Height 420 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n" % len(js) + js + b"\nendstream\nendobj\n"
+# Flate streams for a fifth of the file, so that the route takes the file at ultra and the JPEG stream's fate decides
+# whether the frame is larger than the ordinary one
+smz = [zlib.compress(mixed, 6), zlib.compress(text[:20000] + noise[9000:20000], 6), zlib.compress(filt, 6)]
+for k, zz in enumerate(smz):
+    sm += b"%d 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n" % (k + 2, len(zz)) + zz + b"\nendstream\nendobj\n"
+sm += b"trailer\n<< /Size 5 >>\n%%EOF\n"
+open("tests/pdfflate/smooth_dct.pdf", "wb").write(sm)
+open("/private/tmp/claude-501/s/940141710752/scratchpad/r2/smooth.jpg", "wb").write(js) if os.path.isdir("/private/tmp/claude-501/s/940141710752/scratchpad/r2") else None
+print("smooth_dct.pdf:", len(js), "byte JPEG,", sum(map(len, smz)), "bytes of Flate streams,", len(sm), "bytes")
 print("dct.pdf:", len(j1), len(j2), "byte JPEGs,", len(out), "bytes")
 
 

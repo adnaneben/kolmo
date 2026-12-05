@@ -15,16 +15,19 @@
     `src/algo/kreflate.c`), tried after the zlib setting and kept when the diff is small.
   - *Type 1 font programs*: the eexec section and the charstrings decrypted, when re-encryption gives the same bytes.
   - *TrueType, OpenType and CFF font programs*: the font transform's layout (`src/transforms/font.c`).
-  - *DCTDecode (JPEG)*, only a stream whose headers define a restart interval (the JPEG coder's own gate): the
-    JPEG coder's stream (`src/codecs/kjpg.c`).
+  - *DCTDecode (JPEG)*, only a stream of 8 KiB and more whose headers define a restart interval (the JPEG coder's
+    own gate): the JPEG coder's stream (`src/codecs/kjpg.c`), kept only when it is at most 0.75 of the stream's
+    size probe (KLZH2 level 1). Ultra's own coding of the corpus's JPEG streams is never under 0.79 of that probe,
+    so a stream under the bar is smaller than the general model would have made it; a smooth synthetic JPEG, which
+    the general model codes far better, fails the bar and stays as it is.
   - *LZWDecode*: the decoded bytes plus the LZW variant (`src/algo/klzw.c`).
   Anything else stays verbatim. Which PDFs take the route is decided without coding the file twice: a census of
   the stream dictionaries, then the share of the file the rewritten streams held; only a PDF frame above 80% of
-  the file is compared with the ordinary frame. 29 development PDFs at -U: 30,439,381 to 21,731,925 bytes
-  (-28.6%; 13 files routed, each 20% to 70% smaller, the others unchanged); 7 held-out PDFs: 11,966,278 to
-  8,827,320 (-26.2%; 4 routed). The nested frame is coded in 2 MiB blocks under a 256 MiB limit, and decoded under
-  the same bound. **The route is slow**: about 2 to 9 times the instructions of the ordinary ultra encode and
-  decode on the routed files (a timing run of an earlier state, which also routed levels 4-9, failed every
+  the file is compared with the ordinary frame. 29 development PDFs at -U: 30,439,381 to 21,930,406 bytes
+  (-28.0%; 13 files routed, each 21% to 70% smaller, the others unchanged); 7 held-out PDFs: 11,966,278 to
+  8,925,341 (-25.4%; 4 routed). The nested frame is coded in 2 MiB blocks under a 256 MiB limit, and decoded under
+  the same bound. **The route is slow**: on the routed files a median of 2.6 times the instructions of the ordinary
+  ultra encode and 2.3 times those of its decode, up to 9 times (a timing run of an earlier state, which also routed levels 4-9, failed every
   level's speed rule; that is why the route is at ultra only). Format: plan type 12 and tflag 15 on a codec-20
   block (FORMAT.md 7.5); 0.0.1 and 0.0.2 refuse such a frame, and every earlier frame decodes as before. The
   output does not depend on the thread count. The determinism set, the size ledger and the fuzz target

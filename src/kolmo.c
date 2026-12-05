@@ -95,7 +95,32 @@ int kolmo_force_c;
 #define KOLMO_CODEC_REGISTRY 1
 #include "algo/pdfflate.h"          /* PDF frames (plan type 12, tflag 15): compiled on its own, like the coders above */
 #include "transforms/font.c"          /* the font table transform of PR #134 (codec 54 there): PDF frames call it for FontFile2 and FontFile3 programs */
-static const kolmo_pdfd_codecs pdf_codecs = {kjpg_compress, kjpg_decompress, kjpg_need, kfont_sniff, kfont_fwd, kfont_inv, kjpg_has_restart};   /* the codecs of a PDF frame's layout */
+/* A DCTDecode stream keeps the JPEG coder's stream only under a bound, because nothing else compares it with what
+ * the general model would make of the same bytes (a smooth synthetic JPEG came out 25% larger through the JPEG coder):
+ * the coder's output must be at most KOLMO_PDF_JPEG_BAR/256 of the stream's size probe (KLZH2 level 1, common.h).
+ * Measured on the 87 DCT streams of 8 KiB and more in the PDF corpus (9 documents; ultra's own coding of each stream
+ * against its probe): the lowest is 0.790 of the probe, so a stream under the bar (0.75) is smaller than ultra would
+ * have made it. The JPEG coder's output there is 0.51 to 0.81 of the probe (streams with a restart interval: at most
+ * 0.76; one of the 35 is above the bar and is left to the general model). Under 8 KiB ultra's coding goes down to
+ * 0.48 of the probe (headers and tables dominate), so those streams are not offered to the JPEG coder at all.
+ * The bound is also the coder's output limit, so a stream that fails it stops early. A function of the stream only.
+ * (The JPEG lane, PR #129, is closing the same hole in its block route: its version replaces this one when it lands.) */
+#ifndef KOLMO_PDF_JPEG_BAR
+#define KOLMO_PDF_JPEG_BAR 192
+#endif
+#ifndef KOLMO_PDF_JPEG_MIN
+#define KOLMO_PDF_JPEG_MIN 8192
+#endif
+static size_t pdf_jpeg_enc(const uint8_t *in, size_t n, uint8_t *out, size_t cap) {
+#ifdef KOLMO_PDF_TUNE
+    if (getenv("KOLMO_PDF_NOBAR")) return kjpg_compress(in, n, out, cap);   /* research build: the coder unchecked */
+#endif
+    if (n < KOLMO_PDF_JPEG_MIN) return 0;
+    const uint64_t bar = (uint64_t)kprobe_size(in, n) * KOLMO_PDF_JPEG_BAR / 256;
+    if (bar < cap) cap = (size_t)bar;
+    return cap ? kjpg_compress(in, n, out, cap) : 0;
+}
+static const kolmo_pdfd_codecs pdf_codecs = {pdf_jpeg_enc, kjpg_decompress, kjpg_need, kfont_sniff, kfont_fwd, kfont_inv, kjpg_has_restart};   /* the codecs of a PDF frame's layout */
 #include "core/pool.c"
 #include "core/container.h"
 #include "transforms/lines.c"
