@@ -1,0 +1,56 @@
+{
+ "cmd": [
+  "/Users/adnanbenali/Projects/kolmo/.claude/worktrees/optimistic-allen-fdcd30/benchmark/effectmap/effectmap.py",
+  "run",
+  "--mode",
+  "timing",
+  "--locked",
+  "--out",
+  "/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/effectmap/pr121",
+  "--a",
+  "main=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/effectmap/bins/kolmo-main",
+  "--b",
+  "pr121=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/effectmap/bins/kolmo-pr121",
+  "--levels",
+  "5,6,7",
+  "--sets",
+  "dev",
+  "--size-classes",
+  "S2",
+  "--cuts",
+  ""
+ ],
+ "utc": "2026-12-04T13:34:22Z",
+ "corpus": "/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus",
+ "arms": {
+  "A": {
+   "binary": "/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/effectmap/bins/kolmo-main",
+   "sha256": "b67bbddb88d78d26313ae9ec11718e4cfb2e546f2aa0fd75faa36ee95ad9106f",
+   "env": {}
+  },
+  "B": {
+   "binary": "/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/effectmap/bins/kolmo-pr121",
+   "sha256": "b443680ddc8afe70089fa9646fa8d820cac375a02230b0697cd48dfefc7bc5de",
+   "env": {}
+  },
+  "A2": {
+   "binary": "/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/effectmap/bins/kolmo-main",
+   "sha256": "b67bbddb88d78d26313ae9ec11718e4cfb2e546f2aa0fd75faa36ee95ad9106f",
+   "env": {}
+  }
+ },
+ "names": {
+  "A": "main",
+  "B": "pr121"
+ },
+ "levels": [
+  "5",
+  "6",
+  "7"
+ ],
+ "threads": [
+  1,
+  4,
+  10
+ ]
+}

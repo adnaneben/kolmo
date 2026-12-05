@@ -1,0 +1,47 @@
+{
+ "verdict": "ROUTE (passes on some conditions only: gate it)",
+ "basis": "wall",
+ "tiers": {
+  "middle": "mixed: 2 of 40 cells pass"
+ },
+ "violations": [],
+ "provisional": [
+  "RSS 1.12x (median file 1.12x, n=1) at -7: log S2 T4",
+  "RSS 1.14x (median file 1.14x, n=1) at -7: log S2 T10",
+  "RSS 1.14x (median file 1.14x, n=1) at -7: tar S2 T10"
+ ],
+ "removed_inversions": [
+  [
+   "canterbury",
+   "-7>-6",
+   "tar",
+   "S2",
+   "+1.64%"
+  ]
+ ],
+ "added_inversions": [],
+ "gain_kinds": [
+  "code",
+  "numeric",
+  "tar",
+  "tsv",
+  "weights"
+ ],
+ "counts": {
+  "FAIL": 29,
+  "NEUTRAL": 50,
+  "TRADE": 9,
+  "KEEP-ID": 2
+ },
+ "gate": "none: no condition where it wins on dev; in any case keep it where it removes an inversion: tar S2 -7>-6",
+ "holdout_accuracy": null,
+ "rules": [
+  {
+   "rule": "always",
+   "dev_n": 47,
+   "dev_wins": 3,
+   "holdout_n": 0,
+   "holdout_wins": 0
+  }
+ ]
+}
