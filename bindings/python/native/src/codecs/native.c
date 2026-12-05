@@ -45,6 +45,7 @@ static size_t klzma_c_bound(size_t n) { return kolmo_klzma_bound(n); }
 static size_t klzma_c_compress(codec_ctx *x, int level, const uint8_t *in, size_t n, uint8_t *out, size_t cap) {
     if (level >= 100) level = level * 10 + 8;   /* lc/lp/pb digits, then parse level 8 (algo/klzma.h) */
     else if (level > 9) level = 9;
+    if (x && x->final_coding) level |= KOLMO_KLZMA_STRONG;   /* the kept coding only: trials and probes code as before */
     if (x && x->budget && x->threads_max > 1)   /* elastic: idle threads of the call join the finder (same output) */
         return kolmo_klzma_compress_el(in, n, out, cap, level, x->threads_max, x->threads > 1 ? x->threads - 1 : 0, x->budget);
     return kolmo_klzma_compress_mt(in, n, out, cap, level, x && x->threads > 1 ? x->threads : 1);
