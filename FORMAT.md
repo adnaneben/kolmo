@@ -283,7 +283,7 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
-| 52 | KJPG (JPEG files and streams) | block | written from 0.0.3 (level 9, ultra); 0.0.1 and 0.0.2 refuse it | **§25** (layout; the model is not yet written out: `src/codecs/kjpg.c` decides) |
+| 52 | KJPG (JPEG files and streams) | block | written from 0.0.3 (ultra, JPEG files with a restart interval); 0.0.1 and 0.0.2 refuse it | **§25** (layout; the model is not yet written out: `src/codecs/kjpg.c` decides) |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;
@@ -2069,8 +2069,10 @@ truncation, extension and wrong lengths.
 ## 25. kjpg (codec 52)
 
 A kjpg block holds a JPEG file (or the bytes of a PDF `DCTDecode` stream): the decoder gives back the block's `raw_len`
-bytes exactly. The 0.0.3 encoder writes it at level 9 and ultra for a block that starts with `FF D8 FF`, when the
-block is covered (below) and the kjpg stream is smaller than the block's other coding. The block has no transform
+bytes exactly. The 0.0.3 encoder writes it at ultra for a block that starts with `FF D8 FF` and whose headers define a
+restart interval (`DRI` before the first scan), when the block is covered (below) and the kjpg stream is smaller than
+the block; such a block is then not given to context mixing. The gate is the encoder's (it is where the codec passed
+the speed and memory rules of ultra); a decoder accepts a kjpg block for any JPEG file. The block has no transform
 (tflag 0). 0.0.1 and 0.0.2 decoders refuse the id.
 
 **Status of this section.** It fixes the layout and the decoder's obligations. The context model (which counters a bit
@@ -2137,5 +2139,5 @@ and a file whose Huffman-coded data another encoder wrote in a way 25.3 does not
 
 `tests/test_kjpg.c` and `tests/test_kjpg.sh` (in `make check`; `make check-kjpg` under ASan/UBSan) code 47 JPEG
 variants of one generated picture (`tests/jpeg`, made by `benchmark/jpeg/make_variants.sh`) directly and through the
-command line at -9 and -U with 1 and 4 threads, and decode cut and damaged streams. `fuzz/fuzz_kjpg.c` runs the decoder
+command line at -U (and -9, which does not use the codec) with 1 and 4 threads, and decode cut and damaged streams. `fuzz/fuzz_kjpg.c` runs the decoder
 on arbitrary streams and the round trip on arbitrary files. `benchmark/determinism` pins two kjpg frames.

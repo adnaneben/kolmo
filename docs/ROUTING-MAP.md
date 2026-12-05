@@ -477,11 +477,12 @@ Each type: what it is in the corpus, the detection signal and route, the measure
 
 **Against the leaders:** Nothing to gain (≤ 1.2% at `-x`), but `ratio` spends 4 MB/s and `-x` 0.2 MB/s on it (plan item 6). Recompression of JPEG (lepton/brunsli class; published gains about 20%) and of deflate streams (precomp class) is not in Kolmo and not measured here.
 
-**JPEG, from the JPEG lane (after the table above was measured):** level 9 and ultra code a block that starts a JPEG
-file with kjpg (codec 52), when it reproduces the file exactly and is smaller. 296 files in a fixed dev/held-out split
-(`benchmark/jpeg`), one thread, bytes: dev 24,263,261 -> 16,896,870 (69.6%; before 95.3% at -9, 94.2% at -U; `cjxl
---lossless_jpeg=1` 78.8%; paq8px -8 66.6%), held-out 14,100,839 -> 9,791,405 (69.4%; before 94.5% / 93.9%; cjxl
-76.7%; paq8px -8 64.6%). Not timed yet. Levels 1-8 still store or lightly code JPEG data.
+**JPEG, from the JPEG lane (after the table above was measured):** ultra codes a block that starts a JPEG file with a
+restart interval with kjpg (codec 52) in place of context mixing, when it reproduces the file exactly and is smaller.
+296 files in a fixed dev/held-out split (`benchmark/jpeg`), -U, one thread, frame bytes: dev 22,855,662 -> 18,901,114
+(32 files routed), held-out 13,245,866 -> 12,724,072 (16 routed); no file larger, levels 1-9 unchanged. The codec
+alone reaches 69.6% / 69.4% of the corpus (cjxl 78.8% / 76.7%, paq8px -8 66.6% / 64.6%), at about 1 MB/s: JPEG files
+without restart markers are stored in milliseconds today, so coding them belongs in an archive mode, not a level.
 
 ## Where Kolmo is not the best
 

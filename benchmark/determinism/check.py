@@ -71,9 +71,10 @@ def inputs():
         y4m += b"FRAME\n" + bytes(((x + 2 * f) * 3 + y * 5 + rnd.randint(0, 3)) & 255 for y in range(64) for x in range(96))
         y4m += bytes((128 + k * 9 + ((x + y + f) & 15)) & 255 for k in range(2) for y in range(32) for x in range(48))
     yield "video.y4m", bytes(y4m), False
-    # kjpg (codec 52, levels 9 and ultra): two committed JPEG files of a generated picture (tests/jpeg, made with
-    # benchmark/jpeg/make_variants.sh), baseline 4:4:4 and progressive 4:2:0. The model is integer-only.
-    for f in ("base444.jpg", "prog420.jpg"):
+    # kjpg (codec 52, ultra, JPEG files with a restart interval): two committed JPEG files of a generated picture
+    # (tests/jpeg, made with benchmark/jpeg/make_variants.sh), baseline 4:4:4 and progressive 4:2:0, both with
+    # restart intervals. The model is integer-only.
+    for f in ("rst_1b.jpg", "prog_rst.jpg"):
         yield f, open(os.path.join(ROOT, "tests", "jpeg", f), "rb").read(), False
 
 

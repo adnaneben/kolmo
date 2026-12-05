@@ -12,7 +12,7 @@ mixed binaries and edge cases. One generated input, concat.bin (the r0.0.2 origi
 compressed with 1 and 4 threads, which must give the same frame. A second, weights-bf16.st (9.4 MB), is a bf16
 safetensors tensor made by bf16_weights() below: the file class of the 0.0.3 level 8-9 regression (a 47 MB bf16 weights
 file +3.9% at -9 after PR #32's KLZH2 probe change flipped a close shuffle/float call), compressed at levels 1-9 (ultra
-takes minutes on it). Ten JPEG files of tests/jpeg (0.2 MB, entries jpeg/*) cover kjpg (codec 52, levels 9 and ultra).
+takes minutes on it). Six JPEG files of tests/jpeg (0.1 MB, entries jpeg/*) cover kjpg (codec 52, ultra, files with a restart interval).
 
 Every corpus file is compressed at levels 1-9 and ultra with one thread. The results are compared with
 benchmark/ledger/sizes.tsv (kind, entry, setting, bytes, sha256):
@@ -71,12 +71,12 @@ KIND = {
     "bigprog-arm64": "executable", "bigprog-x86_64": "executable",
     "bundle.tar": "archive", "mixed.bin": "binary", "records.bin": "binary",
     "concat.bin": "multiblock", "weights-bf16.st": "weights",
-    "base420.jpg": "jpeg", "base444.jpg": "jpeg", "prog444.jpg": "jpeg", "gray.jpg": "jpeg", "cmyk_adobe.jpg": "jpeg",
-    "q100.jpg": "jpeg", "rst_rows.jpg": "jpeg", "two_images.jpg": "jpeg", "trunc_base.jpg": "jpeg",
-    "arith_fallback.jpg": "jpeg",
+    "rst_rows.jpg": "jpeg", "rst_1b.jpg": "jpeg", "prog_rst5b.jpg": "jpeg", "cmyk_adobe.jpg": "jpeg",
+    "base420.jpg": "jpeg", "arith_fallback.jpg": "jpeg",
 }
-# JPEG files (tests/jpeg, made by benchmark/jpeg/make_variants.sh from a generated picture): kjpg (codec 52) at levels 9
-# and ultra, the normal path below; arith_fallback.jpg is arithmetic-coded, which kjpg leaves to the normal path.
+# JPEG files (tests/jpeg, made by benchmark/jpeg/make_variants.sh from a generated picture). kjpg (codec 52) codes the
+# four with a restart interval at ultra; levels 1-9, and at ultra base420.jpg (no restart interval) and
+# arith_fallback.jpg (arithmetic-coded), take the normal path.
 JPEG = sorted(k for k, v in KIND.items() if v == "jpeg")
 
 # bf16_weights(): the exponent field's distribution (per 65536 values) and the distance in ulps between the two halves

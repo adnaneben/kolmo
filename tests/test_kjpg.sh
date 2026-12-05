@@ -1,9 +1,9 @@
 #!/bin/sh
 # kjpg (codec 52) through the command line: the JPEG variants of tests/jpeg at -9 and -U.
 #   sh tests/test_kjpg.sh build/kolmo tests/jpeg
-# Every file must round-trip at both levels, with the same frame bytes on 1 and on 4 threads; a file the codec covers
-# must be listed as a kjpg frame and be smaller than at level 7 (which never uses the codec); a tar of the files must
-# round-trip too (members that start a block are coded by kjpg, the rest by the normal path).
+# Every file must round-trip at both levels, with the same frame bytes on 1 and on 4 threads. The codec is used at
+# ultra only, on files with a restart interval: those must be kjpg frames at -U, smaller than at -9, and never kjpg
+# frames at -9; files without a restart interval, and files the codec does not cover, must take the normal path.
 set -e
 K=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 J=$(cd "$2" && pwd)
@@ -22,19 +22,20 @@ for f in "$J"/*.jpg; do
     n=$((n + 1))
 done
 echo "ok   $n files round-trip at -9 and -U, same bytes on 1 and 4 threads"
-for b in base420 prog444 gray rst_rows cmyk_adobe two_images trunc_base; do
+for b in rst_rows rst_7b rst_1b prog_rst prog_rst5b tran_opt_rst trunc_rst no_eoi cmyk_adobe sips_q70; do
     f="$J/$b.jpg"
-    "$K" -9 -c "$f" > a.kolmo; "$K" -7 -c "$f" > c.kolmo
-    [ "$(wc -c < a.kolmo)" -lt "$(wc -c < c.kolmo)" ] || fail "$b: -9 is not smaller than -7"
-    "$K" -l a.kolmo | grep -q kjpg || fail "$b: -9 frame is not listed as kjpg"
+    "$K" -U -c "$f" > a.kolmo; "$K" -9 -c "$f" > c.kolmo
+    [ "$(wc -c < a.kolmo)" -lt "$(wc -c < c.kolmo)" ] || fail "$b: -U is not smaller than -9"
+    "$K" -l a.kolmo | grep -q kjpg || fail "$b: -U frame is not listed as kjpg"
+    if "$K" -l c.kolmo | grep -q kjpg; then fail "$b: -9 must not be a kjpg frame"; fi
 done
-echo "ok   covered files are kjpg frames at -9, smaller than -7"
-for b in arith_fallback damaged_dht garbage_only; do
-    "$K" -9 -c "$J/$b.jpg" > a.kolmo
+echo "ok   files with a restart interval are kjpg frames at -U, smaller than -9; -9 does not use the codec"
+for b in base420 prog444 gray q100 two_images arith_fallback damaged_dht garbage_only; do
+    "$K" -U -c "$J/$b.jpg" > a.kolmo
     if "$K" -l a.kolmo | grep -q kjpg; then fail "$b: must not be a kjpg frame"; fi
 done
-echo "ok   files outside the codec's coverage take the normal path"
+echo "ok   files without a restart interval, or outside the codec's coverage, take the normal path"
 (cd "$J" && tar -cf "$T/all.tar" *.jpg)
-"$K" -9 -c all.tar > all.kolmo || fail "tar compress"
+"$K" -U -c all.tar > all.kolmo || fail "tar compress"
 "$K" -d -c all.kolmo | cmp -s - all.tar || fail "tar round trip"
-echo "ok   tar of the files round-trips at -9 ($(wc -c < all.tar | tr -d ' ') -> $(wc -c < all.kolmo | tr -d ' '))"
+echo "ok   tar of the files round-trips at -U ($(wc -c < all.tar | tr -d ' ') -> $(wc -c < all.kolmo | tr -d ' '))"

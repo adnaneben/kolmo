@@ -969,6 +969,26 @@ static size_t kjpg_compress(const uint8_t *in, size_t n, uint8_t *out, size_t ca
     return op;
 }
 
+/* 1 when the file's headers, up to its first scan, define a restart interval. The block coder's gate at ultra
+ * (core/blocks.c): cheap, from the first segments only, and the same on every thread count. */
+static int kjpg_has_restart(const uint8_t *in, size_t n) {
+    size_t p = 2; int ri = 0;
+    if (n < 4 || in[0] != 0xFF || in[1] != 0xD8) return 0;
+    while (p + 4 <= n) {
+        if (in[p] != 0xFF) return 0;
+        const int m = in[p + 1];
+        if (m == 0xFF) { p++; continue; }                             /* fill byte */
+        if (m == 0x01 || (m >= 0xD0 && m <= 0xD8)) { p += 2; continue; }
+        if (m == 0xD9) return 0;
+        const size_t l = (size_t)in[p + 2] << 8 | in[p + 3];
+        if (l < 2 || l > n - p - 2) return 0;
+        if (m == 0xDD && l >= 4) ri = in[p + 4] << 8 | in[p + 5];
+        if (m == 0xDA) return ri > 0;
+        p += 2 + l;
+    }
+    return 0;
+}
+
 #ifdef KOLMO_CODEC_REGISTRY
 /* the codec table: the block coder calls kjpg_compress itself (core/blocks.c); a container route may go through
  * codec_compress(x, C_KJPG, ...) / codec_decompress with a stored DCT stream */

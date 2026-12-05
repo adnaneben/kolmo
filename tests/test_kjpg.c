@@ -27,6 +27,8 @@ int main(int argc, char **argv) {
         const char *nm = strrchr(argv[a], '/'); nm = nm ? nm + 1 : argv[a];
         int expect = 1; for (int i = 0; not_coded[i]; i++) if (!strcmp(nm, not_coded[i])) expect = 0;
         const size_t z = kjpg_compress(b, n, o, cap);
+        for (size_t k = 0; k <= n && k < 700; k++) (void)kjpg_has_restart(b, k);   /* the gate on every short prefix */
+        if (kjpg_has_restart(b, n) != (strstr(nm, "rst") || !strcmp(nm, "no_eoi.jpg") || !strcmp(nm, "cmyk_adobe.jpg") || !strcmp(nm, "sips_q70.jpg"))) { printf("FAIL %s: restart gate\n", nm); return 1; }
         if (!expect) {
             if (z) { printf("FAIL %s: coded (%zu bytes), must be left to the normal path\n", nm, z); return 1; }
             printf("ok   %-32s %7zu  not coded (as expected)\n", nm, n);

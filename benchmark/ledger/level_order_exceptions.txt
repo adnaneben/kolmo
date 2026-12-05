@@ -41,10 +41,8 @@ r0.0.2/stations.csv    -9>-8   # bwt -> klzma (+6.7%)
 v12/i64.bin            -U>-9   # graph (+0.7%)
 v12/img.ppm            -U>-9   # graph, 803 -> 950 B
 #
-# JPEG files (kjpg, codec 52, is used at level 9 and ultra only): level 8 stores these small files, or codes them with
-# block sorting, a little larger than level 7's KLZH2. As main does on any JPEG; the entries are new, the behaviour is not.
+# JPEG files (kjpg, codec 52, is used at ultra only): level 8 codes these small files a little larger than level 7's
+# KLZH2. As main does on any JPEG; the entries are new, the behaviour is not.
 jpeg/arith_fallback.jpg -8>-7   # klzh2 -> level 8 coding of JPEG data (+0.55%)
 jpeg/base420.jpg        -8>-7   # klzh2 -> level 8 coding of JPEG data (+2.8%)
-jpeg/base444.jpg        -8>-7   # klzh2 -> level 8 coding of JPEG data (+0.8%)
 jpeg/rst_rows.jpg       -8>-7   # klzh2 -> level 8 coding of JPEG data (+2.7%)
-jpeg/trunc_base.jpg     -8>-7   # klzh2 -> level 8 coding of JPEG data (+4.7%)
