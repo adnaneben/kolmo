@@ -82,7 +82,7 @@ static int parse(const uint8_t *s, size_t n, parsed_t *P, const kolmo_decode_lim
 
 typedef struct { const uint8_t *src; parsed_t *P; uint8_t *dst; uint32_t lo, hi; atomic_uint next; atomic_int err;
                  int input_fd, output_fd, fqthreads; size_t maxraw, maxcompressed; uint64_t clip_lo, clip_hi;
-                 uint64_t memcap; const uint32_t *order; } djob_t;   /* order: blocks lo..hi, longest first (review40 #7) */   /* memcap: the call's limit (the governor's cap; old frames' blocks are checked against it) */
+                 uint64_t memcap; const uint32_t *order; int cmmap; } djob_t;   /* order: blocks lo..hi, longest first (review40 #7) */   /* memcap: the call's limit (the governor's cap; old frames' blocks are checked against it) */
 
 /* Rule 1 (docs/MEMORY-MODEL.md): a block's working set, from its index entry and the head of its payload, checked
  * against what the frame declares before the block allocates anything. Returns the bytes to reserve, or an error. */
@@ -283,6 +283,7 @@ static void *decompress_worker(void *arg) {
     xp->threads = J->fqthreads;                                            /* threads left over per block (BWT) */
     /* a context-mixing model larger than the frame declares (or, undeclared, than the limit) is refused unallocated */
     kmem_tls_dec_limit = J->P->memd ? J->P->memd : J->memcap == KMEM_UNLIMITED ? 0 : J->memcap;
+    const int cmm0 = kmem_tls_cmmap; kmem_tls_cmmap = J->cmmap;   /* the caller's (font frames' nested frames), restored below */
     for (;;) {
         uint32_t k = atomic_fetch_add(&J->next, 1); if (k >= J->hi - J->lo) break;
         uint32_t i = J->order ? J->order[k] : J->lo + k;   /* every block is written at its own offset: any order */
@@ -318,7 +319,7 @@ static void *decompress_worker(void *arg) {
         kmem_tls_job = 0; kmem_release((uint64_t)need);
         if (r) atomic_store(&J->err, r);
     }
-    kmem_tls_dec_limit = 0;
+    kmem_tls_dec_limit = 0; kmem_tls_cmmap = cmm0;
     free(packed);
     tls_end(S);
     return NULL;
@@ -380,14 +381,14 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
             /* the nested frames decode one after the other: their context-mixing models take mapped pages, given back
              * when each is freed, so the next frame's model does not sit beside the last one's freed memory */
             uint64_t to = 0; int64_t d = 0;
-            atomic_fetch_add(&cm_big_map, 1);
+            const int cmm0 = kmem_tls_cmmap; kmem_tls_cmmap = 1;
             for (int k = 0; k < np; k++) {
                 uint64_t a = k ? pend[k - 1] : 0;
                 d = run_decode(pay + 4 + a, -1, (size_t)(pend[k] - a), t + to, -1, threads, 0, 0, 0, &in);
                 if (d < 0 || (uint64_t)d != porig[k]) break;
                 to += porig[k]; tls_drop();
             }
-            atomic_fetch_sub(&cm_big_map, 1);
+            kmem_tls_cmmap = cmm0;
             if (to != (uint64_t)tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
         } else {
             int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
@@ -421,7 +422,7 @@ static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *d
     /* Rule 1 and 2 (docs/MEMORY-MODEL.md), before anything is allocated: the index must agree with what the header
      * declares, and the declared figure must fit the limit, or the call stops with KOLMO_ERR_MEMORY and
      * kolmo_decode_memory gives the figure. Within it, the governor sets how many blocks decode at once. */
-    J.memcap = kmem_limit_of(limits ? limits->max_memory : 0);
+    J.memcap = kmem_limit_of(limits ? limits->max_memory : 0); J.cmmap = kmem_tls_cmmap;
     { int a = frame_admit(&P, J.maxraw, J.memcap); if (a) { free(P.poff); free(P.roff); return a; } }
     if (range) {
         uint32_t a = 0, b = P.nb;
