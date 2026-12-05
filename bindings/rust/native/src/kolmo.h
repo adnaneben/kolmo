@@ -76,6 +76,13 @@ typedef struct {
  * +10% (wide sparse CSV) at balanced, about 0% at hc and ratio on dense data. */
 #define KOLMO_T_COLUMNS 64
 
+/* Opt-in bit for kolmo_params.transforms (KOLMO_MAX, levels 8-9, and KOLMO_ULTRA; ignored elsewhere): the rebuild /
+ * Ultra+ ingredients, which trade encode or decode time for ratio. No level sets it: without it every level writes the
+ * frames it wrote before. Which level or option offers it (ultra+) is not decided; until then the CLI sets it when
+ * KOLMO_REBUILD=1 is in the environment. Today it opens the segment merge at levels 8-9 (neighbouring tar members and
+ * content runs that share content coded as one unit; frames stay container version 12). */
+#define KOLMO_T_REBUILD 512
+
 #define KOLMO_ERR_CORRUPT   (-1)
 #define KOLMO_ERR_CHECKSUM  (-2)
 #define KOLMO_ERR_DSTSIZE   (-3)

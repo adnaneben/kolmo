@@ -124,7 +124,7 @@ static void params(void) {
     uint8_t *z = malloc(1 << 16);
     struct { int mode, level, transforms; int ok; } T[] = {
         {0, 0, 1, 1}, {1, 0, 1, 1}, {2, 0, 1, 1}, {3, 19, 1, 1}, {4, 10, 1, 1}, {5, 2, 1, 1}, {1, 22, 0, 1}, {0, 0, 3, 1},
-        {1, 0, 2 | KOLMO_T_NATIVE_LEAF, 1}, {1, 0, 1 | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS, 1}, {4, 308, 1, 1}, {4, 0, 1 | 128, 1}, {1, 0, 1 | 128, 1},
+        {1, 0, 2 | KOLMO_T_NATIVE_LEAF, 1}, {1, 0, 1 | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS, 1}, {4, 308, 1, 1}, {4, 0, 1 | KOLMO_T_REBUILD, 1}, {1, 0, 1 | KOLMO_T_REBUILD, 1}, {1, 0, 1 | 128, 0},
         {-1, 0, 1, 0}, {6, 0, 1, 0}, {1000, 0, 1, 0}, {1, -1, 1, 1}, {1, -2, 1, 0}, {0, -1, 1, 0}, {1, 23, 1, 0}, {1, 99, 1, 0}, {3, 308, 1, 0},
         {1, 0, -1, 0}, {1, 0, 4, 0}, {1, 0, 7, 0}, {1, 0, 255, 0}, {1, 0, 8, 0}};
     for (size_t i = 0; i < sizeof T / sizeof *T; i++) {
@@ -238,7 +238,7 @@ static void stream_members(void) {
     free(a); free(c); free(zf); free(zs); free(f);
 }
 
-/* the internal bit 128 of transforms (KOLMO_T_XSEG_MERGE, src/core/compress.c) opens the segment merge at level 9:
+/* the opt-in bit KOLMO_T_REBUILD (kolmo.h) opens the segment merge at level 9:
  * a tar of two 1.5 MiB binary members that repeat each other is two blocks without it and one with it; both frames decode to
  * the input, and without the bit the frame is what kolmo_params_for_level(9) alone writes */
 static size_t mini_tar_hdr(uint8_t *h, const char *name, size_t size) {
@@ -257,7 +257,7 @@ static void xseg_merge_bit(void) {
     uint32_t nb[2]; int64_t zn[2]; uint8_t *z[2];
     for (int on = 0; on < 2; on++) {
         kolmo_params p; memset(&p, 0, sizeof p); assert(!kolmo_params_for_level(9, &p)); p.threads = 2;
-        if (on) p.transforms |= 128;
+        if (on) p.transforms |= KOLMO_T_REBUILD;
         size_t cap = kolmo_bound(n, &p); z[on] = malloc(cap);
         zn[on] = kolmo_compress(t, n, z[on], cap, &p); assert(zn[on] > 0);
         nb[on] = g32(z[on] + 20);
@@ -276,6 +276,6 @@ int main(void) {
     release();
     stream_members();
     xseg_merge_bit();
-    puts("HARDENING TESTS PASSED (forged headers, trailing bytes, frame walking, parameters, CM amplification, buffer release, stream members, internal merge bit)");
+    puts("HARDENING TESTS PASSED (forged headers, trailing bytes, frame walking, parameters, CM amplification, buffer release, stream members, rebuild bit merge)");
     return 0;
 }

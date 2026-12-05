@@ -1,5 +1,5 @@
-/* Research tool: compress a file at a CLI level with the internal KOLMO_T_XSEG_MERGE bit on or off (the levels 8-9
- * segment merge, an Ultra+ ingredient that no CLI flag sets yet). With "off" it writes the same frame as `kolmo -LEVEL`.
+/* Research tool: compress a file at a CLI level with the opt-in KOLMO_T_REBUILD bit on or off (kolmo.h; today the
+ * levels 8-9 segment merge, an Ultra+ ingredient; the CLI sets it only with KOLMO_REBUILD=1). With "off" it writes the same frame as `kolmo -LEVEL`.
  *
  *   cc -O2 -Isrc benchmark/segments/xseg_merge.c build/libkolmo.a -lpthread -lm -o build/xseg-merge
  *   build/xseg-merge LEVEL THREADS on|off IN OUT
@@ -13,7 +13,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define KOLMO_T_XSEG_MERGE 128   /* internal bit of transforms (src/core/compress.c) */
 
 int main(int argc, char **argv) {
     if (argc != 6 || (strcmp(argv[3], "on") && strcmp(argv[3], "off"))) {
@@ -22,7 +21,7 @@ int main(int argc, char **argv) {
     kolmo_params p; memset(&p, 0, sizeof p);
     if (kolmo_params_for_level(atoi(argv[1]), &p)) { fprintf(stderr, "bad level\n"); return 2; }
     p.threads = atoi(argv[2]);
-    if (!strcmp(argv[3], "on")) p.transforms |= KOLMO_T_XSEG_MERGE;
+    if (!strcmp(argv[3], "on")) p.transforms |= KOLMO_T_REBUILD;
     int fd = open(argv[4], O_RDONLY); struct stat st;
     if (fd < 0 || fstat(fd, &st)) { perror(argv[4]); return 1; }
     size_t n = (size_t)st.st_size;

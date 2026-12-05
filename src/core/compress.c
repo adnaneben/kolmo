@@ -77,17 +77,13 @@ static unsigned seg_repeat_permille(const uint8_t *a, size_t an, const uint8_t *
     free(tab);
     return seen ? (unsigned)(hit * 1000 / seen) : 0;
 }
-/* Internal opt-in bit of transforms, not in kolmo.h: the guarded segment merge at levels 8-9 (below). Off by
- * default: it makes -9 encode slower where it merges (mozilla +31% at -T 1, +149% at -T 10) and decode with less
- * parallelism, so it is kept as an ingredient for the owner's Ultra+ tier, whose flag will set it. Frames stay
- * container version 12 either way. */
-#define KOLMO_T_XSEG_MERGE 128
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
- * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF and KOLMO_T_COLUMNS. */
+ * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF, KOLMO_T_COLUMNS and
+ * KOLMO_T_REBUILD. */
 static int kolmo_params_valid(const kolmo_params *p) {
     if ((unsigned)p->mode > KOLMO_ULTRA) return 0;
     if (p->level < (p->mode == KOLMO_FAST ? -1 : 0) || (p->level > 22 && !(p->mode == KOLMO_MAX && p->level >= 100 && p->level <= 999))) return 0;
-    int t = p->transforms & ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS | KOLMO_T_XSEG_MERGE);
+    int t = p->transforms & ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS | KOLMO_T_REBUILD);
     return t >= 0 && t <= 3;
 }
 /* Every frame written is version 12 (KOLMO_MAX_VERSION): Kolmo's own coders only, no dictionary, no profile. */
@@ -104,8 +100,8 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     int native_leaf = (q.transforms & KOLMO_T_NATIVE_LEAF) != 0;
     int typed_huf = (q.transforms & KOLMO_T_TYPED_HUF) != 0;
     int columns = (q.transforms & KOLMO_T_COLUMNS) != 0;
-    const int xseg_merge = (q.transforms & KOLMO_T_XSEG_MERGE) != 0;   /* internal: the levels 8-9 merge (Ultra+) */
-    q.transforms &= ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS | KOLMO_T_XSEG_MERGE);
+    const int xseg_merge = (q.transforms & KOLMO_T_REBUILD) != 0;   /* the levels 8-9 merge: a rebuild / Ultra+ ingredient (kolmo.h) */
+    q.transforms &= ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS | KOLMO_T_REBUILD);
     columns = columns && q.transforms && q.mode != KOLMO_RT;
     native_leaf = native_leaf && q.mode == KOLMO_FAST && q.transforms; p = &q;
     if (cap < HDR + IDX) return KOLMO_ERR_DSTSIZE;
@@ -187,8 +183,9 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
      * Measured at -9: mozilla -3.85%, samba -1.48%, silesia.tar unchanged (+1.25% when every equal plan merges).
      * Level 8 picks its coder for a block larger than 2 MiB from a slice of its middle, which misjudges a block made
      * of two different runs (samba -8: +4.6% with the merge), so there a merged unit stays at most KOLMO_MERGE_L8.
-     * Levels 8-9 merge only with the internal bit KOLMO_T_XSEG_MERGE (an Ultra+ ingredient); without it they code
-     * every segment alone, as before. */
+     * Levels 8-9 merge only with the opt-in bit KOLMO_T_REBUILD (kolmo.h; a rebuild / Ultra+ ingredient). Without it
+     * they code every segment alone, as before: at -9 the merge slowed mozilla's encode +149% and decode +344% at -T 10,
+     * and at -8 its gain was under 0.5%. */
     if (!p->block && !columns && p->mode >= KOLMO_FAST && (p->mode <= KOLMO_HC || (xseg_merge && p->mode == KOLMO_MAX)) && nseg > 1) {
         uint32_t w = 1;
         uint64_t prevlen = se[0] - ss[0];                 /* the previous segment as planned, before any merge */
