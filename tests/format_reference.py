@@ -287,7 +287,7 @@ def main():
         if khash64(data[:int(n)], int(s, 16)) != int(h, 16): sys.exit("khash64 vector failed: length %s seed %s" % (n, s))
     import json, glob
     pairs = [l.split() for l in open(os.path.join(root, "MANIFEST")) if l.strip()]
-    for mf in sorted(glob.glob(os.path.join(root, "r*", "MANIFEST"))):   # releases from 0.0.3 on list their frames there
+    for mf in sorted(glob.glob(os.path.join(root, "codecs", "*", "MANIFEST"))):   # codec folders (COMPATIBILITY.md)
         pairs += [l.split() for l in open(mf) if l.strip()]
     for j in glob.glob(os.path.join(root, "r*", "frames.json")):
         rel = os.path.basename(os.path.dirname(j))

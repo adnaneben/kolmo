@@ -401,7 +401,7 @@ Errors fall into five classes:
 
 | File | Contents |
 |---|---|
-| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and 3 kmp3 frames written before 0.0.3 (`r0.0.3/`, section 25.7), each with its original. `r*/frames.json` gives each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks; `MANIFEST` (0.0.1, 0.0.2) and `r0.0.3/MANIFEST` list the frame and original pairs |
+| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and codec folders `codecs/<name>/` (frames of a new codec frozen before the release that ships it: `codecs/kmp3/`, 3 kmp3 frames, section 25.7), each with its original. `r*/frames.json` and `codecs/*/frames.json` give each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks; `MANIFEST` and `codecs/*/MANIFEST` list the frame and original pairs |
 | `tests/khash64_vectors.txt` | the khash64 vectors |
 | `tests/format_reference.py` | the container layer in Python, checked against both of the above |
 | `tests/coder_reference.py` | the coders and transforms of sections 14 to 21 in Python, decoding every corpus block and leaf that uses them |
@@ -2072,7 +2072,7 @@ Huffman bitstream (`src/codecs/mp3.c`). The plan prefix is 0, 0, 0, 0 and the bl
 every block it writes this way and compares it with the input; a block that does not come back is coded normally.
 Written at ultra only. All arithmetic is on integers; `>>` of a negative number is an arithmetic shift (floor), and `/`
 and `mod` act on non-negative numbers only. `tests/kmp3_reference.py` is the independent decoder; it decodes the frames
-`tests/v12/r0.0.3/k3-*` (section 25.7).
+`tests/v12/codecs/kmp3/k3-*` (section 25.7).
 
 ### 25.1 Stream
 
@@ -2403,7 +2403,7 @@ offset.
 
 ### 25.7 Test coverage
 
-`tests/v12/r0.0.3/` holds three kmp3 frames. The `claude/mp3-recode` build wrote them before 0.0.3 (`frames.json`
+`tests/v12/codecs/kmp3/` holds three kmp3 frames. The `claude/mp3-recode` build wrote them before 0.0.3 (`frames.json`
 names it), from small synthetic MP3s: tones and noise encoded by libmp3lame.
 - `k3-st-vbr.mp3`: MPEG-1 joint stereo VBR with an ID3v2 tag and a Xing frame. It has long, start, stop and short
   blocks, scfsi, escape tables, count1 tables A and B, stuffing bits and reservoir gaps.

@@ -3,11 +3,11 @@
 
 usage: python3 tests/kmp3_reference.py [tests/v12]
 
-Decodes every corpus block with codec 56 (the frames under tests/v12/r*/ listed in frames.json and in MANIFEST) and
+Decodes every corpus block with codec 56 (the frames listed in tests/v12/MANIFEST, the r*/frames.json files and the codec folders' codecs/*/MANIFEST) and
 compares it with the original. Integer arithmetic only, as the format requires. The Huffman code tables (ISO/IEC
 11172-3 Annex B) are read from src/codecs/mp3_tables.inc, the data file FORMAT.md 25.3 names.
 """
-import json, os, re, struct, sys
+import glob, json, os, re, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coder_reference as R  # noqa: E402
@@ -577,6 +577,8 @@ def kmp3(p, n):
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "v12")
     entries = [l.split()[:2] for l in open(os.path.join(root, "MANIFEST")) if l.strip()]
+    for mf in sorted(glob.glob(os.path.join(root, "codecs", "*", "MANIFEST"))):   # codec folders, root-relative paths
+        entries += [l.split()[:2] for l in open(mf) if l.strip()]
     for rel in sorted(d for d in os.listdir(root) if d.startswith("r") and os.path.isdir(os.path.join(root, d))):
         for e in json.load(open(os.path.join(root, rel, "frames.json")))["frames"]:
             entries.append([rel + "/" + e["file"], rel + "/" + e["input"]])

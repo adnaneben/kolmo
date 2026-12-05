@@ -1,6 +1,7 @@
 /* Frozen container-version-12 decode corpus (COMPATIBILITY.md): tests/v12 holds frames in the six modes of 0.0.1 (top
  * level) and the frames of each release from 0.0.2 on (r<version>/, written by tests/make_v12_frames.py), with their
- * originals; tests/v12/MANIFEST (and r<version>/MANIFEST from 0.0.3 on) lists "frame original" pairs. Every decoder of version 12 must keep decoding them to the
+ * originals; tests/v12/MANIFEST lists "frame original" pairs, and so does the MANIFEST of each codec folder
+ * (codecs/<name>/: frames of a codec frozen before the release that ships it). Every decoder of version 12 must keep decoding them to the
  * same bytes, through the whole-buffer call, the frame check and a range read. Do not regenerate these frames with a
  * newer encoder: they are the compatibility record.
  * Usage: test-v12-corpus [dir] (default tests/v12). */
@@ -44,11 +45,12 @@ int main(int argc, char **argv) {
     char path[4096]; int count = 0, bad = 0;
     snprintf(path, sizeof path, "%s/MANIFEST", dir);
     if (run_manifest(dir, path, &count, &bad)) { fprintf(stderr, "test-v12-corpus: no %s\n", path); return 1; }
-    /* tests/v12/MANIFEST is pinned: releases from 0.0.3 on list their frames in r<version>/MANIFEST */
-    DIR *dd = opendir(dir); struct dirent *de;
+    /* codecs/<name>/MANIFEST: the codec folders, paths relative to dir like the top MANIFEST */
+    char cdir[4096]; snprintf(cdir, sizeof cdir, "%s/codecs", dir);
+    DIR *dd = opendir(cdir); struct dirent *de;
     while (dd && (de = readdir(dd))) {
-        if (de->d_name[0] != 'r') continue;
-        snprintf(path, sizeof path, "%s/%s/MANIFEST", dir, de->d_name);
+        if (de->d_name[0] == '.') continue;
+        snprintf(path, sizeof path, "%s/%s/MANIFEST", cdir, de->d_name);
         run_manifest(dir, path, &count, &bad);
     }
     if (dd) closedir(dd);

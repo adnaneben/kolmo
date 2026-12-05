@@ -3,8 +3,7 @@
 
 COMPATIBILITY.md promises that every later release decodes every frame of tests/v12 to its original. This script
 writes the frames of one release into tests/v12/r<release>/ with their originals in tests/v12/r<release>/in/, adds
-"frame original" lines to tests/v12/r<release>/MANIFEST (0.0.2: tests/v12/MANIFEST, now pinned; read by test-v12-corpus
-through the library) and records every frame in
+"frame original" lines to tests/v12/MANIFEST (read by test-v12-corpus through the library) and records every frame in
 tests/v12/r<release>/frames.json (read by tests/check_v12_frames.py through the CLI, which also covers the stream
 format). Run it once per release, with that release's binary, for example the 0.0.2 tag build:
 
@@ -12,10 +11,12 @@ format). Run it once per release, with that release's binary, for example the 0.
 
 It never rewrites a frame: a frame already listed is skipped, so adding inputs later only adds files. --add FILE:LEVELS
 (repeatable) freezes frames of an input that cannot be made here instead of the generated inputs: the file is copied
-to r<release>/in/ and compressed at the levels given (comma-separated, U for ultra). The kmp3 frames (codec 56) of
-r0.0.3 were added that way before that release, from small synthetic MP3s (tones and noise encoded by libmp3lame):
+to in/ and compressed at the levels given (comma-separated, U for ultra). --codec NAME writes into the codec folder
+tests/v12/codecs/NAME/ instead (its own MANIFEST and frames.json, paths relative to tests/v12): frames of a new codec
+frozen before the release that ships it, folded into that release's folder when its frames are written. The kmp3
+frames (codec 56) were added that way, from small synthetic MP3s (tones and noise encoded by libmp3lame):
 
-    python3 tests/make_v12_frames.py --kolmo build/kolmo --release 0.0.3 --note "..." --add k3-st-vbr.mp3:U ...
+    python3 tests/make_v12_frames.py --kolmo build/kolmo --release 0.0.3 --codec kmp3 --note "..." --add k3-st-vbr.mp3:U ...
  The inputs are synthetic and made here from a fixed pseudo-random generator (no third-party data, so the
 corpus carries no licence beyond the project's), apart from two small executables compiled from a C file below when a
 C compiler for that target is present.
@@ -463,12 +464,13 @@ def main():
                     "writes but cannot read itself (FORMAT.md 20.5), name a build that has the fix")
     ap.add_argument("--add", action="append", default=[], metavar="FILE:LEVELS",
                     help="freeze frames of this file (not a generated input) at these levels, instead of the generated inputs")
+    ap.add_argument("--codec", metavar="NAME", help="write into the codec folder tests/v12/codecs/NAME/ (with --add)")
     ap.add_argument("--note", help="appended to written_by (frames written before their release, say by which build)")
     a = ap.parse_args()
-    rel = "r" + a.release; out = os.path.join(CORPUS, rel); ind = os.path.join(out, "in")
+    rel = "codecs/" + a.codec if a.codec else "r" + a.release; out = os.path.join(CORPUS, rel); ind = os.path.join(out, "in")
     os.makedirs(ind, exist_ok=True)
     jpath = os.path.join(out, "frames.json")
-    man = json.load(open(jpath)) if os.path.exists(jpath) else {"release": a.release, "frames": []}
+    man = json.load(open(jpath)) if os.path.exists(jpath) else dict(([("codec", a.codec)] if a.codec else []) + [("release", a.release), ("frames", [])])
     have = {e["file"] for e in man["frames"]}
     lines = []
     ver = subprocess.run([a.kolmo, "--version"], capture_output=True, text=True).stdout.strip()
@@ -516,12 +518,8 @@ def main():
             print("%-40s %8d -> %8d" % (fn, len(data), len(f)), flush=True)
     man["frames"].sort(key=lambda e: e["file"])
     json.dump(man, open(jpath, "w"), indent=1); open(jpath, "a").write("\n")
-    if lines:   # tests/v12/MANIFEST is pinned (tests/check_v12_pinned.py): releases from 0.0.3 on list theirs in r<release>/
-        mp = os.path.join(CORPUS, "MANIFEST") if a.release == "0.0.2" else os.path.join(out, "MANIFEST")
-        old = open(mp).readlines() if os.path.exists(mp) and mp != os.path.join(CORPUS, "MANIFEST") else []
-        if old: open(mp, "w").writelines(sorted(set(old + lines)))
-        else:
-            with open(mp, "a") as m: m.writelines(sorted(lines))
+    if lines:   # a codec folder lists its frames in its own MANIFEST
+        with open(os.path.join(out if a.codec else CORPUS, "MANIFEST"), "a") as m: m.writelines(sorted(lines))
 
 
 if __name__ == "__main__":

@@ -72,7 +72,7 @@ seeds fuzz_roundtrip "${RAW[@]}"
 seeds fuzz_native "${NATIVE[@]}"
 for t in fuzz_nplane fuzz_codecs fuzz_ext fuzz_profile; do seeds $t; done
 mkdir -p "$tmp/mp3"   # fuzz_mp3: the MP3 inputs of tests/v12 behind the round-trip selector byte (0x01)
-for f in tests/v12/r*/in/*.mp3; do if [ -f "$f" ]; then { printf '\001'; cat "$f"; } > "$tmp/mp3/$(basename "$f")"; fi; done
+for f in tests/v12/r*/in/*.mp3 tests/v12/codecs/*/in/*.mp3; do if [ -f "$f" ]; then { printf '\001'; cat "$f"; } > "$tmp/mp3/$(basename "$f")"; fi; done
 mapfile -t MP3 < <(find "$tmp/mp3" -type f | sort)
 seeds fuzz_mp3 "${MP3[@]}"
 rm -rf "$tmp"

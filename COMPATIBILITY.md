@@ -57,9 +57,10 @@ it covers is specified in [FORMAT.md](FORMAT.md).
       (`kolmo --index`) with column-split tables (tflag 13);
     - two (`longfield.csv.*`) that 0.0.2 writes but cannot read itself. Releases from the fix on (CHANGELOG,
       Unreleased) read them, and the corpus tests check that they do.
-  - `r0.0.3/`: 3 frames of codec 56 (kmp3, FORMAT.md section 25), written before 0.0.3 by the branch build that added
-    the codec, from small synthetic MP3s. From 0.0.3 on, a release directory lists its frames in its own `MANIFEST`
-    (`tests/v12/MANIFEST` is pinned).
+  - Codec folders `codecs/<name>/`, each with its own `in/`, `MANIFEST` and `frames.json`: frames of a new codec,
+    frozen before the release that ships it (folded into that release's directory when its frames are written).
+    `codecs/kmp3/` holds 3 frames of codec 56 (kmp3, FORMAT.md section 25), written by the branch build that added the
+    codec, from small synthetic MP3s.
   - **Not in the corpus:** table v1 (tflag 3), which no release writes (FORMAT.md 20.9 has test vectors instead),
     and the read-only codecs 5 and 29. The promise covers them all the same.
 - **Four tests run in CI on Linux x86-64, Linux ARM64 and macOS, on every push and pull request** (all part of `make check`):
