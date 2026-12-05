@@ -107,19 +107,19 @@
   bytes as fast (LZ, Huffman, rANS, store), sort (BWT, KLZMA, audio profile 0) and model (context mixing, FASTQ
   family, GR6+, kimg, audio profile 1). A service bounds work by refusing frames over its model-byte budget.
 
-### Internal: a segment merge for levels 8-9, off by default (Ultra+ ingredient)
+### Opt-in: a segment merge for levels 8-9 behind `KOLMO_T_REBUILD`, off by default (Ultra+ ingredient)
 
 No output changes: levels 1-9 and ultra write the same bytes as before at every thread count (checked by SHA-256 on
 the review corpora and six real tars, `benchmark/segments/RESULTS.md`).
 
 - `src/core/compress.c` can merge neighbouring segments with equal plans at levels 8-9, as levels 3-7 already do,
-  behind an internal bit of `transforms` (`KOLMO_T_XSEG_MERGE`, not in `kolmo.h`; no CLI flag sets it). Two
+  behind the opt-in bit `KOLMO_T_REBUILD` (512, `kolmo.h`), the bit the stream rebuilds also use. No level sets it, and
+  no option offers it yet; the CLI sets it when `KOLMO_REBUILD=1` is in the environment. Two
   neighbours merge when both are at most 8 MiB, or when a sampled 32-byte repeat probe finds at least 0.4% of the
   later one in the earlier one; at level 8 a merged unit stays at most 2 MiB. With the bit at -9: mozilla -3.85%,
   samba -1.48%, mix2g.tar -1.71%, silesia.tar unchanged (R03 #10/#34).
 - It is off because it costs time where it merges: on mozilla, -9 encodes +31% slower at `-T 1` and +149% at
-  `-T 10`, and decodes +344% at `-T 10`, as 33 blocks become one. It is kept for the owner's Ultra+ tier, whose flag
-  will set the bit.
+  `-T 10`, and decodes +344% at `-T 10`, as 33 blocks become one. It is kept for the owner's Ultra+ tier.
 
 ### Encoder routing: nine planner and coder fixes from the 40-reviewer review (and two more)
 

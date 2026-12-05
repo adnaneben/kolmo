@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Show that this branch, with the internal KOLMO_T_XSEG_MERGE bit off (the default), writes main's exact bytes:
+"""Show that this branch, with the KOLMO_T_REBUILD bit off (the default: KOLMO_REBUILD unset), writes main's exact bytes:
 every corpus file and real tar, levels 1-9 and ultra (-U), -T 1 and -T 10, SHA-256 of each frame from both binaries.
 Resumable (rows already in OUT are skipped); sizes and hashes only, no timing.
 
-usage: identity.py MAIN_KOLMO BRANCH_KOLMO OUT.tsv   (env IDENTITY_JOBS, default 2; runs under nice -n 15)
+usage: identity.py MAIN_KOLMO BRANCH_KOLMO OUT.tsv   (env IDENTITY_JOBS, default 2; IDENTITY_LEVELS, e.g. "8 9 U",
+default all; runs under nice -n 15)
 """
 import concurrent.futures as cf, hashlib, os, subprocess, sys, threading
 
@@ -37,7 +38,8 @@ if __name__ == "__main__":
     done = set()
     if os.path.exists(out):
         for l in open(out): x = l.split("\t"); done.add((x[0], x[1], x[2]))
-    todo = [(f, lv, t) for f in inputs() for lv in [f"-{i}" for i in range(1, 10)] + ["-U"] for t in (1, 10)
+    levels = [f"-{x}" for x in os.environ.get("IDENTITY_LEVELS", "1 2 3 4 5 6 7 8 9 U").split()]
+    todo = [(f, lv, t) for f in inputs() for lv in levels for t in (1, 10)
             if (f, lv, str(t)) not in done]
     todo.sort(key=lambda j: os.path.getsize(os.path.join(V, j[0])))          # small inputs first
     print(f"{len(todo)} jobs", flush=True)

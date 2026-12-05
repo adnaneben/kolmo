@@ -2,8 +2,9 @@
 
 **Placement (owner, 2026-12-05):** the merge does not ship at -8 or -9. At -9 it fails the high tier at `-T 10`
 (encode +149%, decode +344% on mozilla), and at -8 its gain (mozilla -0.40%) is under the 0.5% minimum. It stays in
-`src/core/compress.c` behind an internal bit of `transforms`, `KOLMO_T_XSEG_MERGE` (128; not in `kolmo.h`, no CLI
-flag), for the owner's Ultra+ tier to set.
+`src/core/compress.c` behind the shared rebuild / Ultra+ bit `KOLMO_T_REBUILD` (512 in `kolmo_params.transforms`,
+`kolmo.h`). No level sets it; the CLI sets it when `KOLMO_REBUILD=1` is in the environment, until the owner places
+Ultra+.
 
 - **Bit off (the default):** levels 1-9 and ultra write main's exact bytes; see *Identity with the bit off*.
 - **Bit on:** the rule below runs at mode max (levels 8 and 9); see *With the bit on*. `xseg_merge.c` sets the bit
