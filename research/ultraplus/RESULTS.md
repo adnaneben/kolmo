@@ -210,6 +210,6 @@ paq8px -12L by 10.2%, nncp by 14.1% and cmix by 17.6%.
   bounded campaign: **1,856 executions over 12 seeds in 3,332 s, no findings.** Each execution sets up about 150 MB of
   model, so coverage is shallow.
 - **Portable reference build:** `-O0`, `NO_ASM=1`, `-ffp-contract=off`, built from a clean `git archive` of the head. It
-  decodes v13 frames written by the `-O3 -mcpu=native` build. So far: csv ghcn (v12), x86 (v13) and x-ray (v13) are byte-exact by
-  SHA-256. The other six 64 KiB slices are still running on a host at load ~120. The 1.2 MB text, which tests the LSTM,
+  decodes v13 frames written by the `-O3 -mcpu=native` build. **All 9 of 9 64 KiB slices decode byte-exactly by SHA-256** (8 of them v13): json, log, xml, x86, csv, tsv,
+  population-i64, x-ray and magika ONNX. The 1.2 MB text, which tests the LSTM,
   is queued. The x86-64 cross-ISA decode is still open.
