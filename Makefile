@@ -120,7 +120,7 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-weights
 	./build/test-levels
 	sh tests/check_no_abort.sh
 	./build/test-elastic
@@ -142,6 +142,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	./build/kolmoparallel
 	./build/kolmotest
 	./build/test-decoder-hardening
+	./build/test-weights
 
 # decoder memory-safety and DoS regressions (review r1 of 0.0.1). The ASan build compiles the separately built coders
 # (qlfc, khuf, klzma, ...) with the sanitizers instead of taking them from libkolmoarch.a.
@@ -154,6 +155,9 @@ check-decoder-hardening: build/test-decoder-hardening-asan
 
 build/test-harden: tests/test_harden.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)
+# weights lane (#133): level 3's direct path on ONNX weights is never larger than main's level 3
+build/test-weights: tests/test_weights.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_weights.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-elastic: tests/test_elastic.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_elastic.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-v12-corpus: tests/test_v12_corpus.c build/libkolmo.a

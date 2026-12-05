@@ -78,21 +78,28 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
     }
-    /* Levels 3 and up (ultra too), an ONNX or TFLite file with float tensors (plan/meta.c meta_l2_tensor_file): the
-     * level's own frame is main's coding of the whole file, and level 2's frame (its tensor cut and FLOAT planes) is
-     * tried too; the smaller is kept (the level's own on a tie), so that no level is larger than main or than level 2
-     * on it. Never two frames in memory: the level's own is written first (to dst or output_fd); level 2's is then
-     * coded with its bytes counted, not kept (KW_FD_COUNT), and only when it is smaller is it coded again, over the
-     * first (output_fd then truncated). Level 2's codings run on the calling thread alone: on the threads the first
-     * coding used they reuse its buffers, where on other threads they added their own on top of the first coding's
-     * retained memory (freeing it did not lower the peak RSS: macOS keeps freed pages resident). The bytes do not
-     * depend on the thread count. Weights lane, #133 */
-    if (q.transforms && !meta_tensor_route(&q) && !kw_l2_nest && n >= 4096 && output_fd != KW_FD_COUNT) {
-        const uint8_t *ws = src; void *wm = MAP_FAILED;
+    /* Levels 4-9, an ONNX or TFLite file with float tensors (plan/meta.c meta_l2_tensor_file; level 2 cuts it into
+     * tensors and codes their FLOAT planes, main codes it whole): the level's own frame is main's coding of the whole
+     * file, and level 2's frame is tried too; the smaller is kept (the level's own on a tie), so that no level is
+     * larger than main or than level 2 on it. Levels 8-9 skip it on a file mostly of bfloat16 (level 2's frame never
+     * won there), ultra on every file (never won).
+     * Level 3 is main's: coding both frames was 2-3x main's time at the fast level, and level 2's frame alone may not
+     * stand in for it (formats/LANE_RULES.md, direct paths): a probe bar on KLZH2 level 1 was 0.84-1.00 of main's level
+     * 3 on float16 ONNX (generated and corpus files), where level 2's frame was 0.86-0.94 of the probe, so no bar under
+     * the first with a margin passes the second (#133 round 6).
+     * Never two frames in memory: the level's own is written first (to dst or output_fd); level 2's is then coded with
+     * its bytes counted, not kept (KW_FD_COUNT), and only when it is smaller is it coded again, over the first
+     * (output_fd then truncated). Level 2's codings run on the calling thread alone: on the threads the first coding
+     * used they reuse its buffers, where on other threads they added their own on top of the first coding's retained
+     * memory (freeing it did not lower the peak RSS: macOS keeps freed pages resident). No choice here depends on the
+     * thread count. Weights lane, #133 */
+    if (q.transforms && (q.mode == KOLMO_HC || q.mode == KOLMO_ECO || q.mode == KOLMO_MAX) && !kw_l2_nest && n >= 4096 && output_fd != KW_FD_COUNT) {
+        const uint8_t *ws = src; void *wm = MAP_FAILED; uint64_t fb[3] = {0, 0, 0};
         if (input_fd >= 0) { wm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); ws = wm == MAP_FAILED ? NULL : wm; }
-        const int claimed = ws && meta_l2_tensor_file(ws, n);
+        const int kind = ws ? meta_l2_tensor_file(ws, n, fb) : 0;
         if (wm != MAP_FAILED) munmap(wm, n);
-        if (claimed) {
+        const uint64_t fl = fb[0] + fb[1] + fb[2];
+        if (kind && fl && !(q.mode == KOLMO_MAX && fb[2] * 2 > fl)) {
             kw_l2_nest = 1;
             int64_t zm = compress_impl(src, input_fd, n, dst, output_fd, cap, p0);   /* the level's own, as main */
             if (zm > 0) {
@@ -137,7 +144,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
 #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
     double pt0 = prof_now();
 #endif
-    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN, meta_tensor_route(p) ? 1 : !p->transforms ? 0 : p->mode == KOLMO_ULTRA ? 3 : p->mode == KOLMO_MAX ? 4 : p->mode == KOLMO_FAST ? 5 : 2);   /* members, sections, tensors, packed content (plan/meta.c) */
+    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN, meta_tensor_route(p) ? 1 : !p->transforms || p->mode == KOLMO_RT ? 0 : p->mode == KOLMO_ULTRA ? 3 : p->mode == KOLMO_MAX ? 4 : p->mode == KOLMO_FAST ? 5 : 2);   /* members, sections, tensors, packed content (plan/meta.c) */
     /* no structure in the headers: one segment per homogeneous run (plan/segment.c), for the modes where a plan per
      * kind of data pays (balanced, eco, hc, ratio; speed keeps its minimal analysis and -x's context mixing adapts on
      * its own). Packed (already compressed) inputs stay one segment. */

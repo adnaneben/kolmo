@@ -95,7 +95,7 @@ static plan_t plan_for(const uint8_t *src, size_t len, const kolmo_params *p, in
         p->mode != KOLMO_RT && p->transforms != 3, p->mode != KOLMO_RT && p->transforms != 3, threads, p->mode >= KOLMO_MAX,
         p->transforms == 2 ? 1 : p->transforms == 3 ? (p->mode == KOLMO_RT ? 3 : 2) : p->mode == KOLMO_FAST ? 4 : 0, native_leaf) : (plan_t){0};
 }
-/* Levels 1-2, a float part whose element type the file declares (plan/meta.c): split into byte planes with the exponent
+/* Level 2, a float part whose element type the file declares (plan/meta.c): split into byte planes with the exponent
  * alone in one (FLOAT node); the leaves are Huffman or stored (kg_encode_fast). c: the offset of the first element
  * modulo 8. Other types: the usual analysis. */
 static int rt_tensor_plan(uint32_t mk, plan_t *pl) {
@@ -143,14 +143,16 @@ static void *plan_worker(void *arg) {
         if ((mk & 0xFF) == MK_PACKED && p->transforms) pl = (plan_t){.t = T_NONE, .packed = 1};   /* compressed content: no analysis */
         else if ((mk & 0xFF) == MK_A64 && p->transforms && p->mode != KOLMO_RT)   /* ARM64 code: the branch transform, a, b: page phase */
             pl = (plan_t){.t = T_A64, .a = (int)((mk >> 8) & 0xFF), .b = (int)((mk >> 16) & 0xF)};
-        else if (meta_tensor_route(p) && rt_tensor_plan(mk, &pl)) {}   /* levels 1-2, a declared tensor type */
+        else if (meta_tensor_route(p) && rt_tensor_plan(mk, &pl)) {}   /* level 2, a declared tensor type */
         else {
             pl = plan_for(src, len, p, j->threads_per_plan, j->native_leaf);
-            /* levels 3 and up (ultra too), a declared float part: main's plan, and level 2's coding of each block as
-             * one more candidate, the smaller kept (core/blocks.c, fastf 2), so that no level is larger than level 2
-             * on it. fdw, fdh: the element width and the first element's offset */
+            /* levels 4-9, a declared float32/64 part: main's plan, and level 2's coding of each block as one more
+             * candidate, the smaller kept (core/blocks.c, fastf 2). Not on 16-bit floats (on the 31 weights files it
+             * never won on bfloat16 and won 0.03-0.05% on float16, at level 3 alone), not at ultra (never won), and not
+             * at level 3: it won 2.3% there on one float32 file for 15% more encode time at the fast level (#133 round
+             * 6). fdw, fdh: the element width and the first element's offset */
             const int fw = mt_float_w(mt_dtype(mk));
-            if (fw && p->transforms && !pl.packed) { pl.fastf = 2; pl.fdw = fw; pl.fdh = (int)mt_head(mk); }
+            if (fw >= 4 && p->transforms && (p->mode == KOLMO_HC || p->mode == KOLMO_ECO || p->mode == KOLMO_MAX) && !pl.packed) { pl.fastf = 2; pl.fdw = fw; pl.fdh = (int)mt_head(mk); }
         }
 #ifdef KOLMO_TIMING
         fprintf(stderr, "mp n=%zu ms=%.3f t=%d\n", len, (prof_now() - mp0_) * 1000, pl.t);

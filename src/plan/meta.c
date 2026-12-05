@@ -26,32 +26,13 @@ enum { MK_DATA = 0, MK_PACKED = 1, MK_CODE = 2, MK_HEADER = 3, MK_A64 = 4, MK_TE
  * (block records, not elements). */
 enum { MD_NONE = 0, MD_F32 = 1, MD_F16 = 2, MD_BF16 = 3, MD_F64 = 4, MD_I8 = 5, MD_U8 = 6, MD_I16 = 7, MD_I32 = 8, MD_I64 = 9,
        MD_Q = 64 };
-/* the levels with the tensor route: minimal analysis at level 1 (KLZ) and level 2 (fast KLZH2). Level 2 takes it so
- * that it is never larger than level 1 on weights (its plain coder alone was 17% larger on bf16 than the route) */
-static inline int meta_tensor_route(const kolmo_params *p) { return p->transforms == 3 && (p->mode == KOLMO_RT || p->mode == KOLMO_FAST); }
+/* the level with the tensor route: level 2 (fast KLZH2, minimal analysis). Level 1 (KLZ) is main's: its decode copies
+ * the bytes of float weights (12-20 GB/s on one thread), and the route's entropy-coded planes decoded at 2-6 GB/s,
+ * slower than main at the fastest level (weights lane, #133 round 6) */
+static inline int meta_tensor_route(const kolmo_params *p) { return p->transforms == 3 && p->mode == KOLMO_FAST; }
 static inline unsigned mt_dtype(uint32_t kind) { return (kind & 0xFF) >= MK_TENSOR ? (kind >> 8) & 0xFF : MD_NONE; }
-static inline uint32_t mt_kind_key(uint32_t kind) { return (kind & 0xFF) >= MK_TENSOR ? kind & ~(0x1FFu << 16) : kind; }   /* without the head */
+static inline uint32_t mt_kind_key(uint32_t kind) { return (kind & 0xFF) >= MK_TENSOR ? kind & ~(7u << 16) : kind; }   /* without the head */
 static inline unsigned mt_head(uint32_t kind) { return (kind & 0xFF) >= MK_TENSOR ? (kind >> 16) & 7 : 0; }
-/* GGUF quantised blocks (ggml block_q* structs): the field widths of a block, in order (d and dmin are fp16);
- * returns the count of fields, 0 for a type without a layout here. Levels 3 and up split the blocks of a part
- * into its fields (the graph's RECORDS node): bits 16-24 of the kind hold the offset of the first block modulo the
- * block size, bits 25-31 the absolute offset of the tensor modulo the block size (low 7 bits), so that tensors whose
- * blocks are not in step (alignment padding between them) do not share a part. */
-static int mt_q_layout(unsigned t, uint8_t *w) {
-    static const uint8_t L[][6] = {
-        [2] = {2, 16}, [3] = {2, 2, 16}, [6] = {2, 4, 16}, [7] = {2, 2, 4, 16}, [8] = {2, 32}, [9] = {2, 2, 32},
-        [10] = {16, 64, 2, 2}, [11] = {32, 64, 12, 2}, [12] = {2, 2, 12, 128}, [13] = {2, 2, 12, 32, 128}, [14] = {128, 64, 16, 2}};
-    if (t >= sizeof L / sizeof L[0] || !L[t][0]) return 0;
-    int k = 0; while (k < 6 && L[t][k]) { w[k] = L[t][k]; k++; }
-    return k;
-}
-/* KW_RECORDS: GGUF quantised blocks cut for the RECORDS graph node (op 8). Off since #133's third round: levels 3 and up
- * use main's coding; the node stays readable (transforms/graph.c) */
-#ifndef KW_RECORDS
-#define KW_RECORDS 0
-#endif
-static inline unsigned mt_q_size(unsigned t) { uint8_t w[6]; int k = mt_q_layout(t, w); unsigned P = 0; for (int f = 0; f < k; f++) P += w[f]; return P; }
-static inline unsigned mt_qhead(uint32_t kind) { return (kind >> 16) & 0x1FF; }
 /* bytes per element of the float types (0: not a float type) */
 static inline int mt_float_w(unsigned md) { return md == MD_F32 ? 4 : md == MD_F16 || md == MD_BF16 ? 2 : md == MD_F64 ? 8 : 0; }
 static inline int mt_elem_w(unsigned md) {
@@ -219,7 +200,7 @@ static int meta_image8(const uint8_t *s, size_t n, size_t *W, unsigned *C, size_
 
 typedef struct { uint64_t *ss, *se; uint32_t *kind; uint32_t k, maxs; size_t exemin; int rt; } mt_segs;   /* kind: MK_* | phase << 8 (MK_A64) or
                                                                                                       * | dtype << 8 | head << 16 (tensors, rt only);
-                                                                                                      * exemin: least executable size cut into parts; rt: 1 levels 1-2 (tensor route), 2 levels 4-7, 3 ultra, 4 levels 8-9, 5 level 3 */
+                                                                                                      * exemin: least executable size cut into parts; rt: 1 level 2 (tensor route), 2 levels 4-7, 3 ultra, 4 levels 8-9, 5 level 3; 0 level 1 and no analysis (as main) */
 /* append part [a, b) of a kind; a part shorter than META_MINSEG, or one that may join and has the previous part's
  * kind, extends the previous part. Parts must come in order; a gap becomes a data part. */
 typedef struct { uint64_t a, b; uint8_t kind, md; uint16_t nl; uint64_t nm; } mt_part;   /* md: element type (MD_*); zip: name s[nm, nm+nl) */
@@ -414,7 +395,7 @@ static int mt_pk_find(const uint8_t *p, const mt_pkey *K, const uint32_t *H, uns
     }
 }
 
-/* level 1: a PyTorch checkpoint's storages: the stored members <prefix>data/<key> named in <prefix>data.pkl take their
+/* level 2: a PyTorch checkpoint's storages: the stored members <prefix>data/<key> named in <prefix>data.pkl take their
  * element type (P[i].md; the others are left as they are) */
 static void mt_torch(const uint8_t *s, mt_part *P, size_t np) {
     size_t k = 0;
@@ -479,7 +460,7 @@ static int mt_zip(const uint8_t *s, size_t n, mt_segs *g) {
         P[np].a = d; P[np].b = d + csz; P[np].kind = method == 0 ? (meta_packed(s + d, csz) ? MK_PACKED : MK_DATA) : MK_PACKED;
         P[np].md = method == 0 ? 0xFF : 0; P[np].nm = p - cl - xl - nl; P[np].nl = (uint16_t)nl; np++;   /* md 0xFF: stored, type not yet known */
     }
-    if (g->rt == 1) mt_torch(s, P, np);   /* levels 1-2 (at 3 and up the plain member cut measured 0.1-0.7% smaller, with the float graph too) */
+    if (g->rt == 1) mt_torch(s, P, np);   /* level 2 (at 3 and up the plain member cut measured 0.1-0.7% smaller, with the float graph too) */
     for (size_t i = 0; i < np; i++) if (P[i].md == 0xFF || !mt_float_w(P[i].md)) P[i].md = 0;   /* floats only, as the route: other storages stay plain members, as main has them */
     qsort(P, np, sizeof *P, mt_part_cmp);
     int any = 0;
@@ -600,7 +581,7 @@ static int mt_pe(const uint8_t *s, size_t n, mt_segs *g) {
     return mt_code_parts(s, n, g, P, np, mach == 0xAA64 ? MK_A64 : MK_CODE);   /* IMAGE_FILE_MACHINE_ARM64 */
 }
 
-/* level 1: the offset (modulo 8) of the first element of each tensor part's type in it, from the parts P[0..np) in
+/* levels 2-9: the offset (modulo 8) of the first element of each tensor part's type in it, from the parts P[0..np) in
  * order (bits 16-18 of its kind) */
 static void mt_heads(mt_segs *g, const mt_part *P, size_t np) {
     if (!g->rt) return;
@@ -609,10 +590,7 @@ static void mt_heads(mt_segs *g, const mt_part *P, size_t np) {
         const unsigned md = mt_dtype(g->kind[k]); if (!md) continue;
         while (i < np && P[i].a < g->ss[k]) i++;
         for (size_t j = i; j < np && P[j].a < g->se[k]; j++)
-            if (P[j].md == md) {
-                const unsigned qb = md >= MD_Q && KW_RECORDS ? mt_q_size(md - MD_Q) : 0;
-                g->kind[k] |= (uint32_t)(qb ? (P[j].a - g->ss[k]) % qb : (P[j].a - g->ss[k]) & 7) << 16; break;
-            }
+            if (P[j].md == md) { g->kind[k] |= (uint32_t)((P[j].a - g->ss[k]) & 7) << 16; break; }
     }
 }
 
@@ -730,8 +708,7 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
     mt_emit(g, 0, base, base >= META_MINSEG ? MK_HEADER : MK_DATA, 0);   /* a short header joins the first tensors */
     for (uint64_t i = 0; i < nt; i++) {
         if (P[i].b <= P[i].a) continue;
-        const unsigned qb = KW_RECORDS && P[i].md >= MD_Q ? mt_q_size(P[i].md - MD_Q) : 0;   /* blocks in step share a part */
-        mt_emit(g, P[i].a, P[i].b, (uint8_t)(MK_TENSOR + P[i].kind % 200) | (g->rt ? (uint32_t)P[i].md << 8 : 0) | (qb ? (uint32_t)(P[i].a % qb & 127) << 25 : 0), 1);
+        mt_emit(g, P[i].a, P[i].b, (uint8_t)(MK_TENSOR + P[i].kind % 200) | (g->rt ? (uint32_t)P[i].md << 8 : 0), 1);
     }
     mt_heads(g, P, (size_t)nt);
     free(P);
@@ -740,9 +717,9 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
 
 /* tensor parts P[0..np) (sorted here) as segments: a part per tensor run of one type, the bytes between them as
  * header parts; 0 when no part is long enough to stand alone */
-/* which parser parts become their own parts: float parts only. ONNX and TFLite are cut at levels 1-2 alone (the
- * tensor route is for floats, plan/parallel.c rt_tensor_plan); at 3 and up the file is main's one part, and level 2's
- * frame is coded too, the smaller kept (core/compress.c, meta_l2_tensor_file). Cutting at 3 and up made main's planner
+/* which parser parts become their own parts: float parts only. ONNX and TFLite are cut at level 2 alone (the
+ * tensor route is for floats, plan/parallel.c rt_tensor_plan); at 3 and up the file is main's one part, and at 4-9 level
+ * 2's frame is coded too, the smaller kept (core/compress.c, meta_l2_tensor_file). Cutting at 3 and up made main's planner
  * miss repeats across tensors: an f32 ONNX was 3.8% larger than main at levels 4-7 (#133, third round). */
 static int mt_part_kept(unsigned md) { return mt_float_w(md) != 0; }
 static int mt_tensor_parts(const uint8_t *s, size_t n, mt_segs *g, mt_part *P, size_t np, int tfl) {
@@ -937,17 +914,27 @@ static uint32_t meta_segments_x(const uint8_t *s, size_t n, uint64_t *ss, uint64
 static uint32_t meta_segments(const uint8_t *s, size_t n, uint64_t *ss, uint64_t *se, uint32_t *kind, uint32_t maxs) {
     return meta_segments_x(s, n, ss, se, kind, maxs, MT_EXE_MIN, 0);
 }
-/* Levels 3 and up: 1 when level 2's cut takes the file as ONNX or TFLite (float tensor parts; core/compress.c then
- * keeps the smaller of the level's own frame and level 2's). The parsers before them come first, as in meta_segments_x. */
-static int meta_l2_tensor_file(const uint8_t *s, size_t n) {
+/* Levels 4-9: whether level 2's cut takes the file as ONNX (1) or TFLite (2), with float tensor parts; 0 otherwise.
+ * fb: the bytes of its float32/64, float16 and bfloat16 parts (core/compress.c chooses on them). ONNX and TFLite are
+ * read first (most other inputs fail them at their first bytes); only a file they take runs the parsers that
+ * meta_segments_x tries before them, any of which taking it means level 2 cuts it as that format instead. */
+static int meta_l2_tensor_file(const uint8_t *s, size_t n, uint64_t fb[3]) {
     enum { M = 4096 };
+    fb[0] = fb[1] = fb[2] = 0;
     if (!s || n < 4096) return 0;
     uint64_t *ss = malloc(M * sizeof *ss), *se = malloc(M * sizeof *se); uint32_t *kd = malloc(M * sizeof *kd); int r = 0;
     if (ss && se && kd) {
         mt_segs g = {ss, se, kd, 0, M, MT_EXE_MIN, 1};
-        if (!mt_tar(s, n, &g) && (g.k = 0, !mt_zip(s, n, &g)) && (g.k = 0, !mt_elf(s, n, &g)) && (g.k = 0, !mt_macho(s, n, &g))
-            && (g.k = 0, !mt_fat(s, n, &g)) && (g.k = 0, !mt_pe(s, n, &g)) && (g.k = 0, !mt_safetensors(s, n, &g)) && (g.k = 0, !mt_gguf(s, n, &g)))
-            r = (g.k = 0, mt_onnx(s, n, &g)) || (g.k = 0, mt_tflite(s, n, &g));
+        r = mt_onnx(s, n, &g) ? 1 : (g.k = 0, mt_tflite(s, n, &g)) ? 2 : 0;
+        if (r) for (uint32_t k = 0; k < g.k; k++) {
+            const unsigned md = mt_dtype(kd[k]);
+            const int i = md == MD_F32 || md == MD_F64 ? 0 : md == MD_F16 ? 1 : md == MD_BF16 ? 2 : -1;
+            if (i >= 0) fb[i] += se[k] - ss[k];
+        }
+        if (r && ((g.k = 0, mt_tar(s, n, &g)) || (g.k = 0, mt_zip(s, n, &g)) || (g.k = 0, mt_elf(s, n, &g)) || (g.k = 0, mt_macho(s, n, &g))
+                  || (g.k = 0, mt_fat(s, n, &g)) || (g.k = 0, mt_pe(s, n, &g)) || (g.k = 0, mt_safetensors(s, n, &g)) || (g.k = 0, mt_gguf(s, n, &g)))) {
+            r = 0; fb[0] = fb[1] = fb[2] = 0;
+        }
     }
     free(ss); free(se); free(kd);
     return r;
