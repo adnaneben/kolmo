@@ -1,0 +1,72 @@
+{
+ "verdict": "FAIL (never allowed)",
+ "basis": "wall",
+ "tiers": {
+  "middle": "mixed: 97 of 115 cells pass"
+ },
+ "violations": [
+  "decode slower beyond noise at -6: video S2 T10 (-3.151% speed)",
+  "decode slower beyond noise at -7: img16 S2 T10 (-3.878% speed)"
+ ],
+ "provisional": [
+  "RSS 1.23x (median file 1.23x, n=1) at -7: log S2 T1",
+  "RSS 1.10x (median file 1.10x, n=1) at -7: log S2 T4",
+  "RSS 1.15x (median file 1.15x, n=1) at -7: log S2 T10"
+ ],
+ "removed_inversions": [],
+ "added_inversions": [],
+ "gain_kinds": [
+  "code",
+  "csv",
+  "exe",
+  "genomics",
+  "img16",
+  "img8",
+  "json",
+  "log",
+  "numeric",
+  "tar",
+  "text",
+  "tsv",
+  "video",
+  "weights",
+  "xml"
+ ],
+ "counts": {
+  "KEEP-ID": 97,
+  "FAIL": 18,
+  "NEUTRAL": 20
+ },
+ "gate": "on when (kind == log and level == 6) OR (not (kind == log) and not (kind == tsv))",
+ "holdout_accuracy": null,
+ "rules": [
+  {
+   "rule": "kind == log and level == 6",
+   "dev_n": 3,
+   "dev_wins": 3,
+   "holdout_n": 0,
+   "holdout_wins": 0
+  },
+  {
+   "rule": "kind == log and not (level == 6)",
+   "dev_n": 5,
+   "dev_wins": 0,
+   "holdout_n": 0,
+   "holdout_wins": 0
+  },
+  {
+   "rule": "not (kind == log) and kind == tsv",
+   "dev_n": 4,
+   "dev_wins": 1,
+   "holdout_n": 0,
+   "holdout_wins": 0
+  },
+  {
+   "rule": "not (kind == log) and not (kind == tsv)",
+   "dev_n": 124,
+   "dev_wins": 114,
+   "holdout_n": 0,
+   "holdout_wins": 0
+  }
+ ]
+}

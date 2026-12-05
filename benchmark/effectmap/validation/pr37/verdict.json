@@ -2,7 +2,7 @@
  "verdict": "ROUTE (passes on some conditions only: gate it)",
  "basis": "instr",
  "tiers": {
-  "middle": "mixed: 49 of 147 cells pass"
+  "middle": "mixed: 48 of 147 cells pass"
  },
  "violations": [],
  "provisional": [
@@ -116,12 +116,11 @@
  "counts": {
   "NEUTRAL": 129,
   "KEEP-FREE": 48,
-  "FAIL": 50,
-  "TRADE": 48,
-  "PASS": 1
+  "FAIL": 51,
+  "TRADE": 48
  },
  "gate": "on when (level <= 6 and size_class <= S0) OR (not (level <= 6) and kind == video); in any case keep it where it removes an inversion: csv S1 -6>-5, genomics S0 -6>-5, img16 S0 -6>-5, img16 S2 -7>-6, img8 S0 -6>-5, tar S2 -7>-6, text S1 -7>-6, video S0 -6>-5, weights S0 -6>-5",
- "holdout_accuracy": 0.9191616766467066,
+ "holdout_accuracy": 0.9221556886227545,
  "rules": [
   {
    "rule": "level <= 6 and size_class <= S0",
@@ -133,9 +132,9 @@
   {
    "rule": "level <= 6 and not (size_class <= S0)",
    "dev_n": 70,
-   "dev_wins": 2,
+   "dev_wins": 0,
    "holdout_n": 110,
-   "holdout_wins": 2
+   "holdout_wins": 0
   },
   {
    "rule": "not (level <= 6) and kind == video",

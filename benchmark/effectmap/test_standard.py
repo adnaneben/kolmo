@@ -33,6 +33,11 @@ CASES = [
     # Codex prior-routing evidence: stacked KLZMA at L8 (Backblaze rows), latency 2.43-2.84x > 1.5
     ("Codex L8 stacked KLZMA, Backblaze", "8", m(338823 / 385328, 155.8 / 563.5, dec=50.1 / 20.1,
                                                   comb=(155.8 + 50.1) / (563.5 + 20.1)), False, "TRADE"),
+    # cost with no gain (2026-12-05): identical frames, slower, fails even inside a tier's tolerance
+    ("fast: identical frames, 3% slower combined", "2", m(1.0, 0.97), True, "FAIL"),
+    ("high: identical frames, 5% slower encode", "9", m(1.0, 0.95, comb=0.95), True, "FAIL"),
+    # ultra RSS bound (-U is bounded, 2026-12-05)
+    ("ultra: 2% smaller, RSS 1.2x", "ultra", m(0.98, 0.7, dec=0.9, comb=0.72, rss=1.2), False, "TRADE"),
     # tier edges
     ("fast: 1% smaller at 0.91 combined", "2", m(0.99, 0.91), False, "PASS"),
     ("fast: 0.5% smaller at 0.94 combined", "2", m(0.995, 0.94), False, "TRADE"),

@@ -19,7 +19,7 @@
 | mode | when | what it measures |
 |---|---|---|
 | `sizes` (default) | any time, also on a busy machine | exact bytes at threads 1/4/10, a round trip of every frame, and **instructions retired** per phase (`proc_pid_rusage`, which does not depend on load) as the cost. Also RSS, and wall time that is recorded but not used. One round, under `nice -n 15`, at most 2 processes |
-| `timing` | quiet window only | wall time, 5 interleaved rounds, one process, each round only at 1-minute load < 12, a round that ends above it is run again. It runs only inside `timed.sh`: `effectmap.py queue` writes the job and appends it to `$V/evidence/QUIET_WINDOW_QUEUE.txt` |
+| `timing` | quiet window only | wall time, ≥5 interleaved rounds (A, B, A2, order rotated each round), one process. Before every cell it waits while the 1-minute load is 8 or above (`--max-load`), and a round that ends above it is run again. Every arm row records load1 and UTC. The cell order is shuffled with a fixed seed (`--seed`, kept in `meta-timing.json`). It refuses a binary without provenance: a `SHA256SUMS` listing it and a `<binary>.commit` beside it. It runs only inside `timed.sh`: `effectmap.py queue` writes the job and appends it to `$V/evidence/QUIET_WINDOW_QUEUE.txt` |
 
 When both row files exist, the report uses wall time for speed and keeps the stacking rows from the sizes run.
 

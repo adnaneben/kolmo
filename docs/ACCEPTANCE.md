@@ -19,10 +19,16 @@ tier**, and every pattern it shows becomes **routing**.
   noise band. A speed effect counts only if it falls outside that band. Otherwise it is reported as "within noise" and
   scored as 1.00×.
 - **At least 5 rounds** for timings. Report the median over rounds of the paired ratio B/A within each round.
-- **Quiet machine.** Timed runs go through `timed.sh` (the machine-wide timing lock). A round starts only when the
-  1-minute load is under 12, and a round that ends at 12 or above is discarded and run again. On a busy machine, run
-  only the sizes-only part (exact bytes, plus instructions retired, which do not depend on load). Queue the timed
-  part in `QUIET_WINDOW_QUEUE.txt`.
+- **Timing scripts** (adopted 2026-12-05). Every timing script:
+  - waits while the 1-minute load is 8 or above, **before every cell**, not once per round;
+  - records load1 and a UTC timestamp in every row;
+  - runs at least 5 rounds, with an A/A control arm;
+  - shuffles its cells with a fixed seed (recorded with the rows) and rotates the arm order every round;
+  - times encode and decode separately (T4 decode included);
+  - has provenance for every timed binary: a `SHA256SUMS` and a `.commit` file next to it, checked before the run.
+- **Quiet machine.** Timed runs go through `timed.sh` (the machine-wide timing lock). On a busy machine, run only the
+  sizes-only part (exact bytes, plus instructions retired, which do not depend on load). Queue the timed part in
+  `QUIET_WINDOW_QUEUE.txt`.
 - **One thread for every tool** in comparisons with other compressors (`-T1`, `zstd -T1`, `xz -T1`, ...). Kolmo is also
   measured at 4 and 10 threads, for its own behaviour.
 - **Every output is decoded and compared** (SHA-256) with the input, by the decoder of the build that wrote it and, when
@@ -87,10 +93,13 @@ at least one type.
 | **Fast** | 1-3 | `comb` ≥ 0.95 with `bytes` ≤ 1.00, **or** `bytes` ≤ 0.99 with `comb` ≥ 0.90 |
 | **Middle** | 4-7 | `dec` ≥ 0.95, `enc` ≥ 0.80, and at least 1% smaller per 10% of encode time lost: `1 - bytes` ≥ (1/`enc` - 1) / 10 |
 | **High** | 8-9 | Codex's gate: `bytes` ≤ 0.98, `enc` ≥ 0.67, `dec` ≥ 0.95, `rss` ≤ 1.10, `lat` ≤ 1.5. A gain under 2% (0.98 < `bytes` < 1) needs `enc` ≥ 0.90 |
-| **Ultra** | ultra | `bytes` ≤ 0.99, `enc` ≥ 0.5, `dec` ≥ 0.8 |
+| **Ultra** | `-U` | `bytes` ≤ 0.99, `enc` ≥ 0.5, `dec` ≥ 0.8, `rss` ≤ 1.10 (section 3a) |
 
 Codex's weight-specific gate for 8-9 (`enc` ≥ 0.55, `dec` ≥ 0.97, `lat` ≤ 1.65, on model weights only) stays available
 as a routed exception for the weights type.
+
+**Cost with no gain.** A cell whose frames are byte-identical to A's but that is slower beyond noise in any phase
+fails, at every tier (adopted 2026-12-05).
 
 **Size losses.** A cell that is larger (`bytes` > 1) passes only if it stays within its tier's rate in the other
 direction (for example, at the middle tier, up to 1% larger per 10% faster encode) and is under 0.5% larger. Such cells
@@ -100,7 +109,7 @@ are listed in the report. A bigger size-for-speed trade is not a pass: it goes t
 
 - Correctness and safety fixes (data loss, crashes, decoder hardening, undefined behaviour), whatever they cost. Their
   cost is still measured, reported and then reduced in a follow-up.
-- Byte-identical speedups: every frame unchanged and a speed gain beyond noise.
+- Byte-identical speedups: every frame unchanged, a speed gain beyond noise, and no phase slower.
 - Free size gains: smaller on some type, larger on none, no phase slower beyond noise, RSS within 1.10×.
 - Changes that remove a "never allowed" case below.
 
@@ -109,10 +118,36 @@ are listed in the report. A bigger size-for-speed trade is not a pass: it goes t
 - A level whose output is larger than the level below it on any file of the corpus (a level inversion), unless the
   file is listed in `benchmark/ledger/level_order_exceptions.txt` with a reason. A change may not add an inversion.
 - Slower decode at levels 1-7 beyond the noise band.
-- Peak RSS above 1.10× in either phase, at any level, except as an explicit new mode (section 6). Memory is the
-  peak physical footprint. An increase of 4 MiB or less is not counted: that is the CLI's own baseline, and A
-  against A2 moves by up to about 6 MB under memory pressure. (Proposed floor; the owner decides.)
-- Output bytes that depend on the thread count. Frames at 1, 4 and 10 threads must be identical.
+- Peak RSS above 1.10× in either phase, at any level up to `-U`, except in ultra+ (section 3a). Memory is the peak
+  physical footprint. **An increase of 4 MiB or less does not count** against the 1.10× rule (adopted 2026-12-05):
+  that is the CLI's own baseline, and A against A2 moves by up to about 6 MB under memory pressure.
+- Output bytes that depend on the thread count, or on a GPU. Frames at 1, 4 and 10 threads, with and without a GPU,
+  must be identical.
+
+## 3a. Ultra tiers (owner, 2026-12-05)
+
+- **`-U` is bounded.** It is always smaller than `-9`, but never goes overboard. Against the `-U` it replaces:
+  `bytes` ≤ 0.99, `enc` ≥ 0.5, `dec` ≥ 0.8, `rss` ≤ 1.10 (with the 4 MiB slack).
+- **Ultra+ is unbounded.** It takes every ratio venue, has no memory limit, and uses several threads or a GPU wherever
+  they add speed. It is judged on bytes, and placed on the perf graph against paq8px and cmix (section 6).
+- In both, output bytes never depend on thread count or on a GPU.
+
+## 3b. Format routes and new codecs (owner, 2026-12-05)
+
+**Format routes at `-U`.** A format route (PDF, JPEG, fonts, and so on) may keep its output **without running the
+stock coder** only when it clearly wins: route output ≤ `BAR` × a fast probe of the same input (R_LZH level 3 or
+KLZH2 level 1). `BAR` must sit below the lowest stock/probe ratio measured for that type, with a margin. Otherwise the
+block is coded exactly as main codes it. A make-check case with an input built to beat the route (smooth or
+synthetic content that stock models well) must not come out larger than stock. Two things are **ultra+ only**:
+running both the route and stock and keeping the smaller, and routing blocks that stock would store at once.
+
+**New codecs and graph leaves.** A graph block (codec 12) reads its leaves' codec ids from the payload with no
+allow-list. Any codec registered with a decompress function could therefore be called from a graph leaf in any mode,
+outside the frame's declared memory bound and outside `deny_cm`. So:
+- every new codec is registered with NULL coder pointers, as GR6+ is (`{ C_X, "name", NULL, NULL, NULL, NULL }`);
+- it is decoded only from `decode.c`, directly;
+- `make check` gets a case where a graph frame whose leaf names the codec fails cleanly;
+- graph node ops keep decode memory inside the graph block's declared bound.
 
 ## 4. Patterns become routing
 
@@ -156,7 +191,8 @@ simply rejected. It is decided as one of:
 
 **A new mode.** Possible modes:
 
-- **ultra+**: above ultra. Ratio first. Encode and decode may each be several times slower than ultra; memory is stated.
+- **ultra+**: above `-U`, unbounded (section 3a). Ratio first: every ratio venue, no memory limit, several threads or
+  a GPU wherever they add speed, and bytes independent of both.
 - **cold-storage / archive**: slow compress and slow decompress for the highest ratio on data that is written once and
   read rarely (backups, logs at rest). Judged on bytes, with decode bounded only by a stated floor (MB/s) and memory
   by a stated cap.

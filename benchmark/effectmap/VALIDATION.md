@@ -84,10 +84,41 @@ The map adds two points the PR's evidence does not cover:
    +10 MB on some S2 files. The timed run (5 rounds) confirms or clears it. If it holds, the 1.10× rule applies
    unless the owner adopts the proposed 4 MiB floor (ACCEPTANCE.md, "Never allowed").
 
+## Timed run (quiet window, 4 December)
+
+The two queued jobs ran on 4 December, 13:48-14:00 UTC (#37) and just before that (#121), at 1-minute load 2.4-5.3.
+Settings: dev S2 slices (18 files), 5 rounds, A/B/A2, threads 1/4/10. The reports are `validation/pr*/effectmap-wall.md`.
+They are scored with the rules adopted on 5 December, including "byte-identical but slower fails". (The jobs predate
+the per-cell load check, but every round started and ended under load 8.)
+
+Encode time B/A, geometric mean over the 18 files (worst file in brackets):
+
+| | T1 | T4 | T10 |
+|---|---|---|---|
+| #121 -5 | -12.9% (akiyo +0.6%) | -12.2% (ooffice +12.1%) | -10.0% (akiyo +15.5%) |
+| #121 -6 | -11.6% (bf16 -0.5%) | -10.5% (ooffice +4.8%) | -8.2% (akiyo +8.6%) |
+| #121 -7 | -10.9% (bf16 -0.8%) | -11.1% (x-ray +10.8%) | -10.0% (x-ray +10.6%) |
+| #37 -6 | +9.6% (canterbury +50.8%) | +10.1% (canterbury +53.3%) | +10.4% (canterbury +49.1%) |
+| #37 -7 | +10.5% (flac-c +75.1%) | +10.5% (flac-c +64.5%) | +10.6% (flac-c +65.6%) |
+
+- **#121: KEEP at T1, but cost with no gain at T4/T10 on some files.** Every frame is identical, and T1 is faster on
+  every file. At 4 and 10 threads, some byte-identical cells are 3-13% slower to encode than main: akiyo, x-ray,
+  ooffice, tsv, loghub and genomics, 18 FAIL cells in all. The #121 body names the cause: the warm-ups run on one
+  thread. Under rule 6 these cells are failures, so the timed verdict is not a clean KEEP. #121 is merged (main
+  44164f46), so this is main's behaviour now. A gate on thread count would be allowed here, because the bytes do not
+  change.
+  - The two decode flags are about +0.3 ms on decodes of about 7 ms: x-ray -7 and akiyo -6, at T10 only, while #121
+    changes only the encoder. They are reported as measured. In that size range, process start-up dominates.
+  - The RSS flags (loghub -7, 1.10-1.23×) are single files.
+- **#37: ROUTE, with an empty gate except for the inversion.** Bytes: tar -1.636% at -7 (the canterbury inversion
+  fixed) and numeric -0.04/-0.02%; every other dev slice is byte-identical. Encode costs about +10% over the 18 files
+  and +50-75% on canterbury and flac-c. The rule tree finds no condition where it wins on dev. What is left is "keep it
+  where it removes an inversion (tar S2 -7>-6)". This matches the sizes run and the PR's own wall-clock table
+  (canterbury +48-71%).
+
 ## What the validation does not cover
 
-- **Wall time.** It waits for the quiet window (queued). The verdicts above use instructions, which match the PRs'
-  own instruction tables.
+- **Wall time on S0/S1 and holdout.** The timed run covered the dev S2 slices only.
 - **x86.** Not run; Codex's hosted runs cover it.
 - **S3 inputs** (over 64 MiB). Not in this run: pass `--large` (enwik8, silesia.tar) in the timed job when there is
   room.

@@ -7,12 +7,13 @@
 
 run --mode sizes (default): exact bytes at every thread count, a round trip of every frame, and instructions
 retired, RSS and (untimed) wall per phase. One round, under nice, up to 2 processes. Safe on a busy machine.
-run --mode timing: --reps rounds, one process, each round only at 1-minute load < --max-load, a round that ends
+run --mode timing: --reps rounds, one process, every cell only at 1-minute load < --max-load (8), a round that ends
 above it is run again; must run inside timed.sh (pass --locked; `queue` writes the job that does this).
 Each round runs A, B and A2 (A again: the A/A noise control), the order rotating from round to round."""
 import argparse
 import json
 import os
+import random
 import shlex
 import shutil
 import sys
@@ -153,7 +154,14 @@ def job(spec):
                     while measure.load1() >= max_load:
                         time.sleep(30)
                 l0 = measure.load1()
-                res = {n: one_arm(b, e, inp, lv, t, work) for n, b, e in order}
+                res = {}
+                for n, b, e in order:
+                    if mode == "timing":       # ACCEPTANCE.md 1: wait for load1 < max_load before EVERY cell
+                        while measure.load1() >= max_load:
+                            time.sleep(30)
+                    cl = measure.load1()
+                    res[n] = one_arm(b, e, inp, lv, t, work)
+                    res[n].update(load1=round(cl, 2), utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
                 l1 = measure.load1()
                 if mode != "timing" or l1 < max_load:
                     break
@@ -165,9 +173,32 @@ def job(spec):
     return rows
 
 
+def provenance(binary):
+    """ACCEPTANCE.md 1: every timed binary has SHA256SUMS (listing it with its hash) and a .commit file beside it.
+    -> (ok, message)"""
+    d, name = os.path.split(binary)
+    sums = os.path.join(d, "SHA256SUMS")
+    commit = next((c for c in (binary + ".commit", os.path.join(d, ".commit")) if os.path.exists(c)), None)
+    if not os.path.exists(sums) or not commit:
+        return False, (f"{binary}: needs {sums} and {binary}.commit (shasum -a 256 {name} >> SHA256SUMS; "
+                       f"echo <commit> > {name}.commit)")
+    sha = measure.sha256(binary)
+    listed = {l.split()[-1].lstrip("*"): l.split()[0] for l in open(sums) if l.strip()}
+    if listed.get(name) != sha:
+        return False, f"{binary}: SHA256SUMS does not list it with its current hash {sha[:16]}"
+    return True, open(commit).read().strip()
+
+
 def cmd_run(a):
     if a.mode == "timing" and not a.locked:
         sys.exit("timing mode runs only inside timed.sh: use `effectmap.py queue` (or pass --locked inside a hold)")
+    commits = {}
+    if a.mode == "timing":
+        for b in {x[1] for x in arms_of(a)[0]}:
+            ok, msg = provenance(b)
+            if not ok:
+                sys.exit("provenance: " + msg)
+            commits[b] = msg
     os.makedirs(a.out, exist_ok=True)
     rows_path = os.path.join(a.out, f"rows-{a.mode}.jsonl")
     arms, stack = arms_of(a)
@@ -183,7 +214,8 @@ def cmd_run(a):
     meta = dict(cmd=sys.argv, utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), corpus=a.corpus,
                 arms={n: dict(binary=b, sha256=measure.sha256(b), env=e) for n, b, e in arms},
                 names=dict(A=(a.a or "A=").split("=")[0], B=(a.b or "B=").split("=")[0]) if not a.impact else
-                dict(A="impact", B="impact+" + "+".join(a.switch)), levels=levels, threads=threads)
+                dict(A="impact", B="impact+" + "+".join(a.switch)), levels=levels, threads=threads,
+                seed=a.seed, max_load=a.max_load, commits=commits)
     if stack:
         meta["stack"] = dict(a=stack[0], b=stack[1], b_env=stack[2], partners=a.partners)
     with open(os.path.join(a.out, f"meta-{a.mode}.json"), "w") as f:
@@ -207,6 +239,7 @@ def cmd_run(a):
                 for lv in levels:
                     if lvl_num(lv) in plv:
                         specs.append((f"stack:{p}", sarms, inp, lv, [1], 1, "sizes", a.max_load, workroot, done))
+    random.Random(a.seed).shuffle(specs)     # fixed-seed cell order (recorded in meta)
     jobs = 1 if a.mode == "timing" else max(1, min(2, a.jobs))
     n = 0
     with open(rows_path, "a") as out, ProcessPoolExecutor(jobs) as ex:
@@ -232,7 +265,7 @@ def cmd_queue(a):
     tag = "effectmap-" + os.path.basename(os.path.abspath(a.out))
     with open(job_path, "w") as f:
         f.write("#!/bin/bash\n# effect map timed part (written by effectmap.py queue). Runs inside one timed.sh hold;\n"
-                "# every round waits for load1 < --max-load and is redone if it ends above it. Resumable.\n")
+                "# every cell waits for load1 < --max-load; a round that ends above it is redone. Resumable.\n")
         f.write(f"cd {shlex.quote(REPO)}\n")
         f.write(" ".join(shlex.quote(x) for x in [TIMED, tag] + argv + rest) + "\n")
         f.write(" ".join(shlex.quote(x) for x in [sys.executable, os.path.abspath(__file__), "report", "--out",
@@ -241,7 +274,7 @@ def cmd_queue(a):
     n_in = len(load_inputs(a))
     cells = n_in * len(a.levels.split(",")) * len(a.threads.split(",")) * a.reps * 3
     line = (f"{tag} (effect map, {a.reps} rounds, A/B/A2 interleaved) | {job_path}   (inside timed.sh itself; "
-            f"waits for load < {a.max_load:g} per round; resumable) | ~{max(5, cells // 60)} | "
+            f"waits for load < {a.max_load:g} before every cell; resumable) | ~{max(5, cells // 60)} | "
             f"{os.path.abspath(a.out)}/rows-timing.jsonl (then effectmap.md)\n")
     with open(QUEUE, "a") as f:
         f.write(line)
@@ -273,7 +306,8 @@ def main():
     ap.add_argument("--levels", default="5,6,7")
     ap.add_argument("--threads", default="1,4,10")
     ap.add_argument("--reps", type=int, default=5)
-    ap.add_argument("--max-load", type=float, default=12.0)
+    ap.add_argument("--max-load", type=float, default=8.0, help="timing: wait while load1 >= this before every cell")
+    ap.add_argument("--seed", type=int, default=20261205, help="fixed shuffle seed for the cell order")
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--locked", action="store_true", help="timing mode: the caller holds the timed.sh lock")
     a = ap.parse_args()

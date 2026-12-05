@@ -86,6 +86,8 @@ def classify(level, m, identical):
             return "KEEP-ID", []
         if not faster and not slower:
             return "NEUTRAL", []
+        if slower:          # ACCEPTANCE.md 3: byte-identical but slower is cost with no gain (2026-12-05)
+            return "FAIL", ["byte-identical frames, slower beyond noise: cost with no gain"]
     if b < 1 and not slower and rss <= RSS_MAX:
         return "KEEP-FREE", []
     ok, why = tier_check(level, m)
