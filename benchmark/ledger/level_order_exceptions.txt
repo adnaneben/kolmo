@@ -46,3 +46,4 @@ v12/img.ppm            -U>-9   # graph, 803 -> 950 B
 jpeg/arith_fallback.jpg -8>-7   # klzh2 -> level 8 coding of JPEG data (+0.55%)
 jpeg/base420.jpg        -8>-7   # klzh2 -> level 8 coding of JPEG data (+2.8%)
 jpeg/rst_rows.jpg       -8>-7   # klzh2 -> level 8 coding of JPEG data (+2.7%)
+jpeg/smooth_steps_rst.jpg -5>-4  # main: the level 5 plan of a 1.7 KB JPEG of flat tiles (480 > 432 bytes); kjpg is not involved below ultra

@@ -108,7 +108,12 @@
   for byte. It replaces the context-mixing attempt on those blocks. Covered: baseline, extended and progressive
   Huffman JPEG, 8-bit, grey/YCbCr/CMYK, any sampling, multiple scans, trailing bytes, several images in one file;
   truncated or damaged files are coded up to the damage. Anything the codec cannot reproduce exactly takes the normal
-  path as before: the encoder checks the exact bytes before it keeps a kjpg block.
+  path as before: the encoder checks the exact bytes before it keeps a kjpg block. The general attempt is skipped
+  only when a fast LZ pass finds under 5% in the block and the kjpg stream is at most 78% of that pass (on the 174
+  such files measured the general model was never below 85%); any other block is coded both ways and the smaller
+  kept, so a smooth or very small JPEG the general model codes better is not made larger (36 of the 48 corpus files
+  with a restart interval, 17.4 of 18.1 MB, skip the general attempt; the other 12 are coded both ways and keep
+  kjpg; a generated 1.7 KB picture of flat tiles and a CMYK test file keep the general model's bytes).
   **Why only restart markers, and only ultra:** timed on 16 files, the codec is about 26% smaller than main but codes
   about 1 MB/s. Main stores most JPEG files in milliseconds (level 9, and ultra on files without restart markers), so
   there the codec is 50 to 100 times slower and does not belong in a level; it would fit an archive mode. On the files

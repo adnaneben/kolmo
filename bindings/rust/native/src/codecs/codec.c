@@ -3,7 +3,7 @@
  * block (transforms/graph.c) and 16 the FASTQ family coder (codecs/fastq.c): their tables carry a name only. 26 (GR6+,
  * codecs/gr6.c) has an encoder here but is decoded at block level. Identifiers 24, 27-29 and 32 are Kolmo's LZ, LZMA-
  * class and Huffman coders (codecs/native.c). 52 is kjpg (codecs/kjpg.c), tried by the block coder on blocks that start
- * like a JPEG file. The retired library ids (1-4, 6, 13, 22) have no entry. */
+ * like a JPEG file: a name only, coded and decoded at block level, so that no graph leaf can reach it. The retired library ids (1-4, 6, 13, 22) have no entry. */
 static const kolmo_codec *const kolmo_codecs[] = {
     [C_STORE] = &codec_store, [C_BSC5] = &codec_bwt5, [C_CM] = &codec_cm, [C_GRAPH] = &codec_graph,
     [C_RANS] = &codec_rans, [C_NPLANE] = &codec_nplane, [C_FQ] = &codec_fastq, [C_CMI] = &codec_cm_image, [C_BWT] = &codec_bwt,

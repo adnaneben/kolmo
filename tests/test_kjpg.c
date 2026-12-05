@@ -61,6 +61,10 @@ int main(int argc, char **argv) {
         }
         free(b); free(o); free(r);
     }
+    /* the route's direct-path test: only a block the fast LZ reference leaves at 95% or more, with a stream at 78% of
+     * the reference or less */
+    if (!kjpg_direct(780, 1000, 1000) || kjpg_direct(781, 1000, 1000) || !kjpg_direct(741, 950, 1000) || kjpg_direct(742, 950, 1000)
+        || kjpg_direct(100, 949, 1000) || kjpg_direct(316, 394, 1680)) { printf("FAIL: kjpg_direct\n"); return 1; }
     printf("kjpg: %d files coded, %zu -> %zu bytes (%.1f%%)\n", coded, tin, tout, tin ? 100.0 * (double)tout / (double)tin : 0.0);
     return 0;
 }

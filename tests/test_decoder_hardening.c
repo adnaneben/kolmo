@@ -342,6 +342,37 @@ static void decode_cost(void) {
     free(z); free(v);
 }
 
+/* A graph leaf names its codec with no allow-list (transforms/graph.c), so a codec with a decompress function in the
+ * codec table can be run from a leaf in any mode, outside the memory the frame declares. kjpg (codec 52) is therefore
+ * in the table by name only and decoded at block level (core/decode.c). Here a pinned kjpg frame is rewritten as a
+ * graph block of no nodes and one leaf: with the file stored in the leaf it decodes (the control: the graph is well
+ * formed); with the leaf naming codec 52 and holding the frame's own valid kjpg stream it is refused. */
+static void graph_leaf_kjpg(void) {
+    size_t fn, on; uint8_t *f = slurp("tests/v12/codecs/kjpg/rst_rows.jpg.LU.kolmo", &fn), *o = slurp("tests/v12/codecs/kjpg/in/rst_rows.jpg", &on), *out = NULL;
+    assert(get32(f + 20) == 1 && f[HDR + 12] == C_KJPG && get32(f + HDR) == on);
+    const uint64_t k = payload_at(f, 0); const size_t zl = get32(f + HDR + 4) - 4;
+    assert(k + 4 + zl == fn);
+    assert(decode_n(f, fn, &out, 1, 0) == (int64_t)on && !memcmp(out, o, on)); free(out);
+    assert(codec_get(C_KJPG) && !codec_get(C_KJPG)->decompress && !codec_get(C_KJPG)->compress);
+    out = malloc(on); assert(out && codec_decompress(NULL, C_KJPG, f + k + 4, zl, out, on) == -1); free(out);
+    for (int pass = 0; pass < 2; pass++) {
+        const uint8_t *leaf = pass ? f + k + 4 : o; const size_t ll = pass ? zl : on;
+        uint8_t *g = malloc(k + 64 + on); assert(g); memcpy(g, f, k); size_t q = k;
+        g[q++] = T_KG; g[q++] = 0; g[q++] = 0; g[q++] = 0;
+        g[q++] = 'G'; g[q++] = 1; g[q++] = 0; g[q++] = 1; g[q++] = 0; g[q++] = (uint8_t)(pass ? C_KJPG : C_STORE);   /* no node, one leaf: stream 0 */
+        for (uint64_t v = on; ; v >>= 7) { if (v >= 128) g[q++] = (uint8_t)(v | 128); else { g[q++] = (uint8_t)v; break; } }
+        for (uint64_t v = ll; ; v >>= 7) { if (v >= 128) g[q++] = (uint8_t)(v | 128); else { g[q++] = (uint8_t)v; break; } }
+        memcpy(g + q, leaf, ll); q += ll;
+        put32(g + HDR + 4, (uint32_t)(q - k)); g[HDR + 12] = C_GRAPH; g[HDR + 13] = 0; fix_crc(g);
+        int64_t r = decode_n(g, q, &out, 1, 0);
+        printf("graph block with one %s leaf -> %lld\n", pass ? "kjpg (codec 52)" : "stored", (long long)r);
+        if (!pass) assert(r == (int64_t)on && !memcmp(out, o, on));
+        else assert(r == KOLMO_ERR_CORRUPT);
+        free(out); free(g);
+    }
+    free(f); free(o);
+}
+
 int main(void) {
     log_encoder_memory();
     formula_discovery_cap();
@@ -355,6 +386,7 @@ int main(void) {
     fastq_threads();
     block_strictness();
     decode_cost();
+    graph_leaf_kjpg();
     printf("test_decoder_hardening: ALL PASSED\n");
     return 0;
 }

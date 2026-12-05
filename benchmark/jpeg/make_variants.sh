@@ -72,5 +72,9 @@ d = rd("base420.jpg"); wr("eoi_twice.jpg", d + b"\xff\xd9")
 # pad bits 0 instead of 1 in the last byte of the scan (when the last byte has pad bits)
 d = rd("gray.jpg"); wr("garbage_only.jpg", b"\xff\xd8" + bytes(range(256)) * 4)
 EOF
-rm -f "$o"/s_*.txt "$o/src.ppm"
+# flat tiles, optimised tables, restart markers: 1.7 KB that the general model codes smaller than kjpg (the
+# direct-path test of the route must send it there, tests/test_kjpg.sh)
+python3 -I "$(dirname "$0")/smooth_ppm.py" steps 512 384 "$o/smooth.ppm"
+cjpeg -quality 85 -optimize -restart 1 "$o/smooth.ppm" > "$o/smooth_steps_rst.jpg"
+rm -f "$o"/s_*.txt "$o/src.ppm" "$o/smooth.ppm"
 ls "$o" | wc -l
