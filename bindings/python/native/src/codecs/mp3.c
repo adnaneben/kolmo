@@ -933,11 +933,12 @@ static size_t kmp3_compress(const uint8_t *in, size_t n, uint8_t *out, size_t ca
     free(chk);
     return bad ? 0 : z;
 }
-/* ultra, an input larger than KMP3_BLOCK that sniffs as MP3 (core/compress.c): whether to cut it into KMP3_BLOCK
- * blocks. Smaller blocks pay only when kmp3 codes them; for stock ultra the mode's larger block is as small or smaller
- * (a 21 MB file of 0.8 MB MP3 then text and binaries came out 2.5% larger in 8 MiB blocks). So the cut needs chained
- * frames over at least 7/8 of the input, and kmp3 passing the direct bar (core/blocks.c) on its first KMP3_PROBE bytes.
- * Depends on the input only (the block size is a format decision). */
+/* ultra, an input larger than KMP3_BLOCK that sniffs as MP3 (core/compress.c): whether kmp3 is used on it, in
+ * KMP3_BLOCK blocks. Smaller blocks pay only when kmp3 codes them; for stock ultra the mode's larger block is as small
+ * or smaller (a 21 MB file of 0.8 MB MP3 then text and binaries came out 2.5% larger in 8 MiB blocks), and a kmp3
+ * attempt on a large block of other data costs time and memory for nothing. So kmp3 needs chained frames over at least
+ * 7/8 of the input, and passing the direct bar (core/blocks.c) on its first KMP3_PROBE bytes; otherwise the input is
+ * coded as without kmp3. Depends on the input only (the block size is a format decision). */
 #define KMP3_PROBE (1u << 20)
 static int kmp3_split(const uint8_t *in, size_t n) {
     k3_run *r = NULL; size_t nr = k3_runs(in, n, &r), cov = 0;

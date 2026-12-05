@@ -2403,9 +2403,9 @@ offset.
 - **Ultra.** The block is first coded by kmp3. When that payload is at most 90% of a quick stock reference (R_LZH
   level 3), the other ultra coders are not tried (stock ultra was never below 92.8% of the reference on the MP3 lane
   corpus). Otherwise they are, and the smallest result is kept.
-- **Blocks.** Ultra tries kmp3 when the first 256 KiB hold chained frames. An input larger than 8 MiB is then cut into
-  8 MiB blocks (one thread each) only when chained frames cover at least 7/8 of it and kmp3 passes the bar above on
-  its first MiB. Otherwise it keeps ultra's own block size.
+- **Blocks.** Ultra tries kmp3 when the first 256 KiB hold chained frames, in blocks of at most 8 MiB (one thread
+  each). An input larger than 8 MiB takes kmp3 only when chained frames cover at least 7/8 of it and kmp3 passes the
+  bar above on its first MiB; otherwise it is coded as without kmp3, in ultra's own blocks.
 
 ### 25.7 Test coverage
 
