@@ -185,9 +185,10 @@ fixes change.
   frames is coded as its quantised lines under a context-mixing model, and the decoder rebuilds the exact Huffman
   bitstream. The side information, CRCs, reservoir layout and stuffing are kept, and tags, Xing/LAME frames, junk and
   frames that do not parse stay as raw bytes. On the MP3 lane corpus (generated and public MP3s) ultra output is
-  81.25% of the original on holdout (stock ultra 92.19%, paq8px -8 90.58%, xz -9e 93.73%). Levels 1-9 are unchanged.
-  MP3 inputs are coded in 8 MiB blocks (one thread each); an input over 8 MiB takes kmp3 only when MP3 frames cover it
-  and kmp3 wins on its first MiB, and is otherwise coded as before. Codec 56 is a block codec only: a graph leaf naming it is refused. Earlier releases refuse the codec id. `tests/kmp3_reference.py` is an independent decoder. `tests/v12/codecs/kmp3/` holds
+  81.71% of the original on holdout (stock ultra 92.19%, paq8px -8 90.58%, xz -9e 93.73%). Levels 1-9 are unchanged.
+  A block takes kmp3 only when kmp3 is at most 90% of a quick LZ reference; otherwise it is coded as before. An input
+  over 8 MiB takes kmp3 only when MP3 frames cover it and kmp3 wins on its first MiB, and is then coded in 8 MiB
+  blocks (one thread each). Codec 56 is a block codec only: a graph leaf naming it is refused. Earlier releases refuse the codec id. `tests/kmp3_reference.py` is an independent decoder. `tests/v12/codecs/kmp3/` holds
   three kmp3 frames. Codec folders (`tests/v12/codecs/<name>/`, own `MANIFEST` and `frames.json`) freeze a new codec's
   frames before its release; the corpus tests read them. `tests/make_v12_frames.py --codec NAME --add FILE:LEVELS`
   writes them.

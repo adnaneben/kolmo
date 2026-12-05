@@ -21,12 +21,12 @@
 #include "mp3_tables.inc"
 #define K3_HDR 16
 #define KMP3_BLOCK (8u << 20)           /* largest block for MP3 inputs (core/compress.c) */
-/* ultra only (core/blocks.c): kmp3 is kept without the stock ultra trials when kmp3 <= NUM/DEN x a quick stock
- * reference (codec, level below); otherwise both are coded and the smaller is kept. The bar sits below the lowest
- * stock-ultra / reference ratio measured, with margin, so a block kept directly is not larger than stock ultra would
- * have made it: on the lane corpus (formats/mp3, 69 files) stock ultra / reference was 0.928 to 1.0 and kmp3 /
- * reference 0.69 to 0.953 where it wins (one loss, 1.095); at 0.90, 61 files take the direct path and the other 8 code
- * both (the same bytes: kmp3 in 7, stock in the loss) */
+/* ultra only (core/blocks.c): kmp3 is kept, without the stock ultra coders, when kmp3 <= NUM/DEN x a quick stock
+ * reference (codec, level below); otherwise the block is coded exactly as without kmp3 (keeping the smaller of both is
+ * for a slower tier). The bar sits below the lowest stock-ultra / reference ratio measured, with margin, so a block
+ * kept is not larger than stock ultra would have made it: on the lane corpus (formats/mp3, 69 files) stock ultra /
+ * reference was 0.928 to 1.0 and kmp3 / reference 0.69 to 0.953 where it wins (one loss, 1.095); at 0.90, 61 files
+ * take kmp3 and the other 8 are coded as on main */
 #ifndef KMP3_DIRECT_NUM
 #define KMP3_DIRECT_NUM 9
 #endif
@@ -920,6 +920,18 @@ done:
     return res;
 }
 /* encode, then decode and compare: a block that does not come back exactly is not written with this codec */
+/* kmp3_compress with the direct bar (core/blocks.c): 0 unless the payload is at most NUM/DEN of ref, the check decode
+ * run only then */
+static size_t kmp3_compress_bar(const uint8_t *in, size_t n, uint8_t *out, size_t cap, size_t ref) {
+    if (n < 2048 || n > ((size_t)1 << 31)) return 0;
+    size_t z = kmp3_encode(in, n, out, cap);
+    if (!z || (uint64_t)z * KMP3_DIRECT_DEN > (uint64_t)ref * KMP3_DIRECT_NUM) return 0;
+    uint8_t *chk = malloc(n);
+    if (!chk) return 0;
+    int bad = kmp3_decompress(out, z, chk, n) || memcmp(chk, in, n);
+    free(chk);
+    return bad ? 0 : z;
+}
 static size_t kmp3_compress(const uint8_t *in, size_t n, uint8_t *out, size_t cap) {
     if (n < 2048 || n > ((size_t)1 << 31)) return 0;
     size_t z = kmp3_encode(in, n, out, cap);
