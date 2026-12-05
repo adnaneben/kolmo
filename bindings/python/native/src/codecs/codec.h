@@ -39,6 +39,7 @@ typedef struct { int native_leaf;        /* encoder: graph integer residual leav
                  int threads_max;        /* encoder: the call's threads (the elastic match finders split for them) */
                  int ultra_plus;         /* encoder: Ultra+ (KOLMO_T_ULTRA_PLUS): codec 7 also tries the UPX engine (model nibble 11) */
                  int used_upx;           /* encoder: a UPX stream was written (the frame is version 13) */
+                 int no_warm;            /* encoder: KLZH2 levels 7-9 without the literal-floor warm-ups (set by the graph around its leaves) */
                  struct kolmo_budget *budget;   /* encoder: the call's elastic budget (algo/par.h), or NULL */ } codec_ctx;
 
 /* One block codec. Missing functions keep the behaviour of the rc2 dispatch: bound NULL -> n, compress NULL -> 0
