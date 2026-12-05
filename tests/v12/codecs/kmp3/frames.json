@@ -1,0 +1,78 @@
+{
+ "codec": "kmp3",
+ "release": "0.0.3",
+ "frames": [
+  {
+   "file": "k3-edge.mp3.LU.kolmo",
+   "input": "in/k3-edge.mp3",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (written before its release by the claude/mp3-recode build of c27b2d8d: codec 56 kmp3)",
+   "frame_sha256": "31faeac873a65f966f372d6018f64a86fd1cd7c89bb830523a89ecf5a32dba22",
+   "frame_bytes": 7497,
+   "decoded_sha256": "dc9b209442a20488df9dd9a4ea9a07a837cb19d927f5f5e120397189d1fa70e5",
+   "decoded_bytes": 8614,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 38,
+    "orig": 8614,
+    "blocks": [
+     [
+      56,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "k3-mono-lsf.mp3.LU.kolmo",
+   "input": "in/k3-mono-lsf.mp3",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (written before its release by the claude/mp3-recode build of c27b2d8d: codec 56 kmp3)",
+   "frame_sha256": "6ea0c86089042db348a1e40da779a839fd39d5828c6d363ee2d7b17486dc5568",
+   "frame_bytes": 5534,
+   "decoded_sha256": "7c47b9c899d0b3238925286228151f41b644bfca6bc7a89deafdf5311ae523ef",
+   "decoded_bytes": 6269,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 38,
+    "orig": 6269,
+    "blocks": [
+     [
+      56,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "k3-st-vbr.mp3.LU.kolmo",
+   "input": "in/k3-st-vbr.mp3",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (written before its release by the claude/mp3-recode build of c27b2d8d: codec 56 kmp3)",
+   "frame_sha256": "80648e60ecbcf47794f0fae368118e1e225829a156022601f8e384a0923c1450",
+   "frame_bytes": 10367,
+   "decoded_sha256": "b29574375ba54cf09eae4fff8283fa7a3c3198e2277b179951c850633aff557c",
+   "decoded_bytes": 13721,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 38,
+    "orig": 13721,
+    "blocks": [
+     [
+      56,
+      0,
+      0
+     ]
+    ]
+   }
+  }
+ ]
+}
