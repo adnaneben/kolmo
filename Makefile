@@ -69,6 +69,10 @@ BWTSRC  := src/algo/lzp.c src/algo/qlfc.c src/algo/par.c $(wildcard src/algo/sai
 # own like the block-sorting files and listed with them so every build and test that links those links these.
 NATSRC  := src/algo/khuf.c src/algo/krans.c src/algo/klz.c src/algo/klzma.c src/algo/khash.c
 BWTSRC  += $(NATSRC)
+# Stream rebuilds (codec 58): the file scanner and SRB1 layout, bzip2 (which sorts with the libsais subset), LZW and
+# PackBits (src/algo/srb.h)
+SRBSRC  := src/algo/srb.c src/algo/kbz2.c src/algo/klzw.c src/algo/kpackbits.c
+BWTSRC  += $(SRBSRC)
 BWTHDR  := $(wildcard src/algo/*.h src/algo/sais/*.h) src/codecs/bwt_stream.h
 ARCHSRC := $(KSRC) $(BWTSRC) $(ASMSRC) $(GPUSRC)
 ARCHOBJ := $(addprefix build/obj/,$(addsuffix .o,$(basename $(ARCHSRC))))
@@ -129,6 +133,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	sh tests/test_filter.sh build/kolmo
 	python3 tests/test_fast_file.py
 	python3 tests/test_bounded_cli.py build/kolmo
+	python3 tests/test_srb.py build/kolmo
 	./build/test-v12-corpus tests/v12
 	python3 tests/check_v12_pinned.py
 	python3 tests/check_v12_frames.py build/kolmo tests/v12

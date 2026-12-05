@@ -22,6 +22,7 @@
 #   fuzz_codecs          the block and leaf decoders called directly (codecs 16-27, graph blocks)
 #   fuzz_ext             KEXT trailer, IDX1 index and queries, DDP1 archives
 #   fuzz_profile         the --target parser and cost evaluator
+#   fuzz_srb             the stream rebuilds of codec 58 (bzip2, LZW, PackBits; layout inverse and round trips)
 # The last three include src/kolmo.c themselves and are built with KOLMO_FUZZ_NO_CM (the context-mixing decoders
 # return at once; their setup costs seconds per input and would read as timeouts). The research decoders
 # (fuzz_fastq, fuzz_kbcx, fuzz_krc) are not part of the shipped library and are not built here.
@@ -42,6 +43,8 @@ for t in fuzz_decompress fuzz_limited fuzz_stream fuzz_stream_limited fuzz_round
 done
 $CC $FLAGS -c fuzz/fuzz_native.c -o fuzz_native.o
 $CXX $CFLAGS $LIB_FUZZING_ENGINE fuzz_native.o build/libkolmoarch.a -lpthread -lm -o "$OUT/fuzz_native"
+$CC $FLAGS -c fuzz/fuzz_srb.c -o fuzz_srb.o
+$CXX $CFLAGS $LIB_FUZZING_ENGINE fuzz_srb.o build/libkolmoarch.a -lpthread -lm -o "$OUT/fuzz_srb"
 for t in fuzz_codecs fuzz_ext fuzz_profile; do
   $CC $FLAGS -DKOLMO_FUZZ_NO_CM -c fuzz/$t.c -o $t.o
   $CXX $CFLAGS $LIB_FUZZING_ENGINE $t.o build/libkolmoarch.a -lpthread -lm -o "$OUT/$t"
@@ -59,6 +62,7 @@ seeds() {   # seeds NAME FILE... : $OUT/NAME_seed_corpus.zip
 mapfile -t FRAMES < <(find fuzz/corpus/v12 tests/v12 -type f -name '*.kolmo' 2>/dev/null | sort)
 mapfile -t RAW < <(find tests/v12 -path '*/in/*' -type f -size -256k 2>/dev/null | sort)
 mapfile -t NATIVE < <(find fuzz/corpus/native -type f 2>/dev/null | sort)
+mapfile -t SRB < <(find fuzz/corpus/srb -type f 2>/dev/null | sort)
 # the release folders of tests/v12 repeat the input names, so each copy is named after its path
 tmp=$(mktemp -d)
 for f in "${FRAMES[@]}"; do cp "$f" "$tmp/${f//\//_}"; done
@@ -69,11 +73,12 @@ seeds fuzz_stream "${FRAMES_FLAT[@]}"            # single frames are rejected ea
 seeds fuzz_stream_limited "${FRAMES_FLAT[@]}"
 seeds fuzz_roundtrip "${RAW[@]}"
 seeds fuzz_native "${NATIVE[@]}"
+seeds fuzz_srb "${SRB[@]}"
 for t in fuzz_nplane fuzz_codecs fuzz_ext fuzz_profile; do seeds $t; done
 rm -rf "$tmp"
 # fuzz_nplane, fuzz_codecs, fuzz_ext and fuzz_profile take their own input layouts and start from their regressions
 # and random inputs (their round-trip modes make valid streams). Every target: inputs up to 1 MiB, 2.5 GiB of memory, 60 s per input.
 for t in fuzz_decompress fuzz_limited fuzz_stream fuzz_stream_limited fuzz_roundtrip fuzz_native fuzz_nplane \
-         fuzz_codecs fuzz_ext fuzz_profile; do
+         fuzz_codecs fuzz_ext fuzz_profile fuzz_srb; do
   printf '[libfuzzer]\nmax_len = 1048576\nrss_limit_mb = 2560\ntimeout = 60\n' > "$OUT/$t.options"
 done

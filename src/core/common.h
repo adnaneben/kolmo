@@ -53,5 +53,6 @@ static size_t kprobe_size_l(const uint8_t *p, size_t n, int level) {
 static inline size_t kprobe_size(const uint8_t *p, size_t n) { return kprobe_size_l(p, n, 1); }
 #include "codecs/bwt_stream.h"   /* LZP + BWT + QLFC in C (was libbsc): compiled on its own, see the Makefile */
 #include "algo/qlfc.h"
+#include "algo/srb.h"              /* stream rebuilds (codec 58): bzip2, LZW, PackBits (src/algo/srb.c) */
 #include "algo/par.h"              /* kolmo_par_for: the video layout codes frames in parallel */
 #include <sched.h>
