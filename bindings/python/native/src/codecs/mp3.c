@@ -22,11 +22,15 @@
 #define K3_HDR 16
 #define KMP3_BLOCK (8u << 20)           /* largest block for MP3 inputs (core/compress.c) */
 /* ultra only (core/blocks.c): kmp3 is kept without the stock ultra trials when kmp3 <= NUM/DEN x a quick stock
- * reference (codec, level below); otherwise both are coded and the smaller is kept */
+ * reference (codec, level below); otherwise both are coded and the smaller is kept. The bar sits below the lowest
+ * stock-ultra / reference ratio measured, with margin, so a block kept directly is not larger than stock ultra would
+ * have made it: on the lane corpus (formats/mp3, 69 files) stock ultra / reference was 0.928 to 1.0 and kmp3 /
+ * reference 0.69 to 0.953 where it wins (one loss, 1.095); at 0.90, 61 files take the direct path and the other 8 code
+ * both (the same bytes: kmp3 in 7, stock in the loss) */
 #ifndef KMP3_DIRECT_NUM
-#define KMP3_DIRECT_NUM 19              /* corpus (formats/mp3, 69 files): stock ultra / reference 0.928-1.0, kmp3 wins */
-#endif                                  /* at 0.69-0.953, its one loss at 1.095 */
-#define KMP3_DIRECT_DEN 20
+#define KMP3_DIRECT_NUM 9
+#endif
+#define KMP3_DIRECT_DEN 10
 #define KMP3_REF_CODEC R_LZH
 #define KMP3_REF_LEVEL 3
 #ifdef K3_REFLOG
@@ -232,8 +236,13 @@ static int k3_code(k3_m *m, int bit, const uint32_t *h, int n, int ms, int ac) {
     if (getenv("K3_BITS")) fprintf(stderr, "%c %d %d %d %d\n", m->dec ? 'D' : 'E', bit, p, ms, ac);
 #endif
     int err = ((bit << 12) - pm1) * K3_LR;
-    for (int i = 0; i <= n; i++) w[i] += (st[i] * err) >> K3_LS;
-    if (w2) { int e2 = ((bit << 12) - pm2) * K3_LR; for (int i = 0; i <= n; i++) w2[i] += (st[i] * e2) >> K3_LS; m->ms2 = -1; }
+    /* weights wrap as signed 32-bit numbers (FORMAT.md 25.3): the sum is taken in uint32 (no signed overflow) */
+    for (int i = 0; i <= n; i++) w[i] = (int32_t)((uint32_t)w[i] + (uint32_t)((st[i] * err) >> K3_LS));
+    if (w2) {
+        int e2 = ((bit << 12) - pm2) * K3_LR;
+        for (int i = 0; i <= n; i++) w2[i] = (int32_t)((uint32_t)w2[i] + (uint32_t)((st[i] * e2) >> K3_LS));
+        m->ms2 = -1;
+    }
     for (int i = 0; i < n; i++) {
         uint32_t v = *sl[i], cnt = v & 0xffff, pv = v >> 16;
         int r = k3_rate[cnt < 1023 ? cnt : 1023];
@@ -827,7 +836,7 @@ static void k3_app(k3_buf *b, const uint8_t *s, size_t n) {
     b->n += n;
 }
 static int kmp3_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n);
-static size_t k3_stats[4];   /* (tests) frames decoded, frames opaque, raw bytes, coded bytes of the last encode */
+static _Thread_local size_t k3_stats[4];   /* (tests; per thread) frames decoded, frames opaque, raw bytes, coded bytes of the last encode */
 static size_t kmp3_encode(const uint8_t *in, size_t n, uint8_t *out, size_t cap) {
     k3_init();
     k3_run *runs = NULL; size_t nr = k3_runs(in, n, &runs);
@@ -924,6 +933,28 @@ static size_t kmp3_compress(const uint8_t *in, size_t n, uint8_t *out, size_t ca
     free(chk);
     return bad ? 0 : z;
 }
+/* ultra, an input larger than KMP3_BLOCK that sniffs as MP3 (core/compress.c): whether to cut it into KMP3_BLOCK
+ * blocks. Smaller blocks pay only when kmp3 codes them; for stock ultra the mode's larger block is as small or smaller
+ * (a 21 MB file of 0.8 MB MP3 then text and binaries came out 2.5% larger in 8 MiB blocks). So the cut needs chained
+ * frames over at least 7/8 of the input, and kmp3 passing the direct bar (core/blocks.c) on its first KMP3_PROBE bytes.
+ * Depends on the input only (the block size is a format decision). */
+#define KMP3_PROBE (1u << 20)
+static int kmp3_split(const uint8_t *in, size_t n) {
+    k3_run *r = NULL; size_t nr = k3_runs(in, n, &r), cov = 0;
+    if (nr == (size_t)-1) return 0;
+    for (size_t i = 0; i < nr; i++) cov += r[i].end - r[i].start;
+    free(r);
+    if (cov < n - n / 8) return 0;
+    size_t pn = n < KMP3_PROBE ? n : KMP3_PROBE, cap = pn + pn / 8 + 65536, kz = 0, ref = 0;
+    uint8_t *a = malloc(cap), *b = malloc(cap);
+    if (a && b && (kz = kmp3_compress(in, pn, a, cap))) {
+        codec_ctx x; memset(&x, 0, sizeof x);
+        ref = codec_compress(&x, KMP3_REF_CODEC, KMP3_REF_LEVEL, in, pn, b, cap);
+    }
+    free(a); free(b);
+    if (!ref || ref >= pn) ref = pn;
+    return kz && (uint64_t)kz * KMP3_DIRECT_DEN <= (uint64_t)ref * KMP3_DIRECT_NUM;
+}
 
 /* ---------------------------------------------------------------- decoder */
 static int kmp3_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n) {
@@ -988,6 +1019,7 @@ done:
     return ret;
 }
 #ifdef KOLMO_CODEC_REGISTRY
-static int kmp3_block_decompress(codec_ctx *x, const uint8_t *in, size_t cn, uint8_t *out, size_t n) { (void)x; return kmp3_decompress(in, cn, out, n); }
-static const kolmo_codec codec_mp3 = { C_MP3, "kmp3", NULL, NULL, kmp3_block_decompress, NULL };   /* written at block level */
+/* no decompress entry: kmp3 is decoded at block level only (core/decode.c), so a graph leaf (transforms/graph.c) that
+ * names codec 56 is refused, as for gr6: a leaf is bounded by the graph's memory figure and by the frame's mode */
+static const kolmo_codec codec_mp3 = { C_MP3, "kmp3", NULL, NULL, NULL, NULL };   /* written and decoded at block level */
 #endif

@@ -2070,9 +2070,10 @@ truncation, extension and wrong lengths.
 A block whose bytes hold MPEG-1, MPEG-2 or MPEG-2.5 Layer III frames, coded so that the decoder rebuilds the exact
 Huffman bitstream (`src/codecs/mp3.c`). The plan prefix is 0, 0, 0, 0 and the block's `tflag` is 0. The encoder decodes
 every block it writes this way and compares it with the input; a block that does not come back is coded normally.
-Written at ultra only. All arithmetic is on integers; `>>` of a negative number is an arithmetic shift (floor), and `/`
-and `mod` act on non-negative numbers only. `tests/kmp3_reference.py` is the independent decoder; it decodes the frames
-`tests/v12/codecs/kmp3/k3-*` (section 25.7).
+Written at ultra only. It is a block codec only: a graph leaf (7.4) that names codec 56 must be refused. All arithmetic
+is on integers; `>>` of a negative number is an arithmetic shift (floor), and `/` and `mod` act on non-negative
+numbers only. `tests/kmp3_reference.py` is the independent decoder; it decodes the frames `tests/v12/codecs/kmp3/k3-*`
+(section 25.7).
 
 ### 25.1 Stream
 
@@ -2082,7 +2083,8 @@ kmp3 := version u8 (1) | raw coder u8 (0 stored, 24 KLZMA) | 0 u16 | cl u32 | rn
 ctrl := varint runs | runs x (varint gap, varint frames, varint free) | varint tail
 ```
 
-- `n` is the block's raw length. Varints are as in section 14.1 (7 bits per byte, low first, at most 63 bits).
+- `len` is the payload's length (the block's codec bytes) and `n` the block's raw length. Varints are as in section 14.1
+  (7 bits per byte, low first, at most 63 bits).
 - `raw` holds `rn` bytes: stored (`rzn = rn`), or a KLZMA stream (section 21) of `rn` bytes. The steps below take them
   in order, each the next bytes.
 - `free` is 0, or a free-format run's frame length without its padding byte.
@@ -2398,8 +2400,12 @@ offset.
   main data, fits `p23` and parses cleanly. Other frames are opaque.
 - **Raw bytes** are coded by KLZMA when that is smaller.
 - **Verification.** A block is written as kmp3 only when it decodes back exactly.
-- **Ultra.** The block is first coded by kmp3. When that payload is at most 95% of a quick stock reference (R_LZH
-  level 3), the other ultra coders are not tried. Otherwise they are, and the smallest result is kept.
+- **Ultra.** The block is first coded by kmp3. When that payload is at most 90% of a quick stock reference (R_LZH
+  level 3), the other ultra coders are not tried (stock ultra was never below 92.8% of the reference on the MP3 lane
+  corpus). Otherwise they are, and the smallest result is kept.
+- **Blocks.** Ultra tries kmp3 when the first 256 KiB hold chained frames. An input larger than 8 MiB is then cut into
+  8 MiB blocks (one thread each) only when chained frames cover at least 7/8 of it and kmp3 passes the bar above on
+  its first MiB. Otherwise it keeps ultra's own block size.
 
 ### 25.7 Test coverage
 

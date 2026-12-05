@@ -105,10 +105,11 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     }
     /* kmp3 (codec 56, ultra only): MPEG audio Layer III frames in the first 256 KiB. Every block is first coded by the
      * MP3 recoder (core/blocks.c); blocks of at most KMP3_BLOCK, so the recoder (one thread per block) runs on every
-     * thread and its memory stays bounded. Levels 1-9 do not route MP3 (at 8-9 its time and memory fail the high
-     * tier; an archive mode could take it there) */
+     * thread and its memory stays bounded. A larger input is cut so only when MP3 frames cover it and kmp3 wins on its
+     * start (kmp3_split); otherwise it keeps the mode's blocks, so stock ultra is not made worse by smaller ones. Levels
+     * 1-9 do not route MP3 (at 8-9 its time and memory fail the high tier; an archive mode could take it there) */
     int mp3_on = p->mode == KOLMO_ULTRA && src && n >= 4096 && kmp3_detect(src, n < (256u << 10) ? n : (256u << 10));
-    if (mp3_on && !p->block && B > KMP3_BLOCK) B = KMP3_BLOCK;
+    if (mp3_on && !p->block && B > KMP3_BLOCK && (n <= KMP3_BLOCK || kmp3_split(src, n))) B = KMP3_BLOCK;
 #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
     double pt0 = prof_now();
 #endif

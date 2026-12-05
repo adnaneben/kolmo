@@ -205,7 +205,11 @@ static void *compress_worker(void *arg) {
         size_t len = J->starts[i + 1] - J->starts[i];
         /* the governor: this block's working set is reserved before it starts (it waits when memory is short; one
          * block always runs). Changes when blocks run, never what they write. */
-        const uint64_t resv = kmem_enc_block(J->codec, J->level, len, J->slot);
+        uint64_t resv = kmem_enc_block(J->codec, J->level, len, J->slot);
+        if (J->mp3_on && len >= 4096) {                 /* kmp3 runs first (its own working set), then its payload */
+            uint64_t k = kmem_enc_block(C_MP3, 0, len, J->slot);   /* (mp3z, at most a slot) is kept beside the stock coders */
+            resv = (k > resv ? k : resv) + J->slot;
+        }
         kmem_reserve(resv, J->memcap); held = resv;
         kmem_tls_job = 1; kmem_tls_cap = J->xcap; kmem_tls_raw = len;
         const uint8_t *raw;
@@ -297,8 +301,9 @@ static void *compress_worker(void *arg) {
         if (J->mp3_on && len >= 4096) {
             /* ultra, MP3 frames: kmp3 (codec 56) first. When it beats a quick stock reference (fast LZ) by the margin
              * below, the block keeps it and the context-mixing, LZMA2 and block-sorting trials are not run: on MP3
-             * stock ultra was at most 7.2% below the quick reference on the corpus, so a kmp3 payload at 95% of it or
-             * less is kept as is. Otherwise kmp3's payload is kept aside and the block is coded as usual; the
+             * stock ultra was at most 7.2% below the quick reference on the corpus, so a kmp3 payload at 90% of it or
+             * less (KMP3_DIRECT_NUM / DEN, below that with margin) is kept as is: no larger than stock ultra would
+             * make it. Otherwise kmp3's payload is kept aside and the block is coded as usual; the
              * smaller wins at the end (formats/mp3 lane; timing mp3-kmp3 found the double coding at 0.45-0.5x). */
             uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
             size_t kz = alt ? kmp3_compress(raw, len, alt, len < J->slot ? len : J->slot) : 0;
