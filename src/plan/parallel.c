@@ -144,6 +144,14 @@ static void *plan_worker(void *arg) {
         else if ((mk & 0xFF) == MK_A64 && p->transforms && p->mode != KOLMO_RT)   /* ARM64 code: the branch transform, a, b: page phase */
             pl = (plan_t){.t = T_A64, .a = (int)((mk >> 8) & 0xFF), .b = (int)((mk >> 16) & 0xF)};
         else if (meta_tensor_route(p) && rt_tensor_plan(mk, &pl)) {}   /* level 2, a declared tensor type */
+        else if ((mk & MK_L3R) && meta_l3_route(p) && rt_tensor_plan(mk, &pl)) {
+            /* level 3, a float part of ONNX/TFLite (plan/meta.c MK_L3R): 16-bit parts
+             * take level 2's route (its leaves, the plain check with level 3's coder): the FLOAT graph with level 3's
+             * leaves was 0.5-2.6% smaller there but 1.6x the encode time. 32/64-bit parts take the FLOAT graph with level
+             * 3's leaves (core/blocks.c): 1-4% smaller than the route on float32 ONNX, and the route was 0.5% larger than
+             * main on float32 holding small integers */
+            if (mt_float_w(mt_dtype(mk)) >= 4) pl.fastf = 0;
+        }
         else {
             pl = plan_for(src, len, p, j->threads_per_plan, j->native_leaf);
             /* levels 4-9, a declared float32/64 part: main's plan, and level 2's coding of each block as one more

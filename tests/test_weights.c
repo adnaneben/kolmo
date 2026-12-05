@@ -1,8 +1,11 @@
-/* Weights lane (#133): ONNX weights at levels 3 and 5 (core/compress.c).
- *   - level 3 is main's frame byte for byte (no direct path: formats/LANE_RULES.md);
- *   - level 5 is the smaller of main's level 5 and level 2's frame (main's on a tie): never larger than either;
- *   - on float16 weights (narrow exponents, noisy mantissas), the same tensors each a 4 KiB block repeated (stock LZ
- *     codes the repeats, level 2's planes do not) and float32 weights;
+/* Weights lane (#133): ONNX weights at levels 3 and 5 (core/compress.c, plan/parallel.c).
+ *   - level 3 cuts ONNX into its tensors: float16 parts take level 2's route, float32 parts the FLOAT graph with level
+ *     3's leaves. It must never be larger than main's level 3, nor larger than level 2 by more than 0.5%;
+ *   - a level-3 frame over 16 times smaller than its input is checked against main's level 3, the smaller kept;
+ *   - level 5 is the smaller of main's level 5 and level 3's frame (main's on a tie): never larger than either;
+ *   - inputs: float16 weights (narrow exponents, noisy mantissas); the same tensors each a 4 KiB block repeated (stock LZ
+ *     codes the repeats across the block, the route's planes did not: the guard's case); float32 weights; float32
+ *     holding small integers (level 2's route was larger than main's level 3 there);
  *   - every frame round trips and is the same at 1 and 4 threads. */
 #include "../src/kolmo.c"
 #include <stdio.h>
@@ -39,9 +42,16 @@ static int64_t enc(const buf *f, int lv, int T, uint8_t **out) {
     const size_t cap = f->n + f->n / 4 + (1 << 20); *out = malloc(cap);
     return *out ? kolmo_compress(f->p, f->n, *out, cap, &p) : -1;
 }
-/* main's coding of level lv (the weights choice skipped, as when nested) */
+/* main's coding of level lv (no weights choice and no level-3 route, as when nested) */
 static int64_t stock(const buf *f, int lv) {
     kolmo_params p = {0}; kolmo_params_for_level(lv, &p); p.threads = 1;
+    const size_t cap = f->n + f->n / 4 + (1 << 20); uint8_t *o = malloc(cap); if (!o) return -1;
+    kw_l2_nest = 1; kw_l3_off = 1; const int64_t z = compress_impl(f->p, -1, f->n, o, -1, cap, &p); kw_l2_nest = 0; kw_l3_off = 0;
+    free(o); return z;
+}
+/* level 3's own coding (the guard skipped) */
+static int64_t own3(const buf *f) {
+    kolmo_params p = {0}; kolmo_params_for_level(3, &p); p.threads = 1;
     const size_t cap = f->n + f->n / 4 + (1 << 20); uint8_t *o = malloc(cap); if (!o) return -1;
     kw_l2_nest = 1; const int64_t z = compress_impl(f->p, -1, f->n, o, -1, cap, &p); kw_l2_nest = 0;
     free(o); return z;
@@ -54,13 +64,16 @@ static int roundtrip(const buf *f, const uint8_t *z, int64_t zn) {
 static int check(const char *name, const buf *f) {
     uint8_t *z1, *z4, *zl2, *z5, *z54;
     const int64_t a = enc(f, 3, 1, &z1), b = enc(f, 3, 4, &z4), l2 = enc(f, 2, 1, &zl2), c = enc(f, 5, 1, &z5), d = enc(f, 5, 4, &z54);
-    const int64_t s3 = stock(f, 3), s5 = stock(f, 5);
+    const int64_t s3 = stock(f, 3), s5 = stock(f, 5), o3 = own3(f);
     if (a <= 0 || b != a || memcmp(z1, z4, (size_t)a)) FAIL("%s: level 3 at 1 and 4 threads differ (%lld, %lld)", name, (long long)a, (long long)b);
     if (c <= 0 || d != c || memcmp(z5, z54, (size_t)c)) FAIL("%s: level 5 at 1 and 4 threads differ (%lld, %lld)", name, (long long)c, (long long)d);
     if (!roundtrip(f, z1, a) || !roundtrip(f, zl2, l2) || !roundtrip(f, z5, c)) FAIL("%s: round trip", name);
-    if (a != s3) FAIL("%s: level 3 %lld, main's %lld: main's frame was expected", name, (long long)a, (long long)s3);
-    if (c != (l2 < s5 ? l2 : s5)) FAIL("%s: level 5 %lld, main's %lld, level 2 %lld: the smaller was expected", name, (long long)c, (long long)s5, (long long)l2);
-    printf("test_weights: %-12s %zu bytes: level 2 %lld, level 3 %lld (main's), level 5 %lld (main's %lld)\n", name, f->n, (long long)l2, (long long)a, (long long)c, (long long)s5);
+    if (a > s3) FAIL("%s: level 3 %lld is larger than main's %lld", name, (long long)a, (long long)s3);
+    if (a > l2 + l2 / 200) FAIL("%s: level 3 %lld is over 0.5%% larger than level 2 %lld", name, (long long)a, (long long)l2);
+    if (a != (o3 * 16 < (int64_t)f->n && s3 < o3 ? s3 : o3)) FAIL("%s: level 3 %lld, its route %lld, main's %lld", name, (long long)a, (long long)o3, (long long)s3);
+    if (c != (o3 < s5 ? o3 : s5)) FAIL("%s: level 5 %lld, main's %lld, level 3's route %lld: the smaller was expected", name, (long long)c, (long long)s5, (long long)o3);
+    printf("test_weights: %-12s %zu bytes: level 2 %lld, level 3 %lld (route %lld, main's %lld), level 5 %lld (main's %lld)\n",
+           name, f->n, (long long)l2, (long long)a, (long long)o3, (long long)s3, (long long)c, (long long)s5);
     free(z1); free(z4); free(zl2); free(z5); free(z54);
     return 0;
 }
@@ -82,8 +95,13 @@ int main(void) {
         memcpy(t[k] + 4 * i, &u, 4);
     }
     buf f = mk_onnx(t, N / 2, 2, 4);
-    if (check("f16", &w) || check("f16-repeats", &r) || check("f32", &f)) return 1;
-    free(t[0]); free(t[1]); free(w.p); free(r.p); free(f.p);
+    /* float32 holding integers in [-128, 128) */
+    for (int k = 0; k < 2; k++) for (size_t i = 0; i < N / 2; i++) {
+        const float v = (float)((int)(rv() % 256) - 128); memcpy(t[k] + 4 * i, &v, 4);
+    }
+    buf g = mk_onnx(t, N / 2, 2, 4);
+    if (check("f16", &w) || check("f16-repeats", &r) || check("f32", &f) || check("f32-integers", &g)) return 1;
+    free(t[0]); free(t[1]); free(w.p); free(r.p); free(f.p); free(g.p);
     printf("test_weights: ok\n");
     return 0;
 }

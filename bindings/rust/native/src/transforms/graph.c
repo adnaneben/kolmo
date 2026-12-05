@@ -60,13 +60,8 @@
  *             Tag 1: the missing pattern. Tag 2: the next 8 bytes of exceptions, verbatim. Tags 1 and 2 hold 0 in
  *             the planes. Values written in decimal (prices, measurements, counts) become small integers; anything
  *             else (NaN payloads, -0.0, full-precision values) stays exact as an exception.
- *   8 RECORDS params: record bytes uv (2-4096), head uv, count uv, fields uv (1-64), then the width of each field uv
- *             (>= 1, summing to the record bytes). In: bytes. Out: field 0 .. field fields-1, rest. The input is head
- *             bytes, count records, then trailing bytes (rest = head then trailing); field f holds bytes [o, o + width)
- *             of every record in order, o being the sum of the widths before it. (Quantised tensor blocks: the scales
- *             of all blocks together, the quants together.)
  */
-enum { KG_FIELDS = 1, KG_DECIMAL = 2, KG_CONCAT = 3, KG_INT = 4, KG_FLOAT = 5, KG_IMG8 = 6, KG_DEC64 = 7, KG_RECORDS = 8, KG_MAXOP = 8 };
+enum { KG_FIELDS = 1, KG_DECIMAL = 2, KG_CONCAT = 3, KG_INT = 4, KG_FLOAT = 5, KG_IMG8 = 6, KG_DEC64 = 7, KG_MAXOP = 7 };
 #define KG_MAXSTREAMS 65536
 
 typedef struct { uint8_t *p; size_t n, cap; } kbuf;
@@ -470,29 +465,6 @@ static int kg_dec64_inv(const uint8_t *par, size_t plen, const kbuf *st, uint32_
     rc = 0;
 bad:
     free(C); free(DV); return rc;
-}
-
-/* RECORDS inverse: fields o[0..nout-1), rest o[nout-1] */
-static int kg_rec_inv(const uint8_t *par, size_t plen, uint32_t nout, const kbuf *o, size_t maxs, kbuf *out) {
-    size_t pi = 0; uint64_t P, h, cnt, nf, w[64], sum = 0;
-    if (kg_getuv(par, plen, &pi, &P) || P < 2 || P > 4096 || kg_getuv(par, plen, &pi, &h) || kg_getuv(par, plen, &pi, &cnt)
-        || kg_getuv(par, plen, &pi, &nf) || nf < 1 || nf > 64 || nout != nf + 1) return -1;
-    for (uint64_t f = 0; f < nf; f++) { if (kg_getuv(par, plen, &pi, &w[f]) || w[f] < 1 || w[f] > P) return -1; sum += w[f]; }
-    const kbuf *rest = &o[nf];
-    if (pi != plen || sum != P || h > rest->n || cnt > maxs / P || cnt * P + rest->n > maxs) return -1;
-    for (uint64_t f = 0; f < nf; f++) if (o[f].n != cnt * w[f]) return -1;
-    if (kb_res(out, (size_t)(cnt * P) + rest->n + 16)) return -1;
-    if (h) memcpy(out->p, rest->p, (size_t)h);
-    uint8_t *b = out->p + h; size_t off = 0;
-    for (uint64_t f = 0; f < nf; f++) {
-        const size_t W = (size_t)w[f]; const uint8_t *s = o[f].p; uint8_t *d = b + off;
-        if (W == 2) for (size_t q = 0; q < cnt; q++) memcpy(d + q * P, s + 2 * q, 2);
-        else for (size_t q = 0; q < cnt; q++) memcpy(d + q * P, s + q * W, W);
-        off += W;
-    }
-    if (rest->n > h) memcpy(b + cnt * P, rest->p + h, rest->n - (size_t)h);
-    out->n = (size_t)(cnt * P) + rest->n;
-    return 0;
 }
 
 /* ---- program builder ---- */
@@ -954,42 +926,26 @@ done:
 #if KOLMO_NEON
 #include <arm_neon.h>
 #endif
-/* plane b alone, as kg_rot_split writes it: byte b of each word shifted up one bit, the top bit of byte b - 1 (of the
- * last byte for plane 0) below it */
+/* plane b of the words at a: byte b of each word shifted up one bit, the top bit of byte b - 1 (of the last byte for
+ * plane 0) below it */
 static void kg_rot_plane(const uint8_t *a, size_t cnt, int w, int b, uint8_t *o) {
-    const int c = (b + w - 1) % w;
-    for (size_t q = 0; q < cnt; q++) o[q] = (uint8_t)(a[q * (size_t)w + (size_t)b] << 1 | a[q * (size_t)w + (size_t)c] >> 7);
-}
-static void kg_rot_split(const uint8_t *a, size_t cnt, int w, uint8_t *pl) {
-    size_t q = 0;
+    const int c = (b + w - 1) % w; size_t q = 0;
 #if KOLMO_NEON
     if (!kolmo_force_c && w == 2) {
         for (; q + 16 <= cnt; q += 16) {
-            uint8x16x2_t v = vld2q_u8(a + 2 * q);
-            vst1q_u8(pl + q, vsriq_n_u8(vshlq_n_u8(v.val[0], 1), v.val[1], 7));
-            vst1q_u8(pl + cnt + q, vsriq_n_u8(vshlq_n_u8(v.val[1], 1), v.val[0], 7));
+            const uint8x16x2_t v = vld2q_u8(a + 2 * q);
+            vst1q_u8(o + q, b ? vsriq_n_u8(vshlq_n_u8(v.val[1], 1), v.val[0], 7) : vsriq_n_u8(vshlq_n_u8(v.val[0], 1), v.val[1], 7));
         }
     } else if (!kolmo_force_c && w == 4) {
         for (; q + 16 <= cnt; q += 16) {
-            uint8x16x4_t v = vld4q_u8(a + 4 * q);
-            vst1q_u8(pl + q, vsriq_n_u8(vshlq_n_u8(v.val[0], 1), v.val[3], 7));
-            vst1q_u8(pl + cnt + q, vsriq_n_u8(vshlq_n_u8(v.val[1], 1), v.val[0], 7));
-            vst1q_u8(pl + 2 * cnt + q, vsriq_n_u8(vshlq_n_u8(v.val[2], 1), v.val[1], 7));
-            vst1q_u8(pl + 3 * cnt + q, vsriq_n_u8(vshlq_n_u8(v.val[3], 1), v.val[2], 7));
+            const uint8x16x4_t v = vld4q_u8(a + 4 * q);
+            const uint8x16_t x = b == 0 ? v.val[0] : b == 1 ? v.val[1] : b == 2 ? v.val[2] : v.val[3];
+            const uint8x16_t y = c == 0 ? v.val[0] : c == 1 ? v.val[1] : c == 2 ? v.val[2] : v.val[3];
+            vst1q_u8(o + q, vsriq_n_u8(vshlq_n_u8(x, 1), y, 7));
         }
     }
 #endif
-    if (w == 4) {
-        for (; q < cnt; q++) {
-            uint32_t v; memcpy(&v, a + q * 4, 4); v = (v << 1) | (v >> 31);
-            pl[q] = (uint8_t)v; pl[cnt + q] = (uint8_t)(v >> 8); pl[2 * cnt + q] = (uint8_t)(v >> 16); pl[3 * cnt + q] = (uint8_t)(v >> 24);
-        }
-    } else if (w == 2) {
-        for (; q < cnt; q++) { uint16_t v; memcpy(&v, a + q * 2, 2); v = (uint16_t)((v << 1) | (v >> 15)); pl[q] = (uint8_t)v; pl[cnt + q] = (uint8_t)(v >> 8); }
-    } else for (; q < cnt; q++) {
-        uint64_t v; memcpy(&v, a + q * 8, 8); v = (v << 1) | (v >> 63);
-        for (int b = 0; b < 8; b++) pl[(size_t)b * cnt + q] = (uint8_t)(v >> (8 * b));
-    }
+    for (; q < cnt; q++) o[q] = (uint8_t)(a[q * (size_t)w + (size_t)b] << 1 | a[q * (size_t)w + (size_t)c] >> 7);
 }
 static void kg_rot_merge(const uint8_t *const *L, size_t cnt, int w, uint8_t *o) {
     size_t q = 0;
@@ -1021,43 +977,53 @@ static void kg_rot_merge(const uint8_t *const *L, size_t cnt, int w, uint8_t *o)
         u = (u >> 1) | (u << 63); memcpy(o + 8 * q, &u, 8);
     }
 }
-
-/* RECORDS (levels 3 and up, GGUF quantised blocks: plan/meta.c mt_q_layout gives the field widths fw[0..nf)): each field
- * of every block together, so that the scales are coded beside scales and the quants beside quants. fl bit 0: a 2-byte
- * field (fp16 scales) is split further by a FLOAT node (exponent plane apart). h: head bytes before the first block. */
-static size_t kg_encode_rec(codec_ctx *x, int codec, int level, const uint8_t *src, size_t n, const uint8_t *fw, int nf, size_t h,
-                            int fl, uint8_t *dst, size_t cap) {
-    size_t P = 0; for (int f = 0; f < nf; f++) P += fw[f];
-    if (nf < 1 || nf > 64 || P < 2 || P > 4096 || h > n || (n - h) / P < 16) return 0;
-    const size_t cnt = (n - h) / P; const uint8_t *a = src + h; size_t out = 0;
-    kgb g = {0}; kbuf par = {0};
-    if (kgb_new(&g) != 0) goto done;
-    kb_uv(&par, P); kb_uv(&par, h); kb_uv(&par, cnt); kb_uv(&par, (uint64_t)nf);
-    for (int f = 0; f < nf; f++) kb_uv(&par, fw[f]);
-    if (!par.p) goto done;
-    if (kgb_node(&g, KG_RECORDS, (int[]){0}, 1, nf + 1, &par) != 1) goto done;
-    size_t off = 0;
-    for (int f = 0; f < nf; f++) {
-        const size_t W = fw[f]; kbuf *o = &g.s[1 + f]; if (kb_res(o, cnt * W + 1)) goto done;
-        for (size_t q = 0; q < cnt; q++) memcpy(o->p + q * W, a + q * P + off, W);
-        o->n = cnt * W; off += W;
+/* plane s (cnt bytes) into byte lane b of the words at o (the other lanes kept): the streamed decoder's planes before
+ * its last (kg_decode_fast) */
+static void kg_lane_put(uint8_t *o, const uint8_t *s, size_t cnt, int w, int b) {
+    size_t q = 0;
+#if KOLMO_NEON
+    if (!kolmo_force_c && w == 2) {
+        for (; q + 16 <= cnt; q += 16) { uint8x16x2_t v = vld2q_u8(o + 2 * q); v.val[b] = vld1q_u8(s + q); vst2q_u8(o + 2 * q, v); }
+    } else if (!kolmo_force_c && w == 4) {
+        for (; q + 16 <= cnt; q += 16) { uint8x16x4_t v = vld4q_u8(o + 4 * q); v.val[b] = vld1q_u8(s + q); vst4q_u8(o + 4 * q, v); }
     }
-    if (kb_put(&g.s[1 + nf], src, h) || kb_put(&g.s[1 + nf], a + cnt * P, n - h - cnt * P)) goto done;
-    if (fl & 1) for (int f = 0; f < nf; f++) {
-        if (fw[f] != 2) continue;
-        kbuf fp = {0}; kb_byte(&fp, 2); kb_uv(&fp, 0); kb_uv(&fp, cnt);
-        int q = fp.p ? kgb_node(&g, KG_FLOAT, (int[]){1 + f}, 1, 3, &fp) : -1; free(fp.p); if (q < 0) goto done;
-        if (kb_res(&g.s[q], 2 * cnt + 1)) goto done;
-        uint8_t *pl = g.s[q].p; kg_rot_split(g.s[1 + f].p, cnt, 2, pl);   /* both planes in one buffer: move the second */
-        if (kb_put(&g.s[q + 1], pl + cnt, cnt)) goto done;
-        g.s[q].n = cnt; free(g.s[1 + f].p); memset(&g.s[1 + f], 0, sizeof(kbuf));
+#endif
+    for (; q < cnt; q++) o[q * (size_t)w + (size_t)b] = s[q];
+}
+/* kg_rot_merge where a plane pointer may be NULL: that plane is already in its byte lane at o (kg_lane_put) */
+static void kg_rot_merge_lanes(const uint8_t *const *L, size_t cnt, int w, uint8_t *o) {
+    int lanes = 0; for (int b = 0; b < w; b++) lanes |= !L[b];
+    if (!lanes) { kg_rot_merge(L, cnt, w, o); return; }
+    size_t q = 0;
+#if KOLMO_NEON
+    if (!kolmo_force_c && w == 2) {
+        for (; q + 16 <= cnt; q += 16) {
+            uint8x16x2_t v = vld2q_u8(o + 2 * q);
+            const uint8x16_t p0 = L[0] ? vld1q_u8(L[0] + q) : v.val[0], p1 = L[1] ? vld1q_u8(L[1] + q) : v.val[1];
+            v.val[0] = vsliq_n_u8(vshrq_n_u8(p0, 1), p1, 7); v.val[1] = vsliq_n_u8(vshrq_n_u8(p1, 1), p0, 7);
+            vst2q_u8(o + 2 * q, v);
+        }
+    } else if (!kolmo_force_c && w == 4) {
+        for (; q + 16 <= cnt; q += 16) {
+            uint8x16x4_t v = vld4q_u8(o + 4 * q);
+            const uint8x16_t p0 = L[0] ? vld1q_u8(L[0] + q) : v.val[0], p1 = L[1] ? vld1q_u8(L[1] + q) : v.val[1],
+                             p2 = L[2] ? vld1q_u8(L[2] + q) : v.val[2], p3 = L[3] ? vld1q_u8(L[3] + q) : v.val[3];
+            v.val[0] = vsliq_n_u8(vshrq_n_u8(p0, 1), p1, 7); v.val[1] = vsliq_n_u8(vshrq_n_u8(p1, 1), p2, 7);
+            v.val[2] = vsliq_n_u8(vshrq_n_u8(p2, 1), p3, 7); v.val[3] = vsliq_n_u8(vshrq_n_u8(p3, 1), p0, 7);
+            vst4q_u8(o + 4 * q, v);
+        }
     }
-    out = kg_serialize(x, codec, level, &g, n, dst, cap);
-done:
-    free(par.p); kgb_free(&g); return out;
+#endif
+    for (; q < cnt; q++) {
+        uint8_t *e = o + q * (size_t)w; uint64_t u = 0;
+        for (int b = 0; b < w; b++) u |= (uint64_t)(L[b] ? L[b][q] : e[b]) << (8 * b);
+        u = (u >> 1) | (u << (8 * w - 1)); if (w < 8) u &= ((uint64_t)1 << (8 * w)) - 1;
+        for (int b = 0; b < w; b++) e[b] = (uint8_t)(u >> (8 * b));
+    }
 }
 
-/* Level 1 (fastest), a tensor whose element type the file declares (plan/meta.c): the same program as kg_encode_float
+
+/* Level 2, a tensor whose element type the file declares (plan/meta.c): the same program as kg_encode_float
  * (w = 2, 4 or 8: one FLOAT node, the exponent alone in the top plane), or no node at all (w = 0: 8-bit integers and
  * quantised blocks, the block as one leaf), with leaves chosen for speed: Huffman (khuf, codec 27) where a sample of
  * the leaf says it gains at least 3%, stored otherwise. No LZ pass, no rANS: on weights the mantissa planes are noise
@@ -1104,16 +1070,15 @@ static size_t kg_encode_fast(codec_ctx *x, const uint8_t *src, size_t n, int w, 
     dst[o++] = KG_FLOAT; dst[o++] = 1; dst[o++] = 0; dst[o++] = (uint8_t)(w + 1); dst[o++] = (uint8_t)pn;
     memcpy(dst + o, par, pn); o += pn;
     dst[o++] = (uint8_t)(w + 1);                              /* leaves: the w planes, then the rest */
-    /* the planes: all at once in the caller's buffer when it fits (levels 1-2); else one plane at a time in a buffer
-     * of one plane (level 2's coding as a candidate at 3 and up, core/blocks.c: a quarter of the block for float32) */
-    const int whole = scr && scap >= (size_t)w * cnt;
-    uint8_t *pl = whole ? scr : malloc(cnt + 1); if (!pl) return 0;
+    /* the planes one at a time, in the caller's buffer when it holds one (level 2) or in one of their own (the candidate
+     * of levels 4-9, core/blocks.c): a quarter of the block for float32, where all the planes at once held the block
+     * again on every thread (level 2's encode RSS was 1.17x main's at 10 threads on a float32 file, #133 round 6) */
+    uint8_t *pl = scr && scap >= cnt ? scr : malloc(cnt + 1); if (!pl) return 0;
     const uint8_t *a = src + h;
-    if (whole) kg_rot_split(a, cnt, w, pl);
     size_t r = 0;
     for (int b = 0; b < w; b++) {
-        if (!whole) kg_rot_plane(a, cnt, w, b, pl);
-        size_t z = kg_fast_leaf(x, (uint32_t)(1 + b), whole ? pl + (size_t)b * cnt : pl, cnt, dst, o, cap); if (!z) goto fail; o += z;
+        kg_rot_plane(a, cnt, w, b, pl);
+        size_t z = kg_fast_leaf(x, (uint32_t)(1 + b), pl, cnt, dst, o, cap); if (!z) goto fail; o += z;
     }
     {                                                         /* the rest: the head and the bytes past the last element */
         const size_t tl = n - h - cnt * (size_t)w; uint8_t rest[16 + 8]; size_t rn = 0;
@@ -1514,7 +1479,7 @@ done:
 }
 
 /* ---- decoder ---- */
-/* The two shapes kg_encode_fast writes (level 1 tensors), decoded without intermediate copies: no node and one leaf
+/* The two shapes kg_encode_fast writes (level 2 tensors, the candidate of levels 4-9), decoded without intermediate copies: no node and one leaf
  * (decoded straight into out), or one FLOAT node over stream 0 whose leaves 1..w+1 come in order (stored leaves read
  * in place, the planes interleaved straight into out). Returns 0 decoded, -1 corrupt, 1 another shape (the general
  * decoder then reads it; every input this path accepts, the general path accepts with the same output). */
@@ -1548,9 +1513,12 @@ static int kg_decode_fast(codec_ctx *x, const uint8_t *p, size_t n, uint8_t *out
     if (i != n) goto done;
     for (int b = 0; b < w; b++) if (LN[b] != cnt) goto done;
     if (h > LN[w] || cnt > maxs / (unsigned)w || cnt * (unsigned)w + LN[w] != len) goto done;
-    /* the last leaf (header and tail bytes) whole; the planes whole too unless every one is stored or khuf chunks, which
-     * are read a chunk at a time (w buffers of one chunk: the block's planes are never held, so decoding needs about
-     * the block alone, as a plain LZ block does) */
+    /* the last leaf (header and tail bytes) whole. The planes whole too unless every one is stored or khuf chunks: then
+     * chunk by chunk, with ONE chunk buffer (128 KiB) whatever the width: the khuf planes' chunk k are decoded in turn
+     * into it, each but the last put into its byte lane of the output, and the last merged with them (and with the
+     * stored planes, read in place). The block's planes are never held, so decoding needs about the block alone, as
+     * a plain LZ block does. Chunks that are not in step across the planes (no encoder writes them) take the whole
+     * planes instead. */
     int stream = 1;
     for (int q = 0; q <= w; q++) {
         if (q < w && (CC[q] == C_STORE || CC[q] == C_KHUF)) { L[q] = Z[q]; continue; }
@@ -1562,40 +1530,41 @@ static int kg_decode_fast(codec_ctx *x, const uint8_t *p, size_t n, uint8_t *out
         if (codec_decompress(x, CC[q], Z[q], (size_t)ZN[q], t, (size_t)LN[q])) { rc = -1; goto done; }
         L[q] = t;
     }
-    if (!stream) for (int q = 0; q < w; q++) if (CC[q] == C_KHUF) {
-        uint8_t *t;
-        if (scr && LN[q] <= scap - used) { t = scr + used; used += (size_t)LN[q]; }
-        else { t = own[q] = malloc((size_t)LN[q] + 1); if (!t) goto done; }
-        if (codec_decompress(x, CC[q], Z[q], (size_t)ZN[q], t, (size_t)LN[q])) { rc = -1; goto done; }
-        L[q] = t;
-    }
     if (h) memcpy(out, L[w], (size_t)h);
     uint8_t *o = out + h;
-    if (!stream) kg_rot_merge(L, (size_t)cnt, w, o);
-    else {
-        const uint8_t *P[9]; size_t av[9], zi[9], left[9]; uint8_t *cb[9] = {0};
-        for (int q = 0; q < w; q++) {
-            zi[q] = 0; left[q] = (size_t)cnt;
-            if (CC[q] == C_STORE) { P[q] = Z[q]; av[q] = (size_t)cnt; left[q] = 0; continue; }
-            av[q] = 0;
-            if (scr && KHUF_BLOCK_MAX <= scap - used) { cb[q] = scr + used; used += KHUF_BLOCK_MAX; }
-            else { cb[q] = own[q] = malloc(KHUF_BLOCK_MAX); if (!cb[q]) goto done; }
+    if (stream) {
+        int K = 0, kb[9]; for (int q = 0; q < w; q++) if (CC[q] == C_KHUF) kb[K++] = q;
+        uint8_t *cb = NULL; size_t zi[9] = {0}; const uint8_t *P[9];
+        if (K) {
+            if (scr && KHUF_BLOCK_MAX <= scap - used) cb = scr + used;
+            else { cb = own[0] = malloc(KHUF_BLOCK_MAX); if (!cb) goto done; }
         }
         for (size_t pos = 0; pos < cnt;) {
-            size_t step = (size_t)cnt - pos;
-            for (int q = 0; q < w; q++) {
-                if (!av[q]) {
-                    size_t m;
-                    if (!left[q] || kolmo_khuf_chunk_next(Z[q], (size_t)ZN[q], &zi[q], cb[q], left[q] < KHUF_BLOCK_MAX ? left[q] : KHUF_BLOCK_MAX, &m)) { rc = -1; goto done; }
-                    P[q] = cb[q]; av[q] = m; left[q] -= m;
-                }
-                if (av[q] < step) step = av[q];
+            size_t m = (size_t)cnt - pos < KHUF_BLOCK_MAX ? (size_t)cnt - pos : KHUF_BLOCK_MAX;
+            for (int k = 0; k < K; k++) {
+                const int q = kb[k]; size_t mm;
+                if (kolmo_khuf_chunk_next(Z[q], (size_t)ZN[q], &zi[q], cb, (size_t)cnt - pos, &mm)) { rc = -1; goto done; }
+                if (!k) m = mm; else if (mm != m) { stream = 0; break; }   /* out of step */
+                if (k + 1 < K) kg_lane_put(o + pos * (size_t)w, cb, m, w, q);
             }
-            kg_rot_merge(P, step, w, o + pos * (size_t)w);
-            for (int q = 0; q < w; q++) { P[q] += step; av[q] -= step; }
-            pos += step;
+            if (!stream) break;
+            for (int q = 0; q < w; q++) P[q] = CC[q] == C_STORE ? Z[q] + pos : NULL;
+            if (K) P[kb[K - 1]] = cb;
+            kg_rot_merge_lanes(P, m, w, o + pos * (size_t)w);
+            pos += m;
         }
-        for (int q = 0; q < w; q++) if (CC[q] == C_KHUF && zi[q] != ZN[q]) { rc = -1; goto done; }
+        if (stream) for (int k = 0; k < K; k++) if (zi[kb[k]] != ZN[kb[k]]) { rc = -1; goto done; }
+        free(own[0]); own[0] = NULL;
+    }
+    if (!stream) {
+        for (int q = 0; q < w; q++) if (CC[q] == C_KHUF) {
+            uint8_t *t;
+            if (scr && LN[q] <= scap - used) { t = scr + used; used += (size_t)LN[q]; }
+            else { t = own[q] = malloc((size_t)LN[q] + 1); if (!t) goto done; }
+            if (codec_decompress(x, CC[q], Z[q], (size_t)ZN[q], t, (size_t)LN[q])) { rc = -1; goto done; }
+            L[q] = t;
+        }
+        kg_rot_merge(L, (size_t)cnt, w, o);
     }
     memcpy(o + cnt * (size_t)w, L[w] + h, (size_t)(LN[w] - h));
     rc = 0;
@@ -1606,7 +1575,7 @@ done:
 typedef struct { uint8_t op; uint32_t nin, nout, firstout; const uint32_t *in; const uint8_t *par; size_t plen; } kgnode;
 static int kg_decode_x(codec_ctx *x, const uint8_t *p, size_t n, uint8_t *out, size_t len, uint8_t *scr, size_t scap) ;
 static int kg_decode(codec_ctx *x, const uint8_t *p, size_t n, uint8_t *out, size_t len) { return kg_decode_x(x, p, n, out, len, NULL, 0); }
-/* scr: an optional work buffer of scap bytes for the level-1 shapes (decode_block's transform buffer) */
+/* scr: an optional work buffer of scap bytes for the level-2 shapes (decode_block's transform buffer) */
 static int kg_decode_x(codec_ctx *x, const uint8_t *p, size_t n, uint8_t *out, size_t len, uint8_t *scr, size_t scap) {
     if (n >= 3 && p[0] == 'G' && p[1] == 1) { const int f = kg_decode_fast(x, p, n, out, len, scr, scap); if (f <= 0) return f; }
     const uint64_t maxs = (uint64_t)len * 4 + (1u << 20);    /* no stream of a valid program is larger, nor all its leaves */
@@ -1700,10 +1669,6 @@ static int kg_decode_x(codec_ctx *x, const uint8_t *p, size_t n, uint8_t *out, s
         } else if (t->op == KG_DEC64) {
             if (t->nin != 1 || t->nout < 4 || t->nout > 11) goto out;
             kbuf r = {0}; if (kg_dec64_inv(t->par, t->plen, &o[0], t->nout, maxs, &r)) { free(r.p); goto out; }
-            s[t->in[0]] = r;
-        } else if (t->op == KG_RECORDS) {
-            if (t->nin != 1 || t->nout < 2 || t->nout > 65) goto out;
-            kbuf r = {0}; if (kg_rec_inv(t->par, t->plen, t->nout, o, maxs, &r)) { free(r.p); goto out; }
             s[t->in[0]] = r;
         } else if (t->op == KG_INT) {
             if (t->nin != 1 || t->nout != 2) goto out;
