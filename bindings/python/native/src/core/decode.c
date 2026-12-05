@@ -385,13 +385,18 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
         kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
         if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
         if (e[12] == C_FONT) {
-            uint64_t to = 0;
+            /* the nested frames decode one after the other: their context-mixing models take mapped pages, given back
+             * when each is freed, so the next frame's model does not sit beside the last one's freed memory */
+            uint64_t to = 0; int64_t d = 0;
+            atomic_fetch_add(&cm_big_map, 1);
             for (int k = 0; k < np; k++) {
                 uint64_t a = k ? pend[k - 1] : 0;
-                int64_t d = run_decode(pay + 4 + a, -1, (size_t)(pend[k] - a), t + to, -1, threads, 0, 0, 0, &in);
-                if (d < 0 || (uint64_t)d != porig[k]) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
-                to += porig[k];
+                d = run_decode(pay + 4 + a, -1, (size_t)(pend[k] - a), t + to, -1, threads, 0, 0, 0, &in);
+                if (d < 0 || (uint64_t)d != porig[k]) break;
+                to += porig[k]; tls_drop();
             }
+            atomic_fetch_sub(&cm_big_map, 1);
+            if (to != (uint64_t)tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
         } else {
             int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
             if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
