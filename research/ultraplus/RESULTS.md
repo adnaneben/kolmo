@@ -202,3 +202,14 @@ the field holds 1-255 cells and 256 wrapped to 0.
 The decoded output's SHA-256 matches the input. On enwik8 the H=255 default is −6.16% against `-U` and −0.37% against H=128,
 at about twice the time. That is much less than on reymont (−1.83%). The leaders, decoder included, are still smaller:
 paq8px -12L by 10.2%, nncp by 14.1% and cmix by 17.6%.
+
+## Conformance (5-6 Dec)
+
+- **Fuzzing:** `fuzz/fuzz_upx.c` under ASan and UBSan, run by the local driver. Its first smoke run found NaN-to-int
+  undefined behaviour on mutated streams, fixed in `86815cb6`; normal streams are byte-identical after the fix. Then a
+  bounded campaign: **1,856 executions over 12 seeds in 3,332 s, no findings.** Each execution sets up about 150 MB of
+  model, so coverage is shallow.
+- **Portable reference build:** `-O0`, `NO_ASM=1`, `-ffp-contract=off`, built from a clean `git archive` of the head. It
+  decodes v13 frames written by the `-O3 -mcpu=native` build. So far: csv ghcn (v12), x86 (v13) and x-ray (v13) are byte-exact by
+  SHA-256. The other six 64 KiB slices are still running on a host at load ~120. The 1.2 MB text, which tests the LSTM,
+  is queued. The x86-64 cross-ISA decode is still open.
