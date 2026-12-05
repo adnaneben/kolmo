@@ -168,6 +168,33 @@ static int frames(const char *name, const uint8_t *s, size_t n, int *used) {
     return fails;
 }
 
+/* The route drops the calling thread's retained state between its two codings (core/pool.c tls_drop) and maps its
+ * models (kmem_tls_cmmap): two font-route codings back to back on one thread, then a normal ultra coding of other data
+ * on the same thread, then a decode of each, at 1 and 4 threads; every result exact (ASan: no use after free). */
+static int back_to_back(const uint8_t *font, size_t fn) {
+    int fails = 0; size_t tn = 50000; uint8_t *txt = malloc(tn);
+    for (size_t i = 0; i < tn; i++) txt[i] = (uint8_t)("the quick brown fox jumps over the lazy dog "[i % 44] ^ (i % 997 == 0));
+    for (int th = 1; th <= 4; th += 3) {
+        kolmo_params p = {KOLMO_ULTRA, 0, th, 0, 1};
+        const uint8_t *in[3] = {font, font, txt}; size_t n[3] = {fn, fn, tn}; uint8_t *z[3] = {0}; int64_t zn[3];
+        for (int k = 0; k < 3; k++) {
+            size_t cap = kolmo_bound(n[k], &p); z[k] = malloc(cap);
+            zn[k] = z[k] ? kolmo_compress(in[k], n[k], z[k], cap, &p) : -1;
+        }
+        if (zn[0] <= 0 || zn[0] != zn[1] || memcmp(z[0], z[1], (size_t)zn[0])) { printf("FAIL back-to-back font codings differ (T%d)\n", th); fails++; }
+        if (zn[0] > 0 && !(get32(z[0] + 20) == 1 && z[0][HDR + 12] == C_FONT)) { printf("FAIL back-to-back: no font frame (T%d)\n", th); fails++; }
+        for (int k = 0; k < 3; k++) {
+            uint8_t *o = malloc(n[k]);
+            if (zn[k] <= 0 || !o || kolmo_decompress(z[k], (size_t)zn[k], o, n[k], th) != (int64_t)n[k] || memcmp(o, in[k], n[k])) {
+                printf("FAIL back-to-back round trip %d (T%d)\n", k, th); fails++;
+            }
+            free(o); free(z[k]);
+        }
+    }
+    free(txt);
+    return fails;
+}
+
 int main(int argc, char **argv) {
     int verbose = 0, fails = 0, files = 0; const char *odir = NULL; uint64_t tin = 0, tout = 0;
     for (int i = 1; i < argc; i++) {
@@ -197,7 +224,8 @@ int main(int argc, char **argv) {
         t = kfont_fwd(s, n, &tn);
         if (!t) { printf("FAIL synthetic 400-glyph TrueType not transformed\n"); fails++; } free(t);
         fails += one("synthetic400.ttf", s, n, verbose, NULL, &tin, &tout);
-        fails += frames("synthetic400.ttf", s, n, &used); free(s);
+        fails += frames("synthetic400.ttf", s, n, &used);
+        fails += back_to_back(s, n); free(s);
         if (!used) { printf("FAIL the route never wrote a font frame\n"); fails++; }
         uint8_t junk[64] = {0, 1, 0, 0, 0, 200};             /* claims 200 tables: not a font */
         if (kfont_fwd(junk, sizeof junk, &tn)) { printf("FAIL junk accepted\n"); fails++; }
