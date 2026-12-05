@@ -2,19 +2,22 @@
 """Timing of the font route (R19, codec 54), for the quiet-window queue (run through tools/timed.sh).
 
 Arms: A = Kolmo main, A2 = main again (A/A), B = this build. Cells: the files of CELLS (one per line) x levels
-3, 5, 9, U. Encode at -T1, -T4, -T10 and decode at -T1, -T4, -T10, each separately under /usr/bin/time -l (wall,
-user+sys CPU, peak RSS). Every decode is compared with the input by SHA-256. ROUNDS interleaved rounds, the arm order
-rotated each round; a round waits for load1 < 12. One JSON row per measurement, appended to OUT (resumable: rows
-already in OUT are skipped).
+3, 9, U (the route runs at U only; 3 and 9 check that the build costs nothing there). Each round visits the cells in
+an order shuffled with a fixed seed (SEED + round), so file order does not track load drift, and waits for load1 < 12
+before every cell (at most 20 minutes; the row records the load). Within a cell the arm order rotates with the round
+and the cell. Encode at -T1, -T4, -T10 and decode at -T1, -T4, -T10, each separately under /usr/bin/time -l (wall,
+user+sys CPU, peak RSS). Every decode is compared with the input by SHA-256. One JSON row per measurement, appended to
+OUT (resumable: rows already in OUT are skipped).
 
-usage: timing.py MAIN BUILD CELLS OUT [ROUNDS]
+usage: timing.py MAIN BUILD CELLS OUT [ROUNDS] [SEED]
 """
-import hashlib, json, os, subprocess, sys, tempfile, time
+import hashlib, json, os, random, subprocess, sys, tempfile, time
 
 MAIN, BUILD, CELLS, OUT = sys.argv[1:5]
 ROUNDS = int(sys.argv[5]) if len(sys.argv) > 5 else 3
+SEED = int(sys.argv[6]) if len(sys.argv) > 6 else 19
 ARMS = [("A", MAIN), ("A2", MAIN), ("B", BUILD)]
-LEVELS = ["3", "5", "9", "U"]
+LEVELS = ["3", "9", "U"]
 THREADS = [1, 4, 10]
 
 
@@ -44,35 +47,52 @@ def main():
             r = json.loads(l)
             done.add((r["round"], r["arm"], r["file"], r["level"], r["op"], r["threads"]))
     tmp = tempfile.mkdtemp()
+    shas = {}
     for rnd in range(ROUNDS):
-        while load1() >= 12:
-            time.sleep(30)
-        arms = ARMS[rnd % 3:] + ARMS[:rnd % 3]
-        for f in files:
-            sha = hashlib.sha256(open(f, "rb").read()).hexdigest()
-            for lv in LEVELS:
-                for arm, binp in arms:
-                    z = os.path.join(tmp, "z")
-                    for op in ("enc", "dec"):
-                        for t in THREADS:
-                            key = (rnd, arm, os.path.basename(f), lv, op, t)
-                            if key in done:
-                                continue
-                            if op == "enc":
-                                rc, wall, cpu, rss = timed([binp, "-" + lv, "-T%d" % t, "-c", f], z)
-                                size = os.path.getsize(z)
-                                ok = rc == 0
-                            else:
-                                d = os.path.join(tmp, "d")
-                                rc, wall, cpu, rss = timed([binp, "-d", "-T%d" % t, "-c", z], d)
-                                ok = rc == 0 and hashlib.sha256(open(d, "rb").read()).hexdigest() == sha
-                                size = os.path.getsize(d)
-                            row = {"round": rnd, "arm": arm, "file": os.path.basename(f), "bytes": os.path.getsize(f),
-                                   "level": lv, "op": op, "threads": t, "wall": wall, "cpu": cpu, "rss": rss,
-                                   "out": size, "ok": ok, "load1": load1()}
-                            with open(OUT, "a") as o:
-                                o.write(json.dumps(row) + "\n")
-                    # the encoder of round 0 at T1 wrote z last for T10; decode reads the T10 frame (identical bytes)
+        cells = [(f, lv) for f in files for lv in LEVELS]
+        random.Random(SEED + rnd).shuffle(cells)
+        for ci, (f, lv) in enumerate(cells):
+            k = (rnd + ci) % 3
+            arms = ARMS[k:] + ARMS[:k]
+            todo = [(arm, op, t) for arm, _ in arms for op in ("enc", "dec") for t in THREADS
+                    if (rnd, arm, os.path.basename(f), lv, op, t) not in done]
+            if not todo:
+                continue
+            waited = 0
+            while load1() >= 12 and waited < 1200:
+                time.sleep(15)
+                waited += 15
+            if f not in shas:
+                shas[f] = hashlib.sha256(open(f, "rb").read()).hexdigest()
+            sha = shas[f]
+            for arm, binp in arms:
+                z = os.path.join(tmp, "z")
+                fresh = False                                 # z holds this arm's frame of this cell
+                for op in ("enc", "dec"):
+                    for t in THREADS:
+                        key = (rnd, arm, os.path.basename(f), lv, op, t)
+                        if key in done:
+                            continue
+                        if op == "enc":
+                            rc, wall, cpu, rss = timed([binp, "-" + lv, "-T%d" % t, "-c", f], z)
+                            size = os.path.getsize(z)
+                            ok = rc == 0
+                            fresh = True
+                        else:
+                            if not fresh:
+                                fresh = True
+                                timed([binp, "-" + lv, "-T%d" % THREADS[-1], "-c", f], z)   # resumed: recreate the frame
+                            d = os.path.join(tmp, "d")
+                            rc, wall, cpu, rss = timed([binp, "-d", "-T%d" % t, "-c", z], d)
+                            ok = rc == 0 and hashlib.sha256(open(d, "rb").read()).hexdigest() == sha
+                            size = os.path.getsize(d)
+                        row = {"round": rnd, "cell": ci, "arm": arm, "file": os.path.basename(f),
+                               "bytes": os.path.getsize(f), "level": lv, "op": op, "threads": t, "wall": wall,
+                               "cpu": cpu, "rss": rss, "out": size, "ok": ok, "load1": load1(), "waited": waited}
+                        with open(OUT, "a") as o:
+                            o.write(json.dumps(row) + "\n")
+                        done.add(key)
+                # decode reads the T10 frame of this arm (the encodings at T1/T4/T10 are identical bytes)
 
 
 if __name__ == "__main__":

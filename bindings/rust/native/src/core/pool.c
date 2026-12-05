@@ -26,6 +26,13 @@ static void tls_end(tls_t *s) {
     /* Without a destructor, retain nothing after a completed call. */
     if (!s->retained) { TLS = NULL; tls_destroy(s); }
 }
+/* Free the calling thread's retained state now (the font route, between its two codings: the second then starts from
+ * nothing instead of on top of the first's contexts). The next call on this thread builds it afresh. */
+static void tls_drop(void) {
+    tls_t *s = TLS; if (!s) return;
+    TLS = NULL; if (s->retained) pthread_setspecific(tls_key, NULL);
+    tls_destroy(s);
+}
 static void *grow(void *p, size_t *cap, size_t need) {
     if (need <= *cap) return p;
     free(p); p = malloc(need); *cap = p ? need : 0; return p;
