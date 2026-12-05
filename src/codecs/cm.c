@@ -213,14 +213,14 @@ static inline uint32_t cm_hmix(uint32_t a) { a ^= a >> 15; a *= 0x2C1B3C6Du; a ^
 #ifndef KMEM_SAMPLE_NS   /* built on its own (tests/test_cm_compact.c): no governor */
 #include <stdatomic.h>
 #define KMEM_UNLIMITED UINT64_MAX
-static _Thread_local int kmem_tls_job; static _Thread_local uint64_t kmem_tls_cap, kmem_tls_dec_limit; static _Thread_local size_t kmem_tls_raw;
+static _Thread_local int kmem_tls_job, kmem_tls_cmmap; static _Thread_local uint64_t kmem_tls_cap, kmem_tls_dec_limit; static _Thread_local size_t kmem_tls_raw;
 static size_t cm_used;   /* bytes the models hold (tests/test_cm_compact.c checks it returns to 0) */
 static void kmem_reserve(uint64_t b, uint64_t cap) { (void)cap; cm_used += b; }
 static int kmem_try_reserve(uint64_t b, uint64_t cap) { (void)cap; cm_used += b; return 1; }
 static void kmem_release(uint64_t b) { cm_used -= b; }
-typedef struct { uint64_t cap, dec_limit; size_t raw; } kmem_ctx;
-static kmem_ctx kmem_ctx_get(void) { kmem_ctx c = {kmem_tls_cap, kmem_tls_dec_limit, kmem_tls_raw}; return c; }
-static void kmem_ctx_set(kmem_ctx c) { kmem_tls_cap = c.cap; kmem_tls_dec_limit = c.dec_limit; kmem_tls_raw = c.raw; }
+typedef struct { uint64_t cap, dec_limit; size_t raw; int cmmap; } kmem_ctx;
+static kmem_ctx kmem_ctx_get(void) { kmem_ctx c = {kmem_tls_cap, kmem_tls_dec_limit, kmem_tls_raw, kmem_tls_cmmap}; return c; }
+static void kmem_ctx_set(kmem_ctx c) { kmem_tls_cap = c.cap; kmem_tls_dec_limit = c.dec_limit; kmem_tls_raw = c.raw; kmem_tls_cmmap = c.cmmap; }
 static uint64_t kmem_buffers(uint64_t raw) { return 2 * raw + ((uint64_t)1 << 20); }
 #endif
 static atomic_long cm_models_made;   /* models allocated (tests: a refused model is never allocated) */
@@ -350,9 +350,10 @@ static void *cm_big(size_t n) {
 }
 static void cm_big_free(void *p, size_t n) { if (p) munmap(p, n); }
 #elif defined(__APPLE__)
-/* macOS: calloc by default; mapped pages for the models made while cm_big_map is set (the font route, core/compress.c,
- * codes one file twice: the first coding's tables, mapped, go back to the system when freed, where freed calloc memory
- * would stay resident beside the second coding's; and the font frame decoder's nested frames). Same contents either way. */
+/* macOS: calloc by default; mapped pages for the models a thread makes while its kmem_tls_cmmap is set (core/memory.c:
+ * only the font route's call and its threads). The route codes one file twice: the first coding's tables, mapped, go
+ * back to the system when freed, where freed calloc memory would stay resident beside the second coding's; the font
+ * frame decoder maps its nested frames' models the same way. Same contents either way. */
 #include <sys/mman.h>
 static void *cm_big_m(size_t n, int mapped) {
     if (!mapped) return calloc(1, n);
@@ -369,7 +370,6 @@ static void cm_big_free(void *p, size_t n) { (void)n; free(p); }
 static void *cm_big_m(size_t n, int mapped) { (void)mapped; return cm_big(n); }
 static void cm_big_free_m(void *p, size_t n, int mapped) { (void)mapped; cm_big_free(p, n); }
 #endif
-static atomic_int cm_big_map;                       /* > 0: new models take mapped memory (macOS; see cm_big_m) */
 static void cm_free_parts(cm_t *m) {
     for (int i = 1; i < CM_NSLOT; i++) if (m->tbi[i]) cm_big_free_m(m->t[i], m->tbi[i], m->mapped);
     cm_big_free_m(m->w3, sizeof(*m->w3) * CM_W3, m->mapped); cm_big_free_m(m->w4, sizeof(*m->w4) * CM_W4, m->mapped);
@@ -531,7 +531,7 @@ static cm_t *cm_new_xm(uint8_t *buf, int bb, int v2, size_t chain, int lx, uint3
     if (kmem_tls_dec_limit && mem > kmem_tls_dec_limit) return NULL;   /* decoding: more than the frame declares */
     size_t resv = cm_acquire(mem);
     atomic_fetch_add_explicit(&cm_models_made, 1, memory_order_relaxed);
-    int mapped = atomic_load_explicit(&cm_big_map, memory_order_relaxed) > 0;
+    int mapped = kmem_tls_cmmap;                      /* this call's threads only (core/memory.c) */
     cm_t *m = mapped ? cm_big_m(sizeof(cm_t), 1) : calloc(1, sizeof(cm_t)); if (!m) { cm_release(resv); return NULL; }
     m->mapped = mapped;
     int nm = 0;

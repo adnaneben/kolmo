@@ -92,6 +92,7 @@ typedef struct {
     int img_on; uint32_t img_w, img_ch; uint64_t img_off, img_end;   /* kimg (codec 31): 8-bit image rows of img_w bytes, pixels [off, end) */
       /* format 2: 16-bit PCM WAV (kaud profile, channels, sample bytes [off, end)); aud_prof < 0: none */
     uint64_t memcap;        /* the call's limit for the governor (explicit, auto or unlimited) */
+    int cmmap;              /* the caller's kmem_tls_cmmap, for the workers */
     uint64_t xcap;          /* the explicit cap only (0: none): the one memory figure format decisions may read */
     _Atomic uint64_t dneed; /* the largest block decode figure (blk_dec_need), declared in header byte 11 */
     int cm_leaves;          /* ultra level 2: graph leaves may be context mixing */
@@ -194,7 +195,7 @@ static void *compress_worker(void *arg) {
         pthread_mutex_lock(&J->wmu); if (J->wcv_ready) pthread_cond_broadcast(&J->wcv); pthread_mutex_unlock(&J->wmu);
         kolmo_budget_give(J->bud, J->fqthreads); tls_end(S); return NULL;
     }
-    uint64_t held = 0;
+    uint64_t held = 0; const int cmm0 = kmem_tls_cmmap; kmem_tls_cmmap = J->cmmap;   /* restored on the way out */
     for (;;) {
 #ifdef KOLMO_GPU
         uint32_t nx = atomic_load(&J->next);
@@ -702,6 +703,7 @@ coded:;
         pthread_mutex_lock(&J->wmu); if (J->wcv_ready) pthread_cond_broadcast(&J->wcv); pthread_mutex_unlock(&J->wmu);
     }
     kolmo_budget_give(J->bud, J->fqthreads);                  /* no block left: this worker's threads help the others */
+    kmem_tls_cmmap = cmm0;
     tls_end(S);
     return NULL;
 }
