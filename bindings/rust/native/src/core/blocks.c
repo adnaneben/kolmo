@@ -178,6 +178,33 @@ static int64_t claim_block(job_t *J, int own) {
 }
 
 
+/* The level ladder (weights lane): a block of a declared tensor type (a float part under the float graph, plan fastf
+ * 2, or GGUF quantised blocks under RECORDS, plan b & 128) is coded with the graph leaf settings of every lower
+ * analysis level too, and the smallest is kept, so that a higher level is never larger than a lower one on it (the
+ * leaves of levels 6-7 were up to 1.2% larger than level 5's on float32 planes; level 3's Huffman choice beat levels
+ * 4-7 on fp16 planes). Rank of a level from its coder: 3, 4, 5, 6, 7, 8, 9, 10 (ultra). */
+static int kg_ladder_rank(int codec, int level) {
+    return codec == C_CM ? 10 : codec == R_LZMA ? (level == 1 ? 8 : 9) : codec == R_ECO ? 5
+         : codec == R_LZH ? (level <= CZ_FAST_LEVEL ? 3 : level <= 6 ? 4 : level <= 16 ? 6 : 7) : 0;
+}
+static size_t kg_ladder(codec_ctx *xp, const plan_t *pl, int codec, int level, const uint8_t *raw, size_t len, size_t rs,
+                        uint8_t *sl, size_t cl, uint8_t *alt, size_t cap) {
+    /* the settings each level passes to the graph encoder (blocks.c below: float planes take block sorting under max
+     * and zstd-scale 9 under hc; RECORDS leaves take the level's coder) */
+    static const struct { int rank, codec, level; } F[] = {{3, R_LZH, CZ_FAST_LEVEL}, {4, R_LZH, 6}, {5, R_ECO, CZ_ECO_LEVEL}, {6, R_LZH, 9}, {8, C_BWT, 9}},
+                                                    R[] = {{3, R_LZH, CZ_FAST_LEVEL}, {4, R_LZH, 6}, {5, R_ECO, CZ_ECO_LEVEL}, {6, R_LZH, 16}, {7, R_LZH, 19}, {8, R_LZMA, 1}, {9, R_LZMA, 9}};
+    const int own = kg_ladder_rank(codec, level), rec = (pl->b & 128) != 0; const size_t h = rs == 0 ? (size_t)pl->c : 0;
+    uint8_t qw[6]; const int nf = rec ? mt_q_layout((unsigned)(pl->b >> 8) & 63, qw) : 0;
+    const int n = rec ? (int)(sizeof R / sizeof R[0]) : (int)(sizeof F / sizeof F[0]);
+    for (int k = 0; k < n && alt; k++) {
+        const int r = rec ? R[k].rank : F[k].rank, c = rec ? R[k].codec : F[k].codec, l = rec ? R[k].level : F[k].level;
+        if (r >= own) break;
+        size_t c2 = rec ? kg_encode_rec(xp, c, l, raw, len, qw, nf, h, 1, alt, cap) : kg_encode_float(xp, c, l, raw, len, pl->b & 15, h, alt, cap);
+        if (c2 && c2 < cl) { memcpy(sl, alt, c2); cl = c2; }
+    }
+    return cl;
+}
+
 static void *compress_worker(void *arg) {
     job_t *J = arg; tls_t *S = tls_begin();
     if (!S) { atomic_store(&J->err, KOLMO_ERR_ALLOC); return NULL; }
@@ -347,15 +374,19 @@ static void *compress_worker(void *arg) {
                       : pl.b & 64 ? kg_encode_dec64(xp, kgc, kgl, raw, len, pl.b & 1 ? 0 : pl.b & 2 ? (pl.kgw / 4) | KG_DEC_F32 : pl.kgw / 8, rs == 0 ? (size_t)pl.c : 0, sl, J->slot)
                       : pl.b & 16 ? kg_encode_float(xp, kgc, kgl, raw, len, pl.b & 15, rs == 0 ? (size_t)pl.c : 0, sl, J->slot)
                       : kg_encode_num(xp, kgc, kgl, raw, len, pl.b, rs == 0 ? (size_t)pl.c : 0, sl, J->slot);
-            if (cl && pl.fastf == 2 && (pl.b & 16) && codec != C_CM) {
+            if (cl && pl.fastf == 2 && (pl.b & 16)) {
                 /* levels 3 and up, a declared float tensor: level 2's coding (Huffman or stored planes) too, the
                  * smaller kept, so that level 3 is never larger than level 2 on it (float32 mantissa planes: the
                  * Huffman leaves were 0.7-1.2% smaller than level 3's) */
-                const size_t w = (size_t)(pl.b & 15), hd = ((size_t)pl.c + w - (size_t)(rs % w)) % w;
+                const size_t w = (size_t)(pl.fdw ? pl.fdw : pl.b & 15), hd = ((size_t)(pl.fdw ? pl.fdh : pl.c) + w - (size_t)(rs % w)) % w;
                 uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4), *scr = alt ? malloc(J->slot + 4) : NULL;
                 size_t c2 = scr ? kg_encode_fast(xp, raw, len, (int)w, hd, alt, J->slot, scr, J->slot) : 0;
                 free(scr);
                 if (c2 && c2 < cl) { memcpy(sl, alt, c2); cl = c2; }
+            }
+            if (cl && !pl.a && (pl.fastf == 2 || (pl.b & 128))) {          /* the level ladder (above) */
+                uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+                cl = kg_ladder(xp, &pl, codec, level, raw, len, rs, sl, cl, alt, J->slot);
             }
             if (cl && (pl.b & 32) && !pl.a && (codec == R_LZMA || codec == C_CM)) {
                 /* 8-bit images under the slow coders: block-sorted leaves are 5 to 10% smaller than LZMA2 leaves on
@@ -627,6 +658,29 @@ static void *compress_worker(void *arg) {
         }
         /* the payload is still codec 25's when no later trial replaced it (they clear cmp_used or change codec) */
         if (cmp_used && codec == C_CM) { codec = C_CMP; modes |= 128; }
+        if ((pl.fastf >= 2 || (pl.t == T_KG && (pl.b & 128))) && cl && !tflag && !meta && slot[0] == T_NONE && len <= (16u << 20)) {
+            /* coded plainly: the header of an ONNX or TFLite file, or a declared tensor block whose graph lost to the
+             * plain coding: the coders of the lower levels too, the smallest kept (the level ladder, above kg_ladder),
+             * so that a higher level is never larger on it */
+            static const struct { int rank, codec, level; } L[] = {{1, R_SPEED, 1}, {2, R_LZH, 1}, {3, R_LZH, CZ_FAST_LEVEL}, {4, R_LZH, 6}, {5, R_ECO, CZ_ECO_LEVEL}, {6, R_LZH, 16},
+                                                                {7, R_LZH, 19}, {8, C_BWT, 9}, {9, R_LZMA, 9}};
+            const int own = kg_ladder_rank(J->codec, J->level); uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+            for (size_t k = 0; alt && k < sizeof L / sizeof L[0] && L[k].rank < own; k++) {
+                size_t c2 = codec_compress(xp, L[k].codec, L[k].level, raw, len, alt, J->slot);
+                if (c2 && c2 < cl) { memcpy(sl, alt, c2); cl = c2; codec = L[k].codec; }
+            }
+            if (pl.fastf == 4 && alt) {
+                /* an 8-bit tensor part: level 2's coding too (one Huffman or stored leaf), so that no level from 3 up
+                 * is larger than level 2 on it (a qint8 ONNX: levels 4-6 were 0.1% over level 2) */
+                uint8_t *scr = malloc(J->slot + 4);
+                size_t c2 = scr ? kg_encode_fast(xp, raw, len, 0, 0, alt, J->slot, scr, J->slot) : 0;
+                free(scr);
+                if (c2 && c2 < cl) {
+                    memcpy(sl, alt, c2); cl = c2; codec = C_GRAPH; modes |= 8;
+                    slot[0] = T_KG; slot[1] = 0; slot[2] = 16 | 1; slot[3] = 0;
+                }
+            }
+        }
 coded:;
         if (xfq && codec != C_FQ) {
             /* ultra (not level 1), a block of complete FASTQ records: the family coder (codec 16: layout, names,

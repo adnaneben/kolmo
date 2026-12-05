@@ -106,7 +106,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
 #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
     double pt0 = prof_now();
 #endif
-    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN, meta_tensor_route(p) ? 1 : !p->transforms ? 0 : p->mode == KOLMO_ULTRA ? 3 : 2);   /* members, sections, tensors, packed content (plan/meta.c) */
+    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN, meta_tensor_route(p) ? 1 : !p->transforms ? 0 : p->mode == KOLMO_ULTRA ? 3 : p->mode == KOLMO_MAX ? 4 : p->mode == KOLMO_FAST ? 5 : 2);   /* members, sections, tensors, packed content (plan/meta.c) */
     /* no structure in the headers: one segment per homogeneous run (plan/segment.c), for the modes where a plan per
      * kind of data pays (balanced, eco, hc, ratio; speed keeps its minimal analysis and -x's context mixing adapts on
      * its own). Packed (already compressed) inputs stay one segment. */
@@ -151,6 +151,13 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (!p->block && p->mode == KOLMO_ECO && !p->level && src && (pl.t == T_WORD || (pl.t == T_NONE && !pl.packed && looks_text8(s0, len))))
             Bs = len <= (32u << 20) ? 32u << 20 : B;   /* eco text up to 32 MiB: one block-sorting block (gharchive NDJSON, 26 MB: 16 MiB
                                                           * blocks +4.4%, one block -0.9% vs brotli -11); larger files keep 16 MiB (memory) */
+        if (!p->block && p->transforms && p->mode == KOLMO_HC && level <= 6 && pl.t == T_KG && (pl.b & 128) && Bs > kolmo_fast_block(n))
+            Bs = kolmo_fast_block(n);   /* GGUF quantised blocks (RECORDS) at level 4: level 3's blocks, so that the level ladder
+                                         * (core/blocks.c) compares like with like (q4_0, one 1.5 MB block: +0.02% over level 3's
+                                         * two); level 5 and up keep their larger blocks (q8_0: 0.06% smaller than split) */
+        if (!p->block && p->transforms && p->mode >= KOLMO_MAX && pl.t == T_KG && (pl.b & 16) && pl.fastf == 2 && Bs > (16u << 20))
+            Bs = 16u << 20;   /* a float part under the float graph at levels 8, 9 and ultra: the 16 MiB blocks of levels 5-7,
+                               * so that the level ladder compares like with like (an fp16 ONNX: one 32 MiB block +0.13%) */
 #if KOLMO_BAL_WIDE
         if (!p->block && p->mode == KOLMO_FAST && !p->level && pl.t == T_NONE && src && len > KOLMO_BAL_WIDE_MIN) {
                                                                     /* balanced, plain coding: blocks of up to 6 MiB, */

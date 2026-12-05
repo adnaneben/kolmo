@@ -738,7 +738,7 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
 /* which parser parts become their own parts at each setting of the cut (rt), tfl: a TFLite file (else ONNX). Every
  * gate below was measured against main's own cut, so that no file is larger than main and no level larger than a
  * lower one (docs/ROUTING-MAP.md, weights lane):
- * - levels 1-2: every typed part;
+ * - levels 1-2: float parts (the tensor route is for floats only, plan/parallel.c rt_tensor_plan);
  * - levels 3-7: float parts and 8-bit parts (the latter with level 2's Huffman leaf tried per block, core/blocks.c);
  *   not the 8-bit parts of a TFLite file at level 3 (an int8 TFLite: +0.01% over main's cut there); wider integer
  *   parts never (up to 0.07% larger than main's cut, no route to gain);
@@ -747,7 +747,7 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
  * - ultra: TFLite float32/64 parts only (an f32 ONNX with many small tensors was 0.06% larger than main's cut, a
  *   3.7 MB fp16 TFLite 0.12% larger). */
 static int mt_part_kept(int rt, unsigned md, size_t n, int tfl) {
-    return rt == 1 ? 1 : rt == 2 || rt == 5 ? mt_float_w(md) != 0 || ((md == MD_I8 || md == MD_U8) && !(rt == 5 && tfl))
+    return rt == 1 ? mt_float_w(md) != 0 : rt == 2 || rt == 5 ? mt_float_w(md) != 0 || ((md == MD_I8 || md == MD_U8) && !(rt == 5 && tfl))
          : rt == 4 ? md == MD_F32 || md == MD_F64 || (mt_float_w(md) == 2 && (tfl || n > (32u << 20)))
          : rt == 3 ? tfl && (md == MD_F32 || md == MD_F64) : 0;
 }

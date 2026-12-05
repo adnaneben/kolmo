@@ -95,13 +95,14 @@ static plan_t plan_for(const uint8_t *src, size_t len, const kolmo_params *p, in
         p->mode != KOLMO_RT && p->transforms != 3, p->mode != KOLMO_RT && p->transforms != 3, threads, p->mode >= KOLMO_MAX,
         p->transforms == 2 ? 1 : p->transforms == 3 ? (p->mode == KOLMO_RT ? 3 : 2) : p->mode == KOLMO_FAST ? 4 : 0, native_leaf) : (plan_t){0};
 }
-/* Level 1, a part whose element type the file declares (plan/meta.c): floats are split into byte planes with the
- * exponent alone in one (FLOAT node), 8-bit integers and quantised blocks are coded as they are; the leaves are
- * Huffman or stored (kg_encode_fast). c: the offset of the first element modulo 8. Other types: the usual analysis. */
+/* Levels 1-2, a float part whose element type the file declares (plan/meta.c): split into byte planes with the exponent
+ * alone in one (FLOAT node); the leaves are Huffman or stored (kg_encode_fast). c: the offset of the first element
+ * modulo 8. Other types: the usual analysis. */
 static int rt_tensor_plan(uint32_t mk, plan_t *pl) {
     const unsigned md = mt_dtype(mk); const int w = mt_float_w(md);
-    if (!w && md != MD_I8 && md != MD_U8 && md < MD_Q) return 0;
-    *pl = (plan_t){.t = T_KG, .b = 16 | (w ? w : 1), .c = w ? (int)mt_head(mk) : 0, .fastf = 1};   /* b: as a FLOAT plan (1: no node), so blocks hold whole elements */
+    if (!w) return 0;   /* floats only: on 8-bit and quantised parts the route gained 0.02% (int8) and 4 bytes (Q8_0) at level 2
+                         * for 13-29% more memory (weights-r12 timing); they take the usual analysis */
+    *pl = (plan_t){.t = T_KG, .b = 16 | w, .c = (int)mt_head(mk), .fastf = 1};   /* b: as a FLOAT plan, so blocks hold whole elements */
     return 1;
 }
 static void *plan_worker(void *arg) {
@@ -166,7 +167,7 @@ static void *plan_worker(void *arg) {
             }
             /* a GGUF quantised type with a known block layout: the RECORDS graph (scales apart from quants), coded
              * plainly too and the smaller kept; b: 128 | type << 8, kgw: block bytes, c: the first block's offset */
-            const unsigned md = mt_dtype(mk), qb = md >= MD_Q && p->transforms ? mt_q_size(md - MD_Q) : 0;
+            const unsigned md = mt_dtype(mk), qb = md >= MD_Q && p->transforms && !meta_tensor_route(p) ? mt_q_size(md - MD_Q) : 0;   /* levels 3 and up */
             if (qb && pl.t == T_NONE && !pl.packed && !pl.fs && !pl.rec)
                 pl = (plan_t){.t = T_KG, .b = 128 | (int)(md - MD_Q) << 8, .c = (int)mt_qhead(mk), .kgw = qb, .verify = 1};
         }
