@@ -153,8 +153,8 @@ def check_frame(f, orig=None, nested=False):
         if floor > memd_bytes(f[11]): raise Bad("memd below the buffer floor")
     if nb == 1 and blocks[0][3] == 20:   # video: one block, plan bytes 0, then a nested frame (section 7.3)
         raw, comp, ck, codec, tflag, p0, _ = blocks[0]
-        if tflag == 15:   # PDF frame (section 7.5): plan 12, 0, 0, 0
-            if rt or raw != o or f[p0:p0 + 4] != b"\x0c\0\0\0": raise Bad("PDF block")
+        if tflag == 15:   # PDF frame (section 7.5): plan 12, a, 0, 0 with a = what the recipe holds (bits 0 and 1)
+            if rt or raw != o or f[p0] != 12 or f[p0 + 1] > 3 or f[p0 + 2:p0 + 4] != b"\0\0": raise Bad("PDF block")
         elif rt or tflag or raw != o or f[p0:p0 + 4] != b"\0\0\0\0": raise Bad("video block")
         g = f[p0 + 4:p0 + comp]
         if len(g) >= 32 + 16 and r32(g, 20) == 1 and g[32 + 12] == 20: raise Bad("nested codec 20 frame")
@@ -305,7 +305,7 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     pdf = open(os.path.join(here, "..", "fuzz", "corpus", "pdf", "frame-zlib_settings.L5"), "rb").read()[1:]
     if check_frame(pdf, open(os.path.join(here, "pdfflate", "zlib_settings.pdf"), "rb").read()) != 1: sys.exit("PDF frame: checksum not verified")
-    for off, val, name in ((32 + 16, 0, "plan 0"), (32 + 17, 1, "plan parameter"), (32 + 13, 14, "tflag 14")):
+    for off, val, name in ((32 + 16, 0, "plan 0"), (32 + 17, 4, "plan parameter a"), (32 + 18, 1, "plan parameter b"), (32 + 13, 14, "tflag 14")):
         g = bytearray(pdf); g[off] = val; g[28:32] = struct.pack("<I", crc32c(bytes(g[:28] + g[32:48])))
         try: check_frame(bytes(g)); sys.exit("reference accepted a broken PDF frame: " + name)
         except (Bad, struct.error): pass

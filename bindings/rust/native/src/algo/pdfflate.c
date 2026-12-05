@@ -9,6 +9,8 @@
  * any thread count. Python's zlib (1.2.12 and 1.3) was the oracle for the transcription (tests/test_pdfflate.c).
  */
 #include "pdfflate.h"
+#include "kreflate.h"
+#include "klzw.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -977,7 +979,78 @@ static int is_zlib_header(const uint8_t *q, size_t avail) {
 }
 
 /* one record's setting: kind PDFD_KIND_ZLIB (level, strategy, mem, wbits) or PDFD_KIND_STORED (wbits, flevel, bs, extra) */
-typedef struct { int kind, level, strategy, mem, wbits, flevel, extra; uint32_t bs; } pd_set;
+typedef struct {
+    int kind, level, strategy, mem, wbits, flevel, extra; uint32_t bs;
+    const uint8_t *diff; size_t dn;     /* PDFD_KIND_REFLATE: the reconstruction's diff (algo/kreflate.h) */
+    int t1; size_t l1, l2;              /* the content is a Type 1 font program held decrypted (PDFD_F_TYPE1) */
+    uint64_t olen;                      /* PDFD_KIND_JPEG: the stream's length */
+    int font; uint64_t flen;            /* the content is a font layout of a program of flen bytes (PDFD_F_FONT) */
+} pd_set;
+
+/* ---- Type 1 font programs (Adobe Type 1 Font Format, chapter 7): the eexec section content[l1 .. l1 + l2) is
+ * decrypted (key 55665) and, inside it, the body of every charstring and subroutine ("<n> RD " or "<n> -| " followed
+ * by n bytes) is decrypted again (key 4330). Both ciphers are bijections on byte strings (each key byte depends on
+ * the cipher bytes before it), so the inverse is exact for any bytes, the four random lead bytes included. The
+ * charstring scan reads only bytes outside the bodies, which are the same in both forms, so both directions find the
+ * same bodies. */
+static void t1_dec(uint8_t *p, size_t n, uint32_t r) {
+    size_t i;
+    for (i = 0; i < n; i++) { const uint32_t c = p[i]; p[i] = (uint8_t)(c ^ (r >> 8)); r = ((c + r) * 52845u + 22719u) & 0xffffu; }
+}
+static void t1_enc(uint8_t *p, size_t n, uint32_t r) {
+    size_t i;
+    for (i = 0; i < n; i++) { const uint32_t c = p[i] ^ (r >> 8); p[i] = (uint8_t)c; r = ((c + r) * 52845u + 22719u) & 0xffffu; }
+}
+static void t1_charstrings(uint8_t *p, size_t m, int enc) {
+    size_t pos = 0, j;
+    for (j = 0; m >= 4 && j + 4 <= m; j++) {
+        size_t k, len = 0;
+        if (p[j] != ' ' || p[j + 3] != ' ' || !((p[j + 1] == 'R' && p[j + 2] == 'D') || (p[j + 1] == '-' && p[j + 2] == '|'))) continue;
+        for (k = j; k > pos && j - k < 7 && p[k - 1] >= '0' && p[k - 1] <= '9'; k--) ;
+        if (k == j || k == pos || p[k - 1] != ' ') continue;
+        { size_t d; for (d = k; d < j; d++) len = len * 10 + (size_t)(p[d] - '0'); }
+        if (len > m - (j + 4)) break;
+        if (enc) t1_enc(p + j + 4, len, 4330); else t1_dec(p + j + 4, len, 4330);
+        pos = j + 4 + len;
+        j = pos - 1;
+    }
+}
+static void t1_forward(uint8_t *u, size_t l1, size_t l2) { t1_dec(u + l1, l2, 55665); t1_charstrings(u + l1, l2, 0); }
+static void t1_inverse(uint8_t *u, size_t l1, size_t l2) { t1_charstrings(u + l1, l2, 1); t1_enc(u + l1, l2, 55665); }
+
+/* A number after a key in a stream dictionary: "/Length1 1234"; 0 when absent, indirect ("12 0 R") or not a number.
+ * The last occurrence in d[0..n) counts (the dictionary nearest to the stream). */
+static int t1_dict_num(const uint8_t *d, size_t n, const char *key, size_t *v) {
+    const size_t kl = strlen(key);
+    size_t i, at = (size_t)-1, x = 0, digits = 0;
+    for (i = 0; n >= kl && i + kl <= n; i++)
+        if (d[i] == '/' && memcmp(d + i, key, kl) == 0
+            && (i + kl == n || !((d[i + kl] >= '0' && d[i + kl] <= '9') || (d[i + kl] >= 'A' && d[i + kl] <= 'Z') || (d[i + kl] >= 'a' && d[i + kl] <= 'z'))))
+            at = i + kl;
+    if (at == (size_t)-1) return 0;
+    while (at < n && (d[at] == ' ' || d[at] == '\r' || d[at] == '\n' || d[at] == '\t')) at++;
+    while (at < n && d[at] >= '0' && d[at] <= '9' && digits < 9) { x = x * 10 + (size_t)(d[at] - '0'); at++; digits++; }
+    if (!digits || (at < n && d[at] >= '0' && d[at] <= '9')) return 0;
+    while (at < n && (d[at] == ' ' || d[at] == '\r' || d[at] == '\n' || d[at] == '\t')) at++;
+    if (at < n && d[at] >= '0' && d[at] <= '9') return 0;      /* an indirect reference */
+    *v = x;
+    return 1;
+}
+/* Is u a Type 1 font program whose dictionary (the bytes before the stream keyword) gives the clear-text and the
+ * encrypted lengths, with a binary eexec section? The hex form stays as it is. */
+static int t1_detect(const uint8_t *dict, size_t dn, const uint8_t *u, size_t un, size_t *l1, size_t *l2) {
+    size_t a, b, e, i, hex = 0;
+    if (un < 64 || un > PDFD_T1_MAX || u[0] != '%' || u[1] != '!') return 0;
+    if (!t1_dict_num(dict, dn, "/Length1", &a) || !t1_dict_num(dict, dn, "/Length2", &b)) return 0;
+    if (a < 8 || a > un || b < 8 || b > un - a) return 0;
+    for (e = a; e > 0 && (u[e - 1] == ' ' || u[e - 1] == '\r' || u[e - 1] == '\n' || u[e - 1] == '\t'); e--) ;
+    if (e < 5 || memcmp(u + e - 5, "eexec", 5) != 0) return 0;
+    for (i = 0; i < 4; i++) { const uint8_t c = u[a + i]; hex += (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
+    if (hex == 4) return 0;
+    *l1 = a; *l2 = b;
+    return 1;
+}
+
 
 static int run_setting(pd_ws *ws, const uint8_t *u, size_t un, const pd_set *st, pd_w *w) {
     if (st->kind == PDFD_KIND_STORED) return stored_run(u, un, st->wbits, (uint32_t)st->flevel, st->bs, st->extra, w);
@@ -1058,15 +1131,67 @@ static int find_setting(pd_ws *ws, const uint8_t *u, size_t un, const uint8_t *c
 
 static size_t uvar_len(uint64_t v) { size_t k = 1; while (v >>= 7) k++; return k; }
 
+/* The dictionary of the stream whose keyword is at in[i]: the bytes after the last "obj" in the 2048 before it. */
+static const uint8_t *stream_dict(const uint8_t *in, size_t i, size_t *dn) {
+    size_t back = i < 2048 ? i : 2048, k;
+    for (k = i; k > i - back + 3; k--)
+        if (in[k - 1] == 'j' && in[k - 2] == 'b' && in[k - 3] == 'o') { *dn = i - k; return in + k; }
+    *dn = back;
+    return in + i - back;
+}
+static int dict_has(const uint8_t *d, size_t dn, const char *name) {
+    const size_t l = strlen(name);
+    size_t i;
+    for (i = 0; dn >= l && i + l <= dn; i++) if (d[i] == '/' && memcmp(d + i, name, l) == 0) return 1;
+    return 0;
+}
+/* The length of the stream data that starts at in[q]: the dictionary's direct /Length when "endstream" follows it
+ * (after an optional end of line), else the bytes up to the next "endstream" less one end of line. 0: none. The
+ * choice only decides which bytes are offered to a codec; the bytes around them stay verbatim. */
+static size_t stream_len(const uint8_t *in, size_t n, size_t q, const uint8_t *d, size_t dn) {
+    size_t len = 0, e;
+    if (t1_dict_num(d, dn, "/Length", &len) && len <= n - q) {
+        e = q + len;
+        if (e + 1 < n && in[e] == '\r' && in[e + 1] == '\n') e += 2;
+        else if (e < n && (in[e] == '\n' || in[e] == '\r')) e += 1;
+        if (n - e >= 9 && memcmp(in + e, "endstream", 9) == 0) return len;
+    }
+    for (e = q; n >= 9 && e + 9 <= n; e++) {
+        const uint8_t *h = memchr(in + e, 'e', n - 8 - e);
+        if (!h) return 0;
+        e = (size_t)(h - in);
+        if (memcmp(in + e, "endstream", 9) == 0) {
+            if (e >= q + 2 && in[e - 2] == '\r' && in[e - 1] == '\n') e -= 2;
+            else if (e >= q + 1 && (in[e - 1] == '\n' || in[e - 1] == '\r')) e -= 1;
+            return e - q;
+        }
+    }
+    return 0;
+}
+
 static void w_record(pd_w *r, size_t gap, size_t un, const pd_set *st) {
     w_uvar(r, gap); w_uvar(r, un);
-    w_byte(r, (uint8_t)st->kind);
+    w_byte(r, (uint8_t)(st->kind | (st->t1 ? PDFD_F_TYPE1 : 0) | (st->font ? PDFD_F_FONT : 0)));
     if (st->kind == PDFD_KIND_STORED) {
         w_byte(r, (uint8_t)(st->wbits | st->flevel << 4 | st->extra << 6));
         w_uvar(r, st->bs);
+    } else if (st->kind == PDFD_KIND_REFLATE || st->kind == PDFD_KIND_LZW) {
+        w_uvar(r, st->dn); w_bytes(r, st->diff, st->dn);
+    } else if (st->kind == PDFD_KIND_JPEG) {
+        w_uvar(r, st->olen);
     } else {
         w_byte(r, (uint8_t)(st->level | st->strategy << 4)); w_byte(r, (uint8_t)st->mem); w_byte(r, (uint8_t)st->wbits);
     }
+    if (st->t1) { w_uvar(r, st->l1); w_uvar(r, st->l2); }
+    if (st->font) w_uvar(r, st->flen);
+}
+static size_t record_len(size_t gap, size_t un, const pd_set *st) {
+    size_t k = uvar_len(gap) + uvar_len(un) + 1;
+    k += st->kind == PDFD_KIND_STORED ? 1 + uvar_len(st->bs) : st->kind == PDFD_KIND_REFLATE || st->kind == PDFD_KIND_LZW ? uvar_len(st->dn) + st->dn
+         : st->kind == PDFD_KIND_JPEG ? uvar_len(st->olen) : 3;
+    if (st->t1) k += uvar_len(st->l1) + uvar_len(st->l2);
+    if (st->font) k += uvar_len(st->flen);
+    return k;
 }
 
 int kolmo_pdfd_forward(const uint8_t *in, size_t n, const kolmo_pdfd_opts *opts, uint8_t **out, size_t *outn, kolmo_pdfd_stats *stats) {
@@ -1096,7 +1221,8 @@ int kolmo_pdfd_forward(const uint8_t *in, size_t n, const kolmo_pdfd_opts *opts,
     layout = n;
     for (i = 0; n >= 6 && i <= n - 6; i++) {
         size_t q, used = 0, gap, un = 0, rec;
-        uint8_t *u = NULL;
+        uint8_t *u = NULL, *diff = NULL;
+        int have = 0;
         pd_set set;
         pd_shape sh;
         const uint8_t *hit = memchr(in + i, 's', n - 5 - i);
@@ -1108,6 +1234,86 @@ int kolmo_pdfd_forward(const uint8_t *in, size_t n, const kolmo_pdfd_opts *opts,
         if (q + 1 < n && in[q] == '\r' && in[q + 1] == '\n') q += 2;
         else if (q < n && (in[q] == '\n' || in[q] == '\r')) q += 1;
         else continue;
+        if (q + 3 < n && in[q] == 0xFF && in[q + 1] == 0xD8 && in[q + 2] == 0xFF && (kinds & PDFD_K_JPEG) && opts->codecs && opts->codecs->jpeg_enc) {
+            /* a DCTDecode stream (a JPEG file): the image codec's stream takes its place when that is smaller. The
+             * codec has proved its own round trip. Work: a pass over the stream. */
+            size_t dn = 0, sl, z;
+            const uint8_t *d = stream_dict(in, i, &dn);
+            uint8_t *jb;
+            if (waste > waste_max || work > work_max) break;
+            if (!dict_has(d, dn, "/DCTDecode") || dict_has(d, dn, "/FlateDecode") || dict_has(d, dn, "/ASCII")) continue;
+            sl = stream_len(in, n, q, d, dn);
+            if (sl < min_comp || sl < 64 || sl > PDFD_MAX_INFLATE) continue;
+            st.jpeg_seen++;
+            if (opts->codecs->jpeg_gate && !opts->codecs->jpeg_gate(in + q, sl)) continue;
+            jb = malloc(sl);
+            if (!jb) goto done;
+            work += sl;
+            z = opts->codecs->jpeg_enc(in + q, sl, jb, sl);
+            gap = q - pos;
+            memset(&set, 0, sizeof set);
+            set.kind = PDFD_KIND_JPEG; set.olen = sl;
+            if (z && z < sl && record_len(gap, z, &set) < sl - z) {
+                w_record(&recipe, gap, z, &set);
+                w_bytes(&body, in + pos, gap);
+                w_bytes(&body, jb, z);
+                count++;
+                st.jpeg++; st.jpeg_in += sl; st.jpeg_out += z;
+                layout = layout - sl + z;
+                pos = q + sl;
+                i = q + sl - 1;
+            }
+            free(jb);
+            if (recipe.oom || body.oom) goto done;
+            continue;
+        }
+        if (q + 2 < n && in[q] == 0x80 && (kinds & PDFD_K_LZW)) {
+            /* an LZWDecode stream (it starts with the clear code, 256 in nine bits): its decoded bytes take its
+             * place when the LZW module's parameters, read back from their record, write the same stream again */
+            size_t dn = 0, sl, rawn = 0, pn, pp = 0, cn = 0;
+            const uint8_t *d = stream_dict(in, i, &dn);
+            uint8_t *raw = NULL, *par = NULL, *chk = NULL;
+            klzw_params lp, lp2;
+            size_t ec = 1;
+            int ok = 0;
+            if (waste > waste_max || work > work_max) break;
+            if (!dict_has(d, dn, "/LZWDecode") || dict_has(d, dn, "/FlateDecode") || dict_has(d, dn, "/ASCII") || dict_has(d, dn, "/DCTDecode")
+                || dict_has(d, dn, "/RunLengthDecode")) continue;
+            sl = stream_len(in, n, q, d, dn);
+            if (sl < min_comp || sl > PDFD_MAX_INFLATE) continue;
+            (void)t1_dict_num(d, dn, "/EarlyChange", &ec);
+            st.lzw_seen++;
+            waste += sl;
+            if (klzw_analyse(in + q, sl, ec == 0 ? KLZW_MSB : KLZW_TIFF, 8, max_inflate, &raw, &rawn, &lp, &work) != 0) continue;
+            pn = klzw_params_size(&lp);
+            if (lp.nexc <= rawn / 64 + 16 && pn <= sl / 4 + 64 && rawn <= max_layout && pn <= max_layout - rawn
+                && layout - sl <= max_layout - rawn - pn && (par = malloc(pn ? pn : 1)) != NULL) {
+                klzw_params_put(par, &lp);
+                if (klzw_params_get(par, pn, &pp, &lp2) == 0) {
+                    ok = pp == pn && klzw_encode(raw, rawn, &lp2, &chk, &cn) == 0 && cn == sl && memcmp(chk, in + q, sl) == 0;
+                    klzw_params_free(&lp2);
+                    free(chk);
+                }
+            }
+            klzw_params_free(&lp);
+            gap = q - pos;
+            memset(&set, 0, sizeof set);
+            set.kind = PDFD_KIND_LZW; set.diff = par; set.dn = pn;
+            if (ok && record_len(gap, rawn, &set) < sl) {
+                w_record(&recipe, gap, rawn, &set);
+                w_bytes(&body, in + pos, gap);
+                w_bytes(&body, raw, rawn);
+                count++;
+                st.lzw++; st.lzw_in += sl; st.lzw_out += rawn;
+                waste -= sl;
+                layout = layout - sl + rawn + pn;
+                pos = q + sl;
+                i = q + sl - 1;
+            }
+            free(raw); free(par);
+            if (recipe.oom || body.oom) goto done;
+            continue;
+        }
         if (q >= n || !is_zlib_header(in + q, n - q)) continue;
         if (waste > waste_max || work > work_max) break;
         if (pd_inflate_zlib(in + q, n - q, max_inflate, &u, &un, &used, &waste, &sh) != 0) continue;
@@ -1116,14 +1322,66 @@ int kolmo_pdfd_forward(const uint8_t *in, size_t n, const kolmo_pdfd_opts *opts,
         /* a stream is rebuilt when it passes the gate, fits the layout budget, has a setting, and (with a trial) its
          * content codes smaller on its own than the stream is long; otherwise it stays verbatim. Either way the scan
          * resumes after it: a stream's bytes hold no streams. */
-        if (used >= min_comp && un <= max_layout && layout - used <= max_layout - un
-            && find_setting(ws, u, un, in + q, used, kinds, &sh, &set, &work)) {
+        if (used >= min_comp && un <= max_layout && layout - used <= max_layout - un) {
+            /* the exact zlib setting first (a few bytes of recipe, and the cheaper search); then the reconstruction
+             * of any encoder's stream (its diff goes in the recipe, and it has proved its rebuild); else verbatim */
+            if (find_setting(ws, u, un, in + q, used, kinds, &sh, &set, &work)) {
+                have = 1;
+                st.matched_kind[set.kind == PDFD_KIND_STORED ? PD_NSTRATEGY : set.strategy]++;
+                if (set.kind == PDFD_KIND_ZLIB) st.matched_mem[set.mem]++;
+            } else if ((kinds & PDFD_K_REFLATE) && used / 2 <= un + 2048) {
+                krf_opts ko;
+                uint8_t *raw = NULL;
+                size_t rawn = 0, dn = 0, ku = 0;
+                memset(&ko, 0, sizeof ko);
+                ko.max_raw = un;
+                if (kolmo_reflate_zlib_analyse(in + q, used, &ko, &raw, &rawn, &diff, &dn, &ku, NULL) == KRF_OK) {
+                    if (ku == used && rawn == un && (un == 0 || memcmp(raw, u, un) == 0) && dn <= max_layout - un
+                        && layout - used <= max_layout - un - dn) {
+                        memset(&set, 0, sizeof set);
+                        set.kind = PDFD_KIND_REFLATE; set.diff = diff; set.dn = dn;
+                        have = 1;
+                        st.reflated++;
+                        st.diff_bytes += dn;
+                    }
+                    free(raw);
+                }
+            }
+        }
+        if (have) {
             int keep = 1;
             st.matched++;
-            st.matched_kind[set.kind == PDFD_KIND_STORED ? PD_NSTRATEGY : set.strategy]++;
-            if (set.kind == PDFD_KIND_ZLIB) st.matched_mem[set.mem]++;
             gap = q - pos;
-            rec = uvar_len(gap) + uvar_len(un) + (set.kind == PDFD_KIND_STORED ? 2 + uvar_len(set.bs) : 4);
+            if (kinds & PDFD_K_TYPE1) {
+                /* a Type 1 font program is held decrypted when the copy that is decrypted and encrypted again
+                 * equals the content (it always does; the check costs two passes over a font) */
+                const size_t back = i < 2048 ? i : 2048;
+                size_t l1 = 0, l2 = 0;
+                if (t1_detect(in + i - back, back, u, un, &l1, &l2)) {
+                    uint8_t *c = malloc(un);
+                    if (c) {
+                        memcpy(c, u, un); t1_forward(c, l1, l2); t1_inverse(c, l1, l2);
+                        if (memcmp(c, u, un) == 0) { t1_forward(u, l1, l2); set.t1 = 1; set.l1 = l1; set.l2 = l2; st.type1++; }
+                        free(c);
+                    }
+                }
+            }
+            if (!set.t1 && (kinds & PDFD_K_FONT) && opts->codecs && opts->codecs->font_fwd && opts->codecs->font_sniff
+                && un <= PDFD_FONT_MAX && opts->codecs->font_sniff(u, un)) {
+                /* an sfnt or CFF font program: the font transform's layout takes the content's place (the transform
+                 * has checked its own inverse) when it fits the budget */
+                size_t tn = 0;
+                uint8_t *t = opts->codecs->font_fwd(u, un, &tn);
+                work += un;
+                if (t && tn > 0 && tn <= PDFD_MAX_INFLATE && tn <= max_layout
+                    && layout - used <= max_layout - tn - (set.kind == PDFD_KIND_REFLATE ? set.dn : 0)) {
+                    st.fonts++; st.font_in += un; st.font_out += tn;
+                    set.font = 1; set.flen = un;
+                    free(u); u = t; un = tn; t = NULL;
+                }
+                free(t);
+            }
+            rec = record_len(gap, un, &set);
             if (opts->trial && un >= opts->trial_min) {
                 size_t t = opts->trial(opts->ctx, u, un);
                 keep = t != 0 && t < used && rec < used - t;
@@ -1136,11 +1394,11 @@ int kolmo_pdfd_forward(const uint8_t *in, size_t n, const kolmo_pdfd_opts *opts,
                 st.rebuilt++;
                 st.deflate_bytes += used;
                 st.inflated_bytes += un;
-                layout = layout - used + un;
+                layout = layout - used + un + (set.kind == PDFD_KIND_REFLATE ? set.dn : 0);
                 pos = q + used;
             }
         }
-        free(u);
+        free(u); free(diff);
         i = q + used - 1;                                  /* the loop's i++ resumes after the stream */
         if (recipe.oom || body.oom) goto done;
     }
@@ -1162,71 +1420,197 @@ done:
     return rc;
 }
 
+/* One record of the recipe in[*pos..hend): 0, or -1 when it is not valid. */
+static int rd_record(const uint8_t *in, size_t hend, size_t *ppos, uint64_t *gap, uint64_t *ulen, pd_set *st) {
+    size_t pos = *ppos;
+    uint64_t v;
+    int kb;
+    memset(st, 0, sizeof *st);
+    if (get_uvar(in, hend, &pos, gap) || get_uvar(in, hend, &pos, ulen) || pos >= hend) return -1;
+    kb = in[pos++];
+    if (kb & ~(15 | PDFD_F_TYPE1 | PDFD_F_FONT)) return -1;       /* other flags: reserved */
+    st->kind = kb & 15; st->t1 = (kb & PDFD_F_TYPE1) != 0; st->font = (kb & PDFD_F_FONT) != 0;
+    if (st->t1 && st->font) return -1;
+    if (st->kind == PDFD_KIND_ZLIB) {
+        if (hend - pos < 3) return -1;
+        st->level = in[pos] & 15; st->strategy = in[pos] >> 4; st->mem = in[pos + 1]; st->wbits = in[pos + 2]; pos += 3;
+        if (st->level < 1 || st->level > 9 || st->strategy >= PD_NSTRATEGY || st->mem < 1 || st->mem > 9 || st->wbits < 9 || st->wbits > 15) return -1;
+        if ((st->strategy == PD_HUFFMAN || st->strategy == PD_RLE) && st->level != 1) return -1;
+        if (st->strategy == PD_FILTERED && cfg_table[st->level].fast) return -1;
+    } else if (st->kind == PDFD_KIND_STORED) {
+        if (pos >= hend) return -1;
+        st->wbits = in[pos] & 15; st->flevel = (in[pos] >> 4) & 3; st->extra = (in[pos] >> 6) & 1;
+        if (in[pos] & 0x80) return -1;
+        pos++;
+        if (get_uvar(in, hend, &pos, &v) || v < 1 || v > 65535 || st->wbits < 8) return -1;
+        st->bs = (uint32_t)v;
+    } else if (st->kind == PDFD_KIND_REFLATE || st->kind == PDFD_KIND_LZW) {
+        if (get_uvar(in, hend, &pos, &v) || v < 3 || v > hend - pos) return -1;
+        if (st->kind == PDFD_KIND_LZW && (st->t1 || st->font)) return -1;
+        st->diff = in + pos; st->dn = (size_t)v; pos += (size_t)v;
+    } else if (st->kind == PDFD_KIND_JPEG) {
+        if (st->t1 || st->font || get_uvar(in, hend, &pos, &v) || v < 64 || v > PDFD_MAX_INFLATE || *ulen >= v) return -1;
+        st->olen = v;
+    } else return -1;               /* other kinds: reserved (pdfflate.h) */
+    if (*ulen > PDFD_MAX_INFLATE) return -1;
+    if (st->t1) {
+        uint64_t a, b;
+        if (get_uvar(in, hend, &pos, &a) || get_uvar(in, hend, &pos, &b)) return -1;
+        if (*ulen > PDFD_T1_MAX || a > *ulen || b > *ulen - a) return -1;
+        st->l1 = (size_t)a; st->l2 = (size_t)b;
+    }
+    if (st->font) {
+        if (get_uvar(in, hend, &pos, &v) || v < 12 || v > PDFD_FONT_MAX) return -1;
+        st->flen = v;
+    }
+    *ppos = pos;
+    return 0;
+}
+
+/* The recipe of a layout: its end (the body's start), the record count and the first record's position. */
+static int rd_recipe(const uint8_t *in, size_t n, size_t *pos, size_t *hend, uint64_t *count) {
+    uint64_t v;
+    if (n < 6 || memcmp(in, "PDX1", 4) != 0) return -1;
+    *pos = 4;
+    if (get_uvar(in, n, pos, &v) || v == 0 || v > n - *pos) return -1;
+    *hend = *pos + (size_t)v;       /* the recipe is in[pos..hend), the body in[hend..n) */
+    if (get_uvar(in, *hend, pos, count)) return -1;
+    if (*count > (*hend - *pos) / 5) return -1;   /* a record is at least 5 bytes */
+    return 0;
+}
+
+uint64_t kolmo_pdfd_scratch(const uint8_t *in, size_t n, const kolmo_pdfd_codecs *codecs, int *flags) {
+    size_t pos, hend, bp;
+    uint64_t count, k, big_rf = 0, big_t1 = 0, big_jp = 0, big_lz = 0, big_ft = 0;
+    int fl = 0;
+    if (rd_recipe(in, n, &pos, &hend, &count)) return 0;
+    bp = hend;
+    for (k = 0; k < count; k++) {
+        uint64_t gap, ulen;
+        pd_set st;
+        if (rd_record(in, hend, &pos, &gap, &ulen, &st)) return 0;
+        if (gap > n - bp || ulen > n - bp - gap) return 0;
+        bp += (size_t)gap;
+        if (st.font) {             /* the program rebuilt beside its layout: its length stands for the content's below */
+            if (!codecs || !codecs->font_inv) return 0;
+            if (PDFD_SCRATCH_FONT + PDFD_SCRATCH_FONT_X * st.flen > big_ft) big_ft = PDFD_SCRATCH_FONT + PDFD_SCRATCH_FONT_X * st.flen;
+        }
+        if (st.kind == PDFD_KIND_REFLATE) { const uint64_t cl = st.font ? st.flen : ulen; fl |= PDFD_HAS_REFLATE; if (cl + 1 > big_rf) big_rf = cl + 1; }
+        if (st.t1 && ulen > big_t1) big_t1 = ulen;
+        if (st.kind == PDFD_KIND_LZW && PDFD_SCRATCH_LZW + 2 * ulen + 4 * (uint64_t)st.dn > big_lz) big_lz = PDFD_SCRATCH_LZW + 2 * ulen + 4 * (uint64_t)st.dn;
+        if (st.kind == PDFD_KIND_JPEG) {
+            /* the image codec's own figure for this stream, and the stream once more when the output grows */
+            uint64_t need;
+            fl |= PDFD_HAS_JPEG;
+            if (!codecs || !codecs->jpeg_need || !(need = codecs->jpeg_need(in + bp, (size_t)ulen, st.olen))) return 0;
+            need += st.olen;
+            if (need > big_jp) big_jp = need;
+        }
+        bp += (size_t)ulen;
+    }
+    if (flags) *flags = fl;
+    return PDFD_SCRATCH_BASE + (big_rf ? PDFD_SCRATCH_REFLATE + PDFD_SCRATCH_REFLATE_X * big_rf : 0) + big_t1 + big_jp + big_lz + big_ft;
+}
+
 /* The records of kolmo_pdfd_forward: the rebuilt bytes of the body, in order, through w. */
-static int inverse_run(const uint8_t *in, size_t n, pd_w *w) {
+static int inverse_run(const uint8_t *in, size_t n, pd_w *w, const kolmo_pdfd_codecs *codecs) {
     pd_ws *ws;
     size_t pos, hend, bp;
-    uint64_t v, count, k;
+    uint64_t count, k;
+    uint8_t *tmp = NULL;
     int rc = -1;
-    if (n < 6 || memcmp(in, "PDX1", 4) != 0) return -1;
-    pos = 4;
-    if (get_uvar(in, n, &pos, &v) || v == 0 || v > n - pos) return -1;
-    hend = pos + (size_t)v;         /* the recipe is in[pos..hend), the body in[hend..n) */
+    if (rd_recipe(in, n, &pos, &hend, &count)) return -1;
     bp = hend;
-    if (get_uvar(in, hend, &pos, &count)) return -1;
-    if (count > (hend - pos) / 5) return -1;   /* a record is at least 5 bytes */
     ws = ws_new();
     if (!ws) return -1;
     for (k = 0; k < count; k++) {
         uint64_t gap, ulen;
+        const uint8_t *content;
+        size_t clen;
         pd_set st;
-        memset(&st, 0, sizeof st);
-        if (get_uvar(in, hend, &pos, &gap) || get_uvar(in, hend, &pos, &ulen) || pos >= hend) goto bad;
-        st.kind = in[pos++];
-        if (st.kind == PDFD_KIND_ZLIB) {
-            if (hend - pos < 3) goto bad;
-            st.level = in[pos] & 15; st.strategy = in[pos] >> 4; st.mem = in[pos + 1]; st.wbits = in[pos + 2]; pos += 3;
-            if (st.level < 1 || st.level > 9 || st.strategy >= PD_NSTRATEGY || st.mem < 1 || st.mem > 9 || st.wbits < 9 || st.wbits > 15) goto bad;
-            if ((st.strategy == PD_HUFFMAN || st.strategy == PD_RLE) && st.level != 1) goto bad;
-            if (st.strategy == PD_FILTERED && cfg_table[st.level].fast) goto bad;
-        } else if (st.kind == PDFD_KIND_STORED) {
-            uint64_t bs;
-            if (pos >= hend) goto bad;
-            st.wbits = in[pos] & 15; st.flevel = (in[pos] >> 4) & 3; st.extra = (in[pos] >> 6) & 1;
-            if (in[pos] & 0x80) goto bad;
-            pos++;
-            if (get_uvar(in, hend, &pos, &bs) || bs < 1 || bs > 65535 || st.wbits < 8) goto bad;
-            st.bs = (uint32_t)bs;
-        } else goto bad;            /* other kinds: reserved (pdfflate.h) */
-        if (gap > n - bp || ulen > n - bp - gap || ulen > PDFD_MAX_INFLATE) goto bad;
+        if (rd_record(in, hend, &pos, &gap, &ulen, &st)) goto bad;
+        if (gap > n - bp || ulen > n - bp - gap) goto bad;
         w_bytes(w, in + bp, (size_t)gap);
         bp += (size_t)gap;
-        /* the inflated segment, re-deflated with the recorded setting */
-        if (w->bad || w->oom || run_setting(ws, in + bp, (size_t)ulen, &st, w) != 0) goto bad;
+        if (w->bad || w->oom) goto bad;
+        content = in + bp;
+        clen = (size_t)ulen;
+        if (st.font) {              /* the font program, rebuilt from its layout */
+            if (!codecs || !codecs->font_inv) goto bad;
+            tmp = malloc((size_t)st.flen);
+            if (!tmp || codecs->font_inv(content, (size_t)ulen, tmp, (size_t)st.flen) != 0) goto bad;
+            content = tmp; clen = (size_t)st.flen;
+        }
+        if (st.t1) {                /* the font program as the file held it: encrypted again, in a copy */
+            tmp = malloc((size_t)ulen ? (size_t)ulen : 1);
+            if (!tmp) goto bad;
+            memcpy(tmp, content, (size_t)ulen);
+            t1_inverse(tmp, st.l1, st.l2);
+            content = tmp;
+        }
+        if (st.kind == PDFD_KIND_JPEG) {
+            /* the image codec writes the stream's bytes: straight into a fixed buffer, else through a copy */
+            const size_t ol = (size_t)st.olen;
+            if (!codecs || !codecs->jpeg_dec) goto bad;
+            if (w->fixed) {
+                if (ol > w->cap - w->pos || codecs->jpeg_dec(content, (size_t)ulen, w->buf + w->pos, ol) != 0) goto bad;
+                w->pos += ol;
+            } else {
+                tmp = malloc(ol);
+                if (!tmp || codecs->jpeg_dec(content, (size_t)ulen, tmp, ol) != 0) goto bad;
+                w_bytes(w, tmp, ol);
+                if (w->bad || w->oom) goto bad;
+            }
+        } else if (st.kind == PDFD_KIND_LZW) {
+            /* the code stream, written again by the LZW module from the content and the record's parameters */
+            klzw_params lp;
+            size_t pp = 0, zn = 0;
+            uint8_t *z = NULL;
+            int e;
+            if (klzw_params_get(st.diff, st.dn, &pp, &lp) != 0) goto bad;
+            e = pp != st.dn || (lp.variant != KLZW_TIFF && lp.variant != KLZW_MSB) ? -1 : klzw_encode(content, (size_t)ulen, &lp, &z, &zn);
+            klzw_params_free(&lp);
+            if (e != 0) { free(z); goto bad; }
+            w_bytes(w, z, zn);
+            free(z);
+            if (w->bad || w->oom) goto bad;
+        } else if (st.kind == PDFD_KIND_REFLATE) {
+            /* the stream is at most twice its content plus 4 KiB (the forward pass keeps longer ones verbatim) and,
+             * into a fixed buffer, at most what is left of it */
+            uint8_t *z = NULL;
+            size_t zn = 0, lim = 2 * clen + 4096;
+            if (w->fixed && w->cap - w->pos < lim) lim = w->cap - w->pos;
+            if (kolmo_reflate_zlib_rebuild(content, clen, st.diff, st.dn, lim, &z, &zn) != KRF_OK) goto bad;
+            w_bytes(w, z, zn);
+            free(z);
+            if (w->bad || w->oom) goto bad;
+        } else if (run_setting(ws, content, clen, &st, w) != 0) goto bad;   /* re-deflated with the recorded setting */
+        free(tmp); tmp = NULL;
         bp += (size_t)ulen;
     }
     if (pos != hend) goto bad;      /* nothing after the last record */
     w_bytes(w, in + bp, n - bp);
     if (!w->bad && !w->oom) rc = 0;
 bad:
+    free(tmp);
     ws_free(ws);
     return rc;
 }
 
-int kolmo_pdfd_inverse(const uint8_t *in, size_t n, uint8_t **out, size_t *outn) {
+int kolmo_pdfd_inverse(const uint8_t *in, size_t n, uint8_t **out, size_t *outn, const kolmo_pdfd_codecs *codecs) {
     pd_w w;
     memset(&w, 0, sizeof w);
-    if (inverse_run(in, n, &w) != 0) { free(w.buf); return -1; }
+    if (inverse_run(in, n, &w, codecs) != 0) { free(w.buf); return -1; }
     if (!w.buf && !(w.buf = malloc(1))) return -1;
     *out = w.buf; *outn = w.pos;
     return 0;
 }
 
-int kolmo_pdfd_inverse_into(const uint8_t *in, size_t n, uint8_t *out, size_t cap, size_t *outn) {
+int kolmo_pdfd_inverse_into(const uint8_t *in, size_t n, uint8_t *out, size_t cap, size_t *outn, const kolmo_pdfd_codecs *codecs) {
     pd_w w;
     memset(&w, 0, sizeof w);
     w.buf = out; w.cap = cap; w.fixed = 1;
-    if (inverse_run(in, n, &w) != 0) return -1;
+    if (inverse_run(in, n, &w, codecs) != 0) return -1;
     *outn = w.pos;
     return 0;
 }

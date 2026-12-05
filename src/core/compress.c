@@ -72,6 +72,10 @@ static int64_t pdf_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (kolmo_pdf_off || pdf_depth || n < 1024 || n > UINT32_MAX || !q->transforms || !((KOLMO_PDF_MODES >> q->mode) & 1) || !pdf_magic(s, n)) return 0;
     kolmo_pdfd_opts o = {0}; pdf_trial_ctx tc = {q, NULL, 0}; kolmo_pdfd_stats st;
     o.min_comp = kolmo_pdf_gate ? kolmo_pdf_gate : KOLMO_PDF_GATE; o.ctx = &tc; (void)pdf_trial;
+    /* Each borrowed coder stays behind its own lane's gate. DCTDecode streams go through the image codec where the
+     * block coder uses it on a JPEG file: ultra, and only a stream whose headers define a restart interval
+     * (pdf_codecs.jpeg_gate). LZWDecode streams are decoded where the stream-rebuild route runs: ratio and ultra. */
+    o.kinds = PDFD_K_ALL & ~(q->mode >= KOLMO_ULTRA ? 0u : PDFD_K_JPEG) & ~(q->mode >= KOLMO_MAX ? 0u : PDFD_K_LZW); o.codecs = &pdf_codecs;
     /* no per-stream trial by default: a stream's size on its own was a poor guide to its cost inside the frame (the
      * sweep: 5.2% against 3.0% at level 5), and the whole-file comparison below is the guarantee */
     /* an explicit memory cap bounds the layout too (a format decision: it reads the input size and the cap only) */
@@ -81,23 +85,27 @@ static int64_t pdf_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     /* research build (build/kolmo-pdftune, benchmark/pdf): the gate, the trial and the settings from the environment */
     { const char *e = getenv("KOLMO_PDF_GATE"); if (e) { if (!strcmp(e, "off")) return 0; o.min_comp = (uint32_t)strtoul(e, NULL, 10); }
       e = getenv("KOLMO_PDF_TRIAL"); if (e) { if (strcmp(e, "0")) { o.trial = pdf_trial; o.trial_min = (size_t)strtoul(e, NULL, 10); } }   /* 0: none; 1: every stream; N: contents of N bytes and more */
-      e = getenv("KOLMO_PDF_KINDS"); if (e) o.kinds = (uint32_t)strtoul(e, NULL, 10); }
+      e = getenv("KOLMO_PDF_KINDS"); if (e) o.kinds &= (uint32_t)strtoul(e, NULL, 10);
+      e = getenv("KOLMO_PDF_UNGATED");   /* 1: JPEG at ratio too and on every JPEG stream, LZW at every routed level (the lanes' gates off) */
+      if (e && !strcmp(e, "1")) { static kolmo_pdfd_codecs ug; ug = pdf_codecs; ug.jpeg_gate = NULL; o.codecs = &ug;
+          o.kinds = PDFD_K_ALL & ~(q->mode >= KOLMO_MAX ? 0u : PDFD_K_JPEG); e = getenv("KOLMO_PDF_KINDS"); if (e) o.kinds &= (uint32_t)strtoul(e, NULL, 10); } }
 #endif
     uint8_t *t = NULL; size_t tn = 0;
     pdf_depth++; int fr = kolmo_pdfd_forward(s, n, &o, &t, &tn, &st); pdf_depth--;
     free(tc.buf);
 #ifdef KOLMO_PDF_TUNE
     if (getenv("KOLMO_PDF_STATS"))
-        fprintf(stderr, "pdf streams=%u matched=%u default=%u filtered=%u huffman=%u rle=%u fixed=%u stored=%u rebuilt=%u deflate=%llu inflated=%llu layout=%zu\n",
+        fprintf(stderr, "pdf streams=%u matched=%u default=%u filtered=%u huffman=%u rle=%u fixed=%u stored=%u rebuilt=%u deflate=%llu inflated=%llu layout=%zu reflated=%u type1=%u diff=%llu jpeg=%u jpeg_seen=%u jpeg_in=%llu jpeg_out=%llu lzw=%u lzw_in=%llu lzw_out=%llu fonts=%u font_in=%llu font_out=%llu\n",
                 st.streams, st.matched, st.matched_kind[0], st.matched_kind[1], st.matched_kind[2], st.matched_kind[3], st.matched_kind[4],
-                st.matched_kind[5], st.rebuilt, (unsigned long long)st.deflate_bytes, (unsigned long long)st.inflated_bytes, fr ? 0 : tn);
+                st.matched_kind[5], st.rebuilt, (unsigned long long)st.deflate_bytes, (unsigned long long)st.inflated_bytes, fr ? 0 : tn, st.reflated, st.type1, (unsigned long long)st.diff_bytes, st.jpeg, st.jpeg_seen, (unsigned long long)st.jpeg_in, (unsigned long long)st.jpeg_out, st.lzw, (unsigned long long)st.lzw_in, (unsigned long long)st.lzw_out, st.fonts, (unsigned long long)st.font_in, (unsigned long long)st.font_out);
 #endif
-    if (fr || !st.rebuilt || tn > PDF_LAYOUT_MAX(n)) { free(t); return 0; }
+    if (fr || !(st.rebuilt + st.jpeg + st.lzw) || tn > PDF_LAYOUT_MAX(n)) { free(t); return 0; }
     size_t ic = kolmo_bound(tn, q), tot; uint8_t *in = malloc(ic), *f = NULL; int64_t z = -1;
     /* the layout holds the file's own header after the recipe: it is coded as data, never as a PDF again */
     if (in) { pdf_depth++; z = compress_impl(t, -1, tn, in, -1, ic, q); pdf_depth--; }
+    int has = 0; const uint64_t sc = kolmo_pdfd_scratch(t, tn, &pdf_codecs, &has);   /* what the inverse allocates for this recipe, and what it holds */
     free(t);
-    if (z <= 0 || (tot = HDR + IDX + 4 + (size_t)z) >= n) { free(in); return 0; }
+    if (z <= 0 || !sc || (tot = HDR + IDX + 4 + (size_t)z) >= n) { free(in); return 0; }
     /* keep-smaller for the whole file: the ordinary frame of the same input and parameters is made too, and it is
      * the output when the PDF frame is not smaller. A PDF frame is therefore never larger than the frame without the
      * route. Both are functions of the input and the parameters. */
@@ -119,10 +127,10 @@ static int64_t pdf_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     f = output_fd >= 0 ? malloc(tot) : tot <= cap ? dst : NULL;
     if (!f) { free(in); return 0; }
     memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)q->mode;
-    f[11] = kmem_code(kmem_declared(in[11]) + (uint64_t)n + tn + PDF_DEC_SCRATCH);   /* the nested frame's figure, the layout, the output */
+    f[11] = kmem_code(kmem_declared(in[11]) + (uint64_t)n + tn + sc);   /* the nested frame's figure, the layout, the output */
     put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
     uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, blk_sum(s, n)); e[12] = C_VID; e[13] = TF_PDF;
-    f[HDR + IDX] = T_PDF; memcpy(f + HDR + IDX + 4, in, (size_t)z); free(in);
+    f[HDR + IDX] = T_PDF; f[HDR + IDX + 1] = (uint8_t)has; memcpy(f + HDR + IDX + 4, in, (size_t)z); free(in);
     uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
     return (int64_t)tot;

@@ -385,7 +385,7 @@ static int64_t pdf_decode_frame(const parsed_t *P, const uint8_t *src, int input
         if (read_block(input_fd, pb, cl, (off_t)P->poff[0])) { free(pb); return KOLMO_ERR_IO; }
         pay = pb;
     } else pay = src + P->poff[0];
-    if (pay[0] != T_PDF || pay[1] || pay[2] || pay[3]) goto out;
+    if (pay[0] != T_PDF || pay[1] > (PDFD_HAS_REFLATE | PDFD_HAS_JPEG) || pay[2] || pay[3]) goto out;
     /* the nested frame is never itself a nested-frame block (no recursion) */
     if (get32(pay + 4 + 20) == 1 && pay[4 + HDR + 12] == C_VID) goto out;
     int64_t tn = kolmo_original_size(pay + 4, cl - 4);
@@ -402,7 +402,12 @@ static int64_t pdf_decode_frame(const parsed_t *P, const uint8_t *src, int input
         int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
         if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
     }
-    { size_t on = 0; if (kolmo_pdfd_inverse_into(t, (size_t)tn, full, raw, &on) || on != raw) goto out; }
+    {   /* the recipe names what the inverse allocates (reconstructed streams, font programs): counted before it runs */
+        int has = 0; const uint64_t sc = kolmo_pdfd_scratch(t, (size_t)tn, &pdf_codecs, &has);
+        if (!sc || has != pay[1]) goto out;                    /* the plan names what the recipe holds (the cost a reader counts) */
+        if ((uint64_t)raw + (uint64_t)tn + sc > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    }
+    { size_t on = 0; if (kolmo_pdfd_inverse_into(t, (size_t)tn, full, raw, &on, &pdf_codecs) || on != raw) goto out; }
     if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
     if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
     else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }

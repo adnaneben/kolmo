@@ -6,7 +6,8 @@
  *      streams reach the matcher) must give a layout whose inverse is the file.
  *   1  a file, compressed as a PDF ("%PDF-1.4\n" is put in front) at level 5, 7 or 9 (sel bits 2-3) with a 16-byte
  *      gate, 1 or 3 threads (sel bit 4): the frame must decode to the file, whichever route wrote it.
- *   2  a PDX1 layout. It is coded as a nested frame and wrapped in a PDF frame by hand; the framed decoder must
+ *   2  a PDX1 layout (records of every kind: zlib settings, stored blocks, reconstruction diffs, JPEG streams, the
+ *      Type 1 flag). It is coded as a nested frame and wrapped in a PDF frame by hand; the framed decoder must
  *      return exactly what kolmo_pdfd_inverse returns for the layout, and refuse the frame when the inverse fails or
  *      the frame claims another length (sel bit 2: one byte more).
  *   3  a frame, decoded under limits; sel bit 2 recomputes the header CRC first so that mutated PDF frames get past it.
@@ -17,17 +18,17 @@
 static void seal(uint8_t *f) { uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc); }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
-    static const kolmo_pdfd_opts opts = {.min_comp = 16, .max_inflate = 1u << 20};
+    static const kolmo_pdfd_opts opts = {.min_comp = 16, .max_inflate = 1u << 20, .codecs = &pdf_codecs};   /* every kind: zlib settings, reconstruction, fonts, JPEG */
     if (size < 1) return 0;
     const int sel = data[0]; data++; size--;
     if (size > (1u << 20)) return 0;
     uint8_t *o = NULL, *r = NULL; size_t on = 0, rn = 0;
     switch (sel & 3) {
     case 0:
-        if (kolmo_pdfd_inverse(data, size, &r, &rn) == 0) free(r);
+        if (kolmo_pdfd_inverse(data, size, &r, &rn, &pdf_codecs) == 0) free(r);
         r = NULL;
         if (kolmo_pdfd_forward(data, size, &opts, &o, &on, NULL) == 0) {
-            if (kolmo_pdfd_inverse(o, on, &r, &rn) != 0 || rn != size || (size && memcmp(r, data, size) != 0)) __builtin_trap();
+            if (kolmo_pdfd_inverse(o, on, &r, &rn, &pdf_codecs) != 0 || rn != size || (size && memcmp(r, data, size) != 0)) __builtin_trap();
             free(r);
         }
         free(o);
@@ -44,7 +45,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         free(s); free(f); free(d);
         break; }
     case 2: {
-        int inv = kolmo_pdfd_inverse(data, size, &r, &rn);
+        int inv = kolmo_pdfd_inverse(data, size, &r, &rn, &pdf_codecs), has = 0;
+        const uint64_t sc = kolmo_pdfd_scratch(data, size, &pdf_codecs, &has);
+        if (inv == 0 && !sc) __builtin_trap();                  /* a layout that inverts has a scratch figure */
         kolmo_params p = {KOLMO_FAST, 0, 1, 0, 1};
         size_t cap = kolmo_bound(size, &p) + HDR + IDX + 4; uint8_t *f = malloc(cap);
         kolmo_pdf_off = 1; int64_t z = f ? kolmo_compress(data, size, f + HDR + IDX + 4, cap - (HDR + IDX + 4), &p) : -1; kolmo_pdf_off = 0;
@@ -53,7 +56,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
             memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = KOLMO_ECO;
             put64(f + 12, claim); put32(f + 20, 1); put32(f + 24, (uint32_t)claim);
             put32(f + HDR, (uint32_t)claim); put32(f + HDR + 4, (uint32_t)(4 + z)); put32(f + HDR + 8, inv == 0 ? blk_sum(r, rn) : 0);
-            f[HDR + 12] = C_VID; f[HDR + 13] = TF_PDF; f[HDR + IDX] = T_PDF; seal(f);
+            f[HDR + 12] = C_VID; f[HDR + 13] = TF_PDF; f[HDR + IDX] = T_PDF; f[HDR + IDX + 1] = (uint8_t)has; seal(f);
             uint8_t *d = malloc(claim + 1);
             if (d) {
                 int64_t k = kolmo_decompress(f, HDR + IDX + 4 + (size_t)z, d, claim, 1);

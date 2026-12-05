@@ -37,13 +37,13 @@ static int roundtrip(const uint8_t *in, size_t n, const char *what, kolmo_pdfd_s
     int ok = 1;
     memset(&st, 0, sizeof st);
     if (kolmo_pdfd_forward(in, n, &g_opts, &o, &on, &st) != 0) { CHECK(0, "%s: forward failed", what); return -1; }
-    if (kolmo_pdfd_inverse(o, on, &r, &rn) != 0) { CHECK(0, "%s: inverse failed", what); free(o); return -1; }
+    if (kolmo_pdfd_inverse(o, on, &r, &rn, NULL) != 0) { CHECK(0, "%s: inverse failed", what); free(o); return -1; }
     if (rn != n || memcmp(r, in, n) != 0) { CHECK(0, "%s: round trip differs (%zu vs %zu bytes)", what, rn, n); ok = 0; }
     {   /* the fixed-buffer inverse: exact fit succeeds, one byte short fails */
         uint8_t *f = malloc(n + 1); size_t fn = 0;
         if (f) {
-            CHECK(kolmo_pdfd_inverse_into(o, on, f, n, &fn) == 0 && fn == n && memcmp(f, in, n) == 0, "%s: inverse_into differs", what);
-            if (n) CHECK(kolmo_pdfd_inverse_into(o, on, f, n - 1, &fn) != 0, "%s: inverse_into overran its buffer", what);
+            CHECK(kolmo_pdfd_inverse_into(o, on, f, n, &fn, NULL) == 0 && fn == n && memcmp(f, in, n) == 0, "%s: inverse_into differs", what);
+            if (n) CHECK(kolmo_pdfd_inverse_into(o, on, f, n - 1, &fn, NULL) != 0, "%s: inverse_into overran its buffer", what);
             free(f);
         }
     }
@@ -120,8 +120,44 @@ static void test_strategies(const char *path) {
     if (rc == 0) {
         uint8_t *r = NULL; size_t rn = 0;
         CHECK(trial_calls == 19 && st.matched == 19 && st.rebuilt < 19 && st.rebuilt >= 5, "trial: %zu calls, %u rebuilt", trial_calls, st.rebuilt);
-        CHECK(kolmo_pdfd_inverse(o, on, &r, &rn) == 0 && rn == n && memcmp(r, in, n) == 0, "trial: round trip differs");
+        CHECK(kolmo_pdfd_inverse(o, on, &r, &rn, NULL) == 0 && rn == n && memcmp(r, in, n) == 0, "trial: round trip differs");
         free(r); free(o);
+    }
+    free(in);
+}
+
+/* other_encoders.pdf (make_fixtures.py): two streams with flushes in the middle and five Type 1 font programs (binary
+ * eexec through zlib and through a flushing writer; hex eexec; indirect lengths; a wrong Length1) */
+static void test_other(const char *path) {
+    size_t n = 0, on = 0;
+    uint8_t *in = read_file(path, &n), *o = NULL;
+    kolmo_pdfd_stats st;
+    kolmo_pdfd_opts op;
+    int rc;
+    if (!in) { CHECK(0, "cannot read %s", path); return; }
+    CHECK(roundtrip(in, n, "other", &st) == 7, "other: %u of %u streams rebuilt, expected 7 of 7", st.rebuilt, st.streams);
+    CHECK(st.streams == 7 && st.matched == 7 && st.reflated == 3 && st.type1 == 2 && st.matched_kind[0] == 4 && st.diff_bytes > 0 && st.diff_bytes < 2000,
+          "other: %u streams, %u matched, %u reconstructed (%llu diff bytes), %u fonts, %u zlib", st.streams, st.matched, st.reflated,
+          (unsigned long long)st.diff_bytes, st.type1, st.matched_kind[0]);
+    /* three LZW streams: early change, /EarlyChange 0, and one without an end code and with bytes after it */
+    CHECK(st.lzw_seen == 3 && st.lzw == 3 && st.lzw_out == 30000 + 49000 + 9000 + 4,   /* the last one's trailing bytes read as four more codes */ "other: %u LZW streams of %u, %llu bytes decoded", st.lzw, st.lzw_seen, (unsigned long long)st.lzw_out);
+    /* exact zlib settings only: the three flushed streams stay verbatim and no font is decrypted */
+    op = g_opts; op.kinds = PDFD_K_ZLIB;
+    rc = kolmo_pdfd_forward(in, n, &op, &o, &on, &st);
+    CHECK(rc == 0, "other, zlib only: forward returned %d", rc);
+    if (rc == 0) {
+        CHECK(st.rebuilt == 4 && st.reflated == 0 && st.type1 == 0 && st.lzw == 0, "other, zlib only: %u rebuilt, %u reconstructed, %u fonts, %u LZW", st.rebuilt, st.reflated, st.type1, st.lzw);
+        CHECK(kolmo_pdfd_scratch(o, on, NULL, NULL) == PDFD_SCRATCH_BASE, "other, zlib only: scratch %llu", (unsigned long long)kolmo_pdfd_scratch(o, on, NULL, NULL));
+        free(o);
+    }
+    /* the scratch figure names the largest reconstructed content and the largest font */
+    rc = kolmo_pdfd_forward(in, n, &g_opts, &o, &on, &st);
+    CHECK(rc == 0, "other: forward returned %d", rc);
+    if (rc == 0) {
+        const uint64_t sc = kolmo_pdfd_scratch(o, on, NULL, NULL);
+        CHECK(sc > PDFD_SCRATCH_BASE + PDFD_SCRATCH_REFLATE + 10000 && sc < PDFD_SCRATCH_BASE + PDFD_SCRATCH_REFLATE + PDFD_SCRATCH_LZW + ((uint64_t)2 << 20), "other: scratch %llu", (unsigned long long)sc);
+        CHECK(kolmo_pdfd_scratch(o, on > 40 ? 40 : on, NULL, NULL) == 0, "other: a cut recipe has a scratch figure");
+        free(o);
     }
     free(in);
 }
@@ -161,7 +197,7 @@ static void test_damage(const char *path, size_t iters) {
         memcpy(m, o, on);
         m[at] ^= (uint8_t)(1u << (rnd32() % 8));
         if (rnd32() % 4 == 0) mn = at + 1 + rnd32() % (on - at);
-        if (kolmo_pdfd_inverse(m, mn, &r, &rn) == 0) free(r);
+        if (kolmo_pdfd_inverse(m, mn, &r, &rn, NULL) == 0) free(r);
         r = NULL;
         free(m);
     }
@@ -173,7 +209,7 @@ static void test_damage(const char *path, size_t iters) {
         size_t i;
         for (i = 0; i < sizeof bad / sizeof bad[0]; i++) {
             uint8_t *x = NULL; size_t xn = 0;
-            CHECK(kolmo_pdfd_inverse(bad[i], 12, &x, &xn) != 0, "damage: hard case %zu was accepted", i);
+            CHECK(kolmo_pdfd_inverse(bad[i], 12, &x, &xn, NULL) != 0, "damage: hard case %zu was accepted", i);
         }
     }
     free(o); free(in);
@@ -182,8 +218,11 @@ static void test_damage(const char *path, size_t iters) {
 int main(int argc, char **argv) {
     const char *fixture = argc > 1 ? argv[1] : "tests/pdfflate/zlib_settings.pdf";
     const char *fixture2 = argc > 2 ? argv[2] : "tests/pdfflate/zlib_strategies.pdf";
+    const char *fixture3 = argc > 3 ? argv[3] : "tests/pdfflate/other_encoders.pdf";
     test_fixture(fixture);
     test_strategies(fixture2);
+    test_other(fixture3);
+    test_damage(fixture3, 2000);
     test_damage(fixture2, 150);
     test_random();
     test_damage(fixture, 3000);

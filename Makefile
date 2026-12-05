@@ -70,7 +70,7 @@ BWTSRC  := src/algo/lzp.c src/algo/qlfc.c src/algo/par.c $(wildcard src/algo/sai
 NATSRC  := src/algo/khuf.c src/algo/krans.c src/algo/klz.c src/algo/klzma.c src/algo/khash.c
 BWTSRC  += $(NATSRC)
 # The zlib transcription of PDF frames (plan type 12, tflag 15; kolmo_pdfd_*), compiled on its own as well.
-BWTSRC  += src/algo/pdfflate.c
+BWTSRC  += src/algo/pdfflate.c src/algo/kreflate.c src/algo/klzw.c
 BWTHDR  := $(wildcard src/algo/*.h src/algo/sais/*.h) src/codecs/bwt_stream.h
 ARCHSRC := $(KSRC) $(BWTSRC) $(ASMSRC) $(GPUSRC)
 ARCHOBJ := $(addprefix build/obj/,$(addsuffix .o,$(basename $(ARCHSRC))))
@@ -128,10 +128,10 @@ build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOL
 
 # PDF FlateDecode rebuild (algo/pdfflate.c): zlib streams re-created byte for byte. PDFD_CHECK makes every encoder
 # run verify that it left its hash heads cleared (the next run depends on it).
-build/test-pdfflate: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h
-	$(CC) $(CFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c -o $@ $(LIBS)
-build/test-pdfflate-asan: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h
-	$(CC) $(SANFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c -o $@ $(LIBS)
+build/test-pdfflate: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h src/algo/kreflate.c src/algo/kreflate.h src/algo/klzw.c src/algo/klzw.h
+	$(CC) $(CFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c src/algo/kreflate.c src/algo/klzw.c -o $@ $(LIBS)
+build/test-pdfflate-asan: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h src/algo/kreflate.c src/algo/kreflate.h src/algo/klzw.c src/algo/klzw.h
+	$(CC) $(SANFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c src/algo/kreflate.c src/algo/klzw.c -o $@ $(LIBS)
 # PDF frames (plan type 12, tflag 15): the route through the library, on the same fixtures
 build/test-pdfroute: tests/test_pdfroute.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_pdfroute.c build/libkolmoarch.a -o $@ $(LIBS)
@@ -140,8 +140,8 @@ build/test-pdfroute-asan: tests/test_pdfroute.c src/kolmo.c src/kolmo.h $(KOLMO_
 check-pdfflate: build/test-pdfflate build/test-pdfflate-asan build/test-pdfroute build/test-pdfroute-asan
 	./build/test-pdfroute
 	./build/test-pdfroute-asan
-	./build/test-pdfflate tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf
-	./build/test-pdfflate-asan tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf
+	./build/test-pdfflate tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf tests/pdfflate/other_encoders.pdf
+	./build/test-pdfflate-asan tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf tests/pdfflate/other_encoders.pdf
 .PHONY: check-pdfflate
 
 check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic check-pdfflate build/test-kreflate

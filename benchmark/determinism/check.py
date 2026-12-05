@@ -74,6 +74,10 @@ def inputs():
     # PDF frames (plan type 12, tflag 15) at levels 4 and up: the committed fixture, whose Flate streams zlib 1.2.12
     # wrote (tests/pdfflate/make_fixtures.py). A generator here would need this platform's zlib to write the same bytes.
     yield "flate.pdf", open(os.path.join(ROOT, "tests", "pdfflate", "zlib_strategies.pdf"), "rb").read(), False
+    # the other kinds of the PDX1 layout: reconstruction diffs, Type 1 fonts, LZW; JPEG streams (ratio, ultra); the font transform
+    yield "encoders.pdf", open(os.path.join(ROOT, "tests", "pdfflate", "other_encoders.pdf"), "rb").read(), False
+    yield "dct.pdf", open(os.path.join(ROOT, "tests", "pdfflate", "dct.pdf"), "rb").read(), False
+    yield "fonts.pdf", open(os.path.join(ROOT, "tests", "pdfflate", "fonts.pdf"), "rb").read(), False
 
 
 ENV = dict(os.environ)

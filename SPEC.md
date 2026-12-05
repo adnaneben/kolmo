@@ -201,7 +201,7 @@ the head of its payload, the same on both sides (`blk_dec_need`, `src/core/memne
 where `t` is the codec's output (the block, or the transformed block up to `raw + raw / 8 + 16384`). `memd` codes the
 largest figure of the frame, rounded up. A video frame (codec 20) declares the nested frame's figure plus `2 × orig`
 and the layout; a PDF frame (codec 20 with tflag 15, FORMAT.md 7.5) the nested frame's figure plus `orig`, the layout
-and 2 MiB.
+and the recipe's scratch figure (FORMAT.md 7.5: 2 MiB, more with reconstructed streams, fonts or JPEG streams).
 
 A reader:
 - rejects a frame whose largest block's buffers exceed `memd` (when `memd` is not 0);

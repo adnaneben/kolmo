@@ -54,7 +54,7 @@ static uint8_t *loser_pdf(size_t *n) {
     r += uv(rec + r, 1); r += uv(rec + r, gap); r += uv(rec + r, NOISE); rec[r++] = 1; rec[r++] = 15; r += uv(rec + r, 65535);
     size_t l = 0; memcpy(lay, "PDX1", 4); l = 4; l += uv(lay + l, r); memcpy(lay + l, rec, r); l += r; memcpy(lay + l, body, k); l += k;
     free(body);
-    if (kolmo_pdfd_inverse(lay, l, &out, n)) { free(lay); return NULL; }
+    if (kolmo_pdfd_inverse(lay, l, &out, n, &pdf_codecs)) { free(lay); return NULL; }
     free(lay); return out;
 }
 static int fixture_case(const char *path, int level) {
@@ -117,20 +117,28 @@ static int fixture_case(const char *path, int level) {
     free(s); free(f); free(g); free(o); return 0;
 }
 
-/* test-pdfroute --seeds DIR: the fuzz seeds of fuzz/corpus/pdf (fuzz/fuzz_pdfflate.c): the small fixture's layout
- * behind selector 2, and its level 5 frame behind selector 3 */
+/* test-pdfroute --seeds DIR: the fuzz seeds of fuzz/corpus/pdf (fuzz/fuzz_pdfflate.c): each fixture's layout behind
+ * selector 2 and its frame behind selector 3 (the small zlib fixture at level 5; the other kinds at level 9, the
+ * JPEG fixture at ultra, where JPEG streams with a restart interval are coded) */
 static int write_seeds(const char *dir) {
-    size_t n; uint8_t *s = slurp("tests/pdfflate/zlib_settings.pdf", &n); if (!s) FAIL("fixture");
-    uint8_t *lay = NULL; size_t ln = 0; kolmo_pdfd_opts op = {.min_comp = 64}; char path[1024];
-    if (kolmo_pdfd_forward(s, n, &op, &lay, &ln, NULL)) FAIL("forward");
-    kolmo_params p = {0}; kolmo_params_for_level(5, &p); p.threads = 1;
-    size_t cap = kolmo_bound(n, &p); uint8_t *f = malloc(cap); int64_t z = kolmo_compress(s, n, f, cap, &p);
-    if (!is_pdf_frame(f, z)) FAIL("no PDF frame");
-    snprintf(path, sizeof path, "%s/layout-zlib_settings", dir); FILE *o = fopen(path, "wb"); if (!o) FAIL("cannot write %s", path);
-    fputc(2, o); fwrite(lay, 1, ln, o); fclose(o);
-    snprintf(path, sizeof path, "%s/frame-zlib_settings.L5", dir); o = fopen(path, "wb"); if (!o) FAIL("cannot write %s", path);
-    fputc(3, o); fwrite(f, 1, (size_t)z, o); fclose(o);
-    free(s); free(lay); free(f); return 0;
+    static const struct { const char *file, *name; int level; } sd[4] = {
+        {"tests/pdfflate/zlib_settings.pdf", "zlib_settings", 5}, {"tests/pdfflate/other_encoders.pdf", "other_encoders", 9},
+        {"tests/pdfflate/dct.pdf", "dct", KOLMO_LEVEL_ULTRA}, {"tests/pdfflate/fonts.pdf", "fonts", 5}};
+    for (int i = 0; i < 4; i++) {
+        size_t n; uint8_t *s = slurp(sd[i].file, &n); if (!s) FAIL("fixture");
+        uint8_t *lay = NULL; size_t ln = 0; kolmo_pdfd_opts op = {.min_comp = 64, .codecs = &pdf_codecs}; char path[1024];
+        if (kolmo_pdfd_forward(s, n, &op, &lay, &ln, NULL)) FAIL("forward");
+        kolmo_params p = {0}; kolmo_params_for_level(sd[i].level, &p); p.threads = 1;
+        size_t cap = kolmo_bound(n, &p); uint8_t *f = malloc(cap); int64_t z = kolmo_compress(s, n, f, cap, &p);
+        if (!is_pdf_frame(f, z)) FAIL("no PDF frame");
+        snprintf(path, sizeof path, "%s/layout-%s", dir, sd[i].name); FILE *o = fopen(path, "wb"); if (!o) FAIL("cannot write %s", path);
+        fputc(2, o); fwrite(lay, 1, ln, o); fclose(o);
+        if (sd[i].level == KOLMO_LEVEL_ULTRA) snprintf(path, sizeof path, "%s/frame-%s.U", dir, sd[i].name);
+        else snprintf(path, sizeof path, "%s/frame-%s.L%d", dir, sd[i].name, sd[i].level); o = fopen(path, "wb"); if (!o) FAIL("cannot write %s", path);
+        fputc(3, o); fwrite(f, 1, (size_t)z, o); fclose(o);
+        free(s); free(lay); free(f);
+    }
+    return 0;
 }
 
 int main(int argc, char **argv) {
@@ -138,6 +146,37 @@ int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "--seeds")) return write_seeds(argv[2]);
     static const int levels[4] = {5, 7, 9, KOLMO_LEVEL_ULTRA};
     for (int i = 0; i < 2; i++) for (int l = 0; l < 4 - i; l++) if (fixture_case(fx[i], levels[l])) return 1;   /* ultra: the small fixture */
+    {   /* the other kinds: reconstruction diffs and Type 1 fonts at every routed level; JPEG streams at ultra
+         * only. The plan's second byte names what the recipe holds. */
+        static const char *ox[3] = {"tests/pdfflate/other_encoders.pdf", "tests/pdfflate/dct.pdf", "tests/pdfflate/fonts.pdf"};
+        {   /* the font fixture: both programs become the font transform's layout, one under a zlib setting, one under a diff */
+            size_t fn; uint8_t *fs = slurp(ox[2], &fn), *lay = NULL; size_t ln = 0; kolmo_pdfd_stats ps;
+            kolmo_pdfd_opts op = {.min_comp = 1024, .codecs = &pdf_codecs};
+            if (!fs || kolmo_pdfd_forward(fs, fn, &op, &lay, &ln, &ps)) FAIL("fonts: forward");
+            if (ps.fonts != 2 || ps.reflated != 1 || ps.rebuilt != 3 || ps.font_out >= ps.font_in) FAIL("fonts: %u fonts, %u reconstructed, %u rebuilt", ps.fonts, ps.reflated, ps.rebuilt);
+            if (kolmo_pdfd_scratch(lay, ln, NULL, NULL) != 0 || kolmo_pdfd_scratch(lay, ln, &pdf_codecs, NULL) < PDFD_SCRATCH_BASE + PDFD_SCRATCH_FONT) FAIL("fonts: scratch");
+            uint8_t *bk = NULL; size_t bn = 0;
+            if (kolmo_pdfd_inverse(lay, ln, &bk, &bn, NULL) == 0) FAIL("fonts: a font record decoded without the font transform");
+            if (kolmo_pdfd_inverse(lay, ln, &bk, &bn, &pdf_codecs) || bn != fn || memcmp(bk, fs, fn)) FAIL("fonts: round trip");
+            free(fs); free(lay); free(bk);
+        }
+        {   /* the JPEG fixture: the JPEG lane's gate takes the two streams with a restart interval and leaves the third */
+            size_t fn; uint8_t *fs = slurp(ox[1], &fn), *lay = NULL; size_t ln = 0; kolmo_pdfd_stats ps;
+            kolmo_pdfd_opts op = {.min_comp = 1024, .codecs = &pdf_codecs};
+            if (!fs || kolmo_pdfd_forward(fs, fn, &op, &lay, &ln, &ps)) FAIL("dct: forward");
+            if (ps.jpeg_seen != 3 || ps.jpeg != 2) FAIL("dct: %u JPEG streams seen, %u coded", ps.jpeg_seen, ps.jpeg);
+            free(fs); free(lay);
+        }
+        for (int i = 0; i < 3; i++) for (int l = i == 1 ? 3 : 0; l < 4; l++) {   /* the JPEG fixture: below ultra its JPEG streams stay and the ordinary frame is smaller */
+            if (fixture_case(ox[i], levels[l])) return 1;
+            size_t on; uint8_t *os = slurp(ox[i], &on); kolmo_params q = {0}; kolmo_params_for_level(levels[l], &q); q.threads = 1;
+            size_t oc = kolmo_bound(on, &q); uint8_t *of = malloc(oc);
+            if (!os || !of || kolmo_compress(os, on, of, oc, &q) <= 0) FAIL("fixture %s", ox[i]);
+            const int want = i != 1 ? PDFD_HAS_REFLATE : levels[l] == KOLMO_LEVEL_ULTRA ? PDFD_HAS_JPEG : 0;
+            if (of[HDR + IDX + 1] != want) FAIL("%s level %d: plan byte %d, expected %d", ox[i], levels[l], of[HDR + IDX + 1], want);
+            free(os); free(of);
+        }
+    }
 
     size_t n; uint8_t *s = slurp(fx[1], &n); if (!s) FAIL("fixture");
     kolmo_params p = {0}; kolmo_params_for_level(5, &p); p.threads = 1;
@@ -230,6 +269,6 @@ int main(int argc, char **argv) {
         free(zb); free(zf); free(hb); free(h); free(lay);
     }
     free(s); free(f); free(g); free(o);
-    printf("PDF frames (plan type 12, tflag 15): fixtures at levels 5, 7, 9 and ultra, threads, ranges, files, limits, forged and damaged frames PASSED\n");
+    printf("PDF frames (plan type 12, tflag 15): zlib, reconstruction, LZW, Type 1, font and JPEG fixtures at levels 5, 7, 9 and ultra, threads, ranges, files, limits, forged and damaged frames PASSED\n");
     return 0;
 }

@@ -88,7 +88,14 @@ int kolmo_force_c;
 #include "transforms/graph.c"
 
 /* core, plan, api */
+/* JPEG streams recompressed: the image codec of PR #129 (codec 52 there), here without its block codec entry, which
+ * that PR registers. PDF frames call its three entry points for DCTDecode streams. */
+#undef KOLMO_CODEC_REGISTRY
+#include "codecs/kjpg.c"
+#define KOLMO_CODEC_REGISTRY 1
 #include "algo/pdfflate.h"          /* PDF frames (plan type 12, tflag 15): compiled on its own, like the coders above */
+#include "transforms/font.c"          /* the font table transform of PR #134 (codec 54 there): PDF frames call it for FontFile2 and FontFile3 programs */
+static const kolmo_pdfd_codecs pdf_codecs = {kjpg_compress, kjpg_decompress, kjpg_need, kfont_sniff, kfont_fwd, kfont_inv, kjpg_has_restart};   /* the codecs of a PDF frame's layout */
 #include "core/pool.c"
 #include "core/container.h"
 #include "transforms/lines.c"
