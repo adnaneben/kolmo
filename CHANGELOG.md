@@ -107,6 +107,20 @@
   bytes as fast (LZ, Huffman, rANS, store), sort (BWT, KLZMA, audio profile 0) and model (context mixing, FASTQ
   family, GR6+, kimg, audio profile 1). A service bounds work by refusing frames over its model-byte budget.
 
+### Opt-in: a segment merge for levels 8-9 behind `KOLMO_T_REBUILD`, off by default (Ultra+ ingredient)
+
+No output changes: levels 1-9 and ultra write the same bytes as before at every thread count (checked by SHA-256 on
+the review corpora and six real tars, `benchmark/segments/RESULTS.md`).
+
+- `src/core/compress.c` can merge neighbouring segments with equal plans at levels 8-9, as levels 3-7 already do,
+  behind the opt-in bit `KOLMO_T_REBUILD` (512, `kolmo.h`), the bit the stream rebuilds also use. No level sets it, and
+  no option offers it yet; the CLI sets it when `KOLMO_REBUILD=1` is in the environment. Two
+  neighbours merge when both are at most 8 MiB, or when a sampled 32-byte repeat probe finds at least 0.4% of the
+  later one in the earlier one; at level 8 a merged unit stays at most 2 MiB. With the bit at -9: mozilla -3.85%,
+  samba -1.48%, mix2g.tar -1.71%, silesia.tar unchanged (R03 #10/#34).
+- It is off because it costs time where it merges: on mozilla, -9 encodes +31% slower at `-T 1` and +149% at
+  `-T 10`, and decodes +344% at `-T 10`, as 33 blocks become one. It is kept for the owner's Ultra+ tier.
+
 ### Encoder routing: nine planner and coder fixes from the 40-reviewer review (and two more)
 
 Encoder-only changes: every frame is still container version 12, and the 0.0.1 and 0.0.2 decoders read every frame
@@ -353,8 +367,11 @@ change keeps the decoded bytes, and what it accepts or refuses, exactly as befor
   read), pipes, exit statuses, SIGPIPE and SIGTERM. README section "Use with tar".
 - **Bounded memory for large pipes.** Standard input that is not a file is read up to 256 MiB. A pipe that ends within
   that is one frame (the same bytes as before and as the same data in a file). A longer pipe is now compressed as a
-  stream of 256 MiB segments, so `tar -I kolmo` of a large tree no longer holds the whole archive in memory. On
-  424 MB, these segments cost no ratio (102,265,009 bytes against 102,867,009 for one frame, level 6). `kolmo -d` and
+  stream of 256 MiB segments, so `tar -I kolmo` of a large tree no longer holds the whole archive in memory. The
+  segments are not free in general: on that change's 424 MB input they cost nothing (102,265,009 bytes against
+  102,867,009 for one frame, level 6), but on a tar of mixed members the fixed cuts cost 3.9-6.3% (two copies of
+  Silesia, -3: 121,988,744 against 115,175,630 B), because a later segment starts inside a member and is not planned
+  as a tar (review 40, R08 #36). `kolmo -d` and
   `-t` read a stream from a pipe segment by segment; before, they read the whole pipe into memory first.
 - **xz and gzip spellings** (`docs/XZ-COMPAT.md`): `-0` and `--fast` are level 1, `--best` is level 9, `-e` and
   `--extreme` are accepted without effect (`-9e` = `-9`), `--uncompress`, `--to-stdout`, `--memory` (= `--memlimit`)
