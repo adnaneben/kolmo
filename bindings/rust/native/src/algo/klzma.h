@@ -17,12 +17,17 @@
 
    Payload: properties u8 (lc + 9 lp + 45 pb, lc + lp <= 4, pb <= 4) | range-coded stream (5 flush bytes).
    Levels 1-9 set the match finder (hash chains at 1-2, binary trees from 3), its depth and the nice length
-   (6: depth 48, nice 96; 9: depth 152, nice 273). */
+   (6: depth 48, nice 96; 8: depth 96, nice 192; 9: depth 152, nice 273). With KOLMO_KLZMA_STRONG or'ed into the level,
+   levels 6-9 also price the composite paths "match, literal, rep 0" and "rep, literal, rep 0", and level 8 uses
+   nice 273 (review40 #93); the product asks for it only in the coding a `-9` block keeps (codec_ctx.final_coding).
+   The product uses levels 1, 4 and 8 (codecs/native.c native_level: `-9` is level 8); level 9 is reachable only
+   through this API. The encoder settings never change the payload format. */
 #ifndef KOLMO_ALGO_KLZMA_H
 #define KOLMO_ALGO_KLZMA_H
 #include <stddef.h>
 #include <stdint.h>
 size_t kolmo_klzma_bound(size_t n);
+#define KOLMO_KLZMA_STRONG (1 << 20)   /* or'ed into a level: the strong parse (levels 6-9; encoder only, same format) */
 /* level 1..9 with lc 3, lp 0, pb 2; or level >= 1000: 10 (100 (lc + 1) + 10 lp + pb) + parse level (codec 6's
    lc/lp/pb digits, then the level).
    Returns the payload size, or 0 when not smaller than n + 16 or out of memory. */
