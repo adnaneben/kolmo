@@ -990,11 +990,32 @@ static int kjpg_has_restart(const uint8_t *in, size_t n) {
     return 0;
 }
 
+/* The direct path of a route (core/blocks.c at ultra; a container route applies the same test to a stored stream):
+ * may a kjpg stream of kz bytes for n bytes of JPEG be kept without also running the general coder on those bytes?
+ * ref is the size of the same bytes through the quick reference, the fast LZ coder (KJPG_REF_CODEC at
+ * KJPG_REF_LEVEL), taken as n when it is larger or fails. Yes only when both hold:
+ *   ref >= 95% of n: the reference finds almost nothing, as in a photograph. A JPEG that LZ shortens (flat or
+ *     synthetic content, whose Huffman data repeats) is one the general model can code far below the reference
+ *     (down to 34% of it on generated gradients and tiles), and on files of 1.5 to 2.3 KB it beat kjpg by up to 24%;
+ *   kz <= 78% of ref: among the 174 files measured with ref >= 95% of n (the 296 of the JPEG corpus and 50
+ *     generated smooth pictures, benchmark/jpeg/bar.py) the general coder at ultra was never below 85.3% of ref
+ *     (next lowest 93.0%), so a stream at 78% or less is smaller than what that coder would have written, with 7
+ *     points to spare. The 36 corpus files with a restart interval that meet the first condition are at 59% to 76%.
+ * When the answer is no, the caller codes the bytes the general way as well and keeps the smaller. */
+#ifndef KJPG_DIRECT_BAR_PCT
+#define KJPG_DIRECT_BAR_PCT 78   /* 0 (measurement builds): never direct, so that both sizes are known for every block */
+#endif
+#define KJPG_DIRECT_REF_PCT 95
+#define KJPG_REF_CODEC R_LZH
+#define KJPG_REF_LEVEL 3
+static inline int kjpg_direct(size_t kz, size_t ref, size_t n) {
+    return (uint64_t)ref * 100 >= (uint64_t)n * KJPG_DIRECT_REF_PCT && (uint64_t)kz * 100 <= (uint64_t)ref * KJPG_DIRECT_BAR_PCT;
+}
+
 #ifdef KOLMO_CODEC_REGISTRY
-/* the codec table: the block coder calls kjpg_compress itself (core/blocks.c); a container route may go through
- * codec_compress(x, C_KJPG, ...) / codec_decompress with a stored DCT stream */
-static size_t kjpg_block_bound(size_t n) { return n + n / 8 + 1024; }
-static size_t kjpg_block_compress(codec_ctx *x, int level, const uint8_t *in, size_t n, uint8_t *out, size_t cap) { (void)x; (void)level; return kjpg_compress(in, n, out, cap); }
-static int kjpg_block_decompress(codec_ctx *x, const uint8_t *in, size_t cn, uint8_t *out, size_t n) { (void)x; return kjpg_decompress(in, cn, out, n); }
-static const kolmo_codec codec_kjpg = { C_KJPG, "kjpg", kjpg_block_bound, kjpg_block_compress, kjpg_block_decompress, NULL };
+/* the codec table carries the name only, as for GR6+: a graph leaf may name any codec that has a decompress function
+ * there (transforms/graph.c has no allow-list), which would run kjpg in any mode and outside the memory the frame
+ * declares (core/memneed.c). The block coder calls kjpg_compress (core/blocks.c) and the block decoder kjpg_decompress
+ * (core/decode.c); a container route calls the same entry points and accounts for kjpg_need itself. */
+static const kolmo_codec codec_kjpg = { C_KJPG, "kjpg", NULL, NULL, NULL, NULL };
 #endif

@@ -15,11 +15,12 @@
     `src/algo/kreflate.c`), tried after the zlib setting and kept when the diff is small.
   - *Type 1 font programs*: the eexec section and the charstrings decrypted, when re-encryption gives the same bytes.
   - *TrueType, OpenType and CFF font programs*: the font transform's layout (`src/transforms/font.c`).
-  - *DCTDecode (JPEG)*, only a stream of 8 KiB and more whose headers define a restart interval (the JPEG coder's
-    own gate): the JPEG coder's stream (`src/codecs/kjpg.c`), kept only when it is at most 0.75 of the stream's
-    size probe (KLZH2 level 1). Ultra's own coding of the corpus's JPEG streams is never under 0.79 of that probe,
-    so a stream under the bar is smaller than the general model would have made it; a smooth synthetic JPEG, which
-    the general model codes far better, fails the bar and stays as it is.
+  - *DCTDecode (JPEG)*, only a stream whose headers define a restart interval (the JPEG coder's own gate): the
+    JPEG coder's stream (`src/codecs/kjpg.c`), kept only under that coder's own direct-path test (`kjpg_direct`):
+    the fast LZ coder leaves the stream at 95% of its size or more, and the JPEG coder's output is at most 78% of
+    what the LZ coder made. On such streams the general model was never under 85% of the LZ size, so the kept
+    stream is the smaller one; a smooth synthetic JPEG, which the general model codes far better, fails the test
+    and stays as it is.
   - *LZWDecode*: the decoded bytes plus the LZW variant (`src/algo/klzw.c`).
   Anything else stays verbatim. Which PDFs take the route is decided without coding the file twice: a census of
   the stream dictionaries, then the share of the file the rewritten streams held; only a PDF frame above 80% of

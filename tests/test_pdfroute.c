@@ -252,8 +252,9 @@ int main(int argc, char **argv) {
         }
         {   /* a JPEG the general model codes far better than the JPEG coder (smooth_dct.pdf: a smooth synthetic picture
              * with a restart interval, beside Flate streams for a fifth of the file). The coder alone would take the
-             * stream (and the frame would come out larger than the ordinary one); under the bound of 0.75 of the
-             * size probe it is left to the general model. */
+             * stream (and the frame would come out larger than the ordinary one); under the JPEG coder's direct-path
+             * test (kjpg_direct: the fast LZ coder shortens this stream to 15% of its size, where the test asks
+             * for 95% and more) it is left to the general model. */
             size_t fn; uint8_t *fs = slurp("tests/pdfflate/smooth_dct.pdf", &fn), *lay = NULL; size_t ln = 0; kolmo_pdfd_stats ps;
             kolmo_pdfd_codecs raw = pdf_codecs; raw.jpeg_enc = kjpg_compress;
             kolmo_pdfd_opts op = {.min_comp = 1024, .codecs = &raw};

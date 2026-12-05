@@ -146,17 +146,18 @@ def jpeg(w, h, f, q, restart):   # restart: MCU rows per restart interval (jpegt
     subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", str(q), a, "--out", b], check=True, capture_output=True)
     subprocess.run(["jpegtran", "-restart", str(restart), "-outfile", r, b], check=True, capture_output=True); b = r
     return open(b, "rb").read()
-# (texture from a hash, as a photograph has, and mild enough that the JPEG coder's stream is under the route's bound of
-# 0.75 of the size probe: 0.65 here, photographs in the corpus 0.51 to 0.81; smooth_dct.pdf below is the opposite case)
-j1 = jpeg(560, 420, lambda x, y, c: (x // 3 + y // 2 + 40 * c + ((x // 16 + y // 16) % 2) * 60 + ((((x * 7919 + y * 104729 + c * 31) * 2654435761) >> 22) & 15)), 80, 2)
+# (texture from a hash over ramps, as a photograph has: the fast LZ coder finds nothing in the JPEG (99% of its size)
+# and the JPEG coder's stream is 71% of that, inside the direct-path test of codecs/kjpg.c (95% and 78%; photographs
+# in the corpus 59% to 76%). smooth_dct.pdf below is the opposite case)
+j1 = jpeg(448, 336, lambda x, y, c: (x * (2 + c) // 4 + (y * y) // 90 + ((x // 10) % 3) * 30 + ((((x * 7919 + y * 104729 + c * 31) * 2654435761) >> 22) & 7)), 80, 2)
 j2 = jpeg(96, 96, lambda x, y, c: (x * x + y * y) // (40 + 20 * c), 50, 0)
 out = bytearray(b"%PDF-1.4\n")
-out += b"1 0 obj\n<< /Type /XObject /Subtype /Image /Width 560 /Height 420 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n" % len(j1) + j1 + b"\nendstream\nendobj\n"
+out += b"1 0 obj\n<< /Type /XObject /Subtype /Image /Width 448 /Height 336 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n" % len(j1) + j1 + b"\nendstream\nendobj\n"
 out += b"2 0 obj\n<< /Type /XObject /Subtype /Image /Width 96 /Height 96 /Filter [/DCTDecode] /Length 3 0 R >>\nstream\r\n" + j2 + b"\r\nendstream\nendobj\n3 0 obj\n%d\nendobj\n" % len(j2)
 z1 = zlib.compress(text, 6)
 out += b"4 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(z1) + z1 + b"\nendstream\nendobj\n"
 out += b"5 0 obj\n<< /Filter /DCTDecode /Length %d >>\nstream\n" % 3000 + lcg(3, 3000).replace(b"endstream", b"endstreaM") + b"\nendstream\nendobj\n"   # not a JPEG
-j3 = jpeg(320, 200, lambda x, y, c: (x * (2 + c) // 4 + (y * y) // 90 + ((x // 10) % 3) * 30 + ((((x * 104729 + y * 7919 + c * 17) * 2654435761) >> 22) & 7)), 80, 1)   # over 8 KiB, the smallest stream offered to the JPEG coder
+j3 = jpeg(320, 200, lambda x, y, c: (x * (2 + c) // 4 + (y * y) // 90 + ((x // 10) % 3) * 30 + ((((x * 104729 + y * 7919 + c * 17) * 2654435761) >> 22) & 7)), 80, 1)
 out += b"6 0 obj\n<< /Filter /DCTDecode /Length %d >>\nstream\n" % (len(j3) - 700) + j3[:-700] + b"\nendstream\nendobj\n"   # a JPEG cut short
 out += b"trailer\n<< /Size 7 >>\n%%EOF\n"
 open("tests/pdfflate/dct.pdf", "wb").write(out)
