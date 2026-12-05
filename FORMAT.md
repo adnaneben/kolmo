@@ -401,7 +401,7 @@ Errors fall into five classes:
 
 | File | Contents |
 |---|---|
-| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and 10 kjpg frames written before 0.0.3 (`r0.0.3-kjpg/`, section 25.13), each with its original. Each directory's `frames.json` gives each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks |
+| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and 10 kjpg frames written before 0.0.3 (`codecs/kjpg/`, section 25.13), each with its original. Each directory's `frames.json` gives each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks |
 | `tests/khash64_vectors.txt` | the khash64 vectors |
 | `tests/format_reference.py` | the container layer in Python, checked against both of the above |
 | `tests/coder_reference.py` | the coders and transforms of sections 14 to 21 in Python, decoding every corpus block and leaf that uses them |
@@ -2440,7 +2440,7 @@ and a file whose Huffman-coded data another encoder wrote in a way 25.11 does no
 
 ### 25.13 Test coverage
 
-`tests/v12/r0.0.3-kjpg/` holds ten frames with a kjpg block (written at -U from files of `tests/jpeg` with a restart
+`tests/v12/codecs/kjpg/` holds ten frames with a kjpg block (written at -U from files of `tests/jpeg` with a restart
 interval: baseline and progressive, restart intervals of one MCU and of rows, optimised tables, CMYK, a truncated
 file, a wrong restart number, a missing end marker) and `tests/vectors/kjpg/` twelve bare kjpg streams for variants the
 encoder's gate does not route (grey, 4:2:0, 4:4:4, 4:1:1, mixed factors, two images in two parts, deep successive

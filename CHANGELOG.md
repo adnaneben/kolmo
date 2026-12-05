@@ -131,7 +131,7 @@
   alone takes the corpus to 69.6% / 69.4% (`cjxl --lossless_jpeg=1` 78.8% / 76.7%, paq8px -8 66.6% / 64.6%). Format:
   codec id 52 is new; 0.0.1 and 0.0.2 refuse a frame that holds it (FORMAT.md section 25 gives the model bit by
   bit; `tests/kjpg_reference.py`, an independent Python decoder written from it, decodes ten pinned frames,
-  `tests/v12/r0.0.3-kjpg`, and twelve vectors, `tests/vectors/kjpg`, in `make check`).
+  `tests/v12/codecs/kjpg`, and twelve vectors, `tests/vectors/kjpg`, in `make check`).
   Decoder memory is known from the block header (`kolmo_frame_cost` counts kjpg as model bytes). Entry points for a
   container route (PDF `DCTDecode`): `kjpg_compress`, `kjpg_decompress`, `kjpg_need` in `src/codecs/kjpg.c`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows

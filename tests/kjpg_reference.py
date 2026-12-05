@@ -3,7 +3,7 @@
 
 usage: python3 tests/kjpg_reference.py [tests/v12]
 
-Decodes every codec-52 block of the pinned frames (tests/v12/r*/frames.json) and compares it with the original, then
+Decodes every codec-52 block of the pinned frames (tests/v12/codecs/kjpg/frames.json, and any in tests/v12/r*) and compares it with the original, then
 the bare kjpg streams of tests/vectors/kjpg (variants the frames lack; the originals are in tests/jpeg), which must
 still have the SHA-256 that vectors.json records. The only data it takes from the source tree is the priming header,
 src/codecs/kjpg_prime.inc (FORMAT.md 25.4).
@@ -656,7 +656,7 @@ def main():
     root = args[0] if args else os.path.join(HERE, "v12")
     import glob, hashlib
     n = 0; bad = []
-    for j in sorted(glob.glob(os.path.join(root, "r*", "frames.json"))):
+    for j in sorted(glob.glob(os.path.join(root, "r*", "frames.json")) + glob.glob(os.path.join(root, "codecs", "*", "frames.json"))):
         d = os.path.dirname(j)
         for e in json.load(open(j))["frames"]:
             f = open(os.path.join(d, e["file"]), "rb").read()

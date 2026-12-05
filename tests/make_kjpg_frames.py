@@ -3,13 +3,13 @@
 
 usage: python3 tests/make_kjpg_frames.py --kolmo BUILD --tool KJPG_TOOL --commit SHA
 
-tests/v12/r0.0.3-kjpg/: frames written by `kolmo -U -T1` from JPEG files of tests/jpeg that carry a restart interval
+tests/v12/codecs/kjpg/: frames written by `kolmo -U -T1` from JPEG files of tests/jpeg that carry a restart interval
 (the only files the encoder gives to kjpg, FORMAT.md 25), with the originals in in/ and a frames.json in the layout of
 r0.0.2 (tests/make_v12_frames.py). tests/vectors/kjpg/: bare codec-52 streams written by kjpg_compress through
 benchmark/jpeg/kjpg_tool.c for the JPEG variants the routed encoder does not send to kjpg (no restart interval), each
 decoding to the file of tests/jpeg that vectors.json names. tests/kjpg_reference.py decodes both sets;
-tests/check_v12_frames.py decodes the frames through the CLI. tests/v12/MANIFEST is pinned and is not extended, so
-test-v12-corpus does not read these frames; tests/test_kjpg.c covers the library path.
+tests/check_v12_frames.py decodes the frames through the CLI. tests/v12/MANIFEST is pinned and is not extended: the
+"frame original" pairs (paths from tests/v12) are in tests/v12/codecs/kjpg/MANIFEST.
 
 After it: python3 tests/check_v12_pinned.py --write
 """
@@ -30,7 +30,7 @@ def main():
     ap.add_argument("--kolmo", required=True); ap.add_argument("--tool", required=True); ap.add_argument("--commit", required=True)
     a = ap.parse_args()
     src = os.path.join(HERE, "jpeg")
-    out = os.path.join(HERE, "v12", "r0.0.3-kjpg"); ind = os.path.join(out, "in"); os.makedirs(ind, exist_ok=True)
+    out = os.path.join(HERE, "v12", "codecs", "kjpg"); ind = os.path.join(out, "in"); os.makedirs(ind, exist_ok=True)
     jpath = os.path.join(out, "frames.json")
     man = json.load(open(jpath)) if os.path.exists(jpath) else {"release": "0.0.3 (written before the release, see written_by)", "frames": []}
     have = {e["file"] for e in man["frames"]}
@@ -55,6 +55,8 @@ def main():
             print("%-36s %7d -> %7d" % (fn, len(data), len(f)))
         man["frames"].sort(key=lambda e: e["file"])
         json.dump(man, open(jpath, "w"), indent=1); open(jpath, "a").write("\n")
+        with open(os.path.join(out, "MANIFEST"), "w") as m:
+            for e in man["frames"]: m.write("codecs/kjpg/%s codecs/kjpg/%s\n" % (e["file"], e["input"]))
         vdir = os.path.join(HERE, "vectors", "kjpg"); os.makedirs(vdir, exist_ok=True)
         vpath = os.path.join(vdir, "vectors.json")
         vec = json.load(open(vpath)) if os.path.exists(vpath) else {

@@ -57,7 +57,7 @@ it covers is specified in [FORMAT.md](FORMAT.md).
       (`kolmo --index`) with column-split tables (tflag 13);
     - two (`longfield.csv.*`) that 0.0.2 writes but cannot read itself. Releases from the fix on (CHANGELOG,
       Unreleased) read them, and the corpus tests check that they do.
-  - `r0.0.3-kjpg/`: 10 frames with a kjpg block (codec 52), written at ultra before 0.0.3 by the build that
+  - `codecs/kjpg/`: 10 frames with a kjpg block (codec 52), written at ultra before 0.0.3 by the build that
     `frames.json` names, from JPEG files with a restart interval. `tests/vectors/kjpg/` has bare kjpg streams for the
     JPEG variants the encoder does not route to the codec (FORMAT.md 25.13).
   - **Not in the corpus:** table v1 (tflag 3), which no release writes (FORMAT.md 20.9 has test vectors instead),
