@@ -313,8 +313,9 @@ Each type: what it is in the corpus, the detection signal and route, the measure
 
 **Routes:**
 - **Levels 1-2:** a part whose element type the file declares takes the FLOAT graph with Huffman or stored leaves. 8-bit and quantised parts take one Huffman or stored leaf. Each block is also checked against the plain block.
-- **Levels 3-9:** a declared float part gets the float graph, and level 2's coding is tried per block as well. GGUF quantised blocks go through the RECORDS node (graph op 8), which separates fp16 scales from quants.
-- **Ultra:** unchanged, except for GGUF records.
+- **Levels 3-9:** a declared float part gets the float graph at its declared element start (unless the analysis chose a byte shuffle: on the size ledger's bf16 safetensors the graph in its place was 0.6-1.2% larger at levels 4-7), and level 2's coding is tried per block as well. At levels 3-7, 8-bit ONNX/TFLite parts are cut too, and level 2's Huffman leaf is tried per block (not TFLite int8 at level 3). GGUF quantised blocks go through the RECORDS node (graph op 8), which separates fp16 scales from quants.
+- **Level ladder (levels 3 and up):** a declared tensor block, a GGUF records block and an ONNX/TFLite header are also coded with the settings of every lower level, and the smallest is kept. Level 4 cuts GGUF records into level 3's blocks. Levels 8, 9 and ultra cut float-graph parts into the 16 MiB blocks of levels 5-7. A level is then never larger than a lower one on the same block.
+- **Ultra:** GGUF records and TFLite float32/64 parts only.
 
 Ratio is output/input. "Build" is this lane against main 44164f46; the third figure is build/main.
 
@@ -322,10 +323,14 @@ Ratio is output/input. "Build" is this lane against main 44164f46; the third fig
 |---|---:|---:|---:|---:|---:|---:|
 | -1 | 0.8409 | 0.6715 | 0.799 | 0.9373 | 0.7642 | 0.815 |
 | -2 | 0.7034 | 0.6547 | 0.931 | 0.8216 | 0.7572 | 0.922 |
-| -3 | 0.6585 | 0.6467 | 0.982 | 0.7661 | 0.7519 | 0.982 |
-| -5 | 0.6491 | 0.6344 | 0.977 | 0.7587 | 0.7443 | 0.981 |
-| -9 | 0.6334 | 0.6241 | 0.985 | 0.7444 | 0.7395 | 0.993 |
-| -U | 0.6184 | 0.6175 | 0.998 | 0.7345 | 0.7339 | 0.999 |
+| -3 | 0.6585 | 0.6451 | 0.980 | 0.7661 | 0.7509 | 0.980 |
+| -4 | 0.6525 | 0.6387 | 0.979 | 0.7613 | 0.7471 | 0.981 |
+| -5 | 0.6491 | 0.6341 | 0.977 | 0.7587 | 0.7440 | 0.981 |
+| -6 | 0.6456 | 0.6297 | 0.975 | 0.7576 | 0.7423 | 0.980 |
+| -7 | 0.6449 | 0.6291 | 0.976 | 0.7572 | 0.7420 | 0.980 |
+| -8 | 0.6331 | 0.6239 | 0.985 | 0.7445 | 0.7388 | 0.992 |
+| -9 | 0.6334 | 0.6239 | 0.985 | 0.7444 | 0.7387 | 0.992 |
+| -U | 0.6184 | 0.6174 | 0.998 | 0.7345 | 0.7339 | 0.999 |
 
 The leaders on the same files:
 
@@ -338,16 +343,15 @@ The leaders on the same files:
 
 The ZipNN-style bound is computed as follows: words are rotated as ZipNN does, bytes are grouped into planes, and each 256 KiB plane is costed at its order-0 entropy plus a table. It is a lower bound for ZipNN's Huffman path. Level 1 is now 3% under that bound on dev and 1.4% over it on holdout. On holdout the gap comes from the quantised GGUF and the qint8 ONNX, where the bound is applied to bytes.
 
-**Where the build is larger than main** (all from the cut moving block boundaries):
-- tflite int8: +0.01% at `-3`, +0.05% at `-8`, +0.07% at `-9`.
-- Two int8 ONNX files at `-8`: +0.01% and +0.02%.
+**Larger than main:** no file at any level (31 files × 10 levels, strict). Files the gates leave alone are byte-identical to main: tflite int8 at `-3`/`-8`/`-9`, int8 ONNX at `-8`/`-9`, fp16 ONNX under 32 MiB at `-8`/`-9`, ONNX at ultra.
 
-**Level order:**
-- New inversions at levels 6-9 against `-5`: 0.13% to 1.2%. Main has the same pattern on 27 other files.
-- `tflite_qwen_f16 -3` is 0.10% over `-2`.
-- `onnx_smollm_f16 -4..-7` is 0.7% to 0.95% over `-3`.
+**Level order** (a level is inverted on a file when it is larger than the smallest lower level; `tools/inv.py`):
+- Main has 98 such (file, level) pairs. The build keeps 26 of them and adds 1.
+- The one it adds: `tflite_smollm_f16 -U` is 0.065% over `-9`. Ultra is main's own coding here. The cut at ultra was 0.12% larger than main on the other fp16 TFLite file, so it stays off, and `-8`/`-9` are now below it.
+- Of the 26 kept, seven got wider because the lower level improved and the upper level stayed main's: `minilm_qint8 -8/-9` (0.27% → 0.64%), `onnx_qwen_int8 -8/-9` (+0.08 pt), `tflite_gpt2_int8 -8/-9` (+0.1 pt), and `pt_gpt2_int8 -3` over `-2` (0.79% → 1.06%). The upper level in each is byte-identical to main.
+- Fixed (were new in 093d5521): `onnx_gpt2_f32 -6..-9`, `onnxf -8/-9`, `minilm_O4 -8/-9`, `onnx_smollm_f16 -4`, `tflite_qwen_f16 -3`, `tflite_smollm_f16 -3`, `gguf_q8_0 -U`, `gguf_q4_0 -4`, `st_gpt2_f32 -U`, `tflite_gpt2_f32 -U`.
 
-Rows: `$V/formats/weights/results/{main,weights,leaders,brotli,zipnn}.tsv`, summary `results/summary.txt`.
+Rows: `$V/formats/weights/results/{main,weights4,leaders,brotli,zipnn}.tsv` (`weights.tsv`: 093d5521). The lists are `results/inv-{before,after}.txt`, and the summary is `results/summary.txt`.
 
 ### Images, 8-bit
 
@@ -569,7 +573,8 @@ held-out split, and explained. Bytes never depend on the thread count.
 | relaxed float-trial widths (#64) skipped on small inputs where a typed graph already saves a fifth | `plan/planner.c` `make_plan`, inputs under 256 KiB (`kg_float_trial_w`, relax) | input size, the chosen plan and its score | Integer series pass the float trial's exponent test but are coded by the integer graph; the large path keeps the relaxed widths, which win on fp16 weights and on raw video (holdout video__foreman). | PR #121; R15 float class and video__foreman byte-identical; population-i64 -3..-7 back to +1-5% over v0.0.2 |
 | small-input x86 trial (#82) skipped where a typed graph already saves a fifth | `plan/planner.c` `make_plan`, inputs under 256 KiB | the chosen plan and its score | Integer series reach the E8/E9 opcode density. Executables are never in that state. | PR #121; R18's 150 tools byte-identical |
 | level-1/2 tensor route: plain coding of a block over 256 KiB only when three 64 KiB plain slices come within 2% of the route's rate | `core/blocks.c` (`pl.fastf == 1`) | three slice sizes against the route's block rate | The route loses only where the plain coder finds repeats (zero padding, widened types), and those show in every slice. Q8_0 GGUF was +1.2% before the probe and 0.96x of main after it. | weights lane; dev and holdout, levels 1-2: no file larger than main |
-| PyTorch type split at levels 1-2 only; ONNX and TFLite at 1-9, not ultra | `plan/meta.c` (`rt` of the cut) | the level | At 3 and up the PyTorch member cut was 0.1-0.7% larger than the plain cut even with the float graph. At ultra the ONNX cut was 0.05-0.25% larger. | weights lane, results/summary.txt |
+| PyTorch type split at levels 1-2 only; ONNX and TFLite parts by dtype and level | `plan/meta.c` `mt_part_kept` (`rt` of the cut: 5 level 3, 2 levels 4-7, 4 levels 8-9, 3 ultra) | dtype, parser (ONNX or TFLite), file size | Each gate keeps the cut only where it was never larger than main's: integer parts other than 8-bit, and TFLite int8 at level 3, lost up to 0.07%. fp16 ONNX at 8-9 under 32 MiB lost 102 bytes (the cut of main's one block-sorting window). At ultra only TFLite f32/f64 gained; an f32 ONNX lost 0.06% and an fp16 TFLite 0.12%. At 3 and up the PyTorch member cut lost 0.1-0.7%. | weights lane: results/weights4.tsv, inv-after.txt; no file larger than main |
+| level ladder: a declared tensor block, a GGUF records block or an ONNX/TFLite header is also coded with every lower level's settings (graph leaves or plain coder), smallest kept; level 4 records and level 8/9/ultra float parts take the lower levels' block sizes | `core/blocks.c` `kg_ladder`, plain ladder before `coded:`; `core/compress.c` block size | the level's own coder (`kg_ladder_rank`) | Without it, levels 6-9 were 0.13-1.6% larger than level 5 on float planes (levels 6-7 leaves, max's 32 MiB block). Level 4 on q4_0 lost 42 bytes to level 3's two blocks. An fp16 part planned at head 1 was one byte off level 2's blocks. Encoder only: more encodes at levels 4 and up on these blocks, frames unchanged in kind | weights lane: new inversions 17 → 1, inv-after.txt |
 
 ## Evidence index
 

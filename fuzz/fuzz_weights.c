@@ -3,7 +3,7 @@
  *
  * Input: sel u8 | payload.
  *   sel % 4 == 0: the payload as a whole file: meta_segments_x at every tensor setting (0 none; 1 levels 1-2: PyTorch zip with its
- *                 pickle, ONNX, TFLite, safetensors, GGUF; 2 levels 3+; 3 ultra): the parts must lie in order inside the file.
+ *                 pickle, ONNX, TFLite, safetensors, GGUF; 2 levels 4-7; 3 ultra; 4 levels 8-9; 5 level 3): the parts must lie in order inside the file.
  *   sel % 4 == 1: the payload as a pickle (mt_pickle): it must stop, and every key it reports lies inside the pickle.
  *   sel % 4 == 2: the payload as a graph block (kg_decode_x with and without a work buffer), decoded length from the
  *                 next 2 bytes (up to 64 KiB): any result is allowed, no crash or overread.
@@ -21,7 +21,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     switch (sel % 4) {
         case 0: {
             enum { MS = 256 }; uint64_t ss[MS], se[MS]; uint32_t kind[MS];
-            for (int rt = 0; rt <= 3; rt++) {
+            for (int rt = 0; rt <= 5; rt++) {
                 uint32_t k = meta_segments_x(data, size, ss, se, kind, MS, (size_t)4 << 10, rt);
                 if (!k || k > MS) __builtin_trap();
                 for (uint32_t i = 0; i < k; i++) if (ss[i] > se[i] || se[i] > size || (i && ss[i] != se[i - 1])) __builtin_trap();
