@@ -20,7 +20,7 @@ int main(int argc, char **argv) {
         printf("\n");
         const char *dd = getenv("KCOL_DUMP");                   /* KCOL_DUMP=path: write the last file's layout there */
         if (t && dd) { FILE *o = fopen(dd, "wb"); if (o) { fwrite(t, 1, tn, o); fclose(o); } }
-        free(t); free(s);
+        kc_free_layout(t, tn); free(s);
     }
     return 0;
 }

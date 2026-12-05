@@ -196,12 +196,26 @@ static size_t kc_page_header(const uint8_t *p, size_t n, kc_ph *h) {
 }
 
 /* ---- growing buffers ---- */
+/* Buffers of 1 MiB and more (streams, the layout, the check copy) are mapped and unmapped directly: freed, they go back
+ * to the system at once instead of staying in the allocator's caches, so they do not add to the peak of the passes
+ * that follow (core/compress.c). The size given to kc_unmap is the one given to kc_map. */
+#define KC_MAPMIN ((size_t)1 << 20)
+static uint8_t *kc_map(size_t n) {
+    if (n < KC_MAPMIN) return malloc(n ? n : 1);
+    void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    return p == MAP_FAILED ? NULL : p;
+}
+static void kc_unmap(uint8_t *p, size_t n) { if (!p) return; if (n < KC_MAPMIN) free(p); else munmap(p, n); }
+/* a layout from kc_transform (tn: its length) */
+static void kc_free_layout(uint8_t *t, size_t tn) { kc_unmap(t, tn); }
 typedef struct { uint8_t *p; size_t n, cap; } kc_buf;
 static int kc_put(kc_buf *b, const void *s, size_t n) {
     if (!n) return 0;
     if (n > b->cap - b->n) {
         size_t c = b->cap ? b->cap : 256; while (c - b->n < n) { if (c > SIZE_MAX / 2) return -1; c *= 2; }
-        uint8_t *r = realloc(b->p, c); if (!r) return -1; b->p = r; b->cap = c;
+        uint8_t *r = kc_map(c); if (!r) return -1;
+        if (b->n) memcpy(r, b->p, b->n);
+        kc_unmap(b->p, b->cap); b->p = r; b->cap = c;
     }
     memcpy(b->p + b->n, s, n); b->n += n; return 0;
 }
@@ -303,14 +317,18 @@ static uint8_t *kc_finish(kc_enc *E, const uint8_t *s, size_t n, uint64_t fo, si
     if (kc_putv(&E->S[KC_CTRL], 2) || kc_put(&E->S[KC_FOOT], s + fo, (size_t)(n - fo))) return NULL;
     size_t tot = 4 + kc_vlen(E->ncol);
     for (size_t k = 0; k < ns; k++) tot += kc_vlen(E->S[k].n) + E->S[k].n;
-    uint8_t *o = malloc(tot); if (!o) return NULL;
+    uint8_t *o = kc_map(tot); if (!o) return NULL;
     size_t w = 4; memcpy(o, "KCL1", 4);
     uint64_t v = E->ncol; while (v >= 128) { o[w++] = (uint8_t)(v | 128); v >>= 7; } o[w++] = (uint8_t)v;
     for (size_t k = 0; k < ns; k++) { v = E->S[k].n; while (v >= 128) { o[w++] = (uint8_t)(v | 128); v >>= 7; } o[w++] = (uint8_t)v; }
-    for (size_t k = 0; k < ns; k++) if (E->S[k].n) { memcpy(o + w, E->S[k].p, E->S[k].n); w += E->S[k].n; }
-    uint8_t *chk = malloc(n);                                   /* the layout is used only when it rebuilds the file */
-    if (!chk || kc_inverse(o, tot, chk, n) || memcmp(chk, s, n)) { free(o); o = NULL; }
-    free(chk);
+    for (size_t k = 0; k < ns; k++) {                           /* each stream freed once copied: the peak stays near the layout */
+        if (E->S[k].n) { memcpy(o + w, E->S[k].p, E->S[k].n); w += E->S[k].n; }
+        kc_unmap(E->S[k].p, E->S[k].cap); E->S[k].p = NULL; E->S[k].cap = 0;
+    }
+    free(E->u); free(E->z); E->u = E->z = NULL; E->ucap = E->zcap = 0;
+    uint8_t *chk = kc_map(n);                                   /* the layout is used only when it rebuilds the file */
+    if (!chk || kc_inverse(o, tot, chk, n) || memcmp(chk, s, n)) { kc_unmap(o, tot); o = NULL; }
+    kc_unmap(chk, n);
     if (o) *tn_out = tot;
     return o;
 }
@@ -441,7 +459,7 @@ static uint8_t *kc_transform(const uint8_t *s, size_t n, size_t *tn_out, kc_stat
     int r = !memcmp(s, "PAR1", 4) ? kc_parquet(&E, s, n, &fo) : !memcmp(s, "ARROW1", 6) ? kc_arrow(&E, s, n, &fo) : -1;
     if (!r && E.st.plain + E.st.snappy_exact > 0) o = kc_finish(&E, s, n, fo, tn_out);
     if (st) *st = E.st;
-    if (E.S) for (size_t k = 0; k < KC_NFIX + (size_t)KC_PERCOL * E.ncol; k++) free(E.S[k].p);
+    if (E.S) for (size_t k = 0; k < KC_NFIX + (size_t)KC_PERCOL * E.ncol; k++) kc_unmap(E.S[k].p, E.S[k].cap);
     free(E.S); free(E.u); free(E.z);
     return o;
 }
@@ -449,6 +467,32 @@ static uint8_t *kc_transform(const uint8_t *s, size_t n, size_t *tn_out, kc_stat
 /* the first and last 6 bytes of a file the route may take: Parquet ("PAR1") or an Arrow IPC file ("ARROW1") */
 static int kc_magic(const uint8_t *a, const uint8_t *z) {
     return (!memcmp(a, "PAR1", 4) && !memcmp(z + 2, "PAR1", 4)) || (!memcmp(a, "ARROW1", 6) && !memcmp(z, "ARROW1", 6));
+}
+
+/* Whether the route is worth trying, from the footer alone (it reads nothing else, so a file the route declines costs
+ * no memory): a Parquet file with at least one Snappy column chunk, or an Arrow IPC file whose first record batch is
+ * not compressed. Uncompressed Parquet gains too little for the time (formats/verdicts: 0.05-3%); gzip, zstd and LZ4
+ * pages and compressed Arrow bodies are kept as they are, so those files gain nothing. */
+static int kc_probe(const uint8_t *s, size_t n) {
+    if (n < 32) return 0;
+    if (!memcmp(s, "PAR1", 4)) {
+        uint64_t fl = snp_ld32(s + n - 8); if (fl > n - 12) return 0;
+        kc_meta m; if (kc_footer(s + n - 8 - fl, (size_t)fl, n - 8 - fl, &m)) return 0;
+        int any = 0; for (size_t i = 0; i < m.nch && !any; i++) any = m.ch[i].codec == 1;
+        kc_meta_free(&m); return any;
+    }
+    if (memcmp(s, "ARROW1", 6)) return 0;
+    uint64_t fl = snp_ld32(s + n - 10); if (fl > n - 18) return 0;
+    const uint64_t fo = n - 10 - fl;
+    kc_fb F = {s + fo, (size_t)fl}; uint64_t root = kc_fb_ref(&F, 0), f = root ? kc_fb_field(&F, root, 3) : 0, el; uint32_t len;
+    if (!f || kc_fb_vec(&F, f, &el, &len) || !len || el + 24 > F.n) return 0;
+    uint64_t off = kc_le64(F.p + el), mlen = snp_ld32(F.p + el + 8);
+    if (off < 8 || off > fo || mlen > fo - off) return 0;
+    uint32_t w0; kc_fb W = {s, n}; if (kc_fb_u32(&W, off, &w0)) return 0;
+    uint64_t fb0 = off + (w0 == 0xFFFFFFFFu ? 8 : 4); if (fb0 >= off + mlen) return 0;
+    kc_fb M = {s + fb0, (size_t)(off + mlen - fb0)};
+    uint64_t msg = kc_fb_ref(&M, 0), ht = kc_fb_field(&M, msg, 1), hf = kc_fb_field(&M, msg, 2), hd = hf ? kc_fb_ref(&M, hf) : 0;
+    return msg && ht && hd && M.p[ht] == 3 && !kc_fb_field(&M, hd, 3);
 }
 
 /* ---- decoder ---- */

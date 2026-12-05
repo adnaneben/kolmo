@@ -262,7 +262,7 @@ version number; it was not tagged or published. 1.2.0 is this build, a release c
 | 28 | KLZ (byte-aligned LZ77) | blocks and graph leaves; version 12: `speed` (level 1; level 3 for the LZ4-HC role); format in `src/algo/klz.h` | rc3 wave 2 |
 | 29 | KLZH (LZ77 with Huffman-coded streams) | blocks and graph leaves; read, not written by version 12 (KLZH2 is); format in `src/algo/klz.h` | rc3 wave 2 |
 | 32 | KLZH2 (KLZH with a mode byte per stream: Huffman, or KRANS static rANS for the sequence-code streams) | blocks and graph leaves; version 12: `balanced` (level 3), `hc` (level 9) and `eco` (level 7), the roles of zstd and Brotli; formats in `src/algo/klz.h` and `src/algo/krans.h` | night 2 (2026-11-21) |
-| 57 | KCOL (columnar layout + nested frame) | the only block of a version 12 frame; written for Parquet files by every mode but `rt` when smaller than the normal path's frame | 0.0.3 (columnar lane) |
+| 57 | KCOL (columnar layout + nested frame) | the only block of a version 12 frame; written for Snappy Parquet and uncompressed Arrow IPC files by `eco`, `hc`, `max` and `ultra` when smaller than the normal path's frame | 0.0.3 (columnar lane) |
 
 **ARM64 branch filter (plan type 11, tflag 14, version 11; rc3 wave 2)**: the plan prefix is `11, a, b, 0`, where
 `a | (b & 15) << 8` is the block's *page phase* P (0-4095). The payload is the coded stream of the filtered block,
@@ -602,8 +602,8 @@ the nested frame, inverts the layout and checks the block checksum; a range read
 
 ## Columnar frames (codec 57, version 12)
 
-A frame whose only block has codec 57 is a Parquet file (`PAR1` at both ends) coded by the columnar front end
-(`src/codecs/kcol.c`). As for video frames, the block's raw length is the file size, its plan prefix `0, 0, 0, 0`, tflag
+A frame whose only block has codec 57 is a Parquet file (`PAR1` at both ends) or an Arrow IPC file (`ARROW1` at both
+ends) coded by the columnar front end (`src/codecs/kcol.c`). As for video frames, the block's raw length is the file size, its plan prefix `0, 0, 0, 0`, tflag
 0, its checksum over the file, and the payload after the plan prefix a complete Kolmo frame (not itself codec 20 or 57)
 of the **layout**:
 
@@ -618,6 +618,7 @@ op      := 0 len                                   bytes of GAP (outside the col
              form 2 var col pre lev kind n         pre bytes of LEV, then Snappy(variant var) of: lev bytes of LEV and
                                                    the values
          | 2                                       end: the FOOT stream (footer, its length, "PAR1") closes the file
+         | 3 col len                               len bytes of VAL col (an Arrow body buffer)
 values  := kind 0: n bytes of OTH col | kind 1: n bytes of VAL col
          | kind 2: n values, each a u32 length from LEN col (written as is) and that many bytes of BYT col
 ```
@@ -629,10 +630,14 @@ at least 256 entries up to the variant's maximum) with: bits 0-1 the table index
 inversion; up to 2^15), 2 `(w × 0x1e35a7bd) >> 18 & (t − 1)` (up to 2^14), 3 `(w × 0x1e35a7bd) >> (32 − log2 t)` (up to
 2^14); bit 2 the skip rule, 0 `step = skip >> 5, skip += step`, 1 `step = skip++ >> 5`. A reader rejects a layout whose
 lengths do not add up to the rest of it, an op, form, variant, column or kind out of range, a read past a stream, a
-write past the file size, or a stream not used up exactly. The writer takes this route for a whole Parquet file in
-every mode but `rt` when the file's footer parses, the file is not encrypted, at least one page could be split (an
-uncompressed page, or a Snappy page that one variant re-creates byte for byte) and the frame is smaller than the one
-the normal path writes for the same input and parameters; it decodes the layout and compares before it is used.
+write past the file size, or a stream not used up exactly. The writer takes this route in modes `eco`, `hc`, `max` and
+`ultra` (levels 4-10, not 1-3) for a whole file read from a path (not a stream) whose footer alone shows it is worth
+reading: a Parquet file with at least one Snappy column chunk, not encrypted, or an Arrow IPC file whose first record
+batch is not compressed. At least one page must split (an uncompressed page, or a Snappy page that one variant
+re-creates byte for byte), and the frame must be smaller than the one the normal path writes for the same input and
+parameters. The writer decodes the layout and compares before it is used. It codes the layout cut at its streams and
+by content, at the caller's parameters and, in `max`, also at level 5's (in `ultra`, at levels 5 and 9's), and keeps
+the smallest, so that a higher level is never larger than level 5 (or 9) on the route.
 
 ## FASTQ family blocks (codec 16, version 10)
 

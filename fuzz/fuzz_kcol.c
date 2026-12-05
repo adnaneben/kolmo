@@ -13,7 +13,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *in, size_t n) {
         if (o) { (void)kc_inverse(in + 3, n - 3, o, raw); free(o); }
     }
     {   /* a Parquet input: its layout, then damaged copies of the layout (a field, a length, a byte of a stream) */
-        size_t tn; kc_stats st; uint8_t *t = kc_transform(in, n, &tn, &st);
+        (void)kc_probe(in, n);                                  /* the footer-only gate reads untrusted footers too */
+        size_t tn = 0; kc_stats st; uint8_t *t = kc_transform(in, n, &tn, &st);
         uint8_t *o = t ? malloc(n) : NULL, *c = t ? malloc(tn) : NULL;
         if (o && c) {
             uint64_t h = 0x9e3779b97f4a7c15ull ^ n;
@@ -27,7 +28,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *in, size_t n) {
                 (void)kc_inverse(c, tn - (size_t)(h >> 40) % (tn < 16 ? tn : 16), o, n);
             }
         }
-        free(o); free(c); free(t);
+        free(o); free(c); if (t) kc_free_layout(t, tn);
     }
     {
         size_t hl; int64_t L = snp_length(in, n, &hl);

@@ -359,14 +359,17 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
      * what is left of the limit. The governor is not used here: the nested blocks reserve with it themselves. */
     uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), own = 2 * (uint64_t)raw + (uint64_t)tn;
     if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
-    t = malloc((size_t)tn); full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
-    if (!t || !full) { ret = KOLMO_ERR_ALLOC; goto out; }
+    t = malloc((size_t)tn);
+    if (!t) { ret = KOLMO_ERR_ALLOC; goto out; }
     {   /* the caller's limits apply inside (the size limit to the outer frame, already checked: tn is bounded by raw) */
         kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
         if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
         int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
         if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
     }
+    free(pb); pb = NULL;                                        /* the payload is decoded: only the layout and the output remain */
+    full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
+    if (!full) { ret = KOLMO_ERR_ALLOC; goto out; }
     if (col ? kc_inverse(t, (size_t)tn, full, raw) : kv_inverse(t, (size_t)tn, full, raw, threads > 0 ? threads : default_threads())) goto out;
     if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
     if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
