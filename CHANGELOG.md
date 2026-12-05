@@ -7,10 +7,11 @@
 - **SQLite databases and write-ahead logs (route R14, codec 53).** A file that starts with `SQLite format 3` (or a
   WAL header) is split by page: b-tree headers and cell pointers, each table's and index's records cut into
   per-column type codes, integers, floats, text and blobs, the unused bytes, overflow and other pages. The layout is
-  coded as a nested frame whose stream classes are planned as separate segments (FORMAT.md §7.5). The encoder
-  checks that the layout rebuilds the file byte for byte and also codes the normal path, keeping the smaller frame,
-  so no database grows; reserved bytes per page, partial pages and odd page sizes keep the normal path. Not at level
-  1. Sizes on a generated corpus (benchmark/sqlite): see the pull request.
+  coded as a nested frame in two parts, structure and values (FORMAT.md §7.5). Ultra (`-U`) only: a size probe
+  sends a database to the route when its layout probes at most 0.90 of the file, and the encoder checks that the
+  layout rebuilds the file byte for byte; reserved bytes per page, partial pages and odd page sizes keep the normal
+  path. Levels 1-9 are unchanged. Sizes, time and memory on a generated corpus (benchmark/sqlite): see the pull
+  request.
 
 ### Fixed
 

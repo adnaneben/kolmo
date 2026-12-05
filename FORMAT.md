@@ -258,8 +258,9 @@ A frame whose single block has codec 53 is a SQLite frame (Unreleased). It follo
 `raw = orig`, flag bit 0 clear, tflag 0, plan `0,0,0,0`, the rest a nested version-12 frame) and the nested frame must
 be neither a video nor a SQLite frame. It decodes to the **layout** below, at most `3·raw + 2^20` bytes, which the
 inverse turns back into the database; the outer block's checksum covers the database. Codec 53 anywhere else is
-corrupt. The encoder (`src/transforms/sqlite.c`) writes it only when the inverse of its layout gives back the input
-exactly and the frame is smaller than the normal path's.
+corrupt. The encoder (`src/transforms/sqlite.c`) writes it at ultra only, when the inverse of its layout gives back
+the input exactly, a size probe of the layout is at most 0.90 of the database's, and the frame is smaller than the
+input. A decoder accepts it under any mode.
 
 Layout (integers little-endian; `uv` is LEB128, at most 10 bytes):
 

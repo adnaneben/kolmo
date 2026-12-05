@@ -3,7 +3,7 @@
 
     python3 -I benchmark/sqlite/measure.py CORPUS ROWS.jsonl TOOL[,TOOL...] [KOLMO_LABEL=PATH ...]
 
-TOOL: kolmo (every KOLMO_LABEL at -3 -5 -9 -U), xz, zstd, brotli, paq8px (files <= 12 MiB), cmix (files <= 1.1 MiB).
+TOOL: kolmo (every KOLMO_LABEL at -3 -5 -9 -U, or the levels in SQL_LEVELS), xz, zstd, brotli, paq8px (files <= 12 MiB), cmix (files <= 1.1 MiB).
 Rows already in ROWS.jsonl (same file, tool, setting) are skipped, so a run can be resumed. Kolmo rows also check the
 round trip (decode and compare SHA-256).
 """
@@ -50,7 +50,7 @@ for split, f, p in files:
     jobs = []
     if "kolmo" in tools:
         for lab, k in kolmos.items():
-            for lv in ("-3", "-5", "-9", "-U"):
+            for lv in os.environ.get("SQL_LEVELS", "-3 -5 -9 -U").split():
                 jobs.append((lab, lv, [k, "-T1", "-q", lv, "-c", p], k))
     if "xz" in tools:
         jobs.append(("xz", "-9e", [B + "xz", "-T1", "-9e", "-c", p], None))

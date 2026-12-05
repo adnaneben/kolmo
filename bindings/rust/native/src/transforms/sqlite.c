@@ -19,7 +19,7 @@
  * gives back the input exactly, so any input either round-trips or stays on the normal path.
  *
  * Layout: header (32 bytes + class lengths), group table, stream directory, then the streams by class (structure,
- * type codes, integers, floats, text, blobs, residue, raw pages), each class one segment for the planner
+ * type codes, integers, floats, text, blobs, residue, raw pages); the planner codes classes 0-1 and 2-7 as two parts
  * (plan/meta.c, mt_ksql). Integer-valued streams are LEB128 of zigzag values, or of zigzag differences (the
  * encoder picks the form with the smaller order-0 entropy); floats keep their 8 big-endian bytes. */
 
@@ -89,6 +89,27 @@ static uint64_t sq_local(uint64_t p, uint32_t u, int index) {
 
 /* ------------------------------------------------------------------ encoder */
 
+/* The encoder's large buffers (streams, values, the layout, the check) are mapped, not malloc'ed: unmapped, their pages
+ * go back to the system at once. Freed malloc memory can stay resident (macOS keeps it), and the route codes the
+ * layout at ultra right after building it, so what the transform leaves behind would add to ultra's peak. */
+#include <sys/mman.h>
+#define SQ_BIG ((size_t)256 << 10)
+static void *sq_big(size_t n) {
+    if (n < SQ_BIG) return malloc(n ? n : 1);
+    void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    return p == MAP_FAILED ? NULL : p;
+}
+static void sq_bigfree(void *p, size_t n) { if (p) { if (n < SQ_BIG) free(p); else munmap(p, n); } }
+/* p (capacity old, used bytes kept) grown to n; NULL on failure, p untouched */
+static void *sq_bigrealloc(void *p, size_t old, size_t used, size_t n) {
+    if (n < SQ_BIG && old < SQ_BIG) return realloc(p, n ? n : 1);
+    void *q = sq_big(n); if (!q) return NULL;
+    if (used) memcpy(q, p, used);
+    sq_bigfree(p, old); return q;
+}
+/* the layout sq_transform returned */
+static void sq_layout_free(uint8_t *t, size_t tn) { sq_bigfree(t, tn); }
+
 typedef struct { uint8_t *b; size_t n, cap; int64_t *v; size_t vn, vcap; uint32_t id; uint8_t val, cls, mode; } sq_ws;
 typedef struct { uint32_t key; uint32_t ncols; sq_ws **s; } sq_grp;   /* key: kind << 16 | ncols; s: (ncols + 1) * SQ_GST */
 /* a cell whose payload spills (pass 1): its page, offset, local payload, chain head; owned: its record is split */
@@ -103,7 +124,7 @@ typedef struct {
 static int sq_wb(sq_enc *E, sq_ws *w, const uint8_t *p, size_t k) {
     if (w->cap - w->n < k) {
         size_t c = w->cap ? w->cap : 4096; while (c - w->n < k) { if (c > SIZE_MAX / 2) { E->fail = 1; return -1; } c *= 2; }
-        uint8_t *nb = realloc(w->b, c); if (!nb) { E->fail = 1; return -1; }
+        uint8_t *nb = sq_bigrealloc(w->b, w->cap, w->n, c); if (!nb) { E->fail = 1; return -1; }
         w->b = nb; w->cap = c;
     }
     if (k) memcpy(w->b + w->n, p, k);
@@ -111,7 +132,7 @@ static int sq_wb(sq_enc *E, sq_ws *w, const uint8_t *p, size_t k) {
 }
 static int sq_wv(sq_enc *E, sq_ws *w, int64_t v) {
     if (w->vn == w->vcap) {
-        size_t c = w->vcap ? w->vcap * 2 : 1024; int64_t *nv = realloc(w->v, c * sizeof *nv);
+        size_t c = w->vcap ? w->vcap * 2 : 1024; int64_t *nv = sq_bigrealloc(w->v, w->vcap * sizeof *nv, w->vn * sizeof *nv, c * sizeof *nv);
         if (!nv) { E->fail = 1; return -1; }
         w->v = nv; w->vcap = c;
     }
@@ -191,7 +212,7 @@ static void sq_record_put(sq_enc *E, int g, const uint8_t *p, const sq_rec *R, u
 static uint32_t sq_assemble(sq_enc *E, const sq_cand *c, uint32_t *tail) {
     const uint32_t U = E->U; uint64_t rem = c->pay - c->loc;
     if (c->pay > E->paycap) {
-        uint8_t *nb = realloc(E->pay, (size_t)c->pay); if (!nb) { E->fail = 1; return 0; }
+        uint8_t *nb = sq_bigrealloc(E->pay, E->paycap, 0, (size_t)c->pay); if (!nb) { E->fail = 1; return 0; }
         E->pay = nb; E->paycap = (size_t)c->pay;
     }
     memcpy(E->pay, E->s + (size_t)c->pg * E->P + c->lp, c->loc);
@@ -333,15 +354,15 @@ static inline int64_t sq_unzz(uint64_t u) { return (int64_t)(u >> 1) ^ -(int64_t
 /* a value stream as bytes: mode 0 zigzag values, 1 zigzag differences (the smaller by order-0 entropy) */
 static int sq_serialize(sq_ws *w) {
     if (!w->val) return 0;
-    size_t cap = w->vn * 10 + 1; uint8_t *a = malloc(cap), *b = malloc(cap); if (!a || !b) { free(a); free(b); return -1; }
+    size_t cap = w->vn * 10 + 1; uint8_t *a = sq_big(cap), *b = sq_big(cap); if (!a || !b) { sq_bigfree(a, cap); sq_bigfree(b, cap); return -1; }
     size_t na = 0, nb = 0; uint64_t prev = 0;
     for (size_t i = 0; i < w->vn; i++) {
         na += sq_leb(a + na, sq_zz(w->v[i]));
         nb += sq_leb(b + nb, sq_zz((int64_t)((uint64_t)w->v[i] - prev))); prev = (uint64_t)w->v[i];
     }
     int d = sq_entropy(b, nb) + 64 * 256 < sq_entropy(a, na);
-    free(w->b); free(w->v); w->v = NULL;
-    if (d) { free(a); w->b = b; w->n = nb; } else { free(b); w->b = a; w->n = na; }
+    sq_bigfree(w->b, w->cap); sq_bigfree(w->v, w->vcap * sizeof *w->v); w->v = NULL; w->vcap = 0;
+    if (d) { sq_bigfree(a, cap); w->b = b; w->n = nb; } else { sq_bigfree(b, cap); w->b = a; w->n = na; }
     w->cap = cap; w->mode = (uint8_t)d; return 0;
 }
 static int sq_ws_cmp(const void *x, const void *y) {
@@ -462,7 +483,7 @@ static uint8_t *sq_transform(const uint8_t *s, size_t n, size_t *tn) {
         sq_putle32(H + 8, (uint32_t)hn); sq_putle32(H + 12, wal ? (uint32_t)((n - 32) / (P + 24)) : npages);
         for (int c = 0; c < SQ_CLS; c++) sq_putle64(H + 16 + 8 * c, clen[c]);
         if (hn + data > 3 * (uint64_t)n + ((uint64_t)1 << 20) || hn > UINT32_MAX) { free(H); free(L); goto fail; }
-        out = malloc(hn + data); if (!out) { free(H); free(L); goto fail; }
+        out = sq_big(hn + data); if (!out) { free(H); free(L); goto fail; }
         memcpy(out, H, hn); size_t o = hn;
         for (size_t k = 0; k < ns; k++) { memcpy(out + o, L[k]->b, L[k]->n); o += L[k]->n; }
         free(H); free(L);
@@ -470,19 +491,19 @@ static uint8_t *sq_transform(const uint8_t *s, size_t n, size_t *tn) {
     }
 fail:
     if (E) {
-        for (int k = 0; k < SQ_NGLOB; k++) { free(E->g[k].b); free(E->g[k].v); }
+        for (int k = 0; k < SQ_NGLOB; k++) { sq_bigfree(E->g[k].b, E->g[k].cap); sq_bigfree(E->g[k].v, E->g[k].vcap * sizeof *E->g[k].v); }
         for (uint32_t g = 0; g < E->ng; g++) {
-            for (size_t k = 0; k < (size_t)(E->G[g].ncols + 1) * SQ_GST; k++) if (E->G[g].s[k]) { free(E->G[g].s[k]->b); free(E->G[g].s[k]->v); free(E->G[g].s[k]); }
+            for (size_t k = 0; k < (size_t)(E->G[g].ncols + 1) * SQ_GST; k++) if (E->G[g].s[k]) { sq_ws *w = E->G[g].s[k]; sq_bigfree(w->b, w->cap); sq_bigfree(w->v, w->vcap * sizeof *w->v); free(w); }
             free(E->G[g].s);
         }
-        free(E->G); free(E->cd); free(E->pay); free(E);
+        free(E->G); free(E->cd); sq_bigfree(E->pay, E->paycap); free(E);
     }
     free(cov); free(spill); free(C); free(R);
     if (out) {                                                 /* the layout is kept only when it rebuilds the input */
-        uint8_t *chk = malloc(n);
+        uint8_t *chk = sq_big(n);
         int ok = chk && !sq_inverse(out, *tn, chk, n) && !memcmp(chk, s, n);
-        free(chk);
-        if (!ok) { free(out); out = NULL; *tn = 0; }
+        sq_bigfree(chk, n);
+        if (!ok) { sq_layout_free(out, *tn); out = NULL; *tn = 0; }
     }
     return out;
 }

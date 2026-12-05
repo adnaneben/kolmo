@@ -39,7 +39,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
             t[(data[k] * 131u + data[k + 1]) % tn] ^= (uint8_t)(data[k + 1] | 1);
             sq_inverse(t, (sel & 2) ? tn : (data[k] * 257u) % tn, o, n);
         }
-        free(o); free(t);
+        free(o); sq_layout_free(t, tn);
     }
     free(s); return 0;
 }

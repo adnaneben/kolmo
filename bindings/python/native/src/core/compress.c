@@ -32,13 +32,28 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
 static int kolmo_params_valid(const kolmo_params *p);
 static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
 #ifndef KOLMO_SQL_MODES
-#define KOLMO_SQL_MODES 0x3E   /* modes (bit = kolmo_mode) in which a SQLite database takes its route (codec 53): all but rt */
+#define KOLMO_SQL_MODES 0x20   /* modes (bit = kolmo_mode) in which a SQLite database takes its route (codec 53): ultra */
+#endif
+#ifndef KOLMO_SQL_PROBE
+#define KOLMO_SQL_PROBE 230    /* route when the probe codes the layout in at most this many 256ths of the database */
 #endif
 /* Format 2, SQLite (codec 53): a whole SQLite 3 database becomes one block whose payload is a Kolmo frame of its
- * page-split layout (transforms/sqlite.c), coded with the caller's parameters; the layout's classes of streams are its
- * segments (plan/meta.c). The normal path is coded too, bounded by the route's size, and the smaller frame is written,
- * so the route never makes a database larger. Returns the frame length written (dst or output_fd), a negative error,
- * or 0 when the route does not apply (the caller then runs the normal path). */
+ * page-split layout (transforms/sqlite.c), coded with the caller's parameters; the layout's structure and its values are its
+ * two segments (plan/meta.c). Ultra only. A probe decides between the route and the normal path before either is coded,
+ * so only one is: the size probe (KLZH2 level 1, well under 1% of ultra's time and a few MB of memory) measures the
+ * layout and the database, and the route is taken when the layout's size is at most KOLMO_SQL_PROBE/256 (0.90) of the
+ * database's. On the measured corpus (benchmark/sqlite) every database the probe sends to the route came out smaller
+ * there than on the normal path (the worst 0.93), and every one it keeps on the normal path gained under 6%. The
+ * normal path is not coded as well, so a database could in principle come out larger than on the normal path. Before
+ * the layout is coded the input mapping is released, and the transform's buffers are mapped and unmapped
+ * (transforms/sqlite.c), so the route's peak is the layout's ultra coding plus the layout. Returns the frame length written (dst or output_fd), a negative error, or 0 when the route
+ * does not apply (the caller then runs the normal path). */
+/* the size probe in pieces of 1 MiB: its buffers stay small, and freed they are reused piece after piece */
+static size_t sql_probe(const uint8_t *p, size_t n) {
+    size_t r = 0;
+    for (size_t o = 0; o < n; o += (size_t)1 << 20) r += kprobe_size_l(p + o, n - o < ((size_t)1 << 20) ? n - o : (size_t)1 << 20, 1);
+    return r;
+}
 static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
     if (!p || !kolmo_params_valid(p) || n < 512 || n > UINT32_MAX || !((KOLMO_SQL_MODES >> p->mode) & 1)) return 0;
     if (!(p->transforms & 3) || (p->transforms & (KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS))) return 0;
@@ -49,37 +64,34 @@ static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, ui
         m = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); if (m == MAP_FAILED) return 0;
         s = m;
     } else if (!src || !sq_magic(src, n)) return 0;
-    int64_t ret = 0; size_t tn = 0; uint8_t *t = sq_transform(s, n, &tn), *in = NULL, *alt = NULL, *f = NULL;
+    int64_t ret = 0; size_t tn = 0; uint8_t *t = sq_transform(s, n, &tn), *in = NULL, *f = NULL;
     if (!t) goto done;
     {
-        size_t ic = kolmo_bound(tn, p); in = malloc(ic);
-        int64_t z = in ? compress_impl(t, -1, tn, in, -1, ic, p) : -1;   /* the layout is not a database: no recursion */
-        free(t); t = NULL;
-        if (z <= 0) goto done;
-        size_t tot = HDR + IDX + 4 + (size_t)z;
-        if (tot >= n) goto done;
-        /* the normal path, kept when it is smaller than the route's frame */
-        alt = malloc(tot - 1); if (!alt) goto done;
-        int64_t r = compress_core(s, -1, n, alt, -1, tot - 1, p);
-        if (r > 0) {
-            if (output_fd >= 0) { int w = write_block(output_fd, alt, (size_t)r, 0); ret = w ? w : r; }
-            else if ((size_t)r <= cap) { memcpy(dst, alt, (size_t)r); ret = r; }
-            else ret = KOLMO_ERR_DSTSIZE;
-            goto done;
-        }
+        /* the probe: the size probe (KLZH2 1, common.h) of the layout against that of the database */
+        size_t zl = sql_probe(t, tn), zr = sql_probe(s, n);
+        if ((uint64_t)zl * 256 > (uint64_t)zr * KOLMO_SQL_PROBE) goto done;
+    }
+    {
+        const uint32_t sum = blk_sum(s, n);
+        if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }   /* not needed again: the layout rebuilds it */
+        size_t ic = n; in = malloc(ic);                           /* a frame of n bytes or more is of no use */
+        int64_t z = in ? compress_core(t, -1, tn, in, -1, ic, p) : -1;   /* the layout is not a database */
+        sq_layout_free(t, tn); t = NULL;
+        size_t tot = HDR + IDX + 4 + (size_t)(z > 0 ? z : 0);
+        if (z <= 0 || tot >= n) goto done;                        /* the route does not pay: the normal path runs */
         f = output_fd >= 0 ? malloc(tot) : tot <= cap ? dst : NULL;
         if (!f) { ret = output_fd >= 0 ? KOLMO_ERR_ALLOC : KOLMO_ERR_DSTSIZE; goto done; }
         memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)p->mode;
         f[11] = kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn);   /* the nested frame's figure, the layout and the output */
         put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
-        uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, blk_sum(s, n)); e[12] = C_SQL;
+        uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, sum); e[12] = C_SQL;
         f[HDR + IDX] = T_NONE; memcpy(f + HDR + IDX + 4, in, (size_t)z);
         uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
         if (output_fd >= 0) { int w = write_block(output_fd, f, tot, 0); ret = w ? w : (int64_t)tot; free(f); }
         else ret = (int64_t)tot;
     }
 done:
-    free(t); free(in); free(alt);
+    sq_layout_free(t, tn); free(in);
     if (m != MAP_FAILED) munmap(m, n);
     return ret;
 }

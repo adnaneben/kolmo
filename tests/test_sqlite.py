@@ -48,7 +48,8 @@ def make(name, page_size=4096, rows=300, deletes=0.0, blobs=False, pragmas=(), v
     return p
 
 
-def check(name, path, expect_route=None, levels=("-2", "-3", "-5", "-9")):
+def check(name, path, expect_route=None, levels=("-2", "-3", "-9", "-U")):
+    """the route runs at -U only: below, codec 53 never appears; at -U, expect_route (None: either)"""
     global fails
     data = open(path, "rb").read()
     for lv in levels:
@@ -56,18 +57,20 @@ def check(name, path, expect_route=None, levels=("-2", "-3", "-5", "-9")):
         f4 = run(["-q", "-T4", lv, "-c"], data)
         back = run(["-q", "-d", "-c"], f1)
         ok = back == data and f1 == f4
-        if expect_route is not None and lv in ("-3", "-9") and (53 in codecs(f1)) != expect_route:
+        want = (expect_route if lv == "-U" else False)
+        if want is not None and (53 in codecs(f1)) != want:
             ok = False
-            print(f"  {name} {lv}: route {'not ' if expect_route else ''}taken, expected otherwise")
+            print(f"  {name} {lv}: route {'not ' if want else ''}taken, expected otherwise")
         if not ok:
             fails += 1
             print(f"FAIL {name} {lv}: round trip {back == data}, T1 == T4 {f1 == f4}")
     # file input (the mapped path) must give the same frame as standard input
     out = os.path.join(tmp, "o.kolmo")
-    subprocess.run([K, "-q", "-T2", "-3", "-f", "-o", out, path], check=True)
-    if open(out, "rb").read() != run(["-q", "-T2", "-3", "-c"], data) or run(["-q", "-d", "-c", out]) != data:
-        fails += 1
-        print(f"FAIL {name}: file input differs from standard input")
+    for lv in ("-3", "-U"):
+        subprocess.run([K, "-q", "-T2", lv, "-f", "-o", out, path], check=True)
+        if open(out, "rb").read() != run(["-q", "-T2", lv, "-c"], data) or run(["-q", "-d", "-c", out]) != data:
+            fails += 1
+            print(f"FAIL {name} {lv}: file input differs from standard input")
 
 
 dbs = {
@@ -101,7 +104,7 @@ def make_wal(name, rows=4000, seed=2):
 
 dbs["wal"] = make_wal("w.db")
 for k, p in dbs.items():
-    check(k, p, expect_route=True if k in ("basic", "deleted", "p64k") else None)
+    check(k, p, expect_route=True if k in ("deleted", "p64k") else None)   # basic (300 rows) is below the probe's bar
 if SEEDS:
     os.makedirs(SEEDS, exist_ok=True)
     for k in ("p512", "blobs"):
@@ -121,7 +124,7 @@ weird = {
 for k, d in weird.items():
     p = os.path.join(tmp, k + ".db")
     open(p, "wb").write(d)
-    check(k, p, expect_route=False if k != "encrypted" else None, levels=("-3", "-9"))
+    check(k, p, expect_route=False if k != "encrypted" else None, levels=("-3", "-U"))
 # a damaged page: still exact (the page or the route falls back)
 d = bytearray(base); d[4096 + 3:4096 + 5] = b"\xff\xff"; d[3 * 4096 + 1000] ^= 0x55
 p = os.path.join(tmp, "damaged.db"); open(p, "wb").write(bytes(d)); check("damaged", p)
