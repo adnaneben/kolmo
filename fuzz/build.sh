@@ -22,13 +22,14 @@
 #   fuzz_codecs          the block and leaf decoders called directly (codecs 16-27, graph blocks)
 #   fuzz_ext             KEXT trailer, IDX1 index and queries, DDP1 archives
 #   fuzz_profile         the --target parser and cost evaluator
+#   fuzz_kjpg            kjpg (codec 52): the decoder on arbitrary streams, and the JPEG round trip (self-contained)
 # The last three include src/kolmo.c themselves and are built with KOLMO_FUZZ_NO_CM (the context-mixing decoders
 # return at once; their setup costs seconds per input and would read as timeouts). The research decoders
 # (fuzz_fastq, fuzz_kbcx, fuzz_krc) are not part of the shipped library and are not built here.
 #
 # Seed corpora: version-12 frames of every mode (fuzz/corpus/v12, regenerate with fuzz/make_v12_seeds.c) and the
 # frozen frames of every release (tests/v12, COMPATIBILITY.md) for the frame targets; the raw inputs of tests/v12 for
-# the round trip; fuzz/corpus/native for fuzz_native.
+# the round trip; fuzz/corpus/native for fuzz_native; fuzz/corpus/kjpg for fuzz_kjpg (benchmark/jpeg/make_fuzz_seeds.sh).
 NO_ASM=; DEFS=
 if [ "${SANITIZER:-}" = memory ]; then NO_ASM=1; DEFS=-DKOLMO_NO_ASM; fi
 JOBS=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
@@ -46,6 +47,9 @@ for t in fuzz_codecs fuzz_ext fuzz_profile; do
   $CC $FLAGS -DKOLMO_FUZZ_NO_CM -c fuzz/$t.c -o $t.o
   $CXX $CFLAGS $LIB_FUZZING_ENGINE $t.o build/libkolmoarch.a -lpthread -lm -o "$OUT/$t"
 done
+
+$CC $FLAGS -c fuzz/fuzz_kjpg.c -o fuzz_kjpg.o
+$CXX $CFLAGS $LIB_FUZZING_ENGINE fuzz_kjpg.o -o "$OUT/fuzz_kjpg"
 
 # Seed corpora (zip -j stores flat names).
 # fuzz/regressions/TARGET/ holds inputs that once failed TARGET; they join its seeds, so every run replays them first.
@@ -69,6 +73,8 @@ seeds fuzz_stream "${FRAMES_FLAT[@]}"            # single frames are rejected ea
 seeds fuzz_stream_limited "${FRAMES_FLAT[@]}"
 seeds fuzz_roundtrip "${RAW[@]}"
 seeds fuzz_native "${NATIVE[@]}"
+mapfile -t KJPG < <(find fuzz/corpus/kjpg -type f 2>/dev/null | sort)
+seeds fuzz_kjpg "${KJPG[@]}"
 for t in fuzz_nplane fuzz_codecs fuzz_ext fuzz_profile; do seeds $t; done
 rm -rf "$tmp"
 # fuzz_nplane, fuzz_codecs, fuzz_ext and fuzz_profile take their own input layouts and start from their regressions

@@ -283,6 +283,7 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
+| 52 | KJPG (JPEG files and streams) | block | written from 0.0.3 (ultra, JPEG files with a restart interval); 0.0.1 and 0.0.2 refuse it | **§25** |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;
@@ -400,11 +401,11 @@ Errors fall into five classes:
 
 | File | Contents |
 |---|---|
-| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level) and 274 frames written by 0.0.2 (`r0.0.2/`), each with its original. `r0.0.2/frames.json` gives each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks |
+| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and 10 kjpg frames written before 0.0.3 (`codecs/kjpg/`, section 25.13), each with its original. Each directory's `frames.json` gives each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks |
 | `tests/khash64_vectors.txt` | the khash64 vectors |
 | `tests/format_reference.py` | the container layer in Python, checked against both of the above |
 | `tests/coder_reference.py` | the coders and transforms of sections 14 to 21 in Python, decoding every corpus block and leaf that uses them |
-| `tests/bwt_reference.py`, `tests/kimg_reference.py`, `tests/cm_reference.py` | the coders of sections 22, 23 and 24 in Python; `tests/vectors/` holds encoder-written streams for variants the corpus lacks |
+| `tests/bwt_reference.py`, `tests/kimg_reference.py`, `tests/cm_reference.py`, `tests/kjpg_reference.py` | the coders of sections 22, 23, 24 and 25 in Python; `tests/vectors/` holds encoder-written streams for variants the corpus lacks |
 
 ## 13. What is not yet written out
 
@@ -416,7 +417,8 @@ Every payload that section 13 used to list now has its own section:
 - section 21: KLZMA (24);
 - section 22: the BWT stream (18): LZP, inverse BWT and QLFC with libbsc's tables as normative data;
 - section 23: kimg (31);
-- section 24: context mixing: CM (7), CMI (17) and CMP (25), with the mixer priors as normative data.
+- section 24: context mixing: CM (7), CMI (17) and CMP (25), with the mixer priors as normative data;
+- section 25: kjpg (52), with its priming header as normative data.
 
 The other ids of the registry (section 8.1) are specified in SPEC.md, as their rows say. Where SPEC.md leaves a detail
 open, the reference implementation at tag `v0.0.2` decides it, and a change to such a decoder that changes the decoded
@@ -2063,3 +2065,400 @@ The 0.0.2 encoder writes models 1 and 4 only. Models 2 and 3, the tuned headers 
 older encoders, so only the vectors cover them. Against the 0.0.2 C decoders, 6,000 mutated streams were decoded
 identically, comparing acceptance, refusal and every output byte. The mutations included header fields, coded bytes,
 truncation, extension and wrong lengths.
+
+## 25. kjpg (codec 52)
+
+A kjpg block holds a JPEG file (or the bytes of a PDF `DCTDecode` stream): the decoder gives back the block's `raw_len`
+bytes exactly. The 0.0.3 encoder writes it at ultra for a block that starts with `FF D8 FF` and whose headers define a
+restart interval (`DRI` before the first scan), when the block is covered (25.12), the encoder would not store it at
+once as compressed content, a fast LZ pass over the block saves less than 5%, and the kjpg stream is at most 78% of
+that pass's output (so smaller than the block coded the general way would be, which is then not tried). Any other
+block is coded as if the codec did not exist. The gate and these tests are the encoder's (it is where the codec
+passed the speed and memory rules of ultra); a decoder accepts a kjpg block for any JPEG file. The block has no transform
+(tflag 0). 52 is a block codec only: a graph leaf (section 8) that names it must be refused. 0.0.1 and 0.0.2 decoders
+refuse the id.
+
+All arithmetic is on integers, so the bytes do not depend on the platform, the compiler or the thread count. `>>` on a
+negative value is an arithmetic shift (it rounds toward minus infinity). "Divide" means C division, which truncates
+toward zero; `rdiv(a, b)` (b > 0) is division rounded to the nearest integer, halves away from zero:
+`(a + b/2) / b` for `a ≥ 0` and `−((−a + b/2) / b)` otherwise. `clamp(v, lo, hi)` limits `v` to `lo..hi`.
+`tests/kjpg_reference.py` is the independent decoder, written from this section.
+
+### 25.1 Layout
+
+```
+kjpg := part+
+part := version u8 (1) | flags u8 | nmeta v | nscan v | nblocks v | [stop v] | [raw v | coded v] | coded bytes
+```
+
+`v` is a LEB128 varint (7 bits per byte, low group first, at most 9 bytes). Flags: bit 0 is the value of the pad bits
+that end each entropy-coded segment; bit 1: the last coded scan stops early, after `stop` MCUs (`stop` is present);
+bit 2: another part follows, and `raw` (the bytes of the file this part gives back) and `coded` (the bytes of its
+coded data) are present. Bits 3-7 must be 0. The last part covers the rest of the block and of the stream. A file that
+holds several images one after the other is one part per image. Each part is decoded on its own: all of the state
+below starts afresh.
+
+A decoder must refuse a part when: `version` is not 1; `nscan` is 0, or `nscan` or `stop` is 2^32 − 1 or more; `nmeta` is less than 4 or more than the part's
+file bytes; `nblocks` is more than `2 × file bytes + 65536` or more than 2^24; `raw` or `coded` reach the end of the
+block or of the stream or pass it (a part that is followed by another is strictly smaller than what is left); the
+frame the metadata describes has a block count other than `nblocks`; a value that cannot occur is decoded; or the bytes
+produced are not exactly the part's file bytes.
+
+### 25.2 What the coded bytes hold
+
+One binary range coder (25.7) codes, in order:
+
+1. **The metadata**, `nmeta` bytes (25.4): every byte of the file that is not entropy-coded data of one of the first
+   `nscan` scans. That is the marker segments (tables, frame and scan headers, application segments), and everything
+   after the point where the coded scans end: the end marker, trailing bytes, or the rest of a truncated or damaged
+   file.
+2. **The quantised DCT coefficients** of the frame the metadata describes (25.8 to 25.10): component by component in
+   frame order, blocks in raster order over the component's padded block grid. Per block, the 63 AC coefficients in
+   zigzag order, then the DC as a residual against a prediction.
+
+The file is then rebuilt from the two (25.11).
+
+### 25.3 The frame, read from the metadata
+
+The metadata must be at least 4 bytes and start with `FF D8`. The decoder reads marker segments from byte 2 until it
+has seen `nscan` scan headers. At position `p`: reading stops when fewer than 4 bytes are left or byte `p` is not
+`FF`; when byte `p + 1` is `FF` (a fill byte), `p` moves on by one; reading stops at the markers `D8`, `D9`, `D0`-`D7`,
+`00` and `01`; otherwise the two bytes after the marker are the segment length `L` (big-endian, counting itself), and
+reading stops when `L < 2` or the segment passes the end of the metadata. Refuse when reading stops before `nscan`
+scan headers were seen. Segments are handled by marker:
+
+- `DB` (DQT): zero or more tables, each `Pq Tq` in one byte (`Pq` 0 or 1, `Tq` 0-3) and 64 values of 1 or 2 bytes
+  (big-endian), in zigzag order. Refuse a table that does not fit or has other `Pq`/`Tq`.
+- `C4` (DHT): zero or more tables, each `Tc Th` in one byte (`Tc` 0 or 1, `Th` 0-3), 16 counts and the symbols; refuse
+  other `Tc`/`Th`, more than 256 symbols, or a table that does not fit. Codes are assigned in the canonical way of ITU T.81 Annex C;
+  refuse when the codes of some length do not fit in that length. A symbol listed twice keeps its first code.
+- `DD` (DRI): the restart interval `Ri`, 2 bytes; refuse a payload of another length.
+- `C0`, `C1`, `C2` (SOF): refuse a second one, a sample precision other than 8, a zero width `X` or height `Y`, a
+  component count `Nc` outside 1-4, a payload other than `6 + 3 × Nc` bytes, a sampling factor outside 1-4, a
+  quantisation table number above 3, or two components with one id. With `hmax` and `vmax` the largest factors, the
+  frame is `mcux = ceil(X / (8 × hmax))` by `mcuy = ceil(Y / (8 × vmax))` MCUs. Component `c` has a padded grid of
+  `bw = mcux × h` by `bh = mcuy × v` blocks, and `nbw = ceil(ceil(X × h / hmax) / 8)` by
+  `nbh = ceil(ceil(Y × v / vmax) / 8)` blocks that scans of this component alone code. The frame's block count is
+  the sum of `bw × bh`; refuse when it is more than `2 × file bytes + 65536` or 2^24.
+- `DA` (SOS, a scan header): refuse before the frame header; `Ns` outside 1-4 or a payload other than `4 + 2 × Ns`
+  bytes; a component id not in the frame or named twice; a table number above 3. In a sequential frame (`C0`, `C1`):
+  refuse unless `Ss = 0`, `Se = 63`, `Ah = Al = 0` and the DC and AC tables of every scan component are defined. In a
+  progressive frame (`C2`): refuse unless `Ss ≤ Se ≤ 63` and `Ah, Al ≤ 13`; with `Ss = 0` refuse unless `Se = 0`, and,
+  when `Ah = 0`, unless each component's DC table is defined; with `Ss > 0` refuse unless `Ns = 1` and the AC table is
+  defined. The scan has `nbw × nbh` MCUs of one block when `Ns = 1`, else `mcux × mcuy` MCUs. Refuse when the MCU
+  counts of the scans read so far add up to more than `64 × file bytes + 2^20`.
+- `C3`, `C5`-`C7`, `C8`-`CB`, `CD`-`CF` (other frame types), `CC` (arithmetic conditioning), `DC` (DNL), `DE`, `DF`:
+  refuse.
+- Every other segment is skipped.
+
+Here "file bytes" is the part's (`raw`, or what is left of the block for the last part). The coefficients are coded
+with the quantisation tables in force at the first scan header (`q[k]`, `k` the zigzag index, for each component's
+table; a table never defined is all zeros).
+
+### 25.4 Metadata
+
+A byte is coded most significant bit first, as a walk down a binary tree: `node` starts at 1 and becomes
+`2 × node + bit`. With `c1`, `c2` and `c3` the last one, two and three bytes before it (as numbers, the newest byte
+lowest; bytes before the start are 0) and
+
+```
+hmix(a, b) = h xor (h >> 15),  h = (a × 0x9E3779B1 + b × 0x85EBCA6B) mod 2^32
+```
+
+each bit is coded by the mixer (25.7) under three counters:
+
+- table `h1` (65536 counters), index `c1 × 256 + node`;
+- table `h2` (2^18 counters), index `hmix(c2, node) mod 2^18`;
+- table `h3` (2^18 counters), index `hmix(c3 + 2^24, node) mod 2^18`.
+
+The six inputs use the weights `hw[4 × node .. 4 × node + 5]` and the bias `hw[4 × node + 6]` of one array `hw` of 1028
+cells: neighbouring nodes share three cells. This is the format; a decoder that gives each node seven cells of its own
+does not decode the stream. No second weight set and no map are used.
+
+**Priming.** Before the part's metadata, the three counter tables are trained on a fixed header of 623 bytes
+(`src/codecs/kjpg_prime.inc`, normative data: a JPEG header with common tables): for each of its bytes in order, with
+the history starting at 0, every counter that the eight bits would be coded under is updated with the bit (25.6).
+Nothing is read from the stream and `hw` is not touched. The history is then set back to 0 for the first metadata
+byte.
+
+### 25.5 Fixed tables
+
+- `ZZ[k]`: the natural position (row × 8 + column) of zigzag index `k`, as in ITU T.81 Figure A.6. `IZ` is its inverse.
+- `B[v][x] = round(4096 × c(v) × cos((2x + 1) × v × π / 16))` with `c(0) = 1/√2`, `c(v) = 1`. The eight rows:
+
+```
+ 2896  2896  2896  2896  2896  2896  2896  2896
+ 4017  3406  2276   799  −799 −2276 −3406 −4017
+ 3784  1567 −1567 −3784 −3784 −1567  1567  3784
+ 3406  −799 −4017 −2276  2276  4017   799 −3406
+ 2896 −2896 −2896  2896  2896 −2896 −2896  2896
+ 2276 −4017   799  3406 −3406  −799  4017 −2276
+ 1567 −3784  3784 −1567 −1567  3784 −3784  1567
+  799 −2276  3406 −4017  4017 −3406  2276  −799
+```
+
+- `SQ[0..4095]`, the logistic function on the domain −2048..2047 in 12 bits, from the 33 points
+
+```
+T = 1 2 3 6 10 16 27 45 73 120 194 310 488 747 1101 1546 2047 2549 2994 3348 3607 3785 3901 3975 4024 4050 4068 4079
+    4085 4089 4092 4093 4094
+```
+
+  With `d = i − 2048`, `w = d mod 128` (0..127) and `j = floor(d / 128) + 16`:
+  `SQ[i] = (T[j] × (128 − w) + T[j+1] × w + 64) >> 7`.
+- `ST[0..4095]`, its inverse: `ST[p]` is the smallest `x` in −2047..2047 with `SQ[x + 2048] ≥ p`, and 2047 when there
+  is none.
+- `DT[n] = 131072 / (2n + 3)` for `n` = 0..255.
+- The buckets, for `m ≥ 0`:
+  - `bk(m, cap)`: `m` when `m < 4`; otherwise, with `l` the bit length of `m`, `2l − 2` plus the bit of `m` below its
+    top bit; never more than `cap`. (4-5 → 4, 6-7 → 5, 8-11 → 6, 12-15 → 7, ...)
+  - `b8(m)`: 0 for 0, otherwise the bit length of `m − 1` plus 1, never more than 7. (1 → 1, 2 → 2, 3-4 → 3, 5-8 → 4, ...)
+  - `sgn(v)`: 0 for zero, 1 for positive, 2 for negative.
+  - `sbk(v)`: 0 for zero, `bk(v, 16)` for positive `v`, `16 + bk(−v, 16)` for negative `v`.
+
+### 25.6 Counters
+
+A counter holds two probabilities of a 1 in 1/65536, `p` (slow) and `f` (fast), both 32768 at the start, and a count
+`n`, 0 at the start. After a bit, with `t` = 65535 for a 1 and 0 for a 0:
+
+```
+p += ((t − p) × DT[n]) >> 16;   if n < 250: n += 1;   f += (t − f) >> 4
+```
+
+The counter tables, with their dimensions (the index lists below give one index per dimension, in this order):
+
+| Use | Tables |
+|---|---|
+| metadata | `h1` 65536; `h2`, `h3` 2^18 |
+| AC "more" flag | `zm0` 2×64×12×8; `zm1` 2×64×8×8; `zm2` 2×64×12; `zm3` 3×64×8; `zm4` 2×64×65 |
+| AC magnitude | `z0` 2×64×12×12×12; `z1` 2×64×8×8×12; `z2` 2×64×8×6×12; `z3` 2×64×8×8×12; `z4` 2×12×4×8×12; `z5` 2×64×12×12; `z6` 3×64×12; `z7`, `z8` 2×64×33×4×12; `z9` 2×64×16×3×12; `z10` 2×64×32×4×12 |
+| AC magnitude bits | `zma` 2×64×16×16 |
+| AC sign | `zs0`, `zs1` 2×64×33×4; `zs2` 2×64×3×3×3; `zsg` 2×64×3×3×6 |
+| DC | `d0` 2×20×18; `d1` 2×12×12×18; `d2` 2×12×6×18; `d3` 3×12×18; `d4` 2×33×18; `dma` 2×18×18; `dsg` 2×33×3 |
+
+The last dimension of the AC magnitude tables (12) and of `d0`-`d4` (18) is the step of the magnitude code, written
+`node` below.
+
+### 25.7 Coding a bit
+
+**Range decoder.** `x1 = 0`, `x2 = 2^32 − 1`, and `x` is the first four coded bytes, big-endian. To decode a bit with
+the 12-bit probability `P` of a 1: `xm = x1 + ((x2 − x1) >> 12) × P`; the bit is 1 when `x ≤ xm`; then `x2 = xm` for a
+1 and `x1 = xm + 1` for a 0. While the top bytes of `x1` and `x2` are equal: `x1 = x1 << 8`, `x2 = (x2 << 8) | 255`,
+`x = (x << 8) | next byte` (all mod 2^32). Bytes past the end of the part's coded data read as 0. Refuse the part when, at the end of a block row of a component
+(25.8), more than 8 such bytes have been read since the first four (those read for the metadata count).
+
+**One counter.** `P = clamp(p >> 4, 1, 4094)`; decode; update the counter.
+
+**Mixer.** A bit under counters `c_1..c_m` has `2m` inputs: `s[2i−2] = ST[p_i >> 4]`, `s[2i−1] = ST[f_i >> 4]`. A
+weight set is `2m` weights and a bias, all 0 at the start (a weight `w` stands for `w + 8000`):
+
+```
+dot = bias × 256 + Σ (w[i] + 8000) × s[i]          d = clamp(dot >> 16, −2047, 2047)          p1 = SQ[d + 2048]
+```
+
+With a second weight set, `d2` and `p2` come from it in the same way, and `d = (d + d2) >> 1`. The mixed probability
+is `P = SQ[d + 2048]`. With a map (33 values, starting at `16 × SQ[128 × j]` for `j` = 0..31 and `16 × SQ[4095]` for
+`j` = 32): `x = d + 2048`, `j = x >> 7`, `w = x & 127`, and
+
+```
+P = (P + ((map[j] × (128 − w) + map[j+1] × w) >> 11) + 1) >> 1
+```
+
+The bit is decoded with `clamp(P, 1, 4094)`. Then, with `err = ((bit << 12) − p1) × 12`:
+
+```
+w[i] += (s[i] × err + 16384) >> 15          bias += (256 × err + 16384) >> 15
+```
+
+and the same for the second set with `p2` in place of `p1`; every counter is updated (25.6); and with a map and
+`t` = 65535 for a 1, 0 for a 0: `map[j] += (t − map[j]) >> 6` and `map[j+1] += (t − map[j+1]) >> 6` (`j` as above).
+
+The weight sets and maps, each all 0 (maps: the start values) at the start of a part:
+
+| Use | Weight set | Second set | Map |
+|---|---|---|---|
+| metadata | cells of `hw` (25.4) | none | none |
+| AC "more" flag | `zmw[cls][k]` | `zmw2[cls][bk(sofar, 11)]` | none |
+| AC magnitude | `zw[cls][m1][node]` | `zw2[cls][k][node]` | `zap[cls][k][node]` |
+| AC sign | `zsw[cls][k]` | none | none |
+| DC | `dw[cls][ub][node]` | none | `dap[cls][node]` |
+
+### 25.8 Blocks and their neighbours
+
+Components are coded in frame order; component number `ci` (from 0) has `cls = min(ci, 1)` and `c3 = min(ci, 2)`. The
+blocks of a component are coded row by row over its padded grid (`bw × bh`). Each block is 64 quantised coefficients
+`z[0..63]` in zigzag order (`z[0]` the DC). For the block at column `bx`, row `by`:
+
+- `A` is the block above (when `by > 0`), `L` the block to the left (when `bx > 0`), `AL` the block above left (when
+  both exist), `AR` the block above right (when `A` exists and `bx + 1 < bw`).
+- `X`, for `ci > 0`, is the block of component `ci − 1` at column `min(bx × h' / h, bw' − 1)` and row
+  `min(by × v' / v, bh' − 1)`, where the primed values are that component's.
+- `nA`, `nL`: the number of non-zero AC coefficients of `A` and `L`. `navg` is `(nA + nL + 1) / 2` when both exist,
+  the one that exists otherwise, and 64 when neither does.
+- `cA[k]`, `cL[k]`, `cX[k]`: the number of non-zero coefficients of `A`, `L`, `X` at zigzag indexes `k..63` (0 for a
+  missing block).
+- `rA`, `rL`, `rX`: the DC residual (25.10) of `A`, `L`, `X` (0 for a missing block).
+- The dequantised form of a block: `F[ZZ[k]] = clamp(z[k] × q[k], −2^20, 2^20)`, an 8×8 array `F[v × 8 + u]` (row
+  frequency `v`, column frequency `u`), with the component's table `q`.
+
+### 25.9 AC coefficients
+
+**Edge sums.** With `e(0) = 2896`, `e(w) = 4096` for even `w > 0` and `−4096` for odd `w`:
+`RA[u] = Σ_v F_A[v × 8 + u] × e(v)` for `u` = 0..7 when `A` exists (all 0 otherwise), and
+`RL[v] = Σ_u F_L[v × 8 + u] × e(u)` when `L` exists. `F_A` and `F_L` include the DC. With `g(0) = 2896` and
+`g(w) = 4096` for `w > 0`: after a coefficient of value `val` is decoded at row `v`, column `u`, with
+`fq = clamp(val × q[k], −2^20, 2^20)`, `RA[u] −= fq × g(v)` when `A` exists and `RL[v] −= fq × g(u)` when `L` exists.
+
+**The loop.** The state is `zrun = 0`, `prev = 0`, `esum = 0`, `sofar = 0`, `klast = 0`, and a flag `ask = 1`. For
+`k` = 1 to 63, with `(v, u)` the row and column of `ZZ[k]`:
+
+1. When `ask` is 1, one bit is decoded by the mixer: 0 means that every coefficient from `k` on is zero, and the block
+   ends; 1 clears `ask`. Counters:
+   `zm0[cls][klast][bk(sofar, 11)][b8(prev)]`, `zm1[cls][k][b8(cA[k])][b8(cL[k])]`, `zm2[cls][k][bk(esum, 11)]`,
+   `zm3[c3][k][b8(cX[k])]`, `zm4[cls][klast][navg]`.
+2. The contexts of the coefficient. `a`, `l`, `al`, `ar`, `x` are the absolute values of coefficient `k` of `A`, `L`,
+   `AL`, `AR`, `X` (0 for a missing block), and:
+   - `s = 3 × (a + l) + al + ar` when `A` and `L` exist, `6 × a + 2 × ar` when only `A` does, `8 × l` otherwise;
+     `m1 = bk((s + 1) >> 2, 11)`;
+   - `up`, `lf`, `dg`: the absolute values of this block's coefficients at natural positions `ZZ[k] − 8` (when
+     `ZZ[k] > 8`), `ZZ[k] − 1` (when `u > 0` and `ZZ[k] > 1`) and `ZZ[k] − 9` (when `u > 0`, `v > 0` and `ZZ[k] > 9`),
+     0 otherwise;
+   - `lb = bk(cA[k] + cL[k], 11)`; `zr = min(zrun, 3)`; `qk = q[k]`, or 1 when that is 0;
+   - `hA` is true when `A` exists and `u > 0`; `hL` when `L` exists and `v > 0`;
+   - `pA = clamp(rdiv(RA[u], g(v) × qk), −2047, 2047)` when `hA`, else 0;
+     `pL = clamp(rdiv(RL[v], g(u) × qk), −2047, 2047)` when `hL`, else 0;
+   - `uA`, when `hA`: with `t` the sum of the absolute values of `A`'s coefficients at rows `v + 1..7` of column `u`,
+     0 for `t = 0`, 1 for `t ≤ 2`, 2 for `t ≤ 7`, else 3. `uL`, when `hL`: the same over `L`'s coefficients at
+     columns `u + 1..7` of row `v`. Both are 0 otherwise;
+   - `pc = (pA + pL) / 2` (C division) when `hA` and `hL`, `pA` when only `hA`, else `pL`;
+   - `pat`: bits 0-4 are set when `a`, `l`, `al`, `ar`, `x` are non-zero;
+   - `agree`: 0 unless `hA` and `hL`; then 1 when `sgn(pA) = sgn(pL)`, else 2;
+   - `tA = sbk(pA)` when `hA`, else 0; `tL = sbk(pL)` when `hL`, else 0.
+
+   The eleven magnitude counters, each with `node` as its last index:
+   `z0[cls][k][m1][lb]`, `z1[cls][k][b8(up)][b8(lf)]`, `z2[cls][k][b8(x)][min(m1, 5)]`, `z3[cls][k][b8(a)][b8(l)]`,
+   `z4[cls][lb][zr][b8(prev)]`, `z5[cls][k][bk(esum + dg, 11)]`, `z6[c3][k]`, `z7[cls][k][tA][uA]`,
+   `z8[cls][k][tL][uL]`, `z9[cls][k][bk(|pc|, 15)][agree]`, `z10[cls][k][pat][zr]`.
+3. Unless `k = 63`, one bit with `node = 0`: 0 means the coefficient is zero; then `zrun += 1`, `prev = 0`, and the
+   loop goes on with the next `k`. (At `k = 63` the coefficient is not zero: step 1 promised one.)
+4. The bit length `e` of the magnitude, from 1: while `e < 15`, one bit with `node = min(e, 11)`; a 1 adds 1 to `e`,
+   a 0 ends the count.
+5. The magnitude `mag` starts at 1 and takes `e − 1` more bits, high to low; the bit of weight `2^i` is coded under the
+   one counter `zma[cls][k][e][i]`.
+6. The sign, by the mixer (1 is negative), under `zs0[cls][k][tA][uA]`, `zs1[cls][k][tL][uL]`,
+   `zs2[cls][k][sA][sL][sgn(pc)]` (`sA`, `sL`: `sgn` of coefficient `k` of `A` and of `L`, 0 for a missing block) and
+   `zsg[cls][k][sgn(pA)][sgn(pL)][bk(|pc|, 5)]`.
+7. `z[k]` is set, the edge sums are updated, and `zrun = 0`, `prev = mag`, `esum += mag`, `sofar += 1`, `klast = k`,
+   `ask = 1`.
+
+`sofar` at the end is the block's count of non-zero AC coefficients.
+
+### 25.10 DC
+
+The DC is decoded after the block's AC coefficients. `F` is the block's dequantised form with `F[0] = 0`. A pixel line
+of a block (scaled by 2^24): for the row `y`, `R_y[x] = Σ_u (Σ_v F[v × 8 + u] × B[v][y]) × B[u][x]`; for
+the column `y`, `C_y[x] = Σ_v (Σ_u F[v × 8 + u] × B[u][y]) × B[v][x]`.
+
+For each neighbour that exists, eight differences `d[x] = 3 × a1[x] − a0[x] − 3 × b0[x] + b1[x]`, `x` = 0..7: for `A`,
+`a0` and `a1` are rows 6 and 7 of `A` (with its DC) and `b0`, `b1` rows 0 and 1 of this block; for `L`, columns 6 and
+7 of `L` and columns 0 and 1 of this block. With `cnt` their number (8 or 16), `total` their sum, `mn` and `mx` the
+smallest and largest, `q0 = q[0]` (1 when that is 0) and `unit = 2 × q0 × 8386816`:
+
+- `pred = clamp(rdiv(total, unit × cnt), −32767, 32767)`;
+- `unc = bk(min(65535, (mx − mn) × 2 / unit), 18)`;
+- `alt = M − pred`, where, with `da` the DC of `A` (of `L` when `A` is missing), `dl` the DC of `L` (of `A` when `L`
+  is missing) and `dal` the DC of `AL` (`da` when `AL` is missing): `M = min(da, dl)` when `dal ≥ max(da, dl)`,
+  `max(da, dl)` when `dal ≤ min(da, dl)`, else `da + dl − dal`.
+
+With no neighbour: `pred = 0`, `unc = 19`, `alt = 0`. `ub` is 7 when `unc > 18`, else `min(unc / 3, 6)`.
+
+The residual is coded like an AC magnitude, by the mixer with the map, under five counters with `node` as the last
+index: `d0[cls][unc]`, `d1[cls][bk(|rA|, 11)][bk(|rL|, 11)]`, `d2[cls][bk(n, 11)][min(ub, 5)]` (`n`: the block's
+non-zero AC count), `d3[c3][bk(|rX|, 11)]`, `d4[cls][sbk(alt)]`. One bit with `node = 0`: 0 means the residual is 0.
+Otherwise the bit length `e` from 1: while `e < 17`, one bit with `node = e`, a 1 adds 1. The magnitude starts at 1 and
+takes `e − 1` more bits, high to low, the bit of weight `2^i` under the one counter `dma[cls][e][i]`. The sign (1 is
+negative) is coded under the one counter `dsg[cls][sbk(alt)][j]`, `j = sgn(rL)` when `alt = 0`, else 0.
+
+The DC is `pred + residual`; refuse a value outside −32767..32767. The block's DC residual, for later blocks, is the
+residual limited to −32767..32767.
+
+### 25.11 Rebuilding the file
+
+The decoder walks the metadata again as in 25.3. The bytes up to and including each of the first `nscan` scan headers
+are copied to the output, and after each the scan's entropy-coded data is written from the coefficients, with the
+Huffman tables and the restart interval `Ri` in force at that header (a `DRI` between scans changes it). Each scan
+starts with no pending bits, no pending end-of-band run or correction bits, DC predictions of 0 and a restart count
+of 0. The metadata after the last of these scan headers follows. Refuse when the result is
+not exactly the part's file bytes.
+
+**Bits.** Codes and values are written most significant bit first; after each whole `FF` byte a `00` byte is written.
+"Pad" fills the current byte with bits of the value of flags bit 0 (nothing when no bit is pending). Refuse when a
+symbol to write has no code in its table.
+
+**MCUs.** A scan of one component codes its `nbw × nbh` blocks row by row (block `m` is at row `m / nbw`, column
+`m mod nbw` of the padded grid). A scan of several components codes `mcux × mcuy` MCUs row by row; in each, for each
+scan component in scan order, its `v` rows of `h` blocks. With `Ri > 0`, before each MCU whose number is a non-zero
+multiple of `Ri`: in a progressive AC scan the pending end-of-band run is written; pad; the marker `FF D0+j` is written
+(`j` counts restarts in this scan mod 8); the DC predictions are set to 0. After the last MCU: the pending run in a
+progressive AC scan, then pad. When flags bit 1 is set, the last of the `nscan` scans is written for its first `stop`
+MCUs only (refuse `stop` above the scan's MCU count), and nothing is written after them: no pending run, no pad, and
+the bits of an unfinished byte are dropped.
+
+**A block**, with `Al` the scan's point transform (ITU T.81 Annexes F and G):
+
+- DC, sequential or first progressive pass (`Ss = 0`, `Ah = 0`): `v = z[0] >> Al`; `d = v − prediction`; the prediction
+  of that component becomes `v`; the symbol is the bit length `s` of `|d|`, followed by the low `s` bits of `d`
+  (of `d − 1` when `d < 0`).
+- DC refinement (`Ss = 0`, `Ah > 0`): the one bit `(z[0] >> Al) & 1`.
+- AC, sequential: for each non-zero `z[k]`, `k` = 1..63: a symbol `F0` for each 16 of the zeros before it, then the
+  symbol `run × 16 + s` (`s` the bit length of `|z[k]|`) and the low `s` bits of `z[k]` (of `z[k] − 1` when negative).
+  When the block ends in zeros, the symbol `00`.
+- AC, first progressive pass (`Ah = 0`): with `a = |z[k]| >> Al` for `k = Ss..Se`: for each non-zero `a`, the pending
+  end-of-band run is written first, then `F0` symbols and `run × 16 + s` as above, with the low `s` bits of `a` (of
+  the complement of `a` when `z[k] < 0`). When the band ends in zeros, the end-of-band run grows by one, and is
+  written when it reaches 32767.
+- AC refinement (`Ah > 0`): with `a = |z[k]| >> Al`, and `last` the largest `k` in the band with `a = 1` (0 when
+  none). A list of correction bits starts empty. For `k = Ss..Se`: a zero `a` adds to the run. Otherwise: while the
+  run is above 15 and `k ≤ last`, the pending end-of-band run is written, then `F0`, then the list (which is
+  emptied), and the run drops by 16. Then, when `a > 1`, the bit `a & 1` joins the list; when `a = 1`, the pending
+  end-of-band run is written, then the symbol `run × 16 + 1`, one bit (0 when `z[k] < 0`, else 1), and the list (which
+  is emptied), and the run is 0. At the end, when the run is above 0 or the list is not empty: the end-of-band run
+  grows by one, the list joins the pending correction bits, and the run is written when it has reached 32767 or more
+  than 937 correction bits are pending.
+- Writing an end-of-band run `r > 0`: the symbol `n × 16` with `n` the bit length of `r` minus 1, the low `n` bits of
+  `r`, then the pending correction bits (which are emptied); the run is 0 again.
+
+This is what the IJG encoder writes.
+
+### 25.12 What the encoder covers
+
+The encoder decodes the scans, writes them again as 25.11 says, and uses kjpg only when that gives the file's own
+bytes (it also decodes its own stream before keeping it). Covered: baseline, extended sequential and progressive
+Huffman JPEG, 8-bit samples, 1 to 4 components (grey, YCbCr, CMYK and Adobe YCCK), any sampling factors, restart
+intervals, several scans, spectral selection and successive approximation, 8- and 16-bit quantisation tables, fill
+bytes, trailing bytes, several images in one file. A file that is truncated or damaged inside its scans is coded up to
+the last whole MCU before the damage, and the rest is metadata. Not covered, and left to the block's normal coding:
+arithmetic-coded, lossless, hierarchical and 12-bit JPEG, a `DNL` segment, a file with no whole MCU of scan data,
+and a file whose Huffman-coded data another encoder wrote in a way 25.11 does not reproduce.
+
+### 25.13 Test coverage
+
+`tests/v12/codecs/kjpg/` holds ten frames with a kjpg block (written at -U by the build `frames.json` names, from
+files of `tests/jpeg` with a restart interval: baseline and progressive, restart intervals of one MCU and of rows,
+optimised tables, CMYK, a truncated file, a wrong restart number, a missing end marker; the encoder has since coded
+three of them the general way, the CMYK file, the progressive file with a marker every five blocks and the file with
+a wrong restart number, which fail its tests above, and their frames stay as decoder tests) and `tests/vectors/kjpg/` twelve bare kjpg streams for variants the
+encoder's gate does not route (grey, 4:2:0, 4:4:4, 4:1:1, mixed factors, two images in two parts, deep successive
+approximation, a 1×1 image, 16-bit quantisation tables, a truncated progressive file, fill bytes, trailing bytes).
+`tests/kjpg_reference.py` decodes all of them to their originals (in `make check`), and `tests/check_v12_frames.py`
+decodes the frames through the command line. `tests/make_kjpg_frames.py` wrote both sets.
+
+`tests/test_kjpg.c` and `tests/test_kjpg.sh` (in `make check`; `make check-kjpg` under ASan/UBSan) code 48 JPEG
+variants of one generated picture and one picture of flat tiles (`tests/jpeg`, made by
+`benchmark/jpeg/make_variants.sh`) directly and through the command line at -U (and -9, which does not use the codec)
+with 1 and 4 threads, and decode cut and damaged streams. Five files with a restart interval that fail the encoder's
+tests (the flat tiles, the CMYK file and a progressive file, which a fast LZ pass shortens; a damaged file, whose
+stream is above the bar; a file with optimised tables, which is stored) must not come out as kjpg frames, nor larger
+than they did before the codec existed. `tests/test_decoder_hardening.c` checks that a graph leaf naming codec 52 is refused.
+`fuzz/fuzz_kjpg.c` runs the decoder on arbitrary streams and the round trip on arbitrary files.
+`benchmark/determinism` pins two kjpg frames.
