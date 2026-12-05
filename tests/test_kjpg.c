@@ -41,8 +41,13 @@ int main(int argc, char **argv) {
             uint8_t *o2 = malloc(cap); if (!o2) return 1;
             if (kjpg_compress(b, n, o2, cap) != z || memcmp(o, o2, z)) { printf("FAIL %s: two runs differ\n", nm); return 1; }
             free(o2);
-            /* a capacity too small must be refused, not overrun */
-            if (kjpg_compress(b, n, r, z - 1)) { printf("FAIL %s: coded into less than its size\n", nm); return 1; }
+            /* a capacity too small must be refused, not overrun (the route gives the codec the room of its bar and no
+             * more, and the stream is given up where it passes it); exactly enough is enough */
+            if (kjpg_compress(b, n, r, z - 1) || kjpg_compress(b, n, r, z / 2) || kjpg_compress(b, n, r, z / 8) || kjpg_compress(b, n, r, 0)) {
+                printf("FAIL %s: coded into less than its size\n", nm); return 1;
+            }
+            if (!(o2 = malloc(z)) || kjpg_compress(b, n, o2, z) != z || memcmp(o, o2, z)) { printf("FAIL %s: not coded into exactly its size\n", nm); return 1; }
+            free(o2);
             /* hostile streams: cut short, damaged, wrong size */
             uint32_t s = 0x9E3779B9u ^ (uint32_t)n;
             for (int t = 0; t < 40; t++) {
@@ -61,10 +66,12 @@ int main(int argc, char **argv) {
         }
         free(b); free(o); free(r);
     }
-    /* the route's direct-path test: only a block the fast LZ reference leaves at 95% or more, with a stream at 78% of
-     * the reference or less */
+    /* the route's direct-path test: only a block the fast LZ reference leaves at 95% or more (kjpg_try: asked before
+     * the codec is run), with a stream at 78% of the reference or less */
     if (!kjpg_direct(780, 1000, 1000) || kjpg_direct(781, 1000, 1000) || !kjpg_direct(741, 950, 1000) || kjpg_direct(742, 950, 1000)
         || kjpg_direct(100, 949, 1000) || kjpg_direct(316, 394, 1680)) { printf("FAIL: kjpg_direct\n"); return 1; }
+    if (!kjpg_try(950, 1000) || kjpg_try(949, 1000) || !kjpg_try(1000, 1000) || kjpg_try(394, 1680) || kjpg_try(7301, 7793)
+        || !kjpg_try(5710, 5854)) { printf("FAIL: kjpg_try\n"); return 1; }
     printf("kjpg: %d files coded, %zu -> %zu bytes (%.1f%%)\n", coded, tin, tout, tin ? 100.0 * (double)tout / (double)tin : 0.0);
     return 0;
 }

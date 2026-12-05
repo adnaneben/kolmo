@@ -182,6 +182,9 @@ static int64_t claim_block(job_t *J, int own) {
 #ifndef KOLMO_KJPG_GATE
 #define KOLMO_KJPG_GATE 1   /* 1: kjpg only on JPEG files with a restart interval; 0 (measurement builds): on every JPEG file */
 #endif
+#ifndef KOLMO_KJPG_BOTH
+#define KOLMO_KJPG_BOTH 0   /* 1 (measurement builds, benchmark/jpeg/bar.py): a block off the direct path, a stored one too, is coded both ways and the smaller kept */
+#endif
 static void *compress_worker(void *arg) {
     job_t *J = arg; tls_t *S = tls_begin();
     if (!S) { atomic_store(&J->err, KOLMO_ERR_ALLOC); return NULL; }
@@ -296,46 +299,56 @@ static void *compress_worker(void *arg) {
         /* trials run beside context mixing (ultra, core/trials.c), and whether this block is FASTQ for the family coder */
         enum { XT_ALT, XT_ALTS, XT_A1, XT_FQ, XT_ALTB, XT_N }; xtrial_t xt[XT_N]; memset(xt, 0, sizeof xt);
         const int xfq = J->codec == C_CM && J->level != 1 && len >= 64 && kf_fastq_like(raw, len);
-        uint8_t *jpgz = NULL; size_t jpgn = 0;
-#ifdef KOLMO_KJPG_LOG
-        size_t jpgref = 0;
+#if KOLMO_KJPG_BOTH
+        uint8_t *jpgz = NULL; size_t jpgn = 0, jpgref = 0;
+#else
+        if (pl.packed && meta_incompressible(raw, len)) { cl = 0; goto coded; }   /* compressed content: stored */
 #endif
         if (J->jpg_on && J->default_level && len >= KJPG_MIN && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF
             && (!KOLMO_KJPG_GATE || kjpg_has_restart(raw, len))) {
             /* kjpg (codec 52, ultra): a block that starts a JPEG file with a restart interval is coded as one (the
-             * coefficients under a context model). The codec keeps a stream only when it has reproduced the block
-             * exactly. JPEG files without a restart interval are left to the path below: most are stored at once,
-             * which no model can match for speed. One thread, and the gate reads the headers only, so the bytes do
-             * not depend on the thread count.
-             * The direct path (kjpg_direct, codecs/kjpg.c, with the numbers): when a quick reference (the block
-             * through the fast LZ coder) finds almost nothing in the block and the kjpg stream is well below that
-             * reference, the block keeps the stream and the general attempt below (context mixing and its trials)
-             * is not run: on such blocks that attempt was larger on every file measured, slower to decode and no
-             * faster to encode. Any other block is one the general model may code better (a smooth or synthetic
-             * image, whose Huffman data repeats; a very small file, where kjpg's header costs more): kjpg's stream
-             * is kept aside, the block is coded as usual, and the smaller of the two wins at the end, so the route
-             * does not make a frame larger than it was. */
+             * coefficients under a context model) when that is sure to be the smaller frame; any other block is
+             * coded exactly as if the codec did not exist. The codec keeps a stream only when it has reproduced
+             * the block exactly.
+             * Three tests, each cheaper than the next step, and none reads anything but the block and the
+             * planner's result, so the bytes do not depend on the thread count:
+             * - a block the planner stores at once (the line above) stays stored: storing takes milliseconds, and
+             *   against that the codec is several times slower both ways (four to nine times on the two such
+             *   files of the corpus), which ultra's rates do not allow whatever the bytes saved. JPEG files
+             *   without a restart interval are left out for the same reason: most are stored at once;
+             * - a quick reference, the block through the fast LZ coder, must find almost nothing in it
+             *   (kjpg_try, codecs/kjpg.c). A block that LZ shortens (a flat or synthetic image, whose Huffman data
+             *   repeats; a very small file) is one the general model may code better, so the codec is not run;
+             * - the kjpg stream must be well below the reference (kjpg_direct, with the numbers): then it is
+             *   smaller than what the general attempt below (context mixing and its trials) would have written,
+             *   and that attempt is not run. The codec gets no more room than that, so a stream that would be
+             *   larger is given up where it gets there.
+             * Running both and keeping the smaller was measured (jpeg-kjpg3): 22 to 25% smaller on 12 files that
+             * LZ shortens, for twice the encode time and more memory than the general coder alone. That, like
+             * the codec on stored JPEG files, is for a mode beyond ultra. */
             uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);   /* (sl may hold a transform's lengths) */
-            const size_t kcap = len - 1 < J->slot ? len - 1 : J->slot;
+            size_t kcap = len - 1 < J->slot ? len - 1 : J->slot;
             size_t ref = alt ? codec_compress(xp, KJPG_REF_CODEC, KJPG_REF_LEVEL, raw, len, alt, J->slot) : 0;
             if (!ref || ref > len) ref = len;
-            const size_t kz = alt ? kjpg_compress(raw, len, alt, kcap) : 0;
-            if (kz) {
-                if (kjpg_direct(kz, ref, len)) {
+            if (!KOLMO_KJPG_BOTH && kjpg_direct_room(ref) < kcap) kcap = kjpg_direct_room(ref);   /* no room above the bar */
+            const size_t kz = alt && (KOLMO_KJPG_BOTH || kjpg_try(ref, len)) ? kjpg_compress(raw, len, alt, kcap) : 0;
+            if (kz && kjpg_direct(kz, ref, len)) {
 #ifdef KOLMO_KJPG_LOG
-                    fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu direct\n", i, len, kz, ref);
+                fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu direct\n", i, len, kz, ref);
 #endif
-                    memcpy(sl, alt, kz); cl = kz; codec = C_KJPG; tflag = 0; meta = 0; modes = 128; in = raw; inlen = len;
-                    slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
-                    goto coded;
-                }
-                if ((jpgz = malloc(kz))) { memcpy(jpgz, alt, kz); jpgn = kz; }
-#ifdef KOLMO_KJPG_LOG
-                jpgref = ref;
-#endif
+                memcpy(sl, alt, kz); cl = kz; codec = C_KJPG; tflag = 0; meta = 0; modes = 128; in = raw; inlen = len;
+                slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
+                goto coded;
             }
+#if KOLMO_KJPG_BOTH
+            if (kz && (jpgz = malloc(kz))) { memcpy(jpgz, alt, kz); jpgn = kz; jpgref = ref; }
+#elif defined(KOLMO_KJPG_LOG)
+            fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu general%s\n", i, len, kz, ref, kjpg_try(ref, len) ? " (codec run)" : "");
+#endif
         }
+#if KOLMO_KJPG_BOTH
         if (pl.packed && meta_incompressible(raw, len)) { cl = 0; goto coded; }   /* compressed content: stored */
+#endif
         if (xfq && len >= (64u << 10)) {
             /* ultra, a FASTQ block: the family coder first, with every thread the block has. It has beaten context
              * mixing on every FASTQ input measured (by 10 to 20%), so when it applies the context-mixing, LZMA2 and
@@ -636,17 +649,17 @@ static void *compress_worker(void *arg) {
         /* the payload is still codec 25's when no later trial replaced it (they clear cmp_used or change codec) */
         if (cmp_used && codec == C_CM) { codec = C_CMP; modes |= 128; }
 coded:;
-        if (jpgz) {                                                   /* kjpg above the direct bar: kept when smaller */
+#if KOLMO_KJPG_BOTH
+        if (jpgz) {                                                   /* measurement builds: both sizes, the smaller kept */
             const size_t cur = cl && cl + meta < len ? cl + meta : len;
-#ifdef KOLMO_KJPG_LOG
             fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu stock %zu\n", i, len, jpgn, jpgref, cur);
-#endif
             if (jpgn < cur) {
                 memcpy(sl, jpgz, jpgn); cl = jpgn; codec = C_KJPG; tflag = 0; meta = 0; modes = 128;
                 slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
             }
             free(jpgz); jpgz = NULL;
         }
+#endif
         if (xfq && codec != C_FQ) {
             /* ultra (not level 1), a block of complete FASTQ records: the family coder (codec 16: layout, names,
              * bases, base exceptions and qualities, each with its own model) when it is smaller than the block as

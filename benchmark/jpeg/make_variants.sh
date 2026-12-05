@@ -26,6 +26,8 @@ cjpeg -quality 80 -restart 7B "$P" > "$o/rst_7b.jpg"
 cjpeg -quality 80 -restart 1B -sample 1x1 "$P" > "$o/rst_1b.jpg"
 cjpeg -quality 80 -progressive -restart 2 "$P" > "$o/prog_rst.jpg"
 cjpeg -quality 80 -progressive -restart 5B -sample 2x1 "$P" > "$o/prog_rst5b.jpg"
+# optimised tables and a restart interval: a file the planner stores at once at ultra, which must stay stored
+cjpeg -quality 92 -optimize -restart 8 "$P" > "$o/rst_opt_stored.jpg"
 cjpeg -quality 3 "$P" > "$o/q3_16bit_tables.jpg"
 cjpeg -quality 100 -sample 1x1 "$P" > "$o/q100.jpg"
 cjpeg -quality 10 -baseline "$P" > "$o/q10.jpg"

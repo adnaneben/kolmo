@@ -862,7 +862,7 @@ static int kj_code_all(kj_model *M, kj_walk *W, uint8_t *meta, size_t nmeta, int
     for (int ci = 0; ci < F->nc; ci++)
         for (uint32_t by = 0; by < F->cp[ci].bh; by++) {
             for (uint32_t bx = 0; bx < F->cp[ci].bw; bx++) if (kj_code_block(K, ci, bx, by)) goto done;
-            if (M->err > 8) goto done;                            /* decoder: the stream ended long ago */
+            if (M->enc ? M->err : M->err > 8) goto done;          /* encoder: out of room; decoder: the stream ended long ago */
         }
     ret = 0;
 done:
@@ -940,8 +940,8 @@ static size_t kj_part(kj_walk *W, const uint8_t *in, size_t plen, int more, uint
     free(M);
     return ret;
 }
-/* 0: not coded (not a JPEG this codec reproduces, or no memory); else the bytes written to out. The caller compares
- * the size with its own coding and keeps the smaller. */
+/* 0: not coded (not a JPEG this codec reproduces, no memory, or no room in out: the stream is given up at the block
+ * row where it passes cap); else the bytes written to out. The caller decides whether to keep them (kjpg_direct). */
 static size_t kjpg_compress(const uint8_t *in, size_t n, uint8_t *out, size_t cap) {
     if (n < 16 || n > UINT32_MAX || in[0] != 0xFF || in[1] != 0xD8) return 0;
     uint8_t *meta = malloc(n), *chk = malloc(n); size_t pos = 0, op = 0;
@@ -991,25 +991,36 @@ static int kjpg_has_restart(const uint8_t *in, size_t n) {
 }
 
 /* The direct path of a route (core/blocks.c at ultra; a container route applies the same test to a stored stream):
- * may a kjpg stream of kz bytes for n bytes of JPEG be kept without also running the general coder on those bytes?
+ * may a kjpg stream of kz bytes for n bytes of JPEG be kept, and the general coder not run on those bytes?
  * ref is the size of the same bytes through the quick reference, the fast LZ coder (KJPG_REF_CODEC at
  * KJPG_REF_LEVEL), taken as n when it is larger or fails. Yes only when both hold:
- *   ref >= 95% of n: the reference finds almost nothing, as in a photograph. A JPEG that LZ shortens (flat or
- *     synthetic content, whose Huffman data repeats) is one the general model can code far below the reference
- *     (down to 34% of it on generated gradients and tiles), and on files of 1.5 to 2.3 KB it beat kjpg by up to 24%;
+ *   ref >= 95% of n (kjpg_try): the reference finds almost nothing, as in a photograph. A JPEG that LZ shortens
+ *     (flat or synthetic content, whose Huffman data repeats) is one the general model can code far below the
+ *     reference (down to 34% of it on generated gradients and tiles), and on files of 1.5 to 2.3 KB it beat kjpg by
+ *     up to 24%;
  *   kz <= 78% of ref: among the 174 files measured with ref >= 95% of n (the 296 of the JPEG corpus and 50
  *     generated smooth pictures, benchmark/jpeg/bar.py) the general coder at ultra was never below 85.3% of ref
  *     (next lowest 93.0%), so a stream at 78% or less is smaller than what that coder would have written, with 7
  *     points to spare. The 36 corpus files with a restart interval that meet the first condition are at 59% to 76%.
- * When the answer is no, the caller codes the bytes the general way as well and keeps the smaller. */
+ * When the answer is no, the caller codes the bytes the general way alone, as if the codec did not exist. The first
+ * condition does not need the stream, so the caller asks it (kjpg_try) before it runs the codec: a block that fails
+ * it costs the reference pass and nothing more. (Coding such a block both ways and keeping the smaller saved 22 to
+ * 25% on 12 corpus files and doubled their encode time, with more memory than the general coder alone: not at
+ * ultra.) A block that passes the first condition and fails the second has cost the codec's coding pass for nothing:
+ * none of the 48 corpus files with a restart interval; tests/jpeg/damaged_rst_number.jpg, where the codec stops at
+ * the damage, and a generated quality-100 4:4:4 picture. */
 #ifndef KJPG_DIRECT_BAR_PCT
 #define KJPG_DIRECT_BAR_PCT 78   /* 0 (measurement builds): never direct, so that both sizes are known for every block */
 #endif
 #define KJPG_DIRECT_REF_PCT 95
 #define KJPG_REF_CODEC R_LZH
 #define KJPG_REF_LEVEL 3
+static inline int kjpg_try(size_t ref, size_t n) { return (uint64_t)ref * 100 >= (uint64_t)n * KJPG_DIRECT_REF_PCT; }
+/* the largest stream that meets the second condition: given to the codec as its room, a stream above the bar is
+ * given up at the block row where it gets there and is not decoded for the check (it would be dropped anyway) */
+static inline size_t kjpg_direct_room(size_t ref) { return (size_t)((uint64_t)ref * KJPG_DIRECT_BAR_PCT / 100); }
 static inline int kjpg_direct(size_t kz, size_t ref, size_t n) {
-    return (uint64_t)ref * 100 >= (uint64_t)n * KJPG_DIRECT_REF_PCT && (uint64_t)kz * 100 <= (uint64_t)ref * KJPG_DIRECT_BAR_PCT;
+    return kjpg_try(ref, n) && (uint64_t)kz * 100 <= (uint64_t)ref * KJPG_DIRECT_BAR_PCT;
 }
 
 #ifdef KOLMO_CODEC_REGISTRY

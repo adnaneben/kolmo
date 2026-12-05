@@ -4,8 +4,9 @@
  *              Must never crash, read or write out of bounds, or run long; any result is allowed. kjpg_need is
  *              called on the same bytes.
  *   else:      encode the rest as a JPEG file. When it is coded, the decoder must give the input back exactly
- *              (anything else traps: data loss), and the stream is then damaged at places and with values taken from
- *              the input and decoded again, so the decoder sees streams that are valid up to a point.
+ *              (anything else traps: data loss), the encoder is run again with less room than the stream needs and
+ *              must give up, and the stream is then damaged at places and with values taken from the input and
+ *              decoded again, so the decoder sees streams that are valid up to a point.
  * Seeds: fuzz/corpus/kjpg (small JPEG files behind a mode byte 1, and their streams behind a mode-0 header;
  * regenerate with benchmark/jpeg/make_fuzz_seeds.sh). */
 #include <stdint.h>
@@ -31,6 +32,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         const size_t z = kjpg_compress(in, n, e, cap);
         if (z) {
             if (!kjpg_need(e, z, n) || kjpg_decompress(e, z, o, n) || memcmp(o, in, n)) __builtin_trap();   /* not the input back */
+            {   /* less room than the stream needs (the block coder gives the room of its bar): given up, never overrun */
+                const size_t c2 = (z * (size_t)data[0]) >> 8; uint8_t *e2 = malloc(c2 + 1);
+                if (e2 && kjpg_compress(in, n, e2, c2)) __builtin_trap();
+                free(e2);
+            }
             for (size_t k = 0; k + 2 < n && k < 48; k += 3) {
                 const size_t at = ((size_t)in[k] << 8 | in[k + 1]) * 2654435761u % z; const uint8_t keep = e[at];
                 e[at] ^= (uint8_t)(in[k + 2] | 1);

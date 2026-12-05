@@ -5,7 +5,7 @@ direct-path test of kjpg (kjpg_direct, src/codecs/kjpg.c). Sizes only, no timing
   python3 -I benchmark/jpeg/bar.py KOLMO out.tsv dir...
 
 KOLMO is a build that codes every JPEG block both ways and prints the three sizes:
-  cc -O3 -Isrc -DKOLMO_KJPG_LOG -DKOLMO_KJPG_GATE=0 -DKJPG_DIRECT_BAR_PCT=0 -c src/kolmo.c   (then link as the Makefile does)
+  cc -O3 -Isrc -DKOLMO_KJPG_BOTH=1 -DKOLMO_KJPG_GATE=0 -DKJPG_DIRECT_BAR_PCT=0 -c src/kolmo.c   (then link as the Makefile does)
 The smooth pictures of the second set were made with benchmark/jpeg/smooth_ppm.py (hgrad dgrad flat wave radial steps,
 512x384, cjpeg -quality 50 and 85 with -restart 1, -restart 4B -sample 1x1, -progressive -restart 2, -optimize
 -restart 1; hgrad and radial also at 2048x1536, quality 75)."""

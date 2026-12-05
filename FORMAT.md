@@ -2070,11 +2070,11 @@ truncation, extension and wrong lengths.
 
 A kjpg block holds a JPEG file (or the bytes of a PDF `DCTDecode` stream): the decoder gives back the block's `raw_len`
 bytes exactly. The 0.0.3 encoder writes it at ultra for a block that starts with `FF D8 FF` and whose headers define a
-restart interval (`DRI` before the first scan), when the block is covered (25.12) and the kjpg stream is smaller than
-the block coded the general way. It skips the general attempt (context mixing) only when a fast LZ pass over the
-block saves less than 5% and the kjpg stream is at most 78% of that pass's output; otherwise it codes the block both
-ways and keeps the smaller. The gate and this test are the encoder's (it is where the codec passed the speed and
-memory rules of ultra); a decoder accepts a kjpg block for any JPEG file. The block has no transform
+restart interval (`DRI` before the first scan), when the block is covered (25.12), the encoder would not store it at
+once as compressed content, a fast LZ pass over the block saves less than 5%, and the kjpg stream is at most 78% of
+that pass's output (so smaller than the block coded the general way would be, which is then not tried). Any other
+block is coded as if the codec did not exist. The gate and these tests are the encoder's (it is where the codec
+passed the speed and memory rules of ultra); a decoder accepts a kjpg block for any JPEG file. The block has no transform
 (tflag 0). 52 is a block codec only: a graph leaf (section 8) that names it must be refused. 0.0.1 and 0.0.2 decoders
 refuse the id.
 
@@ -2446,17 +2446,19 @@ and a file whose Huffman-coded data another encoder wrote in a way 25.11 does no
 `tests/v12/codecs/kjpg/` holds ten frames with a kjpg block (written at -U by the build `frames.json` names, from
 files of `tests/jpeg` with a restart interval: baseline and progressive, restart intervals of one MCU and of rows,
 optimised tables, CMYK, a truncated file, a wrong restart number, a missing end marker; the encoder has since coded
-the CMYK file the general way, which is smaller, and its frame stays as a decoder test) and `tests/vectors/kjpg/` twelve bare kjpg streams for variants the
+three of them the general way, the CMYK file, the progressive file with a marker every five blocks and the file with
+a wrong restart number, which fail its tests above, and their frames stay as decoder tests) and `tests/vectors/kjpg/` twelve bare kjpg streams for variants the
 encoder's gate does not route (grey, 4:2:0, 4:4:4, 4:1:1, mixed factors, two images in two parts, deep successive
 approximation, a 1×1 image, 16-bit quantisation tables, a truncated progressive file, fill bytes, trailing bytes).
 `tests/kjpg_reference.py` decodes all of them to their originals (in `make check`), and `tests/check_v12_frames.py`
 decodes the frames through the command line. `tests/make_kjpg_frames.py` wrote both sets.
 
-`tests/test_kjpg.c` and `tests/test_kjpg.sh` (in `make check`; `make check-kjpg` under ASan/UBSan) code 47 JPEG
+`tests/test_kjpg.c` and `tests/test_kjpg.sh` (in `make check`; `make check-kjpg` under ASan/UBSan) code 48 JPEG
 variants of one generated picture and one picture of flat tiles (`tests/jpeg`, made by
 `benchmark/jpeg/make_variants.sh`) directly and through the command line at -U (and -9, which does not use the codec)
-with 1 and 4 threads, and decode cut and damaged streams. Two files with a restart interval that the general model
-codes smaller than kjpg (the flat tiles and the CMYK file) must come out no larger than they did before the codec
-existed. `tests/test_decoder_hardening.c` checks that a graph leaf naming codec 52 is refused.
+with 1 and 4 threads, and decode cut and damaged streams. Five files with a restart interval that fail the encoder's
+tests (the flat tiles, the CMYK file and a progressive file, which a fast LZ pass shortens; a damaged file, whose
+stream is above the bar; a file with optimised tables, which is stored) must not come out as kjpg frames, nor larger
+than they did before the codec existed. `tests/test_decoder_hardening.c` checks that a graph leaf naming codec 52 is refused.
 `fuzz/fuzz_kjpg.c` runs the decoder on arbitrary streams and the round trip on arbitrary files.
 `benchmark/determinism` pins two kjpg frames.
