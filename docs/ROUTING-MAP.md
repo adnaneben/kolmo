@@ -31,6 +31,7 @@ input ÷ output. "Route" is the transform+codec covering most input bytes (`fram
 | step | signal | where | route |
 |---|---|---|---|
 | 1 | `YUV4MPEG2 ` header, 8-bit, ≥ 4 KiB | `core/compress.c` | the whole file to kvid (codec 20), every level but `speed` |
+| 1b | `SQLite format 3` header (no reserved bytes, whole pages of 512 B to 64 KiB) or a WAL log header (whole frames) | `core/compress.c`, `transforms/sqlite.c` | the page-split layout (codec 53, FORMAT.md §7.5) as a nested frame, at `-U` only, when the size probe (KLZH2 1) codes the layout in at most 0.90 of the database; a frame above 0.60 of the database's probe also codes the normal path and keeps the smaller; levels 1-9 give main's bytes |
 | 2 | 16-bit PCM WAV (`ka_wav_parse`) | `core/compress.c` | every block holding samples is also coded by kaud (codec 19, profile 0 up to `hc`, profile 1 at `ratio`/`-x`), the smaller kept; not at `speed` |
 | 3 | tar archive | `transforms/tar.c` `segments()` | each member planned on its own (step 5 onwards) |
 | 4 | trained profile (`-P`) | `plan/profile.c` | pinned plan for the member's shape and size band |

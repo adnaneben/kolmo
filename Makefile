@@ -120,7 +120,7 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-sqlite-net
 	./build/test-levels
 	sh tests/check_no_abort.sh
 	./build/test-elastic
@@ -129,6 +129,8 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	sh tests/test_filter.sh build/kolmo
 	python3 tests/test_fast_file.py
 	python3 tests/test_bounded_cli.py build/kolmo
+	python3 tests/test_sqlite.py build/kolmo
+	./build/test-sqlite-net fuzz/corpus/sqlite/p512.db fuzz/corpus/sqlite/blobs.db
 	./build/test-v12-corpus tests/v12
 	python3 tests/check_v12_pinned.py
 	python3 tests/check_v12_frames.py build/kolmo tests/v12
@@ -154,6 +156,8 @@ check-decoder-hardening: build/test-decoder-hardening-asan
 
 build/test-harden: tests/test_harden.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)
+build/test-sqlite-net: tests/test_sqlite_net.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_sqlite_net.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-elastic: tests/test_elastic.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_elastic.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-v12-corpus: tests/test_v12_corpus.c build/libkolmo.a

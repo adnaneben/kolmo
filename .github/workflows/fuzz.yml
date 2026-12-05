@@ -60,7 +60,7 @@ jobs:
       fail-fast: false
       matrix:
         target: [fuzz_decompress, fuzz_limited, fuzz_stream, fuzz_stream_limited, fuzz_roundtrip, fuzz_native,
-                 fuzz_nplane, fuzz_codecs, fuzz_ext, fuzz_profile]
+                 fuzz_nplane, fuzz_codecs, fuzz_ext, fuzz_profile, fuzz_sqlite]
     env:
       T: ${{ matrix.target }}
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:abort_on_error=1:symbolize=1
