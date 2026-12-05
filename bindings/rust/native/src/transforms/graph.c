@@ -954,6 +954,12 @@ done:
 #if KOLMO_NEON
 #include <arm_neon.h>
 #endif
+/* plane b alone, as kg_rot_split writes it: byte b of each word shifted up one bit, the top bit of byte b - 1 (of the
+ * last byte for plane 0) below it */
+static void kg_rot_plane(const uint8_t *a, size_t cnt, int w, int b, uint8_t *o) {
+    const int c = (b + w - 1) % w;
+    for (size_t q = 0; q < cnt; q++) o[q] = (uint8_t)(a[q * (size_t)w + (size_t)b] << 1 | a[q * (size_t)w + (size_t)c] >> 7);
+}
 static void kg_rot_split(const uint8_t *a, size_t cnt, int w, uint8_t *pl) {
     size_t q = 0;
 #if KOLMO_NEON
@@ -1098,11 +1104,17 @@ static size_t kg_encode_fast(codec_ctx *x, const uint8_t *src, size_t n, int w, 
     dst[o++] = KG_FLOAT; dst[o++] = 1; dst[o++] = 0; dst[o++] = (uint8_t)(w + 1); dst[o++] = (uint8_t)pn;
     memcpy(dst + o, par, pn); o += pn;
     dst[o++] = (uint8_t)(w + 1);                              /* leaves: the w planes, then the rest */
-    uint8_t *pl = scr && scap >= (size_t)w * cnt ? scr : malloc((size_t)w * cnt + 1); if (!pl) return 0;   /* the planes: the caller's buffer when it fits */
+    /* the planes: all at once in the caller's buffer when it fits (levels 1-2); else one plane at a time in a buffer
+     * of one plane (level 2's coding as a candidate at 3 and up, core/blocks.c: a quarter of the block for float32) */
+    const int whole = scr && scap >= (size_t)w * cnt;
+    uint8_t *pl = whole ? scr : malloc(cnt + 1); if (!pl) return 0;
     const uint8_t *a = src + h;
-    kg_rot_split(a, cnt, w, pl);
+    if (whole) kg_rot_split(a, cnt, w, pl);
     size_t r = 0;
-    for (int b = 0; b < w; b++) { size_t z = kg_fast_leaf(x, (uint32_t)(1 + b), pl + (size_t)b * cnt, cnt, dst, o, cap); if (!z) goto fail; o += z; }
+    for (int b = 0; b < w; b++) {
+        if (!whole) kg_rot_plane(a, cnt, w, b, pl);
+        size_t z = kg_fast_leaf(x, (uint32_t)(1 + b), whole ? pl + (size_t)b * cnt : pl, cnt, dst, o, cap); if (!z) goto fail; o += z;
+    }
     {                                                         /* the rest: the head and the bytes past the last element */
         const size_t tl = n - h - cnt * (size_t)w; uint8_t rest[16 + 8]; size_t rn = 0;
         uint8_t *rb = h + tl <= sizeof rest ? rest : malloc(h + tl + 1); if (!rb) goto fail;
@@ -1524,32 +1536,69 @@ static int kg_decode_fast(codec_ctx *x, const uint8_t *p, size_t n, uint8_t *out
     size_t pi = 1; uint64_t h, cnt;
     if (kg_getuv(par, (size_t)pl, &pi, &h) || kg_getuv(par, (size_t)pl, &pi, &cnt) || pi != pl) return 1;
     if (kg_getuv(p, n, &i, &nl) || nl != nout) return 1;
-    const uint8_t *L[9]; uint8_t *own[9] = {0}; uint64_t LN[9]; int rc = 1; uint64_t tot = 0; size_t used = 0;
-    for (int q = 0; q <= w; q++) {
+    const uint8_t *L[9], *Z[9]; uint8_t *own[9] = {0}; uint64_t LN[9], ZN[9]; int CC[9], rc = 1; uint64_t tot = 0; size_t used = 0;
+    for (int q = 0; q <= w; q++) {   /* the leaves' headers first */
         if (kg_getuv(p, n, &i, &id) || id != (uint64_t)q + 1 || i >= n) goto done;
-        const int cc = p[i++];
+        CC[q] = p[i++];
         if (kg_getuv(p, n, &i, &rl) || kg_getuv(p, n, &i, &zl) || zl > n - i || rl > maxs) goto done;
         tot += rl; if (tot > maxs) goto done;
-        if (cc == C_STORE) { if (zl != rl) goto done; L[q] = p + i; }
-        else {
-            uint8_t *t;
-            if (scr && rl <= scap - used) { t = scr + used; used += (size_t)rl; }   /* the caller's buffer (reused across blocks) */
-            else { t = own[q] = malloc((size_t)rl + 1); if (!t) goto done; }
-            if (codec_decompress(x, cc, p + i, (size_t)zl, t, (size_t)rl)) { rc = -1; goto done; }
-            L[q] = t;
-        }
-        LN[q] = rl; i += (size_t)zl;
+        if (CC[q] == C_STORE && zl != rl) goto done;
+        Z[q] = p + i; ZN[q] = zl; LN[q] = rl; i += (size_t)zl;
     }
     if (i != n) goto done;
     for (int b = 0; b < w; b++) if (LN[b] != cnt) goto done;
     if (h > LN[w] || cnt > maxs / (unsigned)w || cnt * (unsigned)w + LN[w] != len) goto done;
-    {
-        if (h) memcpy(out, L[w], (size_t)h);
-        uint8_t *o = out + h;
-        kg_rot_merge(L, (size_t)cnt, w, o);
-        memcpy(o + cnt * (size_t)w, L[w] + h, (size_t)(LN[w] - h));
-        rc = 0;
+    /* the last leaf (header and tail bytes) whole; the planes whole too unless every one is stored or khuf chunks, which
+     * are read a chunk at a time (w buffers of one chunk: the block's planes are never held, so decoding needs about
+     * the block alone, as a plain LZ block does) */
+    int stream = 1;
+    for (int q = 0; q <= w; q++) {
+        if (q < w && (CC[q] == C_STORE || CC[q] == C_KHUF)) { L[q] = Z[q]; continue; }
+        if (q < w) stream = 0;
+        if (CC[q] == C_STORE) { L[q] = Z[q]; continue; }
+        uint8_t *t;
+        if (scr && LN[q] <= scap - used) { t = scr + used; used += (size_t)LN[q]; }   /* the caller's buffer (reused across blocks) */
+        else { t = own[q] = malloc((size_t)LN[q] + 1); if (!t) goto done; }
+        if (codec_decompress(x, CC[q], Z[q], (size_t)ZN[q], t, (size_t)LN[q])) { rc = -1; goto done; }
+        L[q] = t;
     }
+    if (!stream) for (int q = 0; q < w; q++) if (CC[q] == C_KHUF) {
+        uint8_t *t;
+        if (scr && LN[q] <= scap - used) { t = scr + used; used += (size_t)LN[q]; }
+        else { t = own[q] = malloc((size_t)LN[q] + 1); if (!t) goto done; }
+        if (codec_decompress(x, CC[q], Z[q], (size_t)ZN[q], t, (size_t)LN[q])) { rc = -1; goto done; }
+        L[q] = t;
+    }
+    if (h) memcpy(out, L[w], (size_t)h);
+    uint8_t *o = out + h;
+    if (!stream) kg_rot_merge(L, (size_t)cnt, w, o);
+    else {
+        const uint8_t *P[9]; size_t av[9], zi[9], left[9]; uint8_t *cb[9] = {0};
+        for (int q = 0; q < w; q++) {
+            zi[q] = 0; left[q] = (size_t)cnt;
+            if (CC[q] == C_STORE) { P[q] = Z[q]; av[q] = (size_t)cnt; left[q] = 0; continue; }
+            av[q] = 0;
+            if (scr && KHUF_BLOCK_MAX <= scap - used) { cb[q] = scr + used; used += KHUF_BLOCK_MAX; }
+            else { cb[q] = own[q] = malloc(KHUF_BLOCK_MAX); if (!cb[q]) goto done; }
+        }
+        for (size_t pos = 0; pos < cnt;) {
+            size_t step = (size_t)cnt - pos;
+            for (int q = 0; q < w; q++) {
+                if (!av[q]) {
+                    size_t m;
+                    if (!left[q] || kolmo_khuf_chunk_next(Z[q], (size_t)ZN[q], &zi[q], cb[q], left[q] < KHUF_BLOCK_MAX ? left[q] : KHUF_BLOCK_MAX, &m)) { rc = -1; goto done; }
+                    P[q] = cb[q]; av[q] = m; left[q] -= m;
+                }
+                if (av[q] < step) step = av[q];
+            }
+            kg_rot_merge(P, step, w, o + pos * (size_t)w);
+            for (int q = 0; q < w; q++) { P[q] += step; av[q] -= step; }
+            pos += step;
+        }
+        for (int q = 0; q < w; q++) if (CC[q] == C_KHUF && zi[q] != ZN[q]) { rc = -1; goto done; }
+    }
+    memcpy(o + cnt * (size_t)w, L[w] + h, (size_t)(LN[w] - h));
+    rc = 0;
 done:
     for (int q = 0; q < 9; q++) free(own[q]);
     return rc;

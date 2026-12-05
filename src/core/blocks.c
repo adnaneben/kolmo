@@ -105,11 +105,12 @@ static void job_note_need(job_t *j, uint64_t v) {
     uint64_t cur = atomic_load_explicit(&j->dneed, memory_order_relaxed);
     while (v > cur && !atomic_compare_exchange_weak_explicit(&j->dneed, &cur, v, memory_order_relaxed, memory_order_relaxed)) {}
 }
+#define KW_FD_COUNT (-2)   /* output_fd: the frame's bytes counted, not written (core/compress.c, the weights frame candidate) */
 static void append_bytes(job_t *j, const uint8_t *bytes, size_t size) {
     if (j->werr) return;
     if (size > j->cap - j->wpos) { j->werr = KOLMO_ERR_DSTSIZE; return; }
     if (j->output_fd >= 0) j->werr = write_block(j->output_fd, bytes, size, j->wpos);
-    else memcpy(j->dst + j->wpos, bytes, size);
+    else if (j->output_fd != KW_FD_COUNT) memcpy(j->dst + j->wpos, bytes, size);
     j->wpos += size;
 }
 
@@ -622,9 +623,8 @@ coded:;
              * Huffman or stored leaves; fast, one block of buffers) as one more candidate, the smaller kept, so that no
              * level is larger than level 2 on it. One extra coding: main's coding is otherwise unchanged */
             const size_t w = (size_t)pl.fdw, hd = ((size_t)pl.fdh + w - (size_t)(rs % w)) % w;
-            uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4), *scr = alt ? malloc(J->slot + 4) : NULL;
-            size_t c2 = scr ? kg_encode_fast(xp, raw, len, (int)w, hd, alt, J->slot, scr, J->slot) : 0;
-            free(scr);
+            uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+            size_t c2 = alt ? kg_encode_fast(xp, raw, len, (int)w, hd, alt, J->slot, NULL, 0) : 0;   /* one plane at a time */
             if (c2 && c2 < cl + meta) {
                 memcpy(sl, alt, c2); cl = c2; codec = C_GRAPH; tflag = 0; meta = 0; in = raw; inlen = len; cmp_used = 0; modes |= 8;
                 slot[0] = T_KG; slot[1] = 0; slot[2] = (uint8_t)(16 | w); slot[3] = (uint8_t)hd;

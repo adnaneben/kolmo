@@ -80,30 +80,33 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     }
     /* Levels 3 and up (ultra too), an ONNX or TFLite file with float tensors (plan/meta.c meta_l2_tensor_file): the
      * level's own frame is main's coding of the whole file, and level 2's frame (its tensor cut and FLOAT planes) is
-     * coded too; the smaller is kept (the level's own on a tie), so that no level is larger than main or than level 2
-     * on it. Level 2's frame is coded first, then the level's own into a buffer of that size (dropped as soon as it
-     * would not fit). Weights lane, #133 */
-    if (q.transforms && !meta_tensor_route(&q) && !kw_l2_nest && n >= 4096) {
+     * tried too; the smaller is kept (the level's own on a tie), so that no level is larger than main or than level 2
+     * on it. Never two frames in memory: the level's own is written first (to dst or output_fd); level 2's is then
+     * coded with its bytes counted, not kept (KW_FD_COUNT), and only when it is smaller is it coded again, over the
+     * first (output_fd then truncated). Level 2's codings run on the calling thread alone: on the threads the first
+     * coding used they reuse its buffers, where on other threads they added their own on top of the first coding's
+     * retained memory (freeing it did not lower the peak RSS: macOS keeps freed pages resident). The bytes do not
+     * depend on the thread count. Weights lane, #133 */
+    if (q.transforms && !meta_tensor_route(&q) && !kw_l2_nest && n >= 4096 && output_fd != KW_FD_COUNT) {
         const uint8_t *ws = src; void *wm = MAP_FAILED;
         if (input_fd >= 0) { wm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); ws = wm == MAP_FAILED ? NULL : wm; }
-        if (ws && meta_l2_tensor_file(ws, n)) {
-            kolmo_params q2 = q; q2.mode = KOLMO_FAST; q2.level = -1; q2.transforms = 3;   /* level 2 (api.c) */
-            const size_t c2 = kolmo_bound(n, &q2); uint8_t *b2 = malloc(c2), *bm = NULL; int64_t z2 = -1, zm = -1; int r = 0;
+        const int claimed = ws && meta_l2_tensor_file(ws, n);
+        if (wm != MAP_FAILED) munmap(wm, n);
+        if (claimed) {
             kw_l2_nest = 1;
-            if (b2) z2 = compress_impl(ws, -1, n, b2, -1, c2, &q2);
-            if (z2 > 0 && (bm = malloc((size_t)z2))) zm = compress_impl(ws, -1, n, bm, -1, (size_t)z2, p0);
-            kw_l2_nest = 0;
-            if (wm != MAP_FAILED) munmap(wm, n);
-            if (z2 > 0) {
-                const uint8_t *f = zm > 0 ? bm : b2; const size_t fz = (size_t)(zm > 0 ? zm : z2);
-                if (output_fd >= 0) r = write_block(output_fd, f, fz, 0);
-                else if (fz > cap) r = KOLMO_ERR_DSTSIZE;
-                else memcpy(dst, f, fz);
-                free(b2); free(bm);
-                return r ? r : (int64_t)fz;
+            int64_t zm = compress_impl(src, input_fd, n, dst, output_fd, cap, p0);   /* the level's own, as main */
+            if (zm > 0) {
+                kolmo_params q2 = q; q2.mode = KOLMO_FAST; q2.level = -1; q2.transforms = 3; q2.threads = 1;   /* level 2 (api.c) */
+                const int64_t z2 = compress_impl(src, input_fd, n, NULL, KW_FD_COUNT, (size_t)zm - 1, &q2);   /* its size alone */
+                if (z2 > 0 && z2 < zm) {
+                    int64_t z3 = compress_impl(src, input_fd, n, dst, output_fd, cap, &q2);
+                    if (z3 == z2 && output_fd >= 0 && ftruncate(output_fd, (off_t)z2)) z3 = KOLMO_ERR_IO;
+                    zm = z3 == z2 || z3 < 0 ? z3 : KOLMO_ERR_CORRUPT;   /* the same coding twice: the same length */
+                }
             }
-            free(b2); free(bm);
-        } else if (wm != MAP_FAILED) munmap(wm, n);
+            kw_l2_nest = 0;
+            return zm;
+        }
     }
     int threads = p->threads > 0 ? p->threads : default_threads();
     uint32_t B = p->block ? p->block : kolmo_default_block(p, n);   /* slow modes: larger blocks; speed modes: ~8 balanced blocks */
@@ -238,7 +241,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         munmap(planning_map, n); planning_map = MAP_FAILED; src = NULL;
     }
     J.input_fd = input_fd; J.src = src; J.starts = starts; J.nb = nb; J.slot = slot_size((uint32_t)maxb, codec);
-    if (output_fd >= 0) {
+    if (output_fd >= 0 || output_fd == KW_FD_COUNT) {   /* KW_FD_COUNT: the index in its own buffer, nothing written */
         if ((uint64_t)HDR + (uint64_t)nb * IDX > SIZE_MAX) goto cleanup;
         file_index = malloc(HDR + (size_t)nb * IDX);
         if (!file_index) goto cleanup;
