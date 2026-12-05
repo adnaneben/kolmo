@@ -195,6 +195,25 @@ static int back_to_back(const uint8_t *font, size_t fn) {
     return fails;
 }
 
+/* Codec 54 is a whole frame, never a graph leaf: its table entry has no coder (codecs/codec.c) and decode.c decodes it
+ * directly, so a graph leaf naming it cannot run the font decoder outside the frame's mode, memory figure or deny_cm.
+ * A one-leaf graph program that decodes with a stored leaf (the control) must fail cleanly once the leaf says 54. */
+static int graph_leaf_54(void) {
+    int fails = 0; uint8_t raw[100], out[100], g[8 + sizeof raw]; size_t k = 0;
+    for (size_t i = 0; i < sizeof raw; i++) raw[i] = (uint8_t)(i * 7);
+    g[k++] = 'G'; g[k++] = 1; g[k++] = 0;                     /* version 1, no nodes */
+    g[k++] = 1; g[k++] = 0; g[k++] = C_STORE;                 /* one leaf: stream 0, its codec */
+    g[k++] = sizeof raw; g[k++] = sizeof raw; memcpy(g + k, raw, sizeof raw); k += sizeof raw;
+    codec_ctx x = {0};
+    if (kg_decode(&x, g, k, out, sizeof out) != 0 || memcmp(out, raw, sizeof raw)) { printf("FAIL graph leaf control (stored leaf) does not decode\n"); fails++; }
+    const kolmo_codec *c = codec_get(C_FONT);
+    if (!c || c->compress || c->decompress) { printf("FAIL codec 54 has a coder in the codec table\n"); fails++; }
+    g[5] = C_FONT;
+    if (kg_decode(&x, g, k, out, sizeof out) != -1) { printf("FAIL a graph leaf naming codec 54 decodes\n"); fails++; }
+    if (codec_decompress(&x, C_FONT, g + 8, sizeof raw, out, sizeof out) != -1) { printf("FAIL codec_decompress runs codec 54\n"); fails++; }
+    return fails;
+}
+
 int main(int argc, char **argv) {
     int verbose = 0, fails = 0, files = 0; const char *odir = NULL; uint64_t tin = 0, tout = 0;
     for (int i = 1; i < argc; i++) {
@@ -226,6 +245,7 @@ int main(int argc, char **argv) {
         fails += one("synthetic400.ttf", s, n, verbose, NULL, &tin, &tout);
         fails += frames("synthetic400.ttf", s, n, &used);
         fails += back_to_back(s, n); free(s);
+        fails += graph_leaf_54();
         if (!used) { printf("FAIL the route never wrote a font frame\n"); fails++; }
         uint8_t junk[64] = {0, 1, 0, 0, 0, 200};             /* claims 200 tables: not a font */
         if (kfont_fwd(junk, sizeof junk, &tn)) { printf("FAIL junk accepted\n"); fails++; }
