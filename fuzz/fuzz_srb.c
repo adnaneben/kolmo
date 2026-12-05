@@ -23,9 +23,15 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (sel == 0) {
         if (srb_inverse(d, n, CAP, &o, &on) == 0) free(o);
     } else if (sel == 1) {
-        /* the options come from the length: every kind or the default three, with or without the bzip2 probe */
-        srb_opts op = {n & 1 ? 0 : 0x0Eu, CAP, n & 2 ? 650u : 0u};
-        if (srb_forward(d, n, &op, &o, &on, NULL) == 0) {
+        /* the options come from the length: every kind or the default three, with or without the bzip2 probe (and the
+         * stricter ratio for streams after offset 0), with or without a floor on the bytes rebuilt (1: no output), and
+         * a layout limit of 4 MiB or one just above the input (the layout never exceeds it) */
+        const uint64_t ml = n & 16 ? (uint64_t)n + n / 4 + 64 : CAP;
+        srb_opts op = {n & 1 ? 0 : 0x0Eu, ml, n & 2 ? 650u : 0u, n & 4 ? 600u : 0u, n & 8 ? 256u : 0u};
+        int fr = srb_forward(d, n, &op, &o, &on, NULL);
+        check(fr != 1 || !o);
+        if (fr == 0) {
+            check(on <= ml);
             check(srb_inverse(o, on, n, &r, &rn) == 0 && rn == n && (!n || !memcmp(r, d, n)));
             free(o); free(r);
         }

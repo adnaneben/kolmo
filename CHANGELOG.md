@@ -107,9 +107,17 @@
   bzip2 streams are rebuilt when libbzip2 wrote them (block sizes 1-9, `bzip2`, Python's `bz2`); LZW in its GIF,
   TIFF and PDF (EarlyChange 0 and 1) forms from any encoder, by listing the codes where it differs from a greedy one.
   A stream that cannot be rebuilt stays as it is, and the frame is written only when it is smaller than the normal
-  one. A bzip2 stream whose first block bzip2 already codes to more than 65% (ultra: 80%) of its length is left as it
-  is after a bounded look at that block (`kbz2_probe`), before any analysis. At ultra the nested frame is made with a
-  256 MiB memory limit, and the level-9 nested frame is kept when smaller, so ultra is never larger than level 9.
+  one. A bzip2 stream whose first block bzip2 already codes to more than 65% of its length (60% for a stream that
+  does not start the file, such as a tar or zip member; ultra: 80% for every stream) is left as it is after a count of
+  that block's symbols (`kbz2_probe`: no buffers, no move-to-front), before any analysis, and no layout is made when
+  the streams kept hold less than an eighth of the file: a file the route declines costs the normal frame and that
+  count. The route's memory is bounded: its buffers and the nested frame stay within the mode's floor (levels 8-9:
+  1 GiB, also the nested frame's explicit cap; ultra: the nested frame under a 256 MiB cap, the buffers within 64 MiB),
+  the layout is limited to what fits (about 35 MiB at levels 8-9, 24 MiB at ultra) and streams past it stay as they
+  are (the limit counts the layout itself: the file with each kept stream's decoded bytes and recipe in its place).
+  Freed memory is handed back between the route's phases where the allocator allows it (glibc; macOS 27 keeps freed
+  large blocks, so there the nested and normal frames' peaks add up). At ultra the level-9 nested frame is also
+  made, on one thread, when its estimate fits beside the buffers (layouts up to 16 MiB), and kept when smaller.
   PackBits and PSD RLE rebuilds (`kpackbits.c`, kinds 4 and 5) are decoded but not written by default
   (`KOLMO_SRB_KINDS`): they gained 0-2%. Levels 1-7 are unchanged (`KOLMO_SRB_MODES`). 0.0.2 cannot read these
   frames. New fuzz target `fuzz_srb`.

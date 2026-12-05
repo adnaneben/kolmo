@@ -20,6 +20,7 @@
 #define BZ_MAX_ALPHA 258
 #define BZ_MAX_SELECTORS 18002
 #define BZ_MAX_CODE_LEN 23
+#define BZ_LUT 10   /* decoding: codes of up to this many bits are looked up, longer ones read bit by bit */
 
 static uint32_t bz_crc_table[256];
 static void bz_crc_init(void) {
@@ -433,15 +434,16 @@ static int bz_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out,
     bzout o = {NULL, 0, 0, max_out, 0};
     uint32_t *tt = NULL, *pv = NULL, pn = 0, pcap = 0, combined = 0; uint8_t *sel = NULL;
     int ret = -1;
-    tt = malloc(nblockMAX * sizeof(uint32_t)); sel = malloc(BZ_MAX_SELECTORS);
-    if (!tt || !sel) { ret = -2; goto done; }
+    if (!probe) tt = malloc(nblockMAX * sizeof(uint32_t));   /* a probe counts the symbols and keeps none */
+    sel = malloc(BZ_MAX_SELECTORS);
+    if ((!probe && !tt) || !sel) { ret = -2; goto done; }
     for (;;) {
         uint32_t m1, m2, v;
         if (br_bits(&r, 24, &m1) || br_bits(&r, 24, &m2)) goto done;
         if (m1 == 0x177245 && m2 == 0x385090) {
             if (br_bits(&r, 32, &v) || v != combined) goto done;
-            r.bl = 0;   /* the stream ends at the byte boundary */
-            *used = r.pos; ret = 0; break;
+            *used = r.pos - (size_t)(r.bl >> 3);   /* the stream ends at the byte boundary; whole bytes read ahead are not its */
+            r.bl = 0; ret = 0; break;
         }
         if (m1 != 0x314159 || m2 != 0x265359) goto done;
         uint32_t bcrc, rnd, orig;
@@ -469,6 +471,7 @@ static int bz_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out,
           for (uint32_t i = 0; i < nSel; i++) { uint8_t vv = sel[i], tmp = pos[vv]; while (vv > 0) { pos[vv] = pos[vv - 1]; vv--; } pos[0] = tmp; sel[i] = tmp; } }
         uint8_t len[6][BZ_MAX_ALPHA];
         int32_t limit[6][BZ_MAX_CODE_LEN], base[6][BZ_MAX_CODE_LEN], perm[6][BZ_MAX_ALPHA]; int minLens[6];
+        uint16_t lut[6][1u << BZ_LUT];   /* code length << 9 | symbol for the first BZ_LUT bits; 0: read bit by bit */
         for (uint32_t t = 0; t < nGroups; t++) {
             uint32_t c; if (br_bits(&r, 5, &c)) goto done;
             int curr = (int)c;
@@ -495,6 +498,15 @@ static int bz_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out,
             for (int i = minLen; i <= maxLen; i++) { vec += bs[i + 1] - bs[i]; lm[i] = vec - 1; vec <<= 1; }
             for (int i = minLen + 1; i <= maxLen; i++) bs[i] = ((lm[i - 1] + 1) << 1) - bs[i];
             minLens[t] = minLen;
+            /* the same comparisons as the bit-by-bit decode below, on the first BZ_LUT bits */
+            for (uint32_t x = 0; x < (1u << BZ_LUT); x++) {
+                uint16_t e = 0;
+                for (int zn = minLen; zn <= BZ_LUT && zn <= maxLen; zn++) {
+                    int32_t zv = (int32_t)(x >> (BZ_LUT - zn));
+                    if (zv <= lm[zn]) { int32_t idx = zv - bs[zn]; if (idx >= 0 && idx < alpha) e = (uint16_t)(zn << 9 | perm[t][idx]); break; }
+                }
+                lut[t][x] = e;
+            }
         }
         /* symbols */
         uint8_t yy[256]; for (int i = 0; i < 256; i++) yy[i] = (uint8_t)i;
@@ -504,17 +516,23 @@ static int bz_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out,
         for (;;) {
             if (groupPos == 0) { groupNo++; if ((uint32_t)groupNo >= nSel) goto done; groupPos = BZ_G_SIZE; gsel = sel[groupNo]; }
             groupPos--;
-            int zn = minLens[gsel]; uint32_t zv;
-            if (br_bits(&r, zn, &zv)) goto done;
-            for (;;) {
-                if (zn > 20) goto done;
-                if ((int32_t)zv <= limit[gsel][zn]) break;
-                int b = br_bit(&r); if (b < 0) goto done;
-                zn++; zv = zv << 1 | (uint32_t)b;
+            int sym;
+            while (r.bl < BZ_LUT && r.pos < r.n) { r.bb = r.bb << 8 | r.p[r.pos++]; r.bl += 8; }
+            uint16_t le = r.bl >= BZ_LUT ? lut[gsel][(r.bb >> (r.bl - BZ_LUT)) & ((1u << BZ_LUT) - 1)] : 0;
+            if (le) { r.bl -= le >> 9; sym = le & 511; }
+            else {
+                int zn = minLens[gsel]; uint32_t zv;
+                if (br_bits(&r, zn, &zv)) goto done;
+                for (;;) {
+                    if (zn > 20) goto done;
+                    if ((int32_t)zv <= limit[gsel][zn]) break;
+                    int b = br_bit(&r); if (b < 0) goto done;
+                    zn++; zv = zv << 1 | (uint32_t)b;
+                }
+                int32_t idx = (int32_t)zv - base[gsel][zn];
+                if (idx < 0 || idx >= alpha) goto done;
+                sym = perm[gsel][idx];
             }
-            int32_t idx = (int32_t)zv - base[gsel][zn];
-            if (idx < 0 || idx >= alpha) goto done;
-            int sym = perm[gsel][idx];
             if (sym <= 1) {
                 if (!inrun) { inrun = 1; es = -1; N = 1; }
                 es += (sym + 1) * N; N *= 2;
@@ -523,22 +541,22 @@ static int bz_decode(const uint8_t *in, size_t n, size_t max_out, uint8_t **out,
             }
             if (inrun) {
                 inrun = 0; es++;
-                uint8_t uc = seqToUnseq[yy[0]];
                 if ((uint32_t)es > nblockMAX - nblock) goto done;
-                unz[uc] += (uint32_t)es;
-                while (es-- > 0) tt[nblock++] = uc;
+                if (tt) { uint8_t uc = seqToUnseq[yy[0]]; unz[uc] += (uint32_t)es; while (es-- > 0) tt[nblock++] = uc; }
+                else nblock += (uint32_t)es;   /* the probe counts the bytes and keeps none */
             }
             if (sym == EOB) break;
             if (nblock >= nblockMAX) goto done;
             int k = sym - 1;
             if (k >= nInUse) goto done;
+            if (!tt) { nblock++; continue; }
             uint8_t vv = yy[k];
             memmove(yy + 1, yy, (size_t)k); yy[0] = vv;
             uint8_t uc = seqToUnseq[vv];
             unz[uc]++; tt[nblock++] = uc;
         }
         if (orig >= nblock) goto done;
-        if (probe) { *used = r.pos; pn = nblock; ret = 0; goto done; }
+        if (probe) { *used = r.pos - (size_t)(r.bl >> 3); pn = nblock; ret = 0; goto done; }
         /* inverse BWT */
         uint32_t cftab[257]; cftab[0] = 0;
         for (int i = 1; i <= 256; i++) cftab[i] = cftab[i - 1] + unz[i - 1];

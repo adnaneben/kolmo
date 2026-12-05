@@ -5,8 +5,9 @@ Inputs are made here: bzip2 streams from Python's bz2 (levels 1 and 9, several s
 TIFF whose LZW is written by a plain greedy encoder (GIF form, and TIFF form with early change). Every input must
 round-trip at -5, -9 and -U; at -9 and -U the frame must be a rebuild frame (`kolmo -l` names the engine `rebuild`)
 smaller than at -5; -U is never larger than -9; output must not depend on the thread count; levels 1-7 never write
-codec 58; damaged rebuild frames fail with an error, never a crash. Two inputs must not be routed: a TIFF with PackBits
-strips (not looked for by default) and a bzip2 stream of random bytes (left as it is by the first-block probe).
+codec 58; damaged rebuild frames fail with an error, never a crash; under -U -M 256M the route has no room and the
+file gets the normal frame. Two inputs must not be routed: a TIFF with PackBits strips (not looked for by default)
+and a bzip2 stream of random bytes (left as it is by the first-block probe).
 usage: test_srb.py build/kolmo"""
 import bz2, io, os, random, struct, subprocess, sys, tarfile, tempfile
 
@@ -196,6 +197,16 @@ for name, (data, routed) in inputs.items():
     f5d = os.path.join(tmp, 'f5.kolmo'); open(f5d, 'wb').write(f5)
     if run(['-d', '-c', f5d]).stdout != data:
         print('FAIL %s -5: round trip' % name); fail += 1
+# memory: under an explicit cap equal to ultra's floor the route's buffers have no room beside its nested frame, so
+# the file gets the normal frame; with 300 MiB at ultra and ratio's floor at -9 it runs as without a cap
+src = os.path.join(tmp, 'l9.bz2'); data = inputs['l9.bz2'][0]
+for args, routed in ((['-U', '-M', '256M'], False), (['-U', '-M', '300M'], True), (['-9', '-M', '1G'], True)):
+    fr = run(args + ['-T1', '-c', src]).stdout
+    if ('rebuild' in engine(fr)) != routed:
+        print('FAIL l9.bz2 %s: %s' % (' '.join(args), 'not a rebuild frame' if routed else 'a rebuild frame')); fail += 1
+    p = os.path.join(tmp, 'm.kolmo'); open(p, 'wb').write(fr)
+    if run(['-d', '-c', p]).stdout != data:
+        print('FAIL l9.bz2 %s: round trip' % ' '.join(args)); fail += 1
 if fail:
     sys.exit('test_srb: %d failures' % fail)
 print('stream rebuilds: ok (%d inputs: bzip2, GIF and TIFF LZW; PackBits and random bzip2 not routed)' % len(inputs))

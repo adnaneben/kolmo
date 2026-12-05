@@ -25,23 +25,27 @@
 
 enum { SRB_K_BZ2 = 1, SRB_K_GIF = 2, SRB_K_LZW = 3, SRB_K_PB = 4, SRB_K_PSD = 5 };
 #define SRB_KINDS_ALL 0x3Eu           /* bit k: kind k is looked for */
-#define SRB_LAYOUT_FACTOR 64u         /* the layout is at most 64 x input + 1 MiB */
+#define SRB_LAYOUT_FACTOR 64u         /* the layout is at most 64 x input + 1 MiB (or max_layout) */
 #define SRB_LAYOUT_SLACK (1u << 20)
 #define SRB_MIN_STREAM 32u            /* smallest stream considered, in bytes */
 
 typedef struct {
     unsigned kinds;          /* SRB_KINDS_ALL when 0 */
-    uint64_t max_layout;     /* 0: the default above; otherwise also capped by it */
+    uint64_t max_layout;     /* 0: the default above; otherwise the layout is also at most this many bytes */
     unsigned bz2_max_permille;   /* 0: every bzip2 stream; else a stream whose first block takes more than this many
                                   * thousandths of its decoded length is left as it is (kbz2_probe, before analysis) */
+    unsigned bz2_max_permille_embedded;   /* the same for a stream that does not start the file (a tar or zip member,
+                                           * the second stream of several); 0: bz2_max_permille */
+    uint64_t min_comp;       /* when the streams kept hold fewer compressed bytes than this, no layout is built */
 } srb_opts;
 typedef struct {
     uint32_t found[6], rebuilt[6];    /* by kind */
     uint64_t comp_bytes, raw_bytes;   /* compressed and decoded bytes of the rebuilt streams */
 } srb_stats;
 
-/* 0 on success (the output is the input with an empty recipe when nothing is rebuilt), -1 when out of memory.
- * The output is a function of the input and the options. opts and stats may be NULL. */
+/* 0 on success (the output is the input with an empty recipe when nothing is rebuilt), -1 when out of memory, 1 when
+ * the streams kept hold fewer than opts->min_comp compressed bytes (no output; stats are filled). The output is a
+ * function of the input and the options. opts and stats may be NULL. */
 int srb_forward(const uint8_t *in, size_t n, const srb_opts *opts, uint8_t **out, size_t *outn, srb_stats *stats);
 /* 0 on success; -1 when the input is not a valid SRB1 layout, or the result would exceed cap bytes; -2 out of memory. */
 int srb_inverse(const uint8_t *in, size_t n, size_t cap, uint8_t **out, size_t *outn);

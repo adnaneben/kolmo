@@ -44,11 +44,59 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
  * level-9 bzip2 gain (photographs, float arrays). Ultra: streams over 0.80 gain 1-6%. */
 #define KOLMO_SRB_BZ2_PM_MAX 650u
 #define KOLMO_SRB_BZ2_PM_ULTRA 800u
-/* the nested frame of an ultra rebuild is made with this explicit memory limit (or the caller's, when lower): the
- * decoded content of a small file can be large, and ultra's tables grow with it (a 200 KB LZW TIFF: 2.3 MB of pixels,
- * 1.2 GB unbounded, 160 MB at this limit, 18 bytes larger) */
+/* Levels 8-9, a stream that does not start the file (a tar or zip member, the second stream of several): the image
+ * members of 62-65% are coded worse in the layout than by bzip2. On the R17 dev split's five container files 60% is the
+ * best of 65, 60, 55 and 50%: level 9 is 0.45% smaller in total, and the two files that gained nothing are left at
+ * the probe instead of being coded twice. On the eight holdout container files level 9 is then 3.98% smaller than
+ * without the route, against 3.77% at 65%. */
+#ifndef KOLMO_SRB_BZ2_PM_EMB
+#define KOLMO_SRB_BZ2_PM_EMB 600u
+#endif
+/* The route's memory (docs/MEMORY-MODEL.md). Its own buffers (the decoded streams and the layout while it is built:
+ * about twice the layout, and 16 MiB of bzip2 analysis) and the nested frame stay within the floor of the mode, the
+ * least the mode is documented to need, and the rest of the file is the normal frame's. Levels 8-9: within ratio's
+ * floor (1 GiB), which is also the nested frame's explicit cap (the governor then keeps its jobs within it at any
+ * thread count); the layout is limited to the largest size whose buffers and the nested frame's one-block encode
+ * estimate (kmem_enc_block) fit, about 35 MiB. Ultra: the nested frame runs under ultra's floor, KOLMO_SRB_ULTRA_MEM
+ * (the decoded content of a small file can be large and ultra's tables grow with it: a 200 KB LZW TIFF holds 2.3 MB of
+ * pixels, 1.2 GB of tables unbounded, 160 MB under this cap, 18 bytes larger), and the buffers get KOLMO_SRB_BUF_MEM
+ * beside it (a layout of 24 MiB at most). A lower explicit cap of the caller's lowers these. Streams past the limit
+ * stay as they are. Format decisions: from the input, the mode, the level and an explicit cap only. */
 #define KOLMO_SRB_ULTRA_MEM ((uint64_t)256 << 20)
+#define KOLMO_SRB_BUF_MEM ((uint64_t)64 << 20)
+static uint64_t srb_buf_need(uint64_t L) { return 2 * L + ((uint64_t)16 << 20); }
+/* one block's encode estimate of a nested frame of L bytes with the parameters p */
+static uint64_t srb_enc_need(const kolmo_params *p, uint64_t L) {
+    int codec, level; mode_codec(p, &codec, &level);
+    uint64_t B = p->block ? p->block : kolmo_default_block(p, (size_t)L);
+    if (L < B) B = L;
+    return kmem_enc_block(codec, level, B, B + B / 8);
+}
+/* the largest layout L whose buffers (and, with p, the nested frame's estimate) fit mem; 0 when none */
+static uint64_t srb_layout_for(const kolmo_params *p, uint64_t mem) {
+    uint64_t lo = 0, hi = (uint64_t)KOLMO_SRB_MAX * SRB_LAYOUT_FACTOR + SRB_LAYOUT_SLACK;
+    while (lo < hi) {
+        uint64_t m = lo + (hi - lo + 1) / 2;
+        if (srb_buf_need(m) + (p ? srb_enc_need(p, m) : 0) <= mem) lo = m; else hi = m - 1;
+    }
+    return lo;
+}
 static __thread int srb_active;   /* the route runs once per call: never inside its own nested or reference frames */
+/* The route's phases (the level-9 nested frame at ultra, the nested frame, the normal frame) run one after another;
+ * the allocator keeps what a phase freed (glibc its heap top, macOS its large blocks), and the next phase's peak lands
+ * on top of it. Between phases the free memory is handed back where the allocator allows it: glibc's malloc_trim
+ * does; on macOS 27 malloc_zone_pressure_relief returns nothing and the large-block cache keeps the freed tables
+ * (only MallocLargeCache=0 in the environment releases them), so there the two frames' peaks add up. Speed and memory
+ * only. */
+#if defined(__APPLE__)
+#include <malloc/malloc.h>
+static void srb_release(void) { malloc_zone_pressure_relief(NULL, 0); }
+#elif defined(__GLIBC__)
+#include <malloc.h>
+static void srb_release(void) { malloc_trim(0); }
+#else
+static void srb_release(void) {}
+#endif
 /* Stream rebuilds (codec 58): bzip2 streams, GIF and TIFF LZW, TIFF PackBits and PSD RLE (algo/srb.c) become their
  * decoded content and a recipe that re-encodes them exactly; the SRB1 layout is coded as a nested Kolmo frame with
  * the caller's parameters, and the whole file becomes one block whose payload is that frame (FORMAT.md 7.5). The
@@ -58,25 +106,42 @@ static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (srb_active || n < 64 || n > KOLMO_SRB_MAX || !((KOLMO_SRB_MODES >> q->mode) & 1)) return 0;
     uint8_t *t = NULL; size_t tn = 0; srb_stats st;
     const int ultra = q->mode == KOLMO_ULTRA;
-    srb_opts so = {KOLMO_SRB_KINDS, 0, ultra ? KOLMO_SRB_BZ2_PM_ULTRA : KOLMO_SRB_BZ2_PM_MAX};
-    if (srb_forward(s, n, &so, &t, &tn, &st) || st.comp_bytes * 8 < n || st.comp_bytes < 1024) { free(t); return 0; }
+    const uint64_t xcap = q->mem_limit && q->mem_limit != KOLMO_MEM_MAX ? q->mem_limit : 0, floor9 = kmem_floor(KOLMO_MAX);
+    if (xcap && xcap < kmem_floor(q->mode)) return 0;   /* the normal path refuses the call */
+    /* the nested frame's parameters and the route's memory: the layout limit follows from them */
+    kolmo_params qn = *q, q9 = *q; uint64_t mem;
+    q9.mode = KOLMO_MAX; q9.level = 0; q9.mem_limit = floor9;   /* the level-9 nested frame (at ultra: the comparison) */
+    if (ultra) {
+        qn.mem_limit = KOLMO_SRB_ULTRA_MEM;
+        mem = xcap && xcap - KOLMO_SRB_ULTRA_MEM < KOLMO_SRB_BUF_MEM ? xcap - KOLMO_SRB_ULTRA_MEM : KOLMO_SRB_BUF_MEM;
+    } else {
+        qn.mem_limit = floor9;
+        mem = floor9;   /* an explicit cap at levels 8-9 is at least this floor */
+    }
+    /* the streams must hold an eighth of the file (and 1 KiB) in compressed bytes, else no layout is built */
+    srb_opts so = {KOLMO_SRB_KINDS, srb_layout_for(ultra ? NULL : &qn, mem), ultra ? KOLMO_SRB_BZ2_PM_ULTRA : KOLMO_SRB_BZ2_PM_MAX,
+                   ultra ? 0 : KOLMO_SRB_BZ2_PM_EMB, ((uint64_t)n + 7) / 8 > 1024 ? ((uint64_t)n + 7) / 8 : 1024};
+    if (!so.max_layout || srb_forward(s, n, &so, &t, &tn, &st)) { free(t); return 0; }
+    srb_release();
     srb_active = 1;
-    /* the nested frame; at ultra also the level-9 one (keep the smaller: ultra is never larger than level 9 here) */
-    kolmo_params qn = *q;
-    if (ultra && (!q->mem_limit || q->mem_limit == KOLMO_MEM_MAX || q->mem_limit > KOLMO_SRB_ULTRA_MEM)) qn.mem_limit = KOLMO_SRB_ULTRA_MEM;
+    /* the nested frame; at ultra first the level-9 one, when its estimate fits beside the buffers (on one thread, so
+     * that the estimate holds), kept when smaller: ultra is then never larger than level 9 here */
     size_t ic = kolmo_bound(tn, &qn), bc = kolmo_bound(n, q), tot = 0;
     uint8_t *in = malloc(ic), *ref = output_fd >= 0 ? malloc(bc) : dst;
     int64_t z = -1, z9 = -1; uint8_t *in9 = NULL;
-    if (ultra && in) {   /* level 9 first: its buffers are gone before ultra's tables are allocated */
-        kolmo_params q9 = *q; q9.mode = KOLMO_MAX; q9.level = 0;
+    if (ultra && in && srb_buf_need(tn) + srb_enc_need(&q9, tn) <= KOLMO_SRB_ULTRA_MEM + mem) {
+        q9.threads = 1;
         size_t ic9 = kolmo_bound(tn, &q9); in9 = malloc(ic9);
         z9 = in9 ? compress_impl(t, -1, tn, in9, -1, ic9, &q9) : -1;
         if (z9 <= 0) { free(in9); in9 = NULL; }
         else { uint8_t *sh = realloc(in9, (size_t)z9); if (sh) in9 = sh; }
+        srb_release();
     }
     if (in) z = compress_impl(t, -1, tn, in, -1, ic, &qn);
-    if (in9 && (z <= 0 || z9 < z)) { free(in); in = in9; z = z9; } else free(in9);
+    if (in9 && (z <= 0 || z9 < z)) { free(in); in = in9; z = z9; }
+    else { free(in9); if (in && z > 0) { uint8_t *sh = realloc(in, (size_t)z); if (sh) in = sh; } }
     free(t);
+    srb_release();
     int64_t b = ref ? compress_impl(s, -1, n, ref, -1, output_fd >= 0 ? bc : cap, q) : KOLMO_ERR_ALLOC;
     srb_active = 0;
     if (b <= 0) { free(in); if (ref != dst) free(ref); return b < 0 ? b : 0; }

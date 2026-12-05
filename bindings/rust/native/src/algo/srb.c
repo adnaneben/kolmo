@@ -33,7 +33,10 @@ static void rec_free(srb_rec *r) { free(r->raw); free(r->par); r->raw = r->par =
 static void list_add(srb_list *L, size_t off, size_t len, int kind, uint8_t *raw, size_t rawn, uint8_t *par, size_t parn, uint64_t budget) {
     for (size_t i = 0; i < L->n; i++)
         if (off < L->r[i].off + L->r[i].len && L->r[i].off < off + len) { free(raw); free(par); return; }
+    /* what the stream adds to the layout: its decoded bytes, recipe and record (at most 21 bytes) replace its len bytes
+     * (a stream that shrinks the layout counts nothing) */
     uint64_t grow = (uint64_t)rawn + parn + 24;
+    grow = grow > len ? grow - len : 0;
     if (L->added + grow > budget) { free(raw); free(par); return; }
     if (L->n == L->cap) {
         size_t c = L->cap ? 2 * L->cap : 16; srb_rec *q = realloc(L->r, c * sizeof *q);
@@ -45,7 +48,9 @@ static void list_add(srb_list *L, size_t off, size_t len, int kind, uint8_t *raw
 }
 
 /* ---- bzip2 ---- */
-static size_t try_bz2(const uint8_t *in, size_t n, size_t i, size_t maxraw, srb_list *L, uint64_t budget, srb_stats *st, unsigned maxpm) {
+static size_t try_bz2(const uint8_t *in, size_t n, size_t i, size_t maxraw, srb_list *L, uint64_t budget, srb_stats *st, unsigned maxpm,
+                      unsigned maxpm_emb) {
+    if (i && maxpm_emb) maxpm = maxpm_emb;
     static const uint8_t blk[6] = {0x31, 0x41, 0x59, 0x26, 0x53, 0x59}, eos[6] = {0x17, 0x72, 0x45, 0x38, 0x50, 0x90};
     if (n - i < 14 || in[i + 3] < '1' || in[i + 3] > '9' || (memcmp(in + i + 4, blk, 6) && memcmp(in + i + 4, eos, 6))) return 0;
     if (st) st->found[SRB_K_BZ2]++;
@@ -315,14 +320,17 @@ int srb_forward(const uint8_t *in, size_t n, const srb_opts *opts, uint8_t **out
     unsigned kinds = opts && opts->kinds ? opts->kinds : SRB_KINDS_ALL;
     uint64_t budget = (uint64_t)n * SRB_LAYOUT_FACTOR + SRB_LAYOUT_SLACK;
     if (opts && opts->max_layout && opts->max_layout < budget) budget = opts->max_layout;
-    budget = budget > n ? budget - n : 0;
+    /* the layout is the input, what the streams kept add to it (list_add) and its header (at most 24 bytes): the
+     * budget is what they may add. A GIF, TIFF or PSD stream decodes to at most the budget; a bzip2 stream at j to at
+     * most what is left of it plus its own length (at most n - j). The buffers then stay within twice the layout. */
+    budget = budget > (uint64_t)n + 32 ? budget - n - 32 : 0;
     size_t maxraw = budget > SIZE_MAX ? SIZE_MAX : (size_t)budget;
     srb_list L = {0};
     if (kinds & (1u << SRB_K_PSD)) try_psd(in, n, maxraw, &L, budget, stats);
     if (kinds & (1u << SRB_K_LZW | 1u << SRB_K_PB)) try_tiff(in, n, maxraw, &L, budget, stats, kinds);
     if (kinds & (1u << SRB_K_BZ2 | 1u << SRB_K_GIF)) {
         /* ib, ig: the next 'B' and 'G' at or after i; each is searched again only once i has passed it */
-        const unsigned maxpm = opts ? opts->bz2_max_permille : 0;
+        const unsigned maxpm = opts ? opts->bz2_max_permille : 0, maxpm_emb = opts ? opts->bz2_max_permille_embedded : 0;
         const uint8_t *b0 = kinds & (1u << SRB_K_BZ2) ? memchr(in, 'B', n) : NULL, *g0 = kinds & (1u << SRB_K_GIF) ? memchr(in, 'G', n) : NULL;
         size_t i = 0, ib = b0 ? (size_t)(b0 - in) : n, ig = g0 ? (size_t)(g0 - in) : n;
         while (i + 6 <= n && !L.oom) {
@@ -332,7 +340,7 @@ int srb_forward(const uint8_t *in, size_t n, const srb_opts *opts, uint8_t **out
             if (j + 6 > n) break;
             size_t adv = 0;
             if (j == ib && (kinds & (1u << SRB_K_BZ2)) && in[j + 1] == 'Z' && in[j + 2] == 'h') {
-                size_t before = L.n; adv = try_bz2(in, n, j, budget - L.added > SIZE_MAX ? SIZE_MAX : (size_t)(budget - L.added), &L, budget, stats, maxpm);
+                size_t before = L.n; adv = try_bz2(in, n, j, budget - L.added + (n - j) > SIZE_MAX ? SIZE_MAX : (size_t)(budget - L.added + (n - j)), &L, budget, stats, maxpm, maxpm_emb);
                 if (stats && L.n > before) stats->rebuilt[SRB_K_BZ2]++;
             } else if (j == ig && (kinds & (1u << SRB_K_GIF)) && in[j + 1] == 'I' && in[j + 2] == 'F') adv = try_gif(in, n, j, maxraw, &L, budget, stats);
             i = j + (adv ? adv : 1);
@@ -341,13 +349,14 @@ int srb_forward(const uint8_t *in, size_t n, const srb_opts *opts, uint8_t **out
     if (L.oom) { for (size_t k = 0; k < L.n; k++) rec_free(&L.r[k]); free(L.r); return -1; }
     /* streams in input order */
     for (size_t a = 1; a < L.n; a++) { srb_rec t = L.r[a]; size_t b = a; while (b && L.r[b - 1].off > t.off) { L.r[b] = L.r[b - 1]; b--; } L.r[b] = t; }
-    size_t rl = uv_len(L.n), body = n;
+    size_t rl = uv_len(L.n), body = n; uint64_t comp = 0;
     for (size_t k = 0; k < L.n; k++) {
         size_t gap = L.r[k].off - (k ? L.r[k - 1].off + L.r[k - 1].len : 0);
         rl += uv_len(gap) + uv_len(L.r[k].rawn) + 1 + L.r[k].parn;
-        body = body - L.r[k].len + L.r[k].rawn;
+        body = body - L.r[k].len + L.r[k].rawn; comp += L.r[k].len;
         if (stats) { stats->comp_bytes += L.r[k].len; stats->raw_bytes += L.r[k].rawn; }
     }
+    if (opts && comp < opts->min_comp) { for (size_t k = 0; k < L.n; k++) rec_free(&L.r[k]); free(L.r); return 1; }   /* no copy */
     size_t tot = 4 + uv_len(rl) + rl + body;
     uint8_t *o = malloc(tot ? tot : 1);
     if (!o) { for (size_t k = 0; k < L.n; k++) rec_free(&L.r[k]); free(L.r); return -1; }
