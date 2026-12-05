@@ -110,6 +110,7 @@ static void cost_add(kolmo_decode_cost *c, int cls, uint64_t bytes) {
 /* a graph leaf of rl decoded bytes: planes (21) and zero-run (23) leaves name a codec per sub-stream */
 static int cost_leaf(int cc, const uint8_t *s, size_t sn, uint64_t rl, int deny_cm, kolmo_decode_cost *c) {
     size_t i = 0; uint64_t z, k, r;
+    if (cc == C_SRB) return -1;   /* a whole-frame codec, never a leaf: registered without a decoder, refused here too */
     if (cc == C_PLANES) {
         if (sn < 1 || s[0] < 2 || s[0] > 8) return -1;
         int np = s[0]; i = 1;

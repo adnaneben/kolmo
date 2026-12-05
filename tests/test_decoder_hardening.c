@@ -342,6 +342,47 @@ static void decode_cost(void) {
     free(z); free(v);
 }
 
+/* LANE_RULES (#130 review): a graph leaf names its codec with no allow-list, so a whole-frame format codec must not be
+ * reachable from one. Codec 58 (stream rebuilds) is registered without a decoder and decoded by core/decode.c only:
+ * a graph frame whose leaves are renamed 58 must fail cleanly, in its own mode and under an ultra header. */
+static void graph_leaf_srb(void) {
+    size_t vn = 1u << 18; uint8_t *v = malloc(vn * 8); assert(v); uint64_t s = 7, t = 1700000000000ull;
+    for (size_t i = 0; i < vn; i++) { s = s * 6364136223846793005ull + 1442695040888963407ull; t += 1000 + (s >> 58); put64(v + 8 * i, t); }
+    kolmo_params p; assert(!kolmo_params_for_level(3, &p)); p.threads = 1;
+    size_t cap = kolmo_bound(vn * 8, &p); uint8_t *z = malloc(cap), *out = NULL; assert(z);
+    int64_t zn = kolmo_compress(v, vn * 8, z, cap, &p); assert(zn > 0);
+    int64_t r = decode_n(z, (size_t)zn, &out, 1, 0); assert(r == (int64_t)(vn * 8) && !memcmp(out, v, vn * 8)); free(out);
+    parsed_t P; assert(!parse(z, (size_t)zn, &P, NULL));
+    int leaves = 0;
+    for (uint32_t b = 0; b < P.nb; b++) {
+        if (P.idx[(size_t)b * IDX + 12] != C_GRAPH) continue;
+        uint8_t *g = z + P.poff[b] + 4; size_t gn = (size_t)(P.poff[b + 1] - P.poff[b]) - 4, i = 2; uint64_t nn, u, nin, nout, pl, nl, rl, zl;
+        assert(gn > 3 && g[0] == 'G' && g[1] == 1 && !kg_getuv(g, gn, &i, &nn));
+        for (uint64_t q = 0; q < nn; q++) {
+            i++; assert(!kg_getuv(g, gn, &i, &nin));
+            for (uint64_t k = 0; k < nin; k++) assert(!kg_getuv(g, gn, &i, &u));
+            assert(!kg_getuv(g, gn, &i, &nout) && !kg_getuv(g, gn, &i, &pl)); i += (size_t)pl;
+        }
+        assert(!kg_getuv(g, gn, &i, &nl));
+        for (uint64_t q = 0; q < nl; q++) {
+            assert(!kg_getuv(g, gn, &i, &u)); g[i++] = C_SRB; leaves++;
+            assert(!kg_getuv(g, gn, &i, &rl) && !kg_getuv(g, gn, &i, &zl)); i += (size_t)zl;
+        }
+    }
+    free(P.poff); free(P.roff);
+    assert(leaves);   /* the payloads are not under the header CRC: the frame is still well formed */
+    kolmo_decode_cost c;
+    for (int ultra = 0; ultra < 2; ultra++) {
+        if (ultra) { z[5] = KOLMO_ULTRA; fix_crc(z); }
+        r = decode_n(z, (size_t)zn, &out, 1, 0); free(out);
+        int64_t r4 = decode_n(z, (size_t)zn, &out, 4, 0); free(out);
+        printf("graph frame (%s header) with %d leaves renamed codec 58 -> %lld / %lld (4 threads), cost %d\n", ultra ? "ultra" : "own",
+               leaves, (long long)r, (long long)r4, kolmo_frame_cost(z, (size_t)zn, &c));
+        assert(r < 0 && r4 < 0 && kolmo_frame_cost(z, (size_t)zn, &c) == KOLMO_ERR_CORRUPT);
+    }
+    free(z); free(v);
+}
+
 int main(void) {
     log_encoder_memory();
     formula_discovery_cap();
@@ -355,6 +396,7 @@ int main(void) {
     fastq_threads();
     block_strictness();
     decode_cost();
+    graph_leaf_srb();
     printf("test_decoder_hardening: ALL PASSED\n");
     return 0;
 }
