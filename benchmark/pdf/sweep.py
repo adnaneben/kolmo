@@ -11,7 +11,9 @@ An arm is a gate and letters: GATEn (no per-stream trial), GATE alone or GATEa (
 for contents of 64 KiB and more); d: default zlib strategy only; z: exact zlib settings only; r: zlib settings and
 reconstruction; no kind letter: those and Type 1 fonts; j: also JPEG streams (levels 8, 9 and U) and LZW streams;
 f: also the font transform; g: with the JPEG and LZW lanes' own gates (JPEG at ultra only, on streams with a restart
-interval; LZW from level 8), so GATEnfg is what the library does. The whole-file keep-smaller is off in these runs (KOLMO_PDF_NOGUARD): the report
+interval; LZW from level 8), so GATEnfg is what the library's coders do. Since the timing verdict the library
+routes at ultra only, PDFs of 64 KiB and more of the kinds it pays on; the sweep turns those gates off (KOLMO_PDF_MODES,
+KOLMO_PDF_FORCE) to measure every level and file. The whole-file keep-smaller is off in these runs (KOLMO_PDF_NOGUARD): the report
 takes the smaller of the arm and "off" per file.
 Every frame is decoded and compared with its input. Rows are appended, and finished rows are skipped, so a run resumes.
 No timing: nothing here measures speed."""
@@ -43,7 +45,7 @@ def run(argv):
                     env = dict(os.environ); env.pop("KOLMO_MEMLIMIT", None); env["KOLMO_PDF_STATS"] = "1"
                     for k in ("KOLMO_PDF_TRIAL", "KOLMO_PDF_KINDS", "KOLMO_PDF_UNGATED"): env.pop(k, None)
                     gate = "off" if arm == "off" else arm.rstrip("andhzrjfg"); env["KOLMO_PDF_GATE"] = gate; env["KOLMO_PDF_TRIAL"] = "1"
-                    env["KOLMO_PDF_NOGUARD"] = "1"
+                    env["KOLMO_PDF_NOGUARD"] = "1"; env["KOLMO_PDF_MODES"] = "0x3C"; env["KOLMO_PDF_FORCE"] = "1"   # every level, every PDF: the library routes at ultra only and by kind
                     sfx = arm[len(gate):]
                     if "n" in sfx: env["KOLMO_PDF_TRIAL"] = "0"
                     if "h" in sfx: env["KOLMO_PDF_TRIAL"] = "65536"

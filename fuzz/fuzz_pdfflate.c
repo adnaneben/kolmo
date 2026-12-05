@@ -5,7 +5,8 @@
  *   0  a file. kolmo_pdfd_inverse on it must return 0 or -1; kolmo_pdfd_forward (a 16-byte gate, so small mutated
  *      streams reach the matcher) must give a layout whose inverse is the file.
  *   1  a file, compressed as a PDF ("%PDF-1.4\n" is put in front) at level 5, 7 or 9 (sel bits 2-3) with a 16-byte
- *      gate, 1 or 3 threads (sel bit 4): the frame must decode to the file, whichever route wrote it.
+ *      gate, 1 or 3 threads (sel bit 4), with the route's test switches on (the library routes at ultra only, and
+ *      only PDFs of 64 KiB and more of the right kinds): the frame must decode to the file, whichever route wrote it.
  *   2  a PDX1 layout (records of every kind: zlib settings, stored blocks, reconstruction diffs, JPEG streams, the
  *      Type 1 flag). It is coded as a nested frame and wrapped in a PDF frame by hand; the framed decoder must
  *      return exactly what kolmo_pdfd_inverse returns for the layout, and refuse the frame when the inverse fails or
@@ -39,7 +40,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         size_t n = size + 9, cap = kolmo_bound(n, &p); uint8_t *s = malloc(n), *f = malloc(cap), *d = malloc(n);
         if (s && f && d) {
             memcpy(s, "%PDF-1.4\n", 9); memcpy(s + 9, data, size);
-            kolmo_pdf_gate = 16; int64_t z = kolmo_compress(s, n, f, cap, &p); kolmo_pdf_gate = 0;
+            kolmo_pdf_gate = 16; kolmo_pdf_modes = 0x3C; kolmo_pdf_force = 1;
+            int64_t z = kolmo_compress(s, n, f, cap, &p); kolmo_pdf_gate = 0; kolmo_pdf_modes = 0; kolmo_pdf_force = 0;
             if (z > 0 && (kolmo_decompress(f, (size_t)z, d, n, 1) != (int64_t)n || memcmp(d, s, n) != 0)) __builtin_trap();
         }
         free(s); free(f); free(d);

@@ -399,6 +399,12 @@ static int64_t pdf_decode_frame(const parsed_t *P, const uint8_t *src, int input
     {
         kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
         if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
+        {   /* and under no more than the encoder's own bound for it (or the nested frame's declared figure, when that
+             * is larger): the limit only decides how many of its blocks are decoded at once, and without it ten
+             * threads held ten blocks' ultra tables (1.3 GB for a 4.5 MB PDF) */
+            uint64_t nd = kmem_declared(pay[4 + 11]), top = nd > KOLMO_PDF_NESTED_MEM ? nd : KOLMO_PDF_NESTED_MEM;
+            if (!in.max_memory || in.max_memory > top) in.max_memory = top;
+        }
         int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
         if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
     }

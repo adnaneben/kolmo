@@ -146,10 +146,11 @@ def jpeg(w, h, f, q, restart):   # restart: MCU rows per restart interval (jpegt
     subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", str(q), a, "--out", b], check=True, capture_output=True)
     subprocess.run(["jpegtran", "-restart", str(restart), "-outfile", r, b], check=True, capture_output=True); b = r
     return open(b, "rb").read()
-j1 = jpeg(320, 240, lambda x, y, c: (x * 3 + y * 2 + 40 * c + ((x // 16 + y // 16) % 2) * 60), 80, 2)
+# (texture from a hash, as a photograph has: on a smooth synthetic picture the general model beats any JPEG coder)
+j1 = jpeg(560, 420, lambda x, y, c: (x // 3 + y // 2 + 40 * c + ((x // 16 + y // 16) % 2) * 60 + ((((x * 7919 + y * 104729 + c * 31) * 2654435761) >> 22) & 63)), 80, 2)
 j2 = jpeg(96, 96, lambda x, y, c: (x * x + y * y) // (40 + 20 * c), 50, 0)
 out = bytearray(b"%PDF-1.4\n")
-out += b"1 0 obj\n<< /Type /XObject /Subtype /Image /Width 320 /Height 240 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n" % len(j1) + j1 + b"\nendstream\nendobj\n"
+out += b"1 0 obj\n<< /Type /XObject /Subtype /Image /Width 560 /Height 420 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n" % len(j1) + j1 + b"\nendstream\nendobj\n"
 out += b"2 0 obj\n<< /Type /XObject /Subtype /Image /Width 96 /Height 96 /Filter [/DCTDecode] /Length 3 0 R >>\nstream\r\n" + j2 + b"\r\nendstream\nendobj\n3 0 obj\n%d\nendobj\n" % len(j2)
 z1 = zlib.compress(text, 6)
 out += b"4 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(z1) + z1 + b"\nendstream\nendobj\n"
@@ -184,7 +185,7 @@ def ttf(nglyph, seed):
     for tag, d in tabs:
         out += tag + struct.pack(">III", csum(d), at, len(d)); pad = d + b"\0" * (-len(d) % 4); body += pad; at += len(pad)
     return bytes(out + body)
-f1, f2 = ttf(700, 11), ttf(400, 12)
+f1, f2 = ttf(1900, 11), ttf(1300, 12)   # the file is over 64 KiB, the smallest PDF the route takes
 out = bytearray(b"%PDF-1.4\n")
 z1 = zlib.compress(f1, 6); z2 = flushed(f2, 6, zlib.Z_SYNC_FLUSH, 5000); z3 = zlib.compress(text[:12000], 9)
 out += b"1 0 obj\n<< /Length %d /Length1 %d /Filter /FlateDecode >>\nstream\n" % (len(z1), len(f1)) + z1 + b"\nendstream\nendobj\n"

@@ -8,7 +8,6 @@
 r0.0.2/code.x86        -4>-3   # klzh2 fast -> hc
 r0.0.2/reads.fastq     -4>-3   # klzh2 fast -> hc (+11.5%)
 r0.0.2/bigprog-arm64   -5>-4   # klzh2 hc -> eco
-pdf/zlib_strategies.pdf -5>-4  # klzh2 hc -> eco on the PDX1 layout (+1.3%; without the route -5 is smaller)
 r0.0.2/bundle.tar      -6>-5   # klzh2 eco -> hc (PR #37)
 r0.0.2/stamps.i64      -6>-5   # klzh2 eco -> hc (PR #37)
 r0.0.2/ragged.csv      -7>-6   # klzh2 hc -> hc (PR #37)
@@ -41,4 +40,5 @@ r0.0.2/stations.csv    -9>-8   # bwt -> klzma (+6.7%)
 # Ultra larger than level 9 on small graph-coded inputs.
 v12/i64.bin            -U>-9   # graph (+0.7%)
 v12/img.ppm            -U>-9   # graph, 803 -> 950 B
-pdf/dct.pdf -9>-8  # the nested frame of the PDX1 layout (one inflated stream beside JPEG data): level 9 codes it 1.3% larger than level 8; without the route -9 is smaller
+pdf/zlib_settings.pdf -8>-7  # ordinary frames (the PDF route runs at ultra only): block sorting on a 15 KB file of deflate data, +1.9%
+pdf/dct.pdf -2>-1  # ordinary frames (the PDF route runs at ultra only): JPEG data, level 1 codes it and level 2 stores it

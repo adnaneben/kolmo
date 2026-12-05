@@ -4,30 +4,31 @@
 
 ### Added
 
-- **PDF frames: `kolmo file.pdf` at levels 4-9 and `-U` stores a PDF's compressed streams in a form the coder can
-  model and re-creates them byte for byte on decode.** A PDF's content streams are already deflated, so a
-  compressor sees noise. The encoder now walks the file's streams (1 KiB and more) and codes the file with them
-  rewritten, as a nested frame (the PDX1 layout, `src/algo/pdfflate.c`):
+- **PDF frames: `kolmo -U file.pdf` stores a PDF's compressed streams in a form the coder can model and re-creates
+  them byte for byte on decode.** Ultra only: levels 1-9 write the bytes they wrote before. A PDF's content
+  streams are already deflated, so a compressor sees noise. For a PDF of 64 KiB and more whose bytes are mostly in
+  Flate streams (or JPEG streams the JPEG coder takes), the encoder codes the file with its streams (1 KiB and
+  more) rewritten, as a nested frame (the PDX1 layout, `src/algo/pdfflate.c`):
   - *FlateDecode, written by zlib*: the inflated bytes plus the zlib setting (level, strategy, memLevel, window; or
     stored blocks) that reproduces the stream exactly with a transcription of zlib 1.2.12's deflate.
   - *FlateDecode, any other encoder*: the inflated bytes plus a diff against a reference encoder (kreflate,
     `src/algo/kreflate.c`), tried after the zlib setting and kept when the diff is small.
   - *Type 1 font programs*: the eexec section and the charstrings decrypted, when re-encryption gives the same bytes.
   - *TrueType, OpenType and CFF font programs*: the font transform's layout (`src/transforms/font.c`).
-  - *DCTDecode (JPEG)*, `-U` only and only a stream whose headers define a restart interval (the JPEG coder's own
-    gate): the JPEG coder's stream (`src/codecs/kjpg.c`).
-  - *LZWDecode*, levels 8, 9 and `-U`: the decoded bytes plus the LZW variant (`src/algo/klzw.c`).
-  Anything else stays verbatim. The ordinary frame is made too and is the output when the PDF frame is not smaller,
-  so a PDF is never larger than without the route. 29 development PDFs (31.7 / 30.8 / 30.4 MB at -5 / -9 / -U
-  without the route): -10.5% at -5, -14.9% at -9, -30.2% at -U; 7 held-out PDFs (12.2 / 12.2 / 12.0 MB): -9.2%,
-  -18.4%, -26.3%. By step on the development files at -9: zlib settings -7.8%, with the reference-encoder diffs
-  -14.3%, with Type 1 -14.5%, with fonts -14.9%; JPEG adds the rest at -U (31 of the 115 JPEG streams pass its
-  gate); no file of either set holds an LZW stream. Sizes only, one thread: time is not measured yet, and the
-  encoder does several times the work of the ordinary one (about six times the instructions at -5, more with JPEG
-  at -U). Levels 1-3 are unchanged. Format: plan type
-  12 and tflag 15 on a codec-20 block (FORMAT.md 7.5); 0.0.1 and 0.0.2 refuse such a frame, and every earlier
-  frame decodes as before. The output does not depend on the thread count. The determinism set, the size ledger
-  and the fuzz targets (`fuzz_pdfflate`) cover the new frames.
+  - *DCTDecode (JPEG)*, only a stream whose headers define a restart interval (the JPEG coder's own gate): the
+    JPEG coder's stream (`src/codecs/kjpg.c`).
+  - *LZWDecode*: the decoded bytes plus the LZW variant (`src/algo/klzw.c`).
+  Anything else stays verbatim. Which PDFs take the route is decided without coding the file twice: a census of
+  the stream dictionaries, then the share of the file the rewritten streams held; only a PDF frame above 80% of
+  the file is compared with the ordinary frame. 29 development PDFs at -U: 30,439,381 to 21,731,925 bytes
+  (-28.6%; 13 files routed, each 20% to 70% smaller, the others unchanged); 7 held-out PDFs: 11,966,278 to
+  8,827,320 (-26.2%; 4 routed). The nested frame is coded in 2 MiB blocks under a 256 MiB limit, and decoded under
+  the same bound. **The route is slow**: about 2 to 9 times the instructions of the ordinary ultra encode and
+  decode on the routed files (a timing run of an earlier state, which also routed levels 4-9, failed every
+  level's speed rule; that is why the route is at ultra only). Format: plan type 12 and tflag 15 on a codec-20
+  block (FORMAT.md 7.5); 0.0.1 and 0.0.2 refuse such a frame, and every earlier frame decodes as before. The
+  output does not depend on the thread count. The determinism set, the size ledger and the fuzz target
+  (`fuzz_pdfflate`) cover the new frames.
 
 ### Fixed
 

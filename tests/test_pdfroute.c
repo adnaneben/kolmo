@@ -1,7 +1,11 @@
 /* PDF frames (plan type 12, tflag 15; FORMAT.md 7.5): the route of core/compress.c and core/decode.c over
  * src/algo/pdfflate.c.
- *   - the fixtures of tests/pdfflate become PDF frames at levels 5, 7, 9 and ultra (ultra: the small one), the same bytes with 1, 4 and 10
- *     threads, and decode to their originals (buffer, range and file interfaces, 1 and 4 threads);
+ *   - what ships: the route runs at ultra only, on PDFs of 64 KiB and more whose streams are of the kinds it pays on;
+ *     levels 1-9 write the frame they write with the route off; a PDF of JPEG data the JPEG gate refuses, and a small
+ *     PDF, keep the ordinary path; the safety net writes the ordinary frame when that is smaller;
+ *   - the frame itself, exercised at fast levels through the test switches (kolmo_pdf_modes, kolmo_pdf_force): the
+ *     fixtures of tests/pdfflate become PDF frames at levels 5, 7, 9 and ultra (ultra: the small one), the same bytes
+ *     with 1, 4 and 10 threads, and decode to their originals (buffer, range and file interfaces, 1 and 4 threads);
  *   - levels 1 and 3, analysis none, and the route turned off write the frame they wrote before; inputs that are not
  *     PDFs, and PDFs without a stream to rebuild, are not touched by the route;
  *   - the declared working set: decoded at the figure, refused one byte under it;
@@ -57,6 +61,27 @@ static uint8_t *loser_pdf(size_t *n) {
     if (kolmo_pdfd_inverse(lay, l, &out, n, &pdf_codecs)) { free(lay); return NULL; }
     free(lay); return out;
 }
+/* a PDF for the kind gate: a Flate stream of text (zlib level 6 would write it; here stored blocks through the
+ * inverse), then 100 KB under /DCTDecode that starts like a JPEG file without a restart interval */
+static uint8_t *dct_pdf(size_t *n) {
+    enum { TEXT = 24000, NOISE = 100000 };
+    uint8_t *lay = malloc(2 * TEXT + NOISE + 512), rec[32], *out = NULL; size_t k = 0, r = 0, gap, l;
+    uint8_t *body = malloc(2 * TEXT + NOISE + 512); if (!lay || !body) { free(lay); free(body); return NULL; }
+    k += (size_t)sprintf((char *)body, "%%PDF-1.4\n1 0 obj\n<</Filter/FlateDecode/Length 9 0 R>>\nstream\n");
+    gap = k;
+    for (size_t e = k + TEXT; k < e; ) k += (size_t)sprintf((char *)body + k, "BT /F1 12 Tf %zu 700 Td (line) Tj ET\n", k);
+    const size_t un = k - gap;
+    k += (size_t)sprintf((char *)body + k, "\nendstream\nendobj\n2 0 obj\n<</Filter/DCTDecode/Length %d>>\nstream\n", NOISE);
+    static const uint8_t soi[20] = {0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0};
+    memcpy(body + k, soi, 20);
+    for (size_t i = 20; i < NOISE; i++) { uint8_t c = (uint8_t)(rv() >> 24); body[k + i] = c == 0xFF ? 0xFE : c; }
+    k += NOISE; k += (size_t)sprintf((char *)body + k, "\nendstream\nendobj\n");
+    r += uv(rec + r, 1); r += uv(rec + r, gap); r += uv(rec + r, un); rec[r++] = 1; rec[r++] = 15; r += uv(rec + r, 65535);
+    memcpy(lay, "PDX1", 4); l = 4; l += uv(lay + l, r); memcpy(lay + l, rec, r); l += r; memcpy(lay + l, body, k); l += k;
+    free(body);
+    if (kolmo_pdfd_inverse(lay, l, &out, n, &pdf_codecs)) { free(lay); return NULL; }
+    free(lay); return out;
+}
 static int fixture_case(const char *path, int level) {
     size_t n; uint8_t *s = slurp(path, &n); if (!s) FAIL("cannot read %s", path);
     kolmo_params p = {0}; if (kolmo_params_for_level(level, &p)) FAIL("level %d", level);
@@ -64,7 +89,7 @@ static int fixture_case(const char *path, int level) {
     if (!f || !g || !o) FAIL("alloc");
     p.threads = 1; int64_t z = kolmo_compress(s, n, f, cap, &p);
     if (!is_pdf_frame(f, z)) FAIL("%s level %d: no PDF frame (%lld)", path, level, (long long)z);
-    {   /* whole-file keep-smaller: never larger than the frame without the route */
+    {   /* the fixtures shrink: smaller than the frame without the route */
         kolmo_pdf_off = 1; int64_t zp = kolmo_compress(s, n, g, cap, &p); kolmo_pdf_off = 0;
         if (zp <= 0 || z >= zp) FAIL("%s level %d: PDF frame %lld, plain %lld", path, level, (long long)z, (long long)zp);
     }
@@ -124,6 +149,7 @@ static int write_seeds(const char *dir) {
     static const struct { const char *file, *name; int level; } sd[4] = {
         {"tests/pdfflate/zlib_settings.pdf", "zlib_settings", 5}, {"tests/pdfflate/other_encoders.pdf", "other_encoders", 9},
         {"tests/pdfflate/dct.pdf", "dct", KOLMO_LEVEL_ULTRA}, {"tests/pdfflate/fonts.pdf", "fonts", 5}};
+    kolmo_pdf_modes = 0x3C; kolmo_pdf_force = 1;   /* small fixtures, fast levels */
     for (int i = 0; i < 4; i++) {
         size_t n; uint8_t *s = slurp(sd[i].file, &n); if (!s) FAIL("fixture");
         uint8_t *lay = NULL; size_t ln = 0; kolmo_pdfd_opts op = {.min_comp = 64, .codecs = &pdf_codecs}; char path[1024];
@@ -145,6 +171,48 @@ int main(int argc, char **argv) {
     static const char *fx[2] = {"tests/pdfflate/zlib_settings.pdf", "tests/pdfflate/zlib_strategies.pdf"};
     if (argc == 3 && !strcmp(argv[1], "--seeds")) return write_seeds(argv[2]);
     static const int levels[4] = {5, 7, 9, KOLMO_LEVEL_ULTRA};
+    {   /* what ships (no test switch) */
+        size_t n; uint8_t *s = slurp(fx[1], &n); if (!s) FAIL("fixture");
+        kolmo_params p = {0}; kolmo_params_for_level(9, &p);
+        size_t cap = kolmo_bound(n, &p) + (1u << 20); uint8_t *f = malloc(cap), *g = malloc(cap), *o = malloc(n);
+        if (!f || !g || !o) FAIL("alloc");
+        for (int lv = 1; lv <= 9; lv++) {   /* levels 1-9: the frame of the route turned off */
+            kolmo_params q = {0}; kolmo_params_for_level(lv, &q); q.threads = 1;
+            int64_t z = kolmo_compress(s, n, f, cap, &q); if (z <= 0 || is_pdf_frame(f, z)) FAIL("level %d took the PDF route", lv);
+            kolmo_pdf_off = 1; int64_t z2 = kolmo_compress(s, n, g, cap, &q); kolmo_pdf_off = 0;
+            if (z2 != z || memcmp(f, g, (size_t)z)) FAIL("level %d: the frame changed", lv);
+        }
+        {   /* ultra: a Flate PDF of 64 KiB and more is routed (the first 96 KiB of the fixture's streams, cut at an object) */
+            kolmo_params q = {0}; kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &q); q.threads = 1;
+            size_t m = 96u << 10; while (m < n && memcmp(s + m, "endobj", 6)) m++;
+            if (m + 6 >= n) FAIL("fixture layout");
+            m += 6;
+            int nets = kolmo_pdf_net_runs;
+            int64_t z = kolmo_compress(s, m, f, cap, &q); if (!is_pdf_frame(f, z)) FAIL("ultra: no PDF frame (%lld)", (long long)z);
+            if (kolmo_pdf_net_runs != nets) FAIL("ultra: the safety net ran on a PDF that shrinks well");
+            if (kolmo_decompress(f, (size_t)z, o, m, 1) != (int64_t)m || memcmp(o, s, m)) FAIL("ultra: round trip");
+            kolmo_pdf_off = 1; int64_t z2 = kolmo_compress(s, m, g, cap, &q); kolmo_pdf_off = 0;
+            if (z2 <= z) FAIL("ultra: PDF frame %lld, plain %lld", (long long)z, (long long)z2);
+            /* under 64 KiB: the ordinary frame */
+            size_t k = 40u << 10; while (k < n && memcmp(s + k, "endobj", 6)) k++;
+            k += 6; if (k >= (64u << 10)) FAIL("fixture layout (small)");
+            z = kolmo_compress(s, k, f, cap, &q); kolmo_pdf_off = 1; z2 = kolmo_compress(s, k, g, cap, &q); kolmo_pdf_off = 0;
+            if (z <= 0 || is_pdf_frame(f, z) || z2 != z || memcmp(f, g, (size_t)z)) FAIL("ultra: a PDF under 64 KiB took the route");
+        }
+        {   /* the kind gate: 100 KB of DCT data without a restart interval beside 24 KB of Flate text keeps the ordinary
+             * path at ultra; the same file with the stream named Flate is offered to the route */
+            size_t dn = 0; uint8_t *dp = dct_pdf(&dn); if (!dp) FAIL("alloc");
+            kolmo_params q = {0}; kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &q); q.threads = 1;
+            kolmo_pdfd_kinds ck; kolmo_pdfd_census(dp, dn, 1024, pdf_codecs.jpeg_gate, &ck);
+            if (ck.dct_other < 100000 || ck.dct_gated || ck.flate < 1000 || ck.flate > 30000 || ck.lzw) FAIL("census: flate %llu, dct %llu + %llu", (unsigned long long)ck.flate, (unsigned long long)ck.dct_gated, (unsigned long long)ck.dct_other);
+            size_t dc = kolmo_bound(dn, &q); uint8_t *a = malloc(dc), *b = malloc(dc);
+            int64_t za = kolmo_compress(dp, dn, a, dc, &q); kolmo_pdf_off = 1; int64_t zb = kolmo_compress(dp, dn, b, dc, &q); kolmo_pdf_off = 0;
+            if (za <= 0 || is_pdf_frame(a, za) || za != zb || memcmp(a, b, (size_t)za)) FAIL("a PDF of refused JPEG data took the route");
+            free(a); free(b); free(dp);
+        }
+        free(s); free(f); free(g); free(o);
+    }
+    kolmo_pdf_modes = 0x3C; kolmo_pdf_force = 1;   /* from here: the frame itself, at fast levels and on small fixtures */
     for (int i = 0; i < 2; i++) for (int l = 0; l < 4 - i; l++) if (fixture_case(fx[i], levels[l])) return 1;   /* ultra: the small fixture */
     {   /* the other kinds: reconstruction diffs and Type 1 fonts at every routed level; JPEG streams at ultra
          * only. The plan's second byte names what the recipe holds. */
@@ -199,7 +267,7 @@ int main(int argc, char **argv) {
         kolmo_pdf_gate = 1u << 30; z2 = kolmo_compress(s, n, g, cap, &p); kolmo_pdf_gate = 0;
         if (z2 != zplain || memcmp(f, g, (size_t)zplain)) FAIL("a PDF with nothing to rebuild changed");
     }
-    {   /* whole-file keep-smaller: a PDF whose rebuilt layout codes larger gets the ordinary frame, byte for byte.
+    {   /* the safety net: a PDF whose frame is most of the file is compared with the ordinary frame, which is written byte for byte when smaller.
          * Here: one small Flate stream of text, then noise that the layout only shifts. */
         size_t tn = 0; uint8_t *t = loser_pdf(&tn);
         if (!t) FAIL("alloc");
@@ -210,7 +278,9 @@ int main(int argc, char **argv) {
             kolmo_params q = {0}; kolmo_params_for_level(lv, &q); q.threads = 1;
             size_t tc = kolmo_bound(tn, &q); uint8_t *a = malloc(tc), *b = malloc(tc);
             if (!a || !b) FAIL("alloc");
+            int nets = kolmo_pdf_net_runs;
             int64_t za = kolmo_compress(t, tn, a, tc, &q);
+            if (kolmo_pdf_net_runs != nets + 1) FAIL("level %d: the safety net did not run", lv);
             kolmo_pdf_off = 1; int64_t zb = kolmo_compress(t, tn, b, tc, &q); kolmo_pdf_off = 0;
             if (za <= 0 || zb <= 0 || za > zb) FAIL("level %d: with the route %lld bytes, without %lld", lv, (long long)za, (long long)zb);
             if (is_pdf_frame(a, za) || za != zb || memcmp(a, b, (size_t)za)) FAIL("level %d: the fallback is not the ordinary frame", lv);

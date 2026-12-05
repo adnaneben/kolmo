@@ -124,5 +124,11 @@ int kolmo_pdfd_inverse_into(const uint8_t *in, size_t n, uint8_t *out, size_t ca
 /* The bytes the inverse allocates for this layout beside its output (a function of the recipe and, for JPEG records,
  * of their streams' headers); 0 when the recipe is not valid. *flags (may be NULL): PDFD_HAS_*. */
 uint64_t kolmo_pdfd_scratch(const uint8_t *in, size_t n, const kolmo_pdfd_codecs *codecs, int *flags);
+/* A census of the file's streams of min_comp stored bytes and more, by the filter their dictionary names: one pass
+ * over the stream keywords, nothing is decoded (a few ms per 100 MB). Stored bytes per kind: Flate, DCT streams that
+ * jpeg_gate accepts (all when NULL), other DCT streams, LZW. It only informs a caller's decision to run the forward
+ * pass at all; it is a function of the input and min_comp. */
+typedef struct { uint64_t flate, dct_gated, dct_other, lzw; uint32_t streams; } kolmo_pdfd_kinds;
+void kolmo_pdfd_census(const uint8_t *in, size_t n, size_t min_comp, int (*jpeg_gate)(const uint8_t *in, size_t n), kolmo_pdfd_kinds *c);
 
 #endif

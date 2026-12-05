@@ -349,7 +349,7 @@ is corrupt. Plus the largest, over the kind-4 records, of 1 MiB + `2·ulen` + `4
 font flag, of 1 MiB + `4·flen` (and for a kind-2 record with the flag, `flen` stands for `ulen` in its term).
 
 An encoder may describe a stream only when the inverse reproduces it byte for byte; which streams it describes (the
-gate on stream size, the keep-smaller test, which fonts it decrypts) is its own choice and does not affect decoding.
+gate on stream size, the levels and the kinds of PDF it routes, which fonts it decrypts) is its own choice and does not affect decoding.
 
 ## 8. Codec registry
 

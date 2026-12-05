@@ -1169,6 +1169,34 @@ static size_t stream_len(const uint8_t *in, size_t n, size_t q, const uint8_t *d
     return 0;
 }
 
+void kolmo_pdfd_census(const uint8_t *in, size_t n, size_t min_comp, int (*jpeg_gate)(const uint8_t *in, size_t n), kolmo_pdfd_kinds *c) {
+    size_t i;
+    memset(c, 0, sizeof *c);
+    for (i = 0; n >= 6 && i <= n - 6; i++) {
+        size_t q, dn = 0, sl;
+        const uint8_t *d, *hit = memchr(in + i, 's', n - 5 - i);
+        if (!hit) break;
+        i = (size_t)(hit - in);
+        if (memcmp(in + i, "stream", 6) != 0) continue;
+        if (i >= 3 && memcmp(in + i - 3, "end", 3) == 0) continue;
+        q = i + 6;
+        if (q + 1 < n && in[q] == '\r' && in[q + 1] == '\n') q += 2;
+        else if (q < n && (in[q] == '\n' || in[q] == '\r')) q += 1;
+        else continue;
+        d = stream_dict(in, i, &dn);
+        sl = stream_len(in, n, q, d, dn);
+        if (!sl) continue;
+        if (sl >= min_comp) {
+            c->streams++;
+            if (dict_has(d, dn, "/ASCII")) { /* text armour first: not offered to any coder */ }
+            else if (dict_has(d, dn, "/FlateDecode")) c->flate += sl;
+            else if (dict_has(d, dn, "/DCTDecode")) { if (!jpeg_gate || jpeg_gate(in + q, sl)) c->dct_gated += sl; else c->dct_other += sl; }
+            else if (dict_has(d, dn, "/LZWDecode")) c->lzw += sl;
+        }
+        i = q + sl - 1;   /* the data is not searched for keywords */
+    }
+}
+
 static void w_record(pd_w *r, size_t gap, size_t un, const pd_set *st) {
     w_uvar(r, gap); w_uvar(r, un);
     w_byte(r, (uint8_t)(st->kind | (st->t1 ? PDFD_F_TYPE1 : 0) | (st->font ? PDFD_F_FONT : 0)));

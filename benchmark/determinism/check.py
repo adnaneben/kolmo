@@ -71,7 +71,7 @@ def inputs():
         y4m += b"FRAME\n" + bytes(((x + 2 * f) * 3 + y * 5 + rnd.randint(0, 3)) & 255 for y in range(64) for x in range(96))
         y4m += bytes((128 + k * 9 + ((x + y + f) & 15)) & 255 for k in range(2) for y in range(32) for x in range(48))
     yield "video.y4m", bytes(y4m), False
-    # PDF frames (plan type 12, tflag 15) at levels 4 and up: the committed fixture, whose Flate streams zlib 1.2.12
+    # PDF frames (plan type 12, tflag 15) at ultra (levels 1-9 write ordinary frames): the committed fixture, whose Flate streams zlib 1.2.12
     # wrote (tests/pdfflate/make_fixtures.py). A generator here would need this platform's zlib to write the same bytes.
     yield "flate.pdf", open(os.path.join(ROOT, "tests", "pdfflate", "zlib_strategies.pdf"), "rb").read(), False
     # the other kinds of the PDX1 layout: reconstruction diffs, Type 1 fonts, LZW; JPEG streams (ratio, ultra); the font transform

@@ -194,7 +194,7 @@ def main():
         with open(weights, "wb") as out:
             out.write(bf16_weights())
         files.append(("gen/weights-bf16.st", weights))
-        # PDF frames (plan type 12, tflag 15, levels 4 and up): the fixtures of tests/pdfflate
+        # PDF frames (plan type 12, tflag 15; ultra only, PDFs of 64 KiB and more): the fixtures of tests/pdfflate
         for f in ("zlib_settings.pdf", "zlib_strategies.pdf", "other_encoders.pdf", "dct.pdf", "fonts.pdf"):
             files.append(("pdf/" + f, os.path.join(ROOT, "tests", "pdfflate", f)))
         tasks = [(entry, path, s, 1) for entry, path in files for s in (LEVELS[:-1] if entry == "gen/weights-bf16.st" else LEVELS)]
