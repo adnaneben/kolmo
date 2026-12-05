@@ -23,7 +23,7 @@ static const char *upx_par_name[UPX_NPAR] = {"UP_ML0", "UP_ML1", "UP_T", "UP_LLR
 static const int upx_par_def[UPX_NPAR] = {6, 20, 30, 50, 1000, 5, 5, 0x1ff, 100, 0, 60, 2, 20, 0};
 /* ---------------- deterministic float helpers ---------------- */
 static inline float upx_exp(float x) {
-    if (x > 87.f) x = 87.f; if (x < -87.f) x = -87.f;
+    if (!(x <= 87.f)) x = 87.f; if (!(x >= -87.f)) x = -87.f;   /* NaN -> 87: every float-to-int conversion stays defined */
     float t = x * 1.44269504f; int k = (int)(t >= 0 ? t + 0.5f : t - 0.5f);
     float r = x - (float)k * 0.693145752f; r = r - (float)k * 1.42860677e-6f;
     float p = 1.f + r * (1.f + r * (0.5f + r * (0.166666672f + r * (0.0416666679f + r * (0.00833333377f + r * 0.00138888892f)))));
@@ -39,9 +39,9 @@ static void upx_st_init(void) {
         upx_ST[i] = 0.5f * (lo + hi);
     }
 }
-static inline float upx_stf(float p) { int i = (int)(p * 4096.f); if (i < 0) i = 0; if (i > 4095) i = 4095; return upx_ST[i]; }   /* p in (0,1) */
+static inline float upx_stf(float p) { float q = p * 4096.f; int i = q >= 4095.f ? 4095 : q > 0.f ? (int)q : 0; return upx_ST[i]; }   /* NaN -> 0 */   /* p in (0,1) */
 static inline float upx_st12(int p) { return upx_ST[p < 0 ? 0 : p > 4095 ? 4095 : p]; }
-static inline float upx_clamp(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
+static inline float upx_clamp(float x, float a, float b) { return x >= a ? (x <= b ? x : b) : a; }   /* NaN -> a */
 
 /* ---------------- LSTM (PR #116, unchanged arithmetic) ---------------- */
 enum { UPX_NB = 256, UPX_TMAX = 64 };
@@ -526,7 +526,7 @@ static upx_t *upx_new(uint8_t *buf, size_t n, uint32_t flags, const uint16_t *pa
 
 /* ---------------- arithmetic coder: 32-bit, 16-bit probabilities ---------------- */
 typedef struct { uint32_t x1, x2, x; uint8_t *o; size_t on, cap; const uint8_t *in; size_t ip, in_n; } upx_ac;
-static inline uint32_t upx_ac_p16(float p) { uint32_t q = (uint32_t)(p * 65536.f); return q < 1 ? 1 : q > 65535 ? 65535 : q; }
+static inline uint32_t upx_ac_p16(float p) { float f = p * 65536.f; uint32_t q = f >= 65535.f ? 65535u : f > 0.f ? (uint32_t)f : 0u; return q < 1 ? 1 : q; }   /* NaN -> 1 */
 static inline void upx_ac_enc(upx_ac *a, int y, uint32_t p) {   /* p = P(1) * 65536 */
     uint32_t xm = a->x1 + (uint32_t)(((uint64_t)(a->x2 - a->x1) * p) >> 16);
     if (y) a->x2 = xm; else a->x1 = xm + 1;
