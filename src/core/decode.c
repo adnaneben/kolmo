@@ -155,7 +155,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         /* context-mixing leaves (planes and zero-run sub-streams included) are written by ultra level 2 only: in a frame
          * whose header says another mode they are refused, so the header's mode bounds the decode cost class */
         x->allow_nplane = 1; x->allow_f2 = 1; x->deny_cm = P->mode != KOLMO_ULTRA;
-        int r = kg_decode(x, pay, cl, out, len); x->allow_nplane = 0; x->allow_f2 = 0; x->deny_cm = 0; if (r) return KOLMO_ERR_CORRUPT;
+        int r = kg_decode_x(x, pay, cl, out, len, tbuf, tbuf ? len : 0); x->allow_nplane = 0; x->allow_f2 = 0; x->deny_cm = 0; if (r) return KOLMO_ERR_CORRUPT;
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }

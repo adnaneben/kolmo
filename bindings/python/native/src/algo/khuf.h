@@ -28,6 +28,10 @@ int kolmo_khuf_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n);
 size_t kolmo_khuf_bound(size_t n);
 size_t kolmo_khuf_compress_chunks(const uint8_t *in, size_t n, uint8_t *out, size_t cap);
 int kolmo_khuf_decompress_chunks(const uint8_t *in, size_t cn, uint8_t *out, size_t n);
+/* One chunk of the framing at in[*ip..cn), decoded into out (at most room bytes): its length in *mp, *ip moved past it.
+   0, or -1 when the chunk is corrupt or longer than room. kolmo_khuf_decompress_chunks is these chunks in order (the
+   graph's fast decoder reads leaves this way, a chunk of each plane at a time). */
+int kolmo_khuf_chunk_next(const uint8_t *in, size_t cn, size_t *ip, uint8_t *out, size_t room, size_t *mp);
 
 /* Code lengths for a histogram (at most maxlen bits; 0 for absent symbols), as the encoder builds them. Returns the
    number of present symbols. Exposed for the native LZ's cost estimates. */

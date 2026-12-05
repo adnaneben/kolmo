@@ -105,11 +105,12 @@ static void job_note_need(job_t *j, uint64_t v) {
     uint64_t cur = atomic_load_explicit(&j->dneed, memory_order_relaxed);
     while (v > cur && !atomic_compare_exchange_weak_explicit(&j->dneed, &cur, v, memory_order_relaxed, memory_order_relaxed)) {}
 }
+#define KW_FD_COUNT (-2)   /* output_fd: the frame's bytes counted, not written (core/compress.c, the weights frame candidate) */
 static void append_bytes(job_t *j, const uint8_t *bytes, size_t size) {
     if (j->werr) return;
     if (size > j->cap - j->wpos) { j->werr = KOLMO_ERR_DSTSIZE; return; }
     if (j->output_fd >= 0) j->werr = write_block(j->output_fd, bytes, size, j->wpos);
-    else memcpy(j->dst + j->wpos, bytes, size);
+    else if (j->output_fd != KW_FD_COUNT) memcpy(j->dst + j->wpos, bytes, size);
     j->wpos += size;
 }
 
@@ -176,7 +177,6 @@ static int64_t claim_block(job_t *J, int own) {
     if (lent) kolmo_budget_take(J->bud, own);          /* take back the threads lent while waiting (before helpers) */
     return got;
 }
-
 
 static void *compress_worker(void *arg) {
     job_t *J = arg; tls_t *S = tls_begin();
@@ -305,6 +305,29 @@ static void *compress_worker(void *arg) {
             }
             free(fq);
         }
+        if (pl.t == T_KG && pl.fastf == 1 && len) {                         /* level 2, a declared tensor type */
+            const size_t w = (size_t)(pl.b & 15) > 1 ? (size_t)(pl.b & 15) : 0, hd = w ? ((size_t)pl.c + w - (size_t)(rs % w)) % w : 0;   /* this block's first element */
+            uint8_t *scr = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+            cl = kg_encode_fast(xp, raw, len, (int)w, hd, sl, J->slot, scr, scr ? J->slot : 0);
+            if (cl) {
+                /* level 2's plain coder may still be smaller (repeats: zero padding, weights widened from a shorter
+                 * type). Small blocks are coded both ways; larger ones when three 64 KiB slices (start, middle, end)
+                 * coded plainly come within 2% of the route's rate, so that the route never loses to the plain block */
+                uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4); int full = len < (256u << 10);
+                if (alt && !full) {
+                    const size_t sn = 64u << 10; size_t cs = 0;
+                    for (int k = 0; k < 3; k++) {
+                        size_t z = codec_compress(xp, codec, level, raw + (k == 0 ? 0 : k == 1 ? ((len - sn) / 2) & ~(size_t)63 : len - sn), sn, alt, J->slot);
+                        cs += z && z < sn ? z : sn;
+                    }
+                    full = (double)cs / (double)(3 * sn) < 1.02 * (double)cl / (double)len;
+                }
+                size_t pc = alt && full ? codec_compress(xp, codec, level, raw, len, alt, J->slot) : 0;
+                if (pc && pc < cl) cl = 0;
+            }
+            if (cl) { codec = C_GRAPH; tflag = 0; meta = 0; modes |= 8; goto coded; }
+            slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;               /* did not apply: plain block */
+        } else
         if (pl.t == T_KG && len) {                                          /* kolmo graph: the block is a program + leaves */
             /* max, wide table: the column leaves are text, so they take BWT like any text block at max (LZMA2 on the
              * leaves was 3% smaller and ten times slower to encode). Float and decimal arrays too: on float planes
@@ -593,6 +616,18 @@ static void *compress_worker(void *arg) {
         /* the payload is still codec 25's when no later trial replaced it (they clear cmp_used or change codec) */
         if (cmp_used && codec == C_CM) { codec = C_CMP; modes |= 128; }
 coded:;
+        if (pl.fastf == 2 && cl && len >= 4096) {
+            /* levels 4-9, a declared float32/64 part (plan/parallel.c): level 2's coding of the block (FLOAT planes,
+             * Huffman or stored leaves; fast, one block of buffers) as one more candidate, the smaller kept, so that no
+             * level is larger than level 2 on it. One extra coding: main's coding is otherwise unchanged */
+            const size_t w = (size_t)pl.fdw, hd = ((size_t)pl.fdh + w - (size_t)(rs % w)) % w;
+            uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+            size_t c2 = alt ? kg_encode_fast(xp, raw, len, (int)w, hd, alt, J->slot, NULL, 0) : 0;   /* one plane at a time */
+            if (c2 && c2 < cl + meta) {
+                memcpy(sl, alt, c2); cl = c2; codec = C_GRAPH; tflag = 0; meta = 0; in = raw; inlen = len; cmp_used = 0; modes |= 8;
+                slot[0] = T_KG; slot[1] = 0; slot[2] = (uint8_t)(16 | w); slot[3] = (uint8_t)hd;
+            }
+        }
         if (xfq && codec != C_FQ) {
             /* ultra (not level 1), a block of complete FASTQ records: the family coder (codec 16: layout, names,
              * bases, base exceptions and qualities, each with its own model) when it is smaller than the block as
