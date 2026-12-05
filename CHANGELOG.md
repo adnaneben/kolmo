@@ -11,7 +11,8 @@
   sends a database to the route when its layout probes at most 0.90 of the file, a safety net codes the normal path
   too when the route's frame is large for the file (and keeps the smaller), and the encoder checks that the layout
   rebuilds the file byte for byte; reserved bytes per page, partial pages and odd page sizes keep the normal
-  path. Levels 1-9 are unchanged. Sizes, time and memory on a generated corpus (benchmark/sqlite): see the pull
+  path. Levels 1-9 are unchanged. Codec 53 has no function in the codec table: only the frame decoder runs it, so
+  a graph leaf naming it is refused. Sizes, time and memory on a generated corpus (benchmark/sqlite): see the pull
   request.
 
 ### Fixed

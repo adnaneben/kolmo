@@ -258,10 +258,11 @@ A frame whose single block has codec 53 is a SQLite frame (Unreleased). It follo
 `raw = orig`, flag bit 0 clear, tflag 0, plan `0,0,0,0`, the rest a nested version-12 frame) and the nested frame must
 be neither a video nor a SQLite frame. It decodes to the **layout** below, at most `3·raw + 2^20` bytes, which the
 inverse turns back into the database; the outer block's checksum covers the database. Codec 53 anywhere else is
-corrupt. The encoder (`src/transforms/sqlite.c`) writes it at ultra only, when the inverse of its layout gives back
-the input exactly, a size probe of the layout is at most 0.90 of the database's, and the frame is smaller than the
-input; when the frame is above 0.60 of the database's probe, the normal path is coded too and the smaller frame is
-written. A decoder accepts it under any mode.
+corrupt, a graph leaf (§7.4) included: the codec table has no function for it, and only the frame decoder runs it.
+The encoder (`src/transforms/sqlite.c`) writes it at ultra only, when the inverse of its layout gives back the input
+exactly, a size probe of the layout is at most 0.90 of the database's, and the frame is smaller than the input; when
+the frame is above 0.60 of the database's probe, the normal path is coded too and the smaller frame is written. A
+decoder accepts it under any mode.
 
 Layout (integers little-endian; `uv` is LEB128, at most 10 bytes):
 
@@ -357,7 +358,7 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
-| 53 | SQLITE (SQLite database frame) | frame | written (levels 2-9, ultra; Unreleased) | **§7.5**; `src/transforms/sqlite.c` |
+| 53 | SQLITE (SQLite database frame) | frame | written (ultra; Unreleased) | **§7.5**; `src/transforms/sqlite.c` |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;
