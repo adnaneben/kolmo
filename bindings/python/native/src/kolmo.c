@@ -88,6 +88,7 @@ int kolmo_force_c;
 #include "transforms/graph.c"
 
 /* core, plan, api */
+#include "algo/pdfflate.h"          /* PDF frames (plan type 12, tflag 15): compiled on its own, like the coders above */
 #include "core/pool.c"
 #include "core/container.h"
 #include "transforms/lines.c"

@@ -5,7 +5,7 @@
  * _tr_flush_block), with the same window handling, so the output is the byte stream zlib writes for the same level,
  * memLevel, windowBits and strategy. Streams of stored blocks (zlib level 0) are described by their block size
  * instead. The check is exact: a candidate setting is accepted only when its output equals the stream byte for byte,
- * and the rebuild in pdfd_inverse runs the same code. No zlib is linked. Output is single-threaded and independent of
+ * and the rebuild in kolmo_pdfd_inverse runs the same code. No zlib is linked. Output is single-threaded and independent of
  * any thread count. Python's zlib (1.2.12 and 1.3) was the oracle for the transcription (tests/test_pdfflate.c).
  */
 #include "pdfflate.h"
@@ -773,7 +773,15 @@ static int stored_run(const uint8_t *in, size_t n, int wbits, uint32_t flevel, u
 }
 
 /* ------------------------------------------------------------------ inflate (zlib streams, puff-style) */
-typedef struct { const uint8_t *in; size_t n, pos; uint32_t bitbuf; int bitcnt; int err; } pd_in;
+/* shape: what the blocks of the stream say about the encoder, read while inflating (find_setting) */
+typedef struct {
+    uint64_t first_syms;     /* literal and match symbols of the first block (when it is not stored) */
+    uint32_t blocks;         /* number of blocks */
+    int first_type;          /* BTYPE of the first block */
+    int dynamic;             /* some block has dynamic codes */
+    int matches, far;        /* some match; some match with a distance above 1 */
+} pd_shape;
+typedef struct { const uint8_t *in; size_t n, pos; uint32_t bitbuf; int bitcnt; int err; pd_shape sh; } pd_in;
 typedef struct { uint16_t count[MAX_BITS + 1]; uint16_t symbol[320]; } pd_huff;
 
 static int getbits(pd_in *s, int need) {
@@ -841,8 +849,9 @@ static int inflate_codes(pd_in *s, pd_obuf *o, const pd_huff *lc, const pd_huff 
     for (;;) {
         int sym = huff_decode(s, lc), len, dist;
         if (s->err || sym < 0) return -1;
-        if (sym < 256) { if (obuf_put(o, (uint8_t)sym)) return -1; continue; }
         if (sym == 256) return 0;
+        if (s->sh.blocks == 0) s->sh.first_syms++;
+        if (sym < 256) { if (obuf_put(o, (uint8_t)sym)) return -1; continue; }
         sym -= 257;
         if (sym >= 29) return -1;
         len = lbase[sym] + getbits(s, lext[sym]);
@@ -851,6 +860,7 @@ static int inflate_codes(pd_in *s, pd_obuf *o, const pd_huff *lc, const pd_huff 
         if (s->err || sym < 0 || sym >= 30) return -1;
         dist = dbase[sym] + getbits(s, dext[sym]);
         if (s->err || (size_t)dist > o->n) return -1;
+        s->sh.matches = 1; if (dist > 1) s->sh.far = 1;
         while (len--) { if (obuf_put(o, o->p[o->n - (size_t)dist])) return -1; }
     }
 }
@@ -863,6 +873,8 @@ static int inflate_raw(pd_in *s, pd_obuf *o) {
         last = getbits(s, 1);
         type = getbits(s, 2);
         if (s->err) return -1;
+        if (s->sh.blocks == 0) s->sh.first_type = type;
+        if (type == 2) s->sh.dynamic = 1;
         if (type == 0) {
             size_t len, nlen;
             s->bitbuf = 0; s->bitcnt = 0;   /* discard to a byte boundary (the buffer holds fewer than 8 bits) */
@@ -911,13 +923,14 @@ static int inflate_raw(pd_in *s, pd_obuf *o) {
             if (huff_build(&dcode, lens + nlen, ndist) < 0) return -1;
             if (inflate_codes(s, o, &lcode, &dcode)) return -1;
         } else return -1;
+        s->sh.blocks++;
     } while (!last);
     return 0;
 }
 
 /* a zlib stream at in[0..n): the inflated bytes (malloc'd, at most max) and the stream's length. 0 or -1. *work
  * gains the bytes read and written, whatever the result. */
-static int pd_inflate_zlib(const uint8_t *in, size_t n, size_t max, uint8_t **out, size_t *outn, size_t *used, uint64_t *work) {
+static int pd_inflate_zlib(const uint8_t *in, size_t n, size_t max, uint8_t **out, size_t *outn, size_t *used, uint64_t *work, pd_shape *sh) {
     pd_in s;
     pd_obuf o;
     int rc = -1;
@@ -928,7 +941,7 @@ static int pd_inflate_zlib(const uint8_t *in, size_t n, size_t max, uint8_t **ou
         uint32_t want = ((uint32_t)in[s.pos] << 24) | ((uint32_t)in[s.pos + 1] << 16) | ((uint32_t)in[s.pos + 2] << 8) | in[s.pos + 3];
         if (want == adler32_of(o.p, o.n)) {
             s.pos += 4;
-            *out = o.p; *outn = o.n; *used = s.pos;
+            *out = o.p; *outn = o.n; *used = s.pos; *sh = s.sh;
             o.p = NULL;
             rc = 0;
         }
@@ -985,9 +998,13 @@ static int try_setting(pd_ws *ws, const uint8_t *u, size_t un, const uint8_t *co
 
 /* Find the setting that rebuilds comp[0..clen) from u (the inflated stream). The header fixes windowBits and FLEVEL
  * (the level class, 0 for the strategies that do not search); memLevel is tried from 8, zlib's default. The order is
- * fixed, so the setting found is a function of the stream alone. 0 when none rebuilds it. */
+ * fixed, so the setting found is a function of the stream alone. 0 when none rebuilds it.
+ * The stream's blocks rule settings out before any trial, and no setting that could match is skipped: zlib ends a
+ * block that is not the last when it holds 2^(memLevel + 6) - 1 symbols, so a first block followed by another names
+ * the memLevel (or shows that the encoder was not zlib), and a lone block allows the memLevels with more room than
+ * that; Z_HUFFMAN_ONLY writes no match, Z_RLE no distance above 1, Z_FIXED no dynamic block. */
 static int find_setting(pd_ws *ws, const uint8_t *u, size_t un, const uint8_t *comp, size_t clen, uint32_t kinds,
-                        pd_set *out, uint64_t *work) {
+                        const pd_shape *sh, pd_set *out, uint64_t *work) {
     static const int mem_order[9] = {8, 9, 7, 6, 5, 4, 3, 2, 1};
     static const int cand[4][4] = {{1, 0, 0, 0}, {2, 3, 4, 5}, {6, 0, 0, 0}, {7, 8, 9, 0}};
     static const int ncand[4] = {1, 4, 1, 3};
@@ -1007,10 +1024,15 @@ static int find_setting(pd_ws *ws, const uint8_t *u, size_t un, const uint8_t *c
     st.kind = PDFD_KIND_ZLIB; st.wbits = wbits;
     for (mi = 0; mi < 9; mi++) {
         st.mem = mem_order[mi];
+        if (sh->first_type != 0) {
+            const uint64_t room = ((uint64_t)1 << (st.mem + 6)) - 1;
+            if (sh->blocks > 1 ? sh->first_syms != room : sh->first_syms >= room) continue;
+        }
         for (sg = 0; sg < PD_NSTRATEGY; sg++) {
             static const int sorder[PD_NSTRATEGY] = {PD_DEFAULT, PD_FILTERED, PD_HUFFMAN, PD_RLE, PD_FIXED};
             st.strategy = sorder[sg];
             if (!(kinds & (1u << st.strategy))) continue;
+            if ((st.strategy == PD_HUFFMAN && sh->matches) || (st.strategy == PD_RLE && sh->far) || (st.strategy == PD_FIXED && sh->dynamic)) continue;
             if (st.strategy == PD_HUFFMAN || st.strategy == PD_RLE) {
                 /* no level in the output: FLEVEL is 0 and the level is recorded as 1 */
                 if (flevel != 0) continue;
@@ -1047,14 +1069,14 @@ static void w_record(pd_w *r, size_t gap, size_t un, const pd_set *st) {
     }
 }
 
-int pdfd_forward(const uint8_t *in, size_t n, const pdfd_opts *opts, uint8_t **out, size_t *outn, pdfd_stats *stats) {
-    static const pdfd_opts defaults = {0};
+int kolmo_pdfd_forward(const uint8_t *in, size_t n, const kolmo_pdfd_opts *opts, uint8_t **out, size_t *outn, kolmo_pdfd_stats *stats) {
+    static const kolmo_pdfd_opts defaults = {0};
     pd_ws *ws;
     pd_w recipe, body, file;
     size_t i, pos = 0, count = 0, min_comp, max_inflate;
     uint64_t max_layout, layout, waste = 0, waste_max, work = 0, work_max;
     uint32_t kinds;
-    pdfd_stats st;
+    kolmo_pdfd_stats st;
     int rc = -1;
     memset(&st, 0, sizeof st);
     if (stats) *stats = st;
@@ -1076,6 +1098,7 @@ int pdfd_forward(const uint8_t *in, size_t n, const pdfd_opts *opts, uint8_t **o
         size_t q, used = 0, gap, un = 0, rec;
         uint8_t *u = NULL;
         pd_set set;
+        pd_shape sh;
         const uint8_t *hit = memchr(in + i, 's', n - 5 - i);
         if (!hit) break;
         i = (size_t)(hit - in);
@@ -1087,20 +1110,21 @@ int pdfd_forward(const uint8_t *in, size_t n, const pdfd_opts *opts, uint8_t **o
         else continue;
         if (q >= n || !is_zlib_header(in + q, n - q)) continue;
         if (waste > waste_max || work > work_max) break;
-        if (pd_inflate_zlib(in + q, n - q, max_inflate, &u, &un, &used, &waste) != 0) continue;
+        if (pd_inflate_zlib(in + q, n - q, max_inflate, &u, &un, &used, &waste, &sh) != 0) continue;
         waste -= (uint64_t)used + un;                      /* a stream that inflates is not waste */
         st.streams++;
         /* a stream is rebuilt when it passes the gate, fits the layout budget, has a setting, and (with a trial) its
          * content codes smaller on its own than the stream is long; otherwise it stays verbatim. Either way the scan
          * resumes after it: a stream's bytes hold no streams. */
         if (used >= min_comp && un <= max_layout && layout - used <= max_layout - un
-            && find_setting(ws, u, un, in + q, used, kinds, &set, &work)) {
+            && find_setting(ws, u, un, in + q, used, kinds, &sh, &set, &work)) {
             int keep = 1;
             st.matched++;
             st.matched_kind[set.kind == PDFD_KIND_STORED ? PD_NSTRATEGY : set.strategy]++;
+            if (set.kind == PDFD_KIND_ZLIB) st.matched_mem[set.mem]++;
             gap = q - pos;
             rec = uvar_len(gap) + uvar_len(un) + (set.kind == PDFD_KIND_STORED ? 2 + uvar_len(set.bs) : 4);
-            if (opts->trial) {
+            if (opts->trial && un >= opts->trial_min) {
                 size_t t = opts->trial(opts->ctx, u, un);
                 keep = t != 0 && t < used && rec < used - t;
             }
@@ -1138,7 +1162,7 @@ done:
     return rc;
 }
 
-/* The records of pdfd_forward: the rebuilt bytes of the body, in order, through w. */
+/* The records of kolmo_pdfd_forward: the rebuilt bytes of the body, in order, through w. */
 static int inverse_run(const uint8_t *in, size_t n, pd_w *w) {
     pd_ws *ws;
     size_t pos, hend, bp;
@@ -1189,7 +1213,7 @@ bad:
     return rc;
 }
 
-int pdfd_inverse(const uint8_t *in, size_t n, uint8_t **out, size_t *outn) {
+int kolmo_pdfd_inverse(const uint8_t *in, size_t n, uint8_t **out, size_t *outn) {
     pd_w w;
     memset(&w, 0, sizeof w);
     if (inverse_run(in, n, &w) != 0) { free(w.buf); return -1; }
@@ -1198,7 +1222,7 @@ int pdfd_inverse(const uint8_t *in, size_t n, uint8_t **out, size_t *outn) {
     return 0;
 }
 
-int pdfd_inverse_into(const uint8_t *in, size_t n, uint8_t *out, size_t cap, size_t *outn) {
+int kolmo_pdfd_inverse_into(const uint8_t *in, size_t n, uint8_t *out, size_t cap, size_t *outn) {
     pd_w w;
     memset(&w, 0, sizeof w);
     w.buf = out; w.cap = cap; w.fixed = 1;

@@ -27,7 +27,7 @@ def _sources():
     c = [os.path.join(SRC, "kolmo.c")]
     # the block-sorting pipeline, compiled apart from src/kolmo.c (LZP, QLFC, the libsais subset, the BWT stream formats)
     c += [os.path.join(SRC, "algo", f) for f in ("lzp.c", "qlfc.c", "par.c")]
-    c += [os.path.join(SRC, "algo", f) for f in ("khuf.c", "krans.c", "klz.c", "klzma.c", "khash.c")]   # Kolmo's coders and hash
+    c += [os.path.join(SRC, "algo", f) for f in ("khuf.c", "krans.c", "klz.c", "klzma.c", "khash.c", "pdfflate.c")]   # Kolmo's coders and hash
     c += sorted(glob.glob(os.path.join(SRC, "algo", "sais", "*.c"))) + [os.path.join(SRC, "codecs", "bwt_stream.c")]
     return c
 

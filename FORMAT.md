@@ -181,7 +181,7 @@ parameters. Unless a codec in §7 says otherwise, the rest of the payload is:
 meta (0, 4, 8 or 4·(c+1) bytes, by tflag) | coded stream
 ```
 
-A decoder must refuse `t > 11`, and plan type 11 with `b > 15` or `c ≠ 0`.
+A decoder must refuse `t > 12`, plan type 11 with `b > 15` or `c ≠ 0`, and plan type 12 outside a PDF frame (§7.5).
 
 | t | Plan | Allowed tflag | Meta | Transformed length bound |
 |---|---|---|---|---|
@@ -197,6 +197,7 @@ A decoder must refuse `t > 11`, and plan type 11 with `b > 15` or `c ≠ 0`.
 | 9 | kolmo graph (codec 12 only, §7.4) | 0 | — | — |
 | 10 | line classes | 0, 12 | 4 | raw + 16384 |
 | 11 | ARM64 branch filter (a, b: page phase) | 0, 14 | — | in place |
+| 12 | PDF frame (codec 20 only, §7.5) | 15 | — | §7.5 |
 
 **Rules for tflag.**
 - tflag 0 means the plan was chosen but no transform was applied. The coded stream decodes to the block itself.
@@ -233,10 +234,10 @@ The plan must be `0,0,0,0`, tflag 0 and `comp = raw + 4`. The payload after the 
 ### 7.3 Video frame (codec 20)
 
 A frame whose single block has codec 20 is a video frame. It is subject to these rules:
-- `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0;
+- `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0 (tflag 15 makes it a PDF frame, §7.5; any other tflag is corrupt);
 - the plan is `0,0,0,0`;
 - the rest of the payload is a complete nested version-12 frame;
-- that nested frame must not itself be a video frame.
+- that nested frame must not itself have a codec 20 block.
 
 The nested frame decodes to the kvid layout, which the kvid inverse turns back into the original Y4M bytes (SPEC.md,
 *Video frames*). The outer block's checksum covers the original. Codec 20 anywhere else is corrupt.
@@ -251,6 +252,55 @@ Context-mixing leaves (codecs 7, 17 and 25, also as a sub-stream codec of a PLAN
 ultra level 2, whose header mode is 5. In a frame whose header mode is not 5 a decoder must refuse them. Decoders
 before the Unreleased fix accepted them under any mode, so a frame's mode said nothing about its decode cost; no
 encoder wrote such a frame. With this rule a frame of modes 0 to 4 never runs a context-mixing coder.
+
+### 7.5 PDF frame (codec 20 with tflag 15, plan type 12)
+
+A frame whose single block has codec 20 and tflag 15 is a PDF frame (0.0.3; earlier version-12 decoders refuse codec 20
+with a tflag). It is subject to these rules:
+- `nblocks = 1`, `raw = orig`, flag bit 0 clear;
+- the plan is `12,0,0,0`. Plan type 12 and tflag 15 occur nowhere else: any other block with either is corrupt;
+- the rest of the payload is a complete nested version-12 frame, which must not itself have a codec 20 block;
+- the nested frame's original, the **PDX1 layout**, is at least 6 and at most `16·orig + 2097152` bytes long.
+
+The nested frame decodes to the layout, and the layout's inverse (below) gives the original, which must be exactly
+`orig` bytes. The outer block's checksum covers the original. The declared working set (§11) counts the nested
+frame's figure plus `orig`, the layout's length and 2 MiB.
+
+**PDX1 layout.** `uvarint` is a little-endian base-128 integer of at most 64 bits in its shortest form (no final zero
+group except for the value 0); any other encoding is corrupt.
+
+```
+"PDX1" | uvarint R (≥ 1) | recipe (R bytes) | body
+recipe = uvarint count | count records, which fill the recipe exactly
+record = uvarint gap | uvarint ulen | kind u8 | parameters
+```
+
+The inverse walks the body once. For each record in order it copies `gap` body bytes to the output, then takes the
+next `ulen` body bytes (the *content*; `ulen ≤ 25165824`) and writes the stream the record describes. After the last
+record the rest of the body is copied. A record that reaches past the body, or an output that is not `orig` bytes, is
+corrupt.
+
+| kind | Parameters | Stream written |
+|---|---|---|
+| 0 | `level \| strategy << 4` (u8), `memLevel` (u8), `windowBits` (u8) | the bytes zlib 1.2.12 `deflate()` writes for the content in one call with `Z_FINISH`, after `deflateInit2(level, Z_DEFLATED, windowBits, memLevel, strategy)`: zlib header, deflate blocks, Adler-32 |
+| 1 | `windowBits \| FLEVEL << 4 \| extra << 6` (u8, bit 7 clear), uvarint `B` | a zlib stream of stored blocks of `B` bytes (below) |
+| 2-255 | — | reserved (other descriptions of a stream, each with its own parameters); corrupt today |
+
+Kind 0: `level` 1-9, `memLevel` 1-9, `windowBits` 9-15, `strategy` 0 (default), 1 (`Z_FILTERED`, levels 4-9 only),
+2 (`Z_HUFFMAN_ONLY`, level 1 only), 3 (`Z_RLE`, level 1 only) or 4 (`Z_FIXED`); anything else is corrupt. The stream
+is a function of the content and these four values: `deflate.c` and `trees.c` of zlib 1.2.12 are the normative
+definition, and `src/algo/pdfflate.c` is a transcription of them that links no zlib (`tests/pdfflate/` holds streams
+written by zlib 1.2.12 at each strategy).
+
+Kind 1: `windowBits` 8-15, `B` 1-65535. The stream is the two-byte zlib header with `CINFO = windowBits − 8`, the
+given `FLEVEL`, no dictionary and the `FCHECK` that makes it a multiple of 31; then stored blocks, each
+`BFINAL` (one byte, 0 or 1), `LEN` and `~LEN` (`u16` little-endian) and `LEN` content bytes, where `LEN` is the lesser
+of `B` and the content left; then the content's Adler-32, big-endian. The final block is the first one that leaves no
+content (`extra = 0`), or the first one with `LEN < B` (`extra = 1`: an empty final block follows a content that is a
+multiple of `B`).
+
+An encoder may describe a stream only when the inverse reproduces it byte for byte; which streams it describes (the
+gate on stream size, the keep-smaller test) is its own choice and does not affect decoding.
 
 ## 8. Codec registry
 
@@ -272,7 +322,7 @@ refused (corrupt).
 | 17 | CMI (context mixing, image model) | block | written (ultra) | **§24** |
 | 18 | BWT (Kolmo block sorting) | block, leaf | written | **§22** |
 | 19 | AUD (kaud, 16-bit PCM) | block | written | SPEC.md *Audio blocks*; `src/codecs/audio.c` |
-| 20 | VID (kvid layout + nested frame) | block | written | §7.3; SPEC.md *Video frames*; `src/codecs/video.c` |
+| 20 | VID (a layout + nested frame: kvid, or PDX1 with tflag 15) | block | written | §7.3, §7.5; SPEC.md *Video frames*; `src/codecs/video.c`, `src/algo/pdfflate.c` |
 | 21 | PLANES | leaf | written | SPEC.md *Format 2*; `src/codecs/planes_leaf.c` |
 | 23 | ZRUN | leaf | written | SPEC.md *Format 2*; `src/codecs/zrun_leaf.c` |
 | 24 | KLZMA | block, leaf | written | **§21** |

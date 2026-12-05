@@ -29,6 +29,104 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
     return (int64_t)tot;
 }
+#ifndef KOLMO_PDF_MODES
+#define KOLMO_PDF_MODES 0x3C   /* modes (bit = kolmo_mode) in which a PDF takes the PDF route: eco, hc, ratio, ultra */
+#endif
+#ifndef KOLMO_PDF_GATE
+#define KOLMO_PDF_GATE 1024u   /* the smallest Flate stream that is rebuilt (chosen on the dev PDFs: benchmark/pdf/sweep.py) */
+#endif
+#define TF_PDF 15              /* tflag of the single block of a PDF frame (plan type T_PDF) */
+#define PDF_LAYOUT_MAX(raw) (16 * (uint64_t)(raw) + (2u << 20))   /* what a decoder accepts as the layout's length */
+#define PDF_DEC_SCRATCH (2 * KMEM_MIB)                            /* the inverse's zlib state */
+static uint32_t kolmo_pdf_gate;                  /* tests: another gate in bytes (0: KOLMO_PDF_GATE) */
+static int kolmo_pdf_off;                        /* tests: 1 turns the PDF route off */
+static _Thread_local int pdf_depth;              /* inside a PDF frame's trials: the route does not nest */
+typedef struct { const kolmo_params *q; uint8_t *buf; size_t cap; } pdf_trial_ctx;
+/* keep-smaller (algo/pdfflate.h): the bytes a stream's content codes to on its own with the frame's parameters, less
+ * the frame's fixed parts. A function of the content and the parameters (frames do not depend on the thread count). */
+static size_t pdf_trial(void *ctx, const uint8_t *u, size_t un) {
+    pdf_trial_ctx *c = ctx; size_t need = kolmo_bound(un, c->q);
+    if (need > c->cap) { free(c->buf); c->buf = malloc(need); c->cap = c->buf ? need : 0; if (!c->buf) return 0; }
+    int64_t z = compress_impl(u, -1, un, c->buf, -1, c->cap, c->q);
+    if (z < HDR) return 0;
+    uint64_t fixed = HDR + (uint64_t)get32(c->buf + 20) * (IDX + 4);
+    return (uint64_t)z > fixed ? (size_t)((uint64_t)z - fixed) : 1;
+}
+/* a PDF: "%PDF-" in the first 1024 bytes (readers accept leading bytes before the header) */
+static int pdf_magic(const uint8_t *s, size_t n) {
+    size_t lim = n < 1024 ? n : 1024;
+    for (size_t i = 0; i + 5 <= lim; i++) {
+        const uint8_t *h = memchr(s + i, '%', lim - 4 - i); if (!h) return 0;
+        if (!memcmp(h, "%PDF-", 5)) return 1;
+        i = (size_t)(h - s);
+    }
+    return 0;
+}
+/* PDF frames (plan type 12, tflag 15; FORMAT.md 7.5): a PDF whose Flate streams zlib can re-create becomes one block
+ * whose payload is a Kolmo frame of the PDX1 layout (algo/pdfflate.h: each such stream replaced by its inflated
+ * content, and a recipe), coded with the caller's parameters. The layout is made on this thread and is a function of
+ * the input and the parameters, so the frame does not depend on the thread count. Returns the frame length written to
+ * dst (or output_fd), or 0 when the route does not apply or rebuilds nothing. When the PDF frame is not smaller than the ordinary frame, the
+ * ordinary frame is what is written (and its length returned). */
+static int64_t pdf_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *q) {
+    if (kolmo_pdf_off || pdf_depth || n < 1024 || n > UINT32_MAX || !q->transforms || !((KOLMO_PDF_MODES >> q->mode) & 1) || !pdf_magic(s, n)) return 0;
+    kolmo_pdfd_opts o = {0}; pdf_trial_ctx tc = {q, NULL, 0}; kolmo_pdfd_stats st;
+    o.min_comp = kolmo_pdf_gate ? kolmo_pdf_gate : KOLMO_PDF_GATE; o.ctx = &tc; (void)pdf_trial;
+    /* no per-stream trial by default: a stream's size on its own was a poor guide to its cost inside the frame (the
+     * sweep: 5.2% against 3.0% at level 5), and the whole-file comparison below is the guarantee */
+    /* an explicit memory cap bounds the layout too (a format decision: it reads the input size and the cap only) */
+    const uint64_t xcap = q->mem_limit && q->mem_limit != KOLMO_MEM_MAX ? q->mem_limit : 0;
+    if (xcap) { if (xcap / 8 < (uint64_t)n + 4096) return 0; o.max_layout = xcap / 8 < 8 * (uint64_t)n + (1u << 20) ? xcap / 8 : 0; }
+#ifdef KOLMO_PDF_TUNE
+    /* research build (build/kolmo-pdftune, benchmark/pdf): the gate, the trial and the settings from the environment */
+    { const char *e = getenv("KOLMO_PDF_GATE"); if (e) { if (!strcmp(e, "off")) return 0; o.min_comp = (uint32_t)strtoul(e, NULL, 10); }
+      e = getenv("KOLMO_PDF_TRIAL"); if (e) { if (strcmp(e, "0")) { o.trial = pdf_trial; o.trial_min = (size_t)strtoul(e, NULL, 10); } }   /* 0: none; 1: every stream; N: contents of N bytes and more */
+      e = getenv("KOLMO_PDF_KINDS"); if (e) o.kinds = (uint32_t)strtoul(e, NULL, 10); }
+#endif
+    uint8_t *t = NULL; size_t tn = 0;
+    pdf_depth++; int fr = kolmo_pdfd_forward(s, n, &o, &t, &tn, &st); pdf_depth--;
+    free(tc.buf);
+#ifdef KOLMO_PDF_TUNE
+    if (getenv("KOLMO_PDF_STATS"))
+        fprintf(stderr, "pdf streams=%u matched=%u default=%u filtered=%u huffman=%u rle=%u fixed=%u stored=%u rebuilt=%u deflate=%llu inflated=%llu layout=%zu\n",
+                st.streams, st.matched, st.matched_kind[0], st.matched_kind[1], st.matched_kind[2], st.matched_kind[3], st.matched_kind[4],
+                st.matched_kind[5], st.rebuilt, (unsigned long long)st.deflate_bytes, (unsigned long long)st.inflated_bytes, fr ? 0 : tn);
+#endif
+    if (fr || !st.rebuilt || tn > PDF_LAYOUT_MAX(n)) { free(t); return 0; }
+    size_t ic = kolmo_bound(tn, q), tot; uint8_t *in = malloc(ic), *f = NULL; int64_t z = -1;
+    /* the layout holds the file's own header after the recipe: it is coded as data, never as a PDF again */
+    if (in) { pdf_depth++; z = compress_impl(t, -1, tn, in, -1, ic, q); pdf_depth--; }
+    free(t);
+    if (z <= 0 || (tot = HDR + IDX + 4 + (size_t)z) >= n) { free(in); return 0; }
+    /* keep-smaller for the whole file: the ordinary frame of the same input and parameters is made too, and it is
+     * the output when the PDF frame is not smaller. A PDF frame is therefore never larger than the frame without the
+     * route. Both are functions of the input and the parameters. */
+#ifdef KOLMO_PDF_TUNE
+    if (!getenv("KOLMO_PDF_NOGUARD"))
+#endif
+    {
+        size_t pc = kolmo_bound(n, q); uint8_t *pl = malloc(pc); int64_t pz = -1;
+        if (pl) { pdf_depth++; pz = compress_impl(s, -1, n, pl, -1, pc, q); pdf_depth--; }
+        if (pz <= 0) { free(pl); free(in); return 0; }
+        if ((uint64_t)pz <= tot) {
+            free(in);
+            if (output_fd >= 0) { int r = write_block(output_fd, pl, (size_t)pz, 0); free(pl); return r ? r : pz; }
+            if ((size_t)pz > cap) { free(pl); return 0; }
+            memcpy(dst, pl, (size_t)pz); free(pl); return pz;
+        }
+        free(pl);
+    }
+    f = output_fd >= 0 ? malloc(tot) : tot <= cap ? dst : NULL;
+    if (!f) { free(in); return 0; }
+    memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)q->mode;
+    f[11] = kmem_code(kmem_declared(in[11]) + (uint64_t)n + tn + PDF_DEC_SCRATCH);   /* the nested frame's figure, the layout, the output */
+    put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
+    uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, blk_sum(s, n)); e[12] = C_VID; e[13] = TF_PDF;
+    f[HDR + IDX] = T_PDF; memcpy(f + HDR + IDX + 4, in, (size_t)z); free(in);
+    uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
+    if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
+    return (int64_t)tot;
+}
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
  * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF and KOLMO_T_COLUMNS. */
 static int kolmo_params_valid(const kolmo_params *p) {
@@ -76,6 +174,18 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         int64_t vr = vs && !memcmp(vs, "YUV4MPEG2 ", 10) ? vid_compress_frame(vs, n, dst, output_fd, cap, &q) : 0;
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
+    }
+    if (!kolmo_pdf_off && !pdf_depth && q.transforms && ((KOLMO_PDF_MODES >> q.mode) & 1) && n >= 1024 && n <= UINT32_MAX) {   /* PDF frames (tflag 15) */
+        const uint8_t *ps = src; void *pm = MAP_FAILED;
+        if (input_fd >= 0) {                                    /* map the file only when it starts like a PDF */
+            uint8_t m[1024];
+            if (pread(input_fd, m, sizeof m, 0) == (ssize_t)sizeof m && pdf_magic(m, sizeof m)) {
+                pm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); ps = pm == MAP_FAILED ? NULL : pm;
+            } else ps = NULL;
+        }
+        int64_t pr = ps ? pdf_compress_frame(ps, n, dst, output_fd, cap, &q) : 0;
+        if (pm != MAP_FAILED) munmap(pm, n);
+        if (pr) return pr;
     }
     int threads = p->threads > 0 ? p->threads : default_threads();
     uint32_t B = p->block ? p->block : kolmo_default_block(p, n);   /* slow modes: larger blocks; speed modes: ~8 balanced blocks */

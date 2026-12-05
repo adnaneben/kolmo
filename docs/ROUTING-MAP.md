@@ -31,6 +31,7 @@ input ÷ output. "Route" is the transform+codec covering most input bytes (`fram
 | step | signal | where | route |
 |---|---|---|---|
 | 1 | `YUV4MPEG2 ` header, 8-bit, ≥ 4 KiB | `core/compress.c` | the whole file to kvid (codec 20), every level but `speed` |
+| 1b | `%PDF-` in the first 1024 bytes, 1 KiB to 4 GiB, analysis on | `core/compress.c` | Flate streams of 1 KiB and more (`KOLMO_PDF_GATE`) that zlib re-creates byte for byte are stored inflated (PDX1 layout, plan type 12, tflag 15, `algo/pdfflate.c`) and the layout is coded as a nested frame; levels 4-9 and ultra (`KOLMO_PDF_MODES`); the ordinary frame is made too and is the output when nothing is rebuilt or the PDF frame is not smaller (never larger than without the route) |
 | 2 | 16-bit PCM WAV (`ka_wav_parse`) | `core/compress.c` | every block holding samples is also coded by kaud (codec 19, profile 0 up to `hc`, profile 1 at `ratio`/`-x`), the smaller kept; not at `speed` |
 | 3 | tar archive | `transforms/tar.c` `segments()` | each member planned on its own (step 5 onwards) |
 | 4 | trained profile (`-P`) | `plan/profile.c` | pinned plan for the member's shape and size band |

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- **PDF frames: `kolmo file.pdf` at levels 4-9 and `-U` stores the Flate streams that zlib wrote in their inflated
+  form and re-creates them byte for byte on decode.** A PDF's content streams are already deflated, so a compressor
+  sees noise. The encoder now inflates each FlateDecode stream of 1 KiB and more, finds the zlib setting (level,
+  strategy, memLevel, window; or stored blocks) that reproduces the stream's exact bytes with its own transcription
+  of zlib 1.2.12's deflate, and codes the file with those streams inflated (the PDX1 layout, `src/algo/pdfflate.c`)
+  as a nested frame. Streams from other encoders stay verbatim. The ordinary frame is made too and is the output
+  when the PDF frame is not smaller, so a PDF is never larger than without the route. 29 development PDFs
+  (31.7 MB at -5): -5.2% at -5, -7.8% at -9, -10.0% at -U; 7 held-out PDFs: -5.6%, -14.7%, -18.5%; 46% and 43% of
+  the inflated streams (development, held-out) had a zlib setting at this gate (sizes only, one thread; time is not measured yet). Levels 1-3
+  are unchanged. Format: plan type 12 and tflag 15 on a codec-20 block (FORMAT.md 7.5); 0.0.1 and 0.0.2 refuse such
+  a frame, and every earlier frame decodes as before. The output does not depend on the thread count. The
+  determinism set, the size ledger and the fuzz targets (`fuzz_pdfflate`) cover the new frames.
+
 ### Fixed
 
 - **Levels 8 and 9 are no longer larger than 0.0.2 on bf16 weights.** A 47 MB bf16 safetensors file came out at

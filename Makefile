@@ -69,6 +69,8 @@ BWTSRC  := src/algo/lzp.c src/algo/qlfc.c src/algo/par.c $(wildcard src/algo/sai
 # own like the block-sorting files and listed with them so every build and test that links those links these.
 NATSRC  := src/algo/khuf.c src/algo/krans.c src/algo/klz.c src/algo/klzma.c src/algo/khash.c
 BWTSRC  += $(NATSRC)
+# The zlib transcription of PDF frames (plan type 12, tflag 15; kolmo_pdfd_*), compiled on its own as well.
+BWTSRC  += src/algo/pdfflate.c
 BWTHDR  := $(wildcard src/algo/*.h src/algo/sais/*.h) src/codecs/bwt_stream.h
 ARCHSRC := $(KSRC) $(BWTSRC) $(ASMSRC) $(GPUSRC)
 ARCHOBJ := $(addprefix build/obj/,$(addsuffix .o,$(basename $(ARCHSRC))))
@@ -117,6 +119,10 @@ build/kolmoresource: tests/kolmoresource.c tests/legacy_frames.h src/kolmo.c src
 kolmo-impact: build/kolmo-impact
 build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_IMPACT $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
+# Research build of the PDF route (benchmark/pdf/sweep.py): the gate, the keep-smaller trial and the settings mask from
+# the environment (KOLMO_PDF_GATE, KOLMO_PDF_TRIAL, KOLMO_PDF_KINDS), stream statistics on stderr (KOLMO_PDF_STATS).
+build/kolmo-pdftune: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_PDF_TUNE $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
@@ -126,7 +132,14 @@ build/test-pdfflate: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate
 	$(CC) $(CFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c -o $@ $(LIBS)
 build/test-pdfflate-asan: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h
 	$(CC) $(SANFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c -o $@ $(LIBS)
-check-pdfflate: build/test-pdfflate build/test-pdfflate-asan
+# PDF frames (plan type 12, tflag 15): the route through the library, on the same fixtures
+build/test-pdfroute: tests/test_pdfroute.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_pdfroute.c build/libkolmoarch.a -o $@ $(LIBS)
+build/test-pdfroute-asan: tests/test_pdfroute.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) $(ARCHSRC)
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) -DPDFD_CHECK $(INC) tests/test_pdfroute.c $(ARCHSRC) -o $@ $(LIBS)
+check-pdfflate: build/test-pdfflate build/test-pdfflate-asan build/test-pdfroute build/test-pdfroute-asan
+	./build/test-pdfroute
+	./build/test-pdfroute-asan
 	./build/test-pdfflate tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf
 	./build/test-pdfflate-asan tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf
 .PHONY: check-pdfflate

@@ -29,28 +29,30 @@ static uint8_t *read_file(const char *path, size_t *n) {
 }
 
 /* forward, inverse, compare; returns the number of rebuilt streams or -1 */
-static pdfd_opts g_opts = {.min_comp = 64};
-static int roundtrip(const uint8_t *in, size_t n, const char *what, pdfd_stats *st_out) {
+static kolmo_pdfd_opts g_opts = {.min_comp = 64};
+static int roundtrip(const uint8_t *in, size_t n, const char *what, kolmo_pdfd_stats *st_out) {
     uint8_t *o = NULL, *r = NULL;
     size_t on = 0, rn = 0;
-    pdfd_stats st;
+    kolmo_pdfd_stats st;
     int ok = 1;
     memset(&st, 0, sizeof st);
-    if (pdfd_forward(in, n, &g_opts, &o, &on, &st) != 0) { CHECK(0, "%s: forward failed", what); return -1; }
-    if (pdfd_inverse(o, on, &r, &rn) != 0) { CHECK(0, "%s: inverse failed", what); free(o); return -1; }
+    if (kolmo_pdfd_forward(in, n, &g_opts, &o, &on, &st) != 0) { CHECK(0, "%s: forward failed", what); return -1; }
+    if (kolmo_pdfd_inverse(o, on, &r, &rn) != 0) { CHECK(0, "%s: inverse failed", what); free(o); return -1; }
     if (rn != n || memcmp(r, in, n) != 0) { CHECK(0, "%s: round trip differs (%zu vs %zu bytes)", what, rn, n); ok = 0; }
     {   /* the fixed-buffer inverse: exact fit succeeds, one byte short fails */
         uint8_t *f = malloc(n + 1); size_t fn = 0;
         if (f) {
-            CHECK(pdfd_inverse_into(o, on, f, n, &fn) == 0 && fn == n && memcmp(f, in, n) == 0, "%s: inverse_into differs", what);
-            if (n) CHECK(pdfd_inverse_into(o, on, f, n - 1, &fn) != 0, "%s: inverse_into overran its buffer", what);
+            CHECK(kolmo_pdfd_inverse_into(o, on, f, n, &fn) == 0 && fn == n && memcmp(f, in, n) == 0, "%s: inverse_into differs", what);
+            if (n) CHECK(kolmo_pdfd_inverse_into(o, on, f, n - 1, &fn) != 0, "%s: inverse_into overran its buffer", what);
             free(f);
         }
     }
     /* the forward output is a function of the input only: a second run gives the same bytes */
     {
         uint8_t *o2 = NULL; size_t on2 = 0;
-        if (pdfd_forward(in, n, &g_opts, &o2, &on2, NULL) == 0) {
+        int rc2 = kolmo_pdfd_forward(in, n, &g_opts, &o2, &on2, NULL);
+        CHECK(rc2 == 0, "%s: second forward returned %d", what, rc2);   /* an error must not skip the comparison silently */
+        if (rc2 == 0) {
             CHECK(on2 == on && memcmp(o2, o, on) == 0, "%s: forward is not deterministic", what);
             free(o2);
         }
@@ -63,7 +65,7 @@ static int roundtrip(const uint8_t *in, size_t n, const char *what, pdfd_stats *
 static void test_fixture(const char *path) {
     size_t n = 0;
     uint8_t *in = read_file(path, &n);
-    pdfd_stats st;
+    kolmo_pdfd_stats st;
     int rebuilt;
     if (!in) { CHECK(0, "cannot read %s", path); return; }
     rebuilt = roundtrip(in, n, "fixture", &st);
@@ -79,10 +81,11 @@ static size_t trial_half(void *ctx, const uint8_t *u, size_t n) { (void)ctx; (vo
 /* zlib_strategies.pdf (make_fixtures.py): 20 streams; the empty one (11 bytes) is under every gate */
 static void test_strategies(const char *path) {
     size_t n = 0;
+    int rc;
     uint8_t *in = read_file(path, &n), *o = NULL;
     size_t on = 0;
-    pdfd_stats st;
-    pdfd_opts op;
+    kolmo_pdfd_stats st;
+    kolmo_pdfd_opts op;
     if (!in) { CHECK(0, "cannot read %s", path); return; }
     CHECK(roundtrip(in, n, "strategies", &st) == 19, "strategies: %u of %u streams rebuilt, expected 19 of 20", st.rebuilt, st.streams);
     CHECK(st.streams == 20 && st.matched == 19, "strategies: %u streams, %u matched", st.streams, st.matched);
@@ -94,22 +97,30 @@ static void test_strategies(const char *path) {
     /* the settings mask: default strategy only (the two all-stored outputs of zlib are also what level 6 and
      * level 1 write for that content) */
     op = g_opts; op.kinds = PDFD_K_DEFAULT;
-    if (pdfd_forward(in, n, &op, &o, &on, &st) == 0) { CHECK(st.rebuilt == 3, "mask: %u rebuilt, expected 3", st.rebuilt); free(o); }
+    rc = kolmo_pdfd_forward(in, n, &op, &o, &on, &st);
+    CHECK(rc == 0, "mask: forward returned %d", rc);
+    if (rc == 0) { CHECK(st.rebuilt == 3, "mask: %u rebuilt, expected 3", st.rebuilt); free(o); }
     /* the gate: 4 KiB leaves the small streams verbatim */
     op = g_opts; op.min_comp = 0;
-    if (pdfd_forward(in, n, &op, &o, &on, &st) == 0) { CHECK(st.rebuilt == 13 && st.matched == 13, "gate: %u rebuilt, expected 13", st.rebuilt); free(o); }
+    rc = kolmo_pdfd_forward(in, n, &op, &o, &on, &st);
+    CHECK(rc == 0, "gate: forward returned %d", rc);
+    if (rc == 0) { CHECK(st.rebuilt == 13 && st.matched == 13, "gate: %u rebuilt, expected 13", st.rebuilt); free(o); }
     /* the layout budget: nothing may grow the body past it */
     op = g_opts; op.max_layout = n + 1000;
-    if (pdfd_forward(in, n, &op, &o, &on, &st) == 0) {
+    rc = kolmo_pdfd_forward(in, n, &op, &o, &on, &st);
+    CHECK(rc == 0, "budget: forward returned %d", rc);
+    if (rc == 0) {
         CHECK(on <= n + 1000 + 4096 && st.rebuilt >= 1 && st.rebuilt < 19, "budget: %zu bytes from %zu, %u rebuilt", on, n, st.rebuilt);
         free(o);
     }
     /* keep-smaller: a trial that says "half the content" keeps only streams that deflate had made smaller than that */
     op = g_opts; op.trial = trial_half; trial_calls = 0;
-    if (pdfd_forward(in, n, &op, &o, &on, &st) == 0) {
+    rc = kolmo_pdfd_forward(in, n, &op, &o, &on, &st);
+    CHECK(rc == 0, "trial: forward returned %d", rc);
+    if (rc == 0) {
         uint8_t *r = NULL; size_t rn = 0;
         CHECK(trial_calls == 19 && st.matched == 19 && st.rebuilt < 19 && st.rebuilt >= 5, "trial: %zu calls, %u rebuilt", trial_calls, st.rebuilt);
-        CHECK(pdfd_inverse(o, on, &r, &rn) == 0 && rn == n && memcmp(r, in, n) == 0, "trial: round trip differs");
+        CHECK(kolmo_pdfd_inverse(o, on, &r, &rn) == 0 && rn == n && memcmp(r, in, n) == 0, "trial: round trip differs");
         free(r); free(o);
     }
     free(in);
@@ -141,7 +152,7 @@ static void test_damage(const char *path, size_t iters) {
     size_t n = 0, on = 0, k;
     uint8_t *in = read_file(path, &n), *o = NULL, *r = NULL;
     if (!in) return;
-    if (pdfd_forward(in, n, &g_opts, &o, &on, NULL) != 0) { CHECK(0, "damage: forward failed"); free(in); return; }
+    if (kolmo_pdfd_forward(in, n, &g_opts, &o, &on, NULL) != 0) { CHECK(0, "damage: forward failed"); free(in); return; }
     for (k = 0; k < iters && on > 0; k++) {
         /* one bit flipped, sometimes the output cut short: the decoder returns 0 or -1, never crashes */
         uint8_t *m = malloc(on);
@@ -150,7 +161,7 @@ static void test_damage(const char *path, size_t iters) {
         memcpy(m, o, on);
         m[at] ^= (uint8_t)(1u << (rnd32() % 8));
         if (rnd32() % 4 == 0) mn = at + 1 + rnd32() % (on - at);
-        if (pdfd_inverse(m, mn, &r, &rn) == 0) free(r);
+        if (kolmo_pdfd_inverse(m, mn, &r, &rn) == 0) free(r);
         r = NULL;
         free(m);
     }
@@ -162,7 +173,7 @@ static void test_damage(const char *path, size_t iters) {
         size_t i;
         for (i = 0; i < sizeof bad / sizeof bad[0]; i++) {
             uint8_t *x = NULL; size_t xn = 0;
-            CHECK(pdfd_inverse(bad[i], 12, &x, &xn) != 0, "damage: hard case %zu was accepted", i);
+            CHECK(kolmo_pdfd_inverse(bad[i], 12, &x, &xn) != 0, "damage: hard case %zu was accepted", i);
         }
     }
     free(o); free(in);
