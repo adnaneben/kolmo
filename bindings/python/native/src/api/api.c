@@ -99,7 +99,7 @@ int kolmo_check_frame(const uint8_t *src, size_t n, const kolmo_decode_limits *l
 static int cost_class(int codec, const uint8_t *s, size_t sn) {
     switch (codec) {
         case C_BWT: case C_BSC5: case C_KLZMA: return KOLMO_COST_SORT;
-        case C_CM: case C_CMI: case C_CMP: case C_FQ: case C_GR6: case C_KIMG: return KOLMO_COST_MODEL;
+        case C_CM: case C_CMI: case C_CMP: case C_FQ: case C_GR6: case C_KIMG: case C_KJPG: return KOLMO_COST_MODEL;
         case C_AUD: return sn > 5 && s[5] == 0 ? KOLMO_COST_SORT : KOLMO_COST_MODEL;
     }
     return KOLMO_COST_FAST;                                     /* store, KLZ, KLZH2, khuf, rANS, native planes */

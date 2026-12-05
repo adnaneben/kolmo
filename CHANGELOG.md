@@ -101,6 +101,44 @@
 
 ### Added
 
+- **JPEG files with restart markers are recompressed at ultra (kjpg, codec 52).** A block that starts a JPEG file
+  whose headers define a restart interval is decoded to its quantised DCT coefficients, which are coded with a context
+  model (edge-continuity predictions from the blocks above and to the left, the co-located block of the component
+  before, mixed counters at two rates); the decoder writes the Huffman-coded scans again and gives the file back byte
+  for byte. It replaces the context-mixing attempt on those blocks. Covered: baseline, extended and progressive
+  Huffman JPEG, 8-bit, grey/YCbCr/CMYK, any sampling, multiple scans, trailing bytes, several images in one file;
+  truncated or damaged files are coded up to the damage. Anything the codec cannot reproduce exactly takes the normal
+  path as before: the encoder checks the exact bytes before it keeps a kjpg block. The general attempt is skipped
+  only when a fast LZ pass finds under 5% in the block and the kjpg stream is at most 78% of that pass (on the 174
+  such files measured the general model was never below 85%); any other block is coded both ways and the smaller
+  kept, so a smooth or very small JPEG the general model codes better is not made larger (36 of the 48 corpus files
+  with a restart interval, 17.4 of 18.1 MB, skip the general attempt; the other 12 are coded both ways and keep
+  kjpg; a generated 1.7 KB picture of flat tiles and a CMYK test file keep the general model's bytes).
+  **Why only restart markers, and only ultra:** timed on 16 files, the codec is about 26% smaller than main but codes
+  about 1 MB/s. Main stores most JPEG files in milliseconds (level 9, and ultra on files without restart markers), so
+  there the codec is 50 to 100 times slower and does not belong in a level; it would fit an archive mode. On the files
+  with a restart interval main's ultra already runs its general model, and against that the codec was smaller and
+  about 2.5 times faster to decode. Run in place of that model, and timed again on 12 files with a restart interval
+  (1, 4 and 10 threads): frames 0.62 to 0.84 times main's ultra (0.736 in total), encode 0.98 to 1.27 times as fast on
+  11 files (one 6.8 KB file takes 0.020 s for 0.011 s), decode 2.0 to 2.4 times as fast, peak memory 0.45 to 0.80
+  times (encode) and 0.32 to 0.74 times (decode). Without the gate the same build fails on the JPEG files main stores
+  (100 times slower) and passes the memory rule on only 6 of the 8 others, so the gate stays. The restart interval is the header property that
+  separated the two groups on the 16 timed files (8 and 8); in the whole corpus main's ultra ends in context mixing on
+  46 of the 48 files that have one. Frame bytes at -U, one thread, 296 JPEG files in a fixed split (`benchmark/jpeg`):
+
+  | | dev (145 files, 24,263,261 B) | held-out (151 files, 14,100,839 B) |
+  |---|---:|---:|
+  | Kolmo -U before | 22,855,662 | 13,245,866 |
+  | **Kolmo -U now** | **18,901,114** | **12,724,072** |
+  | files routed to kjpg | 32 (16,127,369 B: 15,340,603 -> 11,386,055) | 16 (1,950,875 B: 1,652,666 -> 1,130,872) |
+
+  No file is larger than before, and levels 1-9 write the same bytes as before on all 296. With the gate off, the codec
+  alone takes the corpus to 69.6% / 69.4% (`cjxl --lossless_jpeg=1` 78.8% / 76.7%, paq8px -8 66.6% / 64.6%). Format:
+  codec id 52 is new; 0.0.1 and 0.0.2 refuse a frame that holds it (FORMAT.md section 25 gives the model bit by
+  bit; `tests/kjpg_reference.py`, an independent Python decoder written from it, decodes ten pinned frames,
+  `tests/v12/codecs/kjpg`, and twelve vectors, `tests/vectors/kjpg`, in `make check`).
+  Decoder memory is known from the block header (`kolmo_frame_cost` counts kjpg as model bytes). Entry points for a
+  container route (PDF `DCTDecode`): `kjpg_compress`, `kjpg_decompress`, `kjpg_need` in `src/codecs/kjpg.c`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded

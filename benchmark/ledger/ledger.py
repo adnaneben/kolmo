@@ -12,7 +12,7 @@ mixed binaries and edge cases. One generated input, concat.bin (the r0.0.2 origi
 compressed with 1 and 4 threads, which must give the same frame. A second, weights-bf16.st (9.4 MB), is a bf16
 safetensors tensor made by bf16_weights() below: the file class of the 0.0.3 level 8-9 regression (a 47 MB bf16 weights
 file +3.9% at -9 after PR #32's KLZH2 probe change flipped a close shuffle/float call), compressed at levels 1-9 (ultra
-takes minutes on it).
+takes minutes on it). Seven JPEG files of tests/jpeg (0.1 MB, entries jpeg/*) cover kjpg (codec 52, ultra, files with a restart interval).
 
 Every corpus file is compressed at levels 1-9 and ultra with one thread. The results are compared with
 benchmark/ledger/sizes.tsv (kind, entry, setting, bytes, sha256):
@@ -71,7 +71,14 @@ KIND = {
     "bigprog-arm64": "executable", "bigprog-x86_64": "executable",
     "bundle.tar": "archive", "mixed.bin": "binary", "records.bin": "binary",
     "concat.bin": "multiblock", "weights-bf16.st": "weights",
+    "rst_rows.jpg": "jpeg", "rst_1b.jpg": "jpeg", "prog_rst5b.jpg": "jpeg", "cmyk_adobe.jpg": "jpeg",
+    "base420.jpg": "jpeg", "arith_fallback.jpg": "jpeg", "smooth_steps_rst.jpg": "jpeg",
 }
+# JPEG files (tests/jpeg, made by benchmark/jpeg/make_variants.sh). kjpg (codec 52) codes rst_rows, rst_1b and
+# prog_rst5b at ultra; levels 1-9, and at ultra base420.jpg (no restart interval), arith_fallback.jpg
+# (arithmetic-coded), and cmyk_adobe.jpg and smooth_steps_rst.jpg (a restart interval, but the general model is
+# smaller: the sizes main writes) take the normal path.
+JPEG = sorted(k for k, v in KIND.items() if v == "jpeg")
 
 # bf16_weights(): the exponent field's distribution (per 65536 values) and the distance in ulps between the two halves
 # of a row, measured on a fused-projection weight matrix (5120 x 4608 bf16); the tail beyond 15 ulps follows
@@ -125,6 +132,8 @@ def corpus():
             seen.add(parts[1])
     for f in sorted(seen):
         files.append(("v12/" + f, os.path.join(V12, f)))
+    for f in JPEG:
+        files.append(("jpeg/" + f, os.path.join(ROOT, "tests", "jpeg", f)))
     return files
 
 
