@@ -401,7 +401,7 @@ Errors fall into five classes:
 
 | File | Contents |
 |---|---|
-| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level) and 274 frames written by 0.0.2 (`r0.0.2/`), each with its original. `r0.0.2/frames.json` gives each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks |
+| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and 3 kmp3 frames written before 0.0.3 (`r0.0.3/`, section 25.7), each with its original. `r*/frames.json` gives each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks; `MANIFEST` (0.0.1, 0.0.2) and `r0.0.3/MANIFEST` list the frame and original pairs |
 | `tests/khash64_vectors.txt` | the khash64 vectors |
 | `tests/format_reference.py` | the container layer in Python, checked against both of the above |
 | `tests/coder_reference.py` | the coders and transforms of sections 14 to 21 in Python, decoding every corpus block and leaf that uses them |
@@ -2070,24 +2070,345 @@ truncation, extension and wrong lengths.
 A block whose bytes hold MPEG-1, MPEG-2 or MPEG-2.5 Layer III frames, coded so that the decoder rebuilds the exact
 Huffman bitstream (`src/codecs/mp3.c`). The plan prefix is 0, 0, 0, 0 and the block's `tflag` is 0. The encoder decodes
 every block it writes this way and compares it with the input; a block that does not come back is coded normally.
+Written at ultra only. All arithmetic is on integers; `>>` of a negative number is an arithmetic shift (floor), and `/`
+and `mod` act on non-negative numbers only. `tests/kmp3_reference.py` is the independent decoder; it decodes the frames
+`tests/v12/r0.0.3/k3-*` (section 25.7).
+
+### 25.1 Stream
 
 ```
-kmp3 := version u8 (1) | raw coder u8 (0 stored, 24 KLZMA) | 0 u16 | ctrl bytes u32 | raw bytes u32 | raw coded bytes u32 |
-        ctrl | raw (coded) | arithmetic-coded frames
-ctrl := varint runs | runs x (varint gap, varint frames, varint free length) | varint tail
+kmp3 := version u8 (1) | raw coder u8 (0 stored, 24 KLZMA) | 0 u16 | cl u32 | rn u32 | rzn u32 | ctrl (cl bytes) |
+        raw (rzn bytes) | coded bytes (the rest)
+ctrl := varint runs | runs x (varint gap, varint frames, varint free) | varint tail
 ```
 
-The block is the gaps (bytes outside frame runs: tags, junk, cut frames) and runs of chained frames; a gap's bytes come
-from the raw stream before its run. In a run, the frame payloads after the side information, concatenated, form the
-reservoir stream R. Frames are coded in order with one adaptive binary model (a 32-bit range coder, hashed context
-counters, two gated mixers and an APM, all integer): the header (against the previous one), the CRC (a flag when it is
-the CRC-16 of header bytes 2-3 and the side information, else 16 bits), an opaque flag, and the side information
-fields. An opaque frame then codes main_data_begin; its payload is raw bytes of R. A decoded frame codes the gap from
-the end of the previous decoded main data to its own (the gap's bytes are raw), then per granule and channel the scale
-factors, the quantised lines (big values per region table, the count1 quadruple count, signs and linbits escapes),
-the stuffing bits inside part2_3_length, and finally the pad bits of the last byte; part2_3_length is the length of
-the rebuilt bits. Region boundaries follow FFmpeg's Layer III decoder; tables 4 and 14 read as table 0. At the end of
-the run the bytes of R after the last decoded main data are raw. The free length (0: not free format) is the frame
-length without the padding byte; frames shorter than 48 bytes are never part of a run. The raw stream must be consumed
-exactly and the block length must be reached exactly, or the block is corrupt.
+- `n` is the block's raw length. Varints are as in section 14.1 (7 bits per byte, low first, at most 63 bits).
+- `raw` holds `rn` bytes: stored (`rzn = rn`), or a KLZMA stream (section 21) of `rn` bytes. The steps below take them
+  in order, each the next bytes.
+- `free` is 0, or a free-format run's frame length without its padding byte.
 
+Refuse when:
+- the payload is shorter than 16 bytes;
+- `version ≠ 1`, the raw coder is not 0 or 24, or bytes 2-3 are not 0;
+- `cl > len − 16`, `rzn > len − 16 − cl`, `rn > n`, or (stored) `rzn ≠ rn`;
+- the KLZMA stream does not decode to `rn` bytes;
+- `runs > n`, or a varint is cut;
+- for a run, with `pos` the output length so far: `gap > n − pos`, `gap` exceeds the raw bytes left, `frames = 0`,
+  `frames > (n − pos − gap) / 48` or `free > 65536`;
+- at the end: `tail ≠ n − pos`, `tail` is not the number of raw bytes left, or the control stream is not used up.
+
+The output is, per run, `gap` raw bytes and then the run's frames (25.4); after the last run, `tail` raw bytes. The
+model (25.3) is created once per block and carries over from run to run.
+
+### 25.2 Frames
+
+**Header.** Read the four header bytes `h` as a big-endian `b`. It is a Layer III header when:
+- `b >> 21 = 0x7FF`;
+- the version `ver = (b >> 19) & 3 ≠ 1`;
+- the layer `(b >> 17) & 3 = 1`;
+- the bitrate index `bri = (b >> 12) & 15 ≠ 15`;
+- the rate index `sri = (b >> 10) & 3 ≠ 3`.
+
+Then:
+- `lsf = (ver ≠ 3)`, `prot = 1 − ((b >> 16) & 1)`, `mode = (b >> 6) & 3`, `mxt = (b >> 4) & 3`, `pad = (b >> 9) & 1`.
+- `nch = 1` when `mode = 3`, else 2. `ngr = 1` when `lsf`, else 2.
+- `sr9 = sri + (0 when ver = 3, 3 when ver = 2, 6 when ver = 0)`. It indexes the rates 44100, 48000, 32000, 22050,
+  24000, 16000, 11025, 12000 and 8000.
+- `silen`, the side information bytes: 17 / 32 for MPEG-1 mono / stereo, 9 / 17 for lsf mono / stereo.
+- `len = ⌊(lsf ? 72 : 144) · kbps · 1000 / rate⌋ + pad`. `kbps` is indexed by `bri` in
+  `0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320` (MPEG-1) or
+  `0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160` (lsf).
+- When `bri = 0` (free format), `len = free + pad`. Such a header is not usable when `free = 0`.
+- No header is usable when `len < 48` or `len < 4 + 2·prot + silen`.
+- `plen = len − 4 − 2·prot − silen` is the payload after the side information.
+
+A frame is: `h`, the CRC (2 bytes, big-endian, when `prot`), the side information, and `plen` payload bytes.
+
+**Side information.** Fields are read MSB first; widths are in bits.
+1. `mdb`: 9 (MPEG-1) or 8 (lsf).
+2. `priv`: 5 / 3 (MPEG-1 mono / stereo), 1 / 2 (lsf mono / stereo).
+3. `scfsi[c]`: 4 per channel, MPEG-1 only.
+4. Then per granule `g < ngr` and channel `c < nch`:
+   - `p23` (12), `bv` (9), `gg` (8), `sfc` (4 MPEG-1, 9 lsf), `ws` (1);
+   - if `ws`: `bt` (2), `mx` (1), `ts[0]` and `ts[1]` (5 each), `sbg[0..2]` (3 each);
+   - otherwise: `ts[0..2]` (5 each), `r0` (4), `r1` (3);
+   - `pre` (1, MPEG-1 only), `sfs` (1), `c1` (1).
+
+Fields a frame does not carry are 0.
+
+**CRC.** CRC-16, polynomial 0x8005, start 0xFFFF, MSB first, over header bytes 2-3 and the side information bytes.
+
+**Runs.**
+- Inside a run, every frame's header has the same byte 1, the same bits 2-3 of byte 2 (rate) and the same free-format
+  state (`bri = 0` or not) as the run's first frame. Refuse otherwise.
+- Frame `k`'s payload sits at offset `P_k` (the sum of the earlier payload lengths) of the run's reservoir `R`, which
+  is the payloads concatenated.
+- Refuse when `P_k > n`, when `plen > n − P_k`, or when the frames would end past `n`.
+
+**Writing a run.** Once all the run's frames are decoded (25.4), write each frame in order:
+1. `h`;
+2. the CRC, when `prot`: the CRC of the written side information when `crcok`, else the coded value;
+3. the side information;
+4. the next `plen` bytes of `R`.
+
+### 25.3 Model
+
+**Range decoder, squash and stretch:** as in section 23.2. The coded bytes are the range decoder's input. Its first 4
+bytes are read without counting an overrun. Probabilities are 12-bit, of a 1. Refuse the block when the overrun count
+exceeds 8 after a frame.
+
+**Hash.** On 32-bit values, with products modulo 2^32, `H2(a, b)` is:
+1. `h = (a ⊕ 0x5bd1e995)·0x9E3779B1`;
+2. `h ⊕= h >> 15`;
+3. `h = (h ⊕ b)·0x85EBCA77`;
+4. `h ⊕= h >> 13`.
+
+`H3(a, b, c) = H2(H2(a, b), c)` and `H4(a, b, c, d) = H2(H3(a, b, c), d)`. No negative number ever reaches a hash.
+
+**State.**
+- `T`: `2^hb` 32-bit slots, each `q << 16 | m`, starting with `q = 32768`, `m = 0`. `hb` is the smallest of 16..22
+  with `2^hb ≥ 4n`, or 22 when none is.
+- Two weight tables, `W1` and `W2`: 1024 sets of 12 signed 32-bit weights, all starting at 8192. A pending second set,
+  `ms2 = −1`.
+- An APM: 1024 rows of 33 16-bit values, `apm[r][j] = 16·squash((j − 16)·128)`.
+- `rate[m] = max(⌊131072 / (2m + 3)⌋, 163)` for `m` in 0..1023.
+
+**Coding a bit** under context hashes `h[0..k−1]` (`k ≤ 11`), weight set `ms` and APM row `ac`:
+1. Slot `i` is `T[((h[i] + i·0x3C6EF372) mod 2^32) >> (32 − hb)]`. `st[i] = stretch[q_i >> 4]` (the slot's top 12
+   bits), and `st[k] = 256`.
+2. `w = W1[ms mod 1024]`. `pm1 = squash((Σ_{i≤k} w[i]·st[i]) >> 16)`, with a 64-bit sum.
+3. If `ms2 ≥ 0`: `w2 = W2[ms2 mod 1024]`, `pm2 = squash((Σ w2[i]·st[i]) >> 16)`, and
+   `pm = squash((Σ w[i]·st[i] + Σ w2[i]·st[i]) >> 17)`. Otherwise `pm = pm1`.
+4. `s = stretch[pm] + 2048`, `lo = s >> 7`, `wt = s & 127`, `a = apm[ac mod 1024]`.
+   `pa = (a[lo]·(128 − wt) + a[lo+1]·wt) >> 11`. `p = (2·pm + 2·pa) >> 2`, clamped to 1..4095.
+5. Decode the bit `y` with `p`.
+6. `w[i] += (st[i]·((y << 12) − pm1)) >> 12` for `i ≤ k`. If `ms2 ≥ 0`, also
+   `w2[i] += (st[i]·((y << 12) − pm2)) >> 12`, then `ms2 = −1`. Weights wrap as signed 32-bit numbers.
+7. For each slot, with `r = rate[min(m, 1023)]`: `q += ((65535 − q)·r) >> 16` when `y = 1`, else
+   `q −= (q·r) >> 16`. Then `m += 1` while `m < 1023`.
+8. With `tg = y << 16`: `a[lo] = (a[lo] + (((tg − a[lo])·(128 − wt)) >> 13)) mod 2^16`, then
+   `a[lo+1] = (a[lo+1] + (((tg − a[lo+1])·wt) >> 13)) mod 2^16`.
+
+`ms2` is set only just before a magnitude decision (25.5). Every other decision runs with `ms2 = −1`.
+
+**Numbers.**
+- `num(nbits, ha, hb, ms)`: start with `x = 1`. `nbits` times, decode a bit with hashes `H2(ha, x)` and `H2(hb, x)`,
+  set `ms` and APM row `(x & 63) | 64`, then `x = 2x + bit`. The value is `x − 2^nbits`.
+- `big(ctx)`:
+  1. `k = 1`. While `k < 32` and the bit with hash `H2(ctx, k)`, set `180 + (k & 15)`, row `32 + k` is 1: `k += 1`.
+  2. `x = 1`. For `b = k − 2` down to 0: decode a bit with hash `H3(ctx + 1, k, b < 4 ? x : b)`, set 196, row
+     `256 + (b & 31)`, then `x = 2x + bit`.
+  3. The value is `x − 1`.
+
+**Carried state.** All of it is 0 at the start of the block.
+- For the whole block: `ph` (the previous header, 4 bytes), `pgap` and `popq`.
+- Per channel `c`, about the previous granule: `prev[c][576]` (its lines), `pex[c][576]` (its step exponents),
+  `psf[c][40]` (its scale factors), `pg[c]` (its side information fields), and `pgg[c]`, `pq[c]`, `pend[c]`.
+
+### 25.4 A frame
+
+`E` is the end, in bytes of `R`, of the last decoded main data (0 at the start of a run). `P` is this frame's payload
+offset.
+
+1. **Header.** `h` starts as `ph`, and `same = 1`. For bit `j` = 0..31 (MSB of byte 0 first):
+   - `pb` is bit `j` of `ph`;
+   - decode with hashes `H4(0x900, j, pb, same)` and `H3(0x901, j, (h[j >> 3] >> (8 − (j & 7))) & 255)` (the bits of
+     this byte already decoded), set `200 + (j & 31)`, row `(j & 31) | same << 5 | 128`;
+   - store the bit in `h`, and `same &= (bit = pb)`.
+
+   Then `ph = h`. Parse `h` (25.2) with the run's `free`; refuse when it is not usable.
+2. **CRC.** If `prot`, `crcok` is a bit with hash `H2(0xA00, prot)`, set 170, row 252. If it is 0,
+   `crc = num(16, 0xA01, 0xA02, 171)`.
+3. **Opaque flag.** `opq` is a bit with hashes `0xA10` and `H2(0xA11, popq)`, set 172, row 253.
+4. **Side information.** All fields start at 0. A field with id `d` and context value `v` is
+   `num(width, H3(0x100 + d, g, c), H4(0x200 + d, c, v, opq), 2 + d)`. The fields come in this order:
+   - `priv`: d 0, with `g = c = 0` and v 0;
+   - MPEG-1: `scfsi[c]` for each channel: d 1, `g = 0`, v `pg[c].ws`;
+   - then per `g` and `c`, with `q` the granule's fields and `pq = pg[c]`:
+     - `p23` (d 2, v `pq.p23 >> 6`), only when `opq`;
+     - `bv` (3, `pq.bv >> 2`), `gg` (4, `pq.gg`), `sfc` (5, `pq.sfc`), `ws` (6, `pq.ws`);
+     - if `ws`: `bt` (7, `pq.bt`), `mx` (8, `pq.mx`), `ts[0]` (9, `pq.ts[0]`), `ts[1]` (10, `q.ts[0]`), then `sbg[i]`
+       (11 + i, `i ? q.sbg[i−1] : pq.sbg[0]`);
+     - otherwise: `ts[0]` (14, `pq.ts[0]`), `ts[1]` (15, `q.ts[0] << 5 | pq.ts[1]`), `ts[2]`
+       (16, `q.ts[1] << 5 | pq.ts[2]`), `r0` (17, `pq.r0`), `r1` (18, `q.r0 << 3 | pq.r1`);
+     - MPEG-1: `pre` (19, `pq.pre`); then `sfs` (20, `pq.sfs`) and `c1` (21, `pq.c1`).
+
+   After each granule, `pg[c] = q`, with `pg[c].p23 = 0` when the frame is not opaque. Then `popq = opq`.
+5. **Opaque frame.** `mdb = num(9, or 8 for lsf, H2(0xA20, lsf), 0xA21, 173)`, and `prev` is cleared for both
+   channels. The frame is done: `E` is unchanged, and its payload bytes are raw bytes of `R` (taken in step 6 of a
+   later frame, or in step 7).
+6. **Decoded frame.** Refuse when a granule has `bv > 288`, or `ws = 1` with `bt = 0`.
+   1. **The gap.** Decode a bit with hashes `0xA30` and `H2(0xA31, pgap)`, set 174, row 254. When it is 1,
+      `gap = big(0xA32) + 1`; else `gap = 0`. `pgap` becomes that bit.
+   2. The main data starts at `Sb = E + gap`. Refuse when `Sb > P` or `P − Sb ≥ 512` (256 for lsf). `mdb = P − Sb`.
+   3. **The granules**, `g` then `c` (25.5). Each is written into `R` from bit `8·Sb` on, the bits limited to the end
+      of this payload (`8·(P + plen)`). A granule's `p23` is the number of bits written. Refuse above 4095 bits, or
+      past the end.
+   4. **Pad bits.** `endb` is the bit after the last granule and `eB` the next byte boundary. Refuse when
+      `eB > P + plen`. Each bit from `endb` up to `eB` is decoded with hash `H2(0xA40, bitpos & 7)`, set 176, row 255.
+   5. The bytes `R[E .. Sb)` are the next raw bytes. Then `E = eB`.
+7. **End of the run.** After its last frame, `R[E .. P_end)`, the rest of the reservoir, are the next raw bytes.
+
+### 25.5 A granule
+
+**Fixed tables** (ISO/IEC 11172-3 and 13818-3):
+- `bsl[sr9][22]` and `bss[sr9][13]`: the long and short band widths per rate, as in FFmpeg's `band_size_long` and
+  `band_size_short` (`k3_bsl` and `k3_bss` in `src/codecs/mp3.c`).
+- `pretab` = 0 ×11, 1, 1, 1, 1, 2, 2, 3, 3, 3, 2, 0.
+- The table map `TC[ts]` (the code table; 0 means no bits) = 0, 1, 2, 3, 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 13,
+  14 ×8, 15 ×8. Tables 4 and 14 are read as table 0.
+- The linbits `LB[ts]` = 0 ×16, 1, 2, 3, 4, 6, 8, 10, 13, 4, 5, 6, 7, 8, 9, 11, 13.
+- Code tables 1-15, for pairs `x << 4 | y`, are listed in `src/codecs/mp3_tables.inc` as (length, symbol) in code
+  order. Codes are given out in that order, each the next code of its length, starting from 0. This is a
+  left-to-right walk of the code tree: with a 32-bit counter `u = 0`, an entry gets `u >> (32 − length)`, then
+  `u += 2^(32 − length)`. `tmax[t]` is one more than the largest coordinate of table `t`.
+- Count1 table A (16), for `vwxy` = 0..15: codes 1, 5, 4, 5, 6, 5, 4, 4, 7, 3, 6, 0, 7, 2, 3, 1 with lengths
+  1, 4, 4, 5, 4, 6, 5, 6, 4, 5, 5, 6, 5, 6, 6, 6.
+- Count1 table B (17): code `15 − vwxy`, 4 bits. Both count1 tables have `tmax = 2`.
+
+**Scale factor layout.** This is a list of widths.
+- MPEG-1 widths `s1, s2` come from `sfc` through the slen tables 0, 0, 0, 0, 3, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4 and
+  0, 1, 2, 3, 0, 1, 2, 3, 1, 2, 3, 1, 2, 3, 2, 3.
+  - Short blocks (`ws`, `bt = 2`): `s1` ×(17 if `mx`, else 18), then `s2` ×18.
+  - Other blocks: groups of 6, 5, 5 and 5 positions, with widths `s1, s1, s2, s2`. In granule 1, a group whose
+    `scfsi[c]` bit (`8 >> group`) is set is *copied* from granule 0.
+- lsf uses the ISO 13818-3 partitions. Let `ti` = 2 (short and mixed), 1 (short) or 0, and `sf = sfc`.
+  - Intensity-stereo right channel (`mxt & 1`, `c = 1`, `mode = 1`): `sf >>= 1`. Then:
+    - `sf < 180`: `[sf/36, sf mod 36 / 6, sf mod 6]`, table 3;
+    - `sf < 244`: `sf −= 180`, `[sf >> 4, (sf >> 2) & 3, sf & 3]`, table 4;
+    - otherwise `sf −= 244`, `[sf/3, sf mod 3]`, table 5.
+  - Otherwise:
+    - `sf < 400`: `[(sf >> 4)/5, (sf >> 4) mod 5, (sf & 15) >> 2, sf & 3]`, table 0;
+    - `sf < 500`: `sf −= 400`, `[(sf >> 2)/5, (sf >> 2) mod 5, sf & 3]`, table 1;
+    - otherwise `sf −= 500`, `[sf/3, sf mod 3]`, table 2, and `pre = 1`.
+  - Partition `k` has `nr[table][ti][k]` factors of width `slen[k]` (`k3_lsfn` in `src/codecs/mp3.c`).
+
+**Regions.** `bv2 = 2·bv`.
+- With `ws`, `r1 = 576` and `r0` is: 36 for short blocks (72 when `sr9 = 8`); for the other window types 36 when
+  `sr9 ≤ 2`, 108 when `sr9 = 8`, else 54.
+- Without `ws`: `r0 = Σ bsl[0..min(r0f, 21)]` and `r1 = Σ bsl[0..min(r0f + r1f + 2, 22) − 1]`, with `r0f` and `r1f`
+  the fields.
+- `e0 = min(r0, bv2)`, `e1 = max(min(r1, bv2), e0)`, `e2 = bv2`.
+
+**Step exponents** `ex[576]` are a context only. `gain = gg − 210` and `sh = sfs + 1`.
+- `le` = 22 for long blocks; for mixed short blocks 8 (`sr9 ≤ 2`) or 6; 0 for pure short blocks.
+- Long bands `b < le` cover `bsl[b]` lines each, with value `gain − ((sf[b] (0 when b ≥ 21) + (pre ? pretab[b] : 0)) << sh)`.
+- Short bands `b` run from `ss` (13 for long blocks, 3 for mixed, 0 for short) to 12, and within each band the windows
+  `w` = 0..2, with `k` running on from `le`. Each covers `bss[b]` lines, with value
+  `gain − (sbg[w] << 3) − ((k < 39 ? sf[k] : 0) << sh)`.
+- The remaining lines get `gain`.
+
+**Coding.** Definitions:
+- `q` is the granule's fields and `pv = prev[c]`.
+- `oc = prev[0]` when `c = 1`; it then holds this granule's channel 0. Otherwise there is no `oc`.
+- `qz(x)` = `x` for `x < 3`, then 3 (< 5), 4 (< 8), 5 (< 14), 6 (< 24), else 7.
+- `lg(x)` is 16·log2 as `k3_lg`. `lg(0) = −16`. For `1 ≤ x < 1024`, with `l = ⌊log2 x⌋`,
+  `lg(x) = 16l + ⌊(16(x − 2^l) + ⌊2^l / 2⌋) / 2^l⌋`. Above 1024, halve `x` and add 16 per halving.
+
+1. **Scale factors.** `sf` starts at 0. For each position `i` of the layout that has a width `w > 0` and is not copied:
+   `sf[i] = num(w, H4(0x300, w, i, psf[c][i]), H4(0x301, w, i, i ? sf[i−1] : 99), 30 + (i & 7))`. Copied positions are
+   still 0 at that point. Afterwards, copied positions take `psf[c][i]`. Then compute `ex`.
+2. **Block and gain classes.** `bt'` = 0 (no `ws`), 1 (`bt ≠ 2`), 2 (short) or 3 (short, mixed). With
+   `ggd = gg − pgg[c]`: `ggq` = 0 (< −6), 1 (< −2), 2 (< 0), 3 (= 0), 4 (≤ 2), 5 (≤ 6), else 6.
+3. **Lines.** `i` runs from 0 through the regions:
+   - `r` = 0, 1 and 2 are the big values, up to `e_r`, with `t = TC[ts[r]]`, `lb = LB[ts[r]]` and `tm = tmax[t]`.
+     A region with `t = 0` is all zeros.
+   - `r = 3` is the quadruples, up to 576, with `tm = 2` and `lb = 0`.
+
+   `band` starts at 0, with end `bsl[0]`, and advances (to at most 21) while `i ≥` its end.
+
+   **Quadruple count.** In region 3, at each `i` with `(i − e2) mod 4 = 0`:
+   - If `i + 4 > 576`, the region ends.
+   - Otherwise let `nz` = 1 if any of the 4 previous lines is nonzero (1 when `i < 4`), `pe = pend[c] − i`, and
+     `pq` = 0 (≤ −8), 1 (< 0), 2 (= 0), 3 (< 8), 4 (< 32), else 5.
+   - Decode a bit with hashes `H4(0x400, nz, pq, c1)`, `H3(0x401, qz(Σ|pv[i..i+3]|), nz)` and `H3(0x402, i >> 4, nz)`,
+     set `40 + nz`, row `200 + pq`. A 0 ends the region.
+
+   `nq` is the number of quadruples when the region ends, including when it reaches 576.
+
+   **Per-line values.** Values out of range, or with no `oc`, are 0.
+   - `A = |l[i−1]|`, `B = |l[i−2]|`, `P = |pv[i]|`, `Pn = |pv[i−1]| + |pv[i+1]|`, `O = |oc[i]|`.
+   - `pos` = `i` (< 8), `8 + i/8` (< 64), `16 + i/32` (< 256), else `24 + i/64`.
+   - `cap = 16` when `lb`, else `tm − 1`.
+   - `dend = (e2 − i) >> 1`. `dq` = 15 when `dend < 0`, `dend` when `dend < 8`, else `8 + qz(dend >> 3)`.
+   - `run8 = Σ_{j=1..min(8,i)} |l[i−j]|` and `prun8 = Σ_{j=−3..4} |pv[i+j]|` (positions in range).
+   - `dex = pex[c][i] − ex[i]`, clamped to ±80.
+   - `lp = lg(2P + (Pn >> 1)) + 3·dex − 16` when `P + (Pn >> 1) > 0`, else −64.
+   - `ln = lg(2A + B) − 16` when `A + B > 0`, else −64.
+   - `lq` from `lp`, and `lnq` from `ln`: 0 when below −24, 13 when above 72, else `(x + 32) >> 3`.
+   - `o' = qz(O) + 1` when there is an `oc`, else 0. `r3 = (r = 3)`.
+
+   **Magnitude `a`.** Start with `k = 0`. While `k < cap`:
+   1. `kk = min(k, 15)`. Set `ms2 = 64·kk + (63 if r3, else 2·band + (bt' = 2))`.
+   2. Decode a bit with these 11 hashes:
+      - `H4(0x500+kk, qz(A), qz(B), r3)`
+      - `H4(0x510+kk, qz(P), qz(Pn), bt')`
+      - `H4(0x520+kk, qz(A), qz(P), o')`
+      - `H4(0x530+kk, band, ts[r < 3 ? r : 0] | r << 5, c)`
+      - `H4(0x540+kk, qz(A+B+P), ggq, bt')`
+      - `H4(0x550+kk, pos, qz((A+B+1) >> 1), tm)`
+      - `H3(0x560+kk, qz(A+B+P+Pn+O), gg >> 2)`
+      - `H4(0x570+kk, lq, qz(A), r3)`
+      - `H4(0x580+kk, lq, lnq, o')`
+      - `H4(0x590+kk, qz(A), dq, r3)`
+      - `H4(0x5A0+kk, lg(run8+1) >> 2, lg(prun8+1) >> 2, qz(A))`
+
+      with set `512 + 16·min(kk, 7) + lq` and row `512 + 16·kk + lnq`.
+   3. A 0 stops; otherwise `k += 1`.
+
+   Then `a = k`.
+
+   **Escape**, when `lb` and `a = 16`:
+   1. The bit length: `nb = 1`. While `nb < lb` and the bit with hashes `H3(0x600, nb, lb)`, `H3(0x601, nb, lg(A+1) >> 3)`,
+      `H3(0x602, nb, lq)` and `H4(0x603, nb, lg(P+1) >> 3, lg(B+1) >> 3)`, set `100 + nb`, row `210 + nb`, is 1:
+      `nb += 1`.
+   2. `x = 1`. For `b = nb − 2` down to 0, decode a bit with hashes `H3(0x610, nb, b)`, `H4(0x611, nb, b, x)` and
+      `H4(0x612, nb, b, lg(A+P+1) >> 2)`, set `120 + b`, row `230 + b`, then `x = 2x + bit`.
+   3. `a = 15 + x`.
+
+   **Sign**, when `a > 0`: with `ps = sign(l[i−1]) + 1` (1 when `i = 0`) and `pps = sign(pv[i]) + 1`, decode a bit with
+   hashes `H3(0x700, ps, pos)` and `H3(0x701, pps, oc ? sign(oc[i]) + 1 : 3)`, set `140 + ps`, row `300 + pps`. A 1
+   means negative.
+
+   The lines after the last quadruple are 0.
+4. **Stuffing**, the bits after the coded lines inside `p23`. Decode a bit with hashes `H2(0x800, c)` and
+   `H2(0x801, pq[c] = 0)`, set 150, row 250. When it is 1, `st = num(12, H2(0x802, c), 0x803, 151) + 1` bits follow.
+   Each is decoded with hashes `H3(0x804, min(j, 16), u & 255)` and `H2(0x805, u & 1)`, set 152, row 251, where `u` is
+   the bits so far (MSB first).
+5. **Update.** `pend[c] = e2 + 4·nq`, `pq[c] = nq`, `pgg[c] = gg`, `psf[c] = sf` (all 40), `prev[c] = l`,
+   `pex[c] = ex`.
+
+**Writing the granule bits**, in this order:
+1. The scale factors, in layout order. Copied positions and width 0 write nothing.
+2. Each pair of big values, in the regions with `t > 0`. Let `cx = min(|x|, 15)` when `lb` (else `cx = |x|`), and
+   `cy` likewise. Refuse when `cx ≥ tm`, `cy ≥ tm`, or the pair has no code. Write:
+   - the code of `cx << 4 | cy`;
+   - `|x| − 15` in `lb` bits, when `lb` and `cx = 15` (refuse when it does not fit);
+   - the sign of `x`, when `x ≠ 0`;
+   - the same two items for `y`.
+3. `nq` quadruples. Refuse a value outside −1..1, or a quadruple past line 576. Write the count1 code of `vwxy`
+   (table 16 + `c1`), then the signs of the nonzero values.
+4. The stuffing bits.
+
+### 25.6 What the encoder does (not needed to decode)
+
+- **Runs.** The encoder finds runs: two or more chained frames of one stream, or one frame that fills the block. A
+  frame shorter than 48 bytes never starts a run.
+- **Decoded or opaque.** A frame is decoded when its main data lies inside `R`, starts at or after the previous decoded
+  main data, fits `p23` and parses cleanly. Other frames are opaque.
+- **Raw bytes** are coded by KLZMA when that is smaller.
+- **Verification.** A block is written as kmp3 only when it decodes back exactly.
+- **Ultra.** The block is first coded by kmp3. When that payload is at most 95% of a quick stock reference (R_LZH
+  level 3), the other ultra coders are not tried. Otherwise they are, and the smallest result is kept.
+
+### 25.7 Test coverage
+
+`tests/v12/r0.0.3/` holds three kmp3 frames. The `claude/mp3-recode` build wrote them before 0.0.3 (`frames.json`
+names it), from small synthetic MP3s: tones and noise encoded by libmp3lame.
+- `k3-st-vbr.mp3`: MPEG-1 joint stereo VBR with an ID3v2 tag and a Xing frame. It has long, start, stop and short
+  blocks, scfsi, escape tables, count1 tables A and B, stuffing bits and reservoir gaps.
+- `k3-mono-lsf.mp3`: MPEG-2.5 (11025 Hz) mono, with lsf scale factors.
+- `k3-edge.mp3`: MPEG-1 mono, free format and CRC-protected, with one frame carrying a wrong CRC. Half its frames are
+  opaque. Junk sits between frames, and APEv2 and ID3v1 tags follow the last frame.
+
+The corpus does not cover mixed blocks or intensity stereo, because no encoder at hand writes them.

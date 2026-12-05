@@ -102,7 +102,7 @@ class Bad(Exception): pass
 
 MAXF = {0: 0, 1: 2, 2: 2, 3: 4, 4: 10, 5: 6, 6: 7, 7: 8, 8: 9, 9: 0, 10: 12, 11: 14}
 STEPS = [1048576, 1143481, 1246975, 1359835, 1482911, 1617126, 1763488, 1923097]
-V12_CODECS = {0, 5, 7, 12, 14, 16, 17, 18, 19, 20, 24, 25, 26, 27, 28, 29, 31, 32}
+V12_CODECS = {0, 5, 7, 12, 14, 16, 17, 18, 19, 20, 24, 25, 26, 27, 28, 29, 31, 32, 56}
 LEAF_ONLY = {14, 15, 21, 23, 27}   # 14 and 27: refused as block codecs from the Unreleased fix (FORMAT.md 8.1)
 
 
@@ -167,7 +167,7 @@ def check_frame(f, orig=None, nested=False):
         if codec == 0 and (t or a or b or c or tflag): raise Bad("stored block with a plan or a transform")   # 7.1
         if codec in (12,) or t == 9:
             if codec != 12 or t != 9 or tflag: raise Bad("graph block")
-        elif codec in (16, 19, 26, 31):
+        elif codec in (16, 19, 26, 31, 56):
             if t or b or c or tflag or (a and not (codec == 19 and a == 1)): raise Bad("plan of codec %d" % codec)
         elif not tflag_ok(t, tflag): raise Bad("tflag %d under plan %d" % (tflag, t))
         if rt:
@@ -285,8 +285,10 @@ def main():
     for line in open(vec):
         n, s, h = line.split()
         if khash64(data[:int(n)], int(s, 16)) != int(h, 16): sys.exit("khash64 vector failed: length %s seed %s" % (n, s))
-    pairs = [l.split() for l in open(os.path.join(root, "MANIFEST")) if l.strip()]
     import json, glob
+    pairs = [l.split() for l in open(os.path.join(root, "MANIFEST")) if l.strip()]
+    for mf in sorted(glob.glob(os.path.join(root, "r*", "MANIFEST"))):   # releases from 0.0.3 on list their frames there
+        pairs += [l.split() for l in open(mf) if l.strip()]
     for j in glob.glob(os.path.join(root, "r*", "frames.json")):
         rel = os.path.basename(os.path.dirname(j))
         pairs += [[rel + "/" + e["file"], rel + "/" + e["input"]] for e in json.load(open(j))["frames"] if "stream1M" in e["file"]]

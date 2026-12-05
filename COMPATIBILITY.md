@@ -44,7 +44,7 @@ it covers is specified in [FORMAT.md](FORMAT.md).
 
 ## How the promise is checked
 
-- **`tests/v12/` is the frozen corpus.** It holds 358 frames with their originals, and frames are added to it, never
+- **`tests/v12/` is the frozen corpus.** It holds 361 frames with their originals, and frames are added to it, never
   rewritten:
   - the top level: 84 frames in the six modes of 0.0.1;
   - `r0.0.2/`: 274 frames written by the 0.0.2 release binary. These cover every level 1 to 9 and ultra, the options
@@ -57,6 +57,9 @@ it covers is specified in [FORMAT.md](FORMAT.md).
       (`kolmo --index`) with column-split tables (tflag 13);
     - two (`longfield.csv.*`) that 0.0.2 writes but cannot read itself. Releases from the fix on (CHANGELOG,
       Unreleased) read them, and the corpus tests check that they do.
+  - `r0.0.3/`: 3 frames of codec 56 (kmp3, FORMAT.md section 25), written before 0.0.3 by the branch build that added
+    the codec, from small synthetic MP3s. From 0.0.3 on, a release directory lists its frames in its own `MANIFEST`
+    (`tests/v12/MANIFEST` is pinned).
   - **Not in the corpus:** table v1 (tflag 3), which no release writes (FORMAT.md 20.9 has test vectors instead),
     and the read-only codecs 5 and 29. The promise covers them all the same.
 - **Four tests run in CI on Linux x86-64, Linux ARM64 and macOS, on every push and pull request** (all part of `make check`):
@@ -67,7 +70,7 @@ it covers is specified in [FORMAT.md](FORMAT.md).
     the container layer;
   - `tests/coder_reference.py` decodes every block and graph leaf that uses Kolmo's own LZ and Huffman coders (KLZ,
     KLZH2, KLZMA, khuf, with krans), and the transforms of FORMAT.md section 20 over them, with an independent Python decoder written from
-    FORMAT.md sections 14 to 21, `tests/bwt_reference.py` the block-sorting coder of section 22, `tests/kimg_reference.py` kimg (section 23), and
+    FORMAT.md sections 14 to 21, `tests/bwt_reference.py` the block-sorting coder of section 22, `tests/kimg_reference.py` kimg (section 23), `tests/kmp3_reference.py` kmp3 (section 25), and
     `tests/cm_reference.py` context mixing (section 24, the first 1024 bytes of each corpus stream; `make
     check-cm-reference` decodes them whole).
 - **Fuzzing and hardening tests** (`test-decoder-hardening`, `test-harden`) check that damaged input is refused.

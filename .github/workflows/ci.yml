@@ -148,4 +148,10 @@ jobs:
             n=20000; [ $t = fuzz_codecs ] && n=5000      # its round trips encode (block sorting, audio, GR6+)
             ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./$t $n
           done
+          # kmp3 (codec 56): its decoder on damaged payloads and the round trip of the MP3 inputs of tests/v12 (seeds are
+          # the files with a leading 0x01, the round-trip selector)
+          gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -ffp-contract=off -Isrc -Ifuzz \
+            fuzz/fuzz_mp3.c fuzz/run_local.c build/libkolmoarch-asan.a -lpthread -lm -o fuzz_mp3
+          mkdir -p mp3seeds; for f in tests/v12/r*/in/*.mp3; do { printf '\001'; cat "$f"; } > mp3seeds/$(basename "$f"); done
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./fuzz_mp3 -120 mp3seeds/*
         timeout-minutes: 60

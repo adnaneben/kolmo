@@ -3,13 +3,20 @@
 
 COMPATIBILITY.md promises that every later release decodes every frame of tests/v12 to its original. This script
 writes the frames of one release into tests/v12/r<release>/ with their originals in tests/v12/r<release>/in/, adds
-"frame original" lines to tests/v12/MANIFEST (read by test-v12-corpus through the library) and records every frame in
+"frame original" lines to tests/v12/r<release>/MANIFEST (0.0.2: tests/v12/MANIFEST, now pinned; read by test-v12-corpus
+through the library) and records every frame in
 tests/v12/r<release>/frames.json (read by tests/check_v12_frames.py through the CLI, which also covers the stream
 format). Run it once per release, with that release's binary, for example the 0.0.2 tag build:
 
     python3 tests/make_v12_frames.py --kolmo path/to/kolmo-0.0.2 --release 0.0.2
 
-It never rewrites a frame: a frame already listed is skipped, so adding inputs later only adds files. The inputs are synthetic and made here from a fixed pseudo-random generator (no third-party data, so the
+It never rewrites a frame: a frame already listed is skipped, so adding inputs later only adds files. --add FILE:LEVELS
+(repeatable) freezes frames of an input that cannot be made here instead of the generated inputs: the file is copied
+to r<release>/in/ and compressed at the levels given (comma-separated, U for ultra). The kmp3 frames (codec 56) of
+r0.0.3 were added that way before that release, from small synthetic MP3s (tones and noise encoded by libmp3lame):
+
+    python3 tests/make_v12_frames.py --kolmo build/kolmo --release 0.0.3 --note "..." --add k3-st-vbr.mp3:U ...
+ The inputs are synthetic and made here from a fixed pseudo-random generator (no third-party data, so the
 corpus carries no licence beyond the project's), apart from two small executables compiled from a C file below when a
 C compiler for that target is present.
 """
@@ -454,6 +461,9 @@ def main():
     ap.add_argument("--kolmo", required=True); ap.add_argument("--release", required=True)
     ap.add_argument("--check-with", help="decoder for the round-trip check (default: --kolmo). For frames a release "
                     "writes but cannot read itself (FORMAT.md 20.5), name a build that has the fix")
+    ap.add_argument("--add", action="append", default=[], metavar="FILE:LEVELS",
+                    help="freeze frames of this file (not a generated input) at these levels, instead of the generated inputs")
+    ap.add_argument("--note", help="appended to written_by (frames written before their release, say by which build)")
     a = ap.parse_args()
     rel = "r" + a.release; out = os.path.join(CORPUS, rel); ind = os.path.join(out, "in")
     os.makedirs(ind, exist_ok=True)
@@ -462,10 +472,15 @@ def main():
     have = {e["file"] for e in man["frames"]}
     lines = []
     ver = subprocess.run([a.kolmo, "--version"], capture_output=True, text=True).stdout.strip()
+    if a.note: ver += " (" + a.note + ")"
+    added = {}
+    for spec in a.add:
+        path, lv = spec.rsplit(":", 1); name = os.path.basename(path)
+        added[name] = (open(path, "rb").read(), lv.split(","))
     with tempfile.TemporaryDirectory() as tmp:
         jobs = []
-        for name, data in inputs().items():
-            for lv in SOME.get(name, LEVELS):
+        for name, data in (((k, v[0]) for k, v in added.items()) if added else inputs().items()):
+            for lv in (added[name][1] if added else SOME.get(name, LEVELS)):
                 jobs.append((name, data, "L" + lv, ["-" + lv]))
             if name == "mixed.bin":
                 jobs.append((name, data, "L3-stream1M", ["-3", "--stream=1"]))
@@ -501,8 +516,12 @@ def main():
             print("%-40s %8d -> %8d" % (fn, len(data), len(f)), flush=True)
     man["frames"].sort(key=lambda e: e["file"])
     json.dump(man, open(jpath, "w"), indent=1); open(jpath, "a").write("\n")
-    if lines:
-        with open(os.path.join(CORPUS, "MANIFEST"), "a") as m: m.writelines(sorted(lines))
+    if lines:   # tests/v12/MANIFEST is pinned (tests/check_v12_pinned.py): releases from 0.0.3 on list theirs in r<release>/
+        mp = os.path.join(CORPUS, "MANIFEST") if a.release == "0.0.2" else os.path.join(out, "MANIFEST")
+        old = open(mp).readlines() if os.path.exists(mp) and mp != os.path.join(CORPUS, "MANIFEST") else []
+        if old: open(mp, "w").writelines(sorted(set(old + lines)))
+        else:
+            with open(mp, "a") as m: m.writelines(sorted(lines))
 
 
 if __name__ == "__main__":

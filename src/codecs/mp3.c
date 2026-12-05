@@ -343,7 +343,7 @@ static int k3_siparse(const uint8_t *s, k3_fr *f) {
     f->mdb = (uint16_t)k3_rd(&b, f->lsf ? 8 : 9);
     f->priv = (uint8_t)k3_rd(&b, f->lsf ? (f->nch == 1 ? 1 : 2) : (f->nch == 1 ? 5 : 3));
     f->scfsi[0] = f->scfsi[1] = 0;
-    if (!f->lsf) for (int c = 0; c < f->nch; c++) f->scfsi[c] = (uint8_t)k3_rd(&b, 4);
+    if (!f->lsf) for (int c = 0; c < f->nch && c < 2; c++) f->scfsi[c] = (uint8_t)k3_rd(&b, 4);
     for (int g = 0; g < f->ngr; g++) for (int c = 0; c < f->nch; c++) {
         k3_gi *q = &f->g[g][c]; memset(q, 0, sizeof *q);
         q->p23 = (uint16_t)k3_rd(&b, 12); q->bv = (uint16_t)k3_rd(&b, 9); q->gg = (uint8_t)k3_rd(&b, 8);
