@@ -157,14 +157,14 @@
 
 ### KLZMA parse: composite paths and nice 273 (review40 #93)
 
-- **`-9` is smaller where it uses KLZMA**, and KLZMA is now smaller than xz -9e. From parse level 6, KLZMA's optimal
-  parse prices "match, literal, rep 0" and "rep, literal, rep 0", as LZMA-class optimisers do. Level 8 (what `-9`
-  uses) has a nice length of 273, and prices are refreshed every 32 lengths instead of 128. On `-9`'s KLZMA blocks
-  for Silesia this saves 0.48%. Raw KLZMA level 8 is now 0.29% below raw xz -9e on 12 Silesia files (it was 0.10%
-  above). Encoder only: the payload format is unchanged, 0.0.1 and 0.0.2 decode the new frames, and only `-9` frames
-  change. On 49 files (891 MB), `-9` output is 0.06% smaller in total (Silesia 0.28%) and compression is 6.9% slower
-  at `-T 1` and 10.6% slower at `-T 10`. Decompression speed and memory are unchanged. The size ledger and the
-  determinism hashes are refreshed. Results are in `benchmark/klzma/RESULTS.md`.
+- **`-9` is smaller on tables, records, 16-bit images and x86 code.** KLZMA has a strong parse, an encoder-only opt-in
+  (`KOLMO_KLZMA_STRONG`) for levels 6-9. It prices "match, literal, rep 0" and "rep, literal, rep 0", as LZMA-class
+  optimisers do, and level 8 uses nice length 273. `-9` uses it only in the coding a block keeps, never in its trials
+  and probes, and only on table, record, 16-bit image and x86 streams, where it never made a file larger. On 522 files
+  (C03's set and A02's cuts), 43 frames get smaller (ooffice -0.78%, tables up to -2.4%) and none gets larger. The
+  totals are dev -0.039% and holdout -0.006%. Without a strong request every level codes exactly as before. The
+  payload format is unchanged, and 0.0.1 and 0.0.2 decode the new frames. Results are in `benchmark/klzma/RESULTS.md`;
+  the timing is queued.
 
 ### Encoder routing: nine planner and coder fixes from the 40-reviewer review (and two more)
 

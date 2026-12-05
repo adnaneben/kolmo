@@ -279,7 +279,7 @@ typedef struct {
     km_model m; km_rce rc; km_mf mf; const uint8_t *in; uint32_t n;
     uint16_t ptab[KM_ONE >> 4];
     uint32_t lenp[16][KM_MAXLEN + 1], rlenp[16][KM_MAXLEN + 1], slotp[4][64], distp[4][128], alignp[16];
-    int len_cnt, dist_cnt, state, combo, refresh; uint32_t reps[4];   /* combo: kinds 8 and 9; refresh: price period */
+    int len_cnt, dist_cnt, state, combo; uint32_t reps[4];   /* combo: the strong parse (kinds 8 and 9) */
     km_node opt[KM_OPT + 2 * KM_MAXLEN + 4];   /* a composite path reaches up to 2 * KM_MAXLEN + 1 past the window */ km_m M[KM_MAXLEN + 8], cache[KM_MAXLEN + 8]; uint32_t cache_pos, cache_nm;
     km_dec D[2 * KM_OPT + 4];
 } km_enc;
@@ -446,17 +446,19 @@ static uint32_t km_optimal(km_enc *E, uint32_t pos) {
     return nd;
 }
 
-/* per level: finder depth, nice length, binary tree; and from level 6 the composite paths (kinds 8, 9) with prices
- * refreshed every 32 coded lengths or matches instead of 128 (review40 #93: level 8, the one `-9` uses, has nice 273) */
-static const struct { int depth, nice, bt, strong; } KM_LV[10] = {{0, 0, 0, 0}, {4, 16, 0, 0}, {8, 32, 0, 0}, {16, 48, 1, 0}, {24, 64, 1, 0},
-    {32, 64, 1, 0}, {48, 96, 1, 1}, {64, 128, 1, 1}, {96, 273, 1, 1}, {152, 273, 1, 1}};
+/* per level: finder depth, nice length, binary tree; snice: from level 6, the nice length when the caller asks for the
+ * strong parse (KOLMO_KLZMA_STRONG), which also prices the composite paths (kinds 8, 9). Without it every level codes
+ * as before (review40 #93: `-9` asks for it only in the coding a block keeps, not in its trials and probes). */
+static const struct { int depth, nice, bt, snice; } KM_LV[10] = {{0, 0, 0, 0}, {4, 16, 0, 0}, {8, 32, 0, 0}, {16, 48, 1, 0}, {24, 64, 1, 0},
+    {32, 64, 1, 0}, {48, 96, 1, 96}, {64, 128, 1, 128}, {96, 192, 1, 273}, {152, 273, 1, 273}};
 size_t kolmo_klzma_bound(size_t n) { return n + n / 64 + 1024; }
 size_t kolmo_klzma_compress(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int level) { return kolmo_klzma_compress_mt(in, n, out, cap, level, 1); }
 size_t kolmo_klzma_compress_mt(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int level, int threads) {
     return kolmo_klzma_compress_el(in, n, out, cap, level, threads, threads - 1, NULL);
 }
 size_t kolmo_klzma_compress_el(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int level, int threads, int passes, kolmo_budget *budget) {
-    int lc = 3, lp = 0, pb = 2;
+    int lc = 3, lp = 0, pb = 2, strong = (level & KOLMO_KLZMA_STRONG) != 0;
+    level &= ~KOLMO_KLZMA_STRONG;
     if (level >= 1000) { int q = level / 10; lc = (q / 100) % 10 - 1; lp = (q / 10) % 10; pb = q % 10; level %= 10; }
     if (level < 1) level = 1;
     if (level > 9) level = 9;
@@ -465,8 +467,8 @@ size_t kolmo_klzma_compress_el(const uint8_t *in, size_t n, uint8_t *out, size_t
     if (!E) return 0;
     E->in = in; E->n = (uint32_t)n;
     int hlog = 16; while (hlog < 24 && ((size_t)1 << hlog) < n) hlog++;
-    km_mf *M = &E->mf; M->in = in; M->n = (uint32_t)n; M->hlog = hlog; M->depth = KM_LV[level].depth; M->nice = (uint32_t)KM_LV[level].nice; M->bt = KM_LV[level].bt;
-    E->combo = KM_LV[level].strong; E->refresh = KM_LV[level].strong ? 32 : 128;
+    km_mf *M = &E->mf; M->in = in; M->n = (uint32_t)n; M->hlog = hlog; M->depth = KM_LV[level].depth; M->bt = KM_LV[level].bt;
+    E->combo = strong && KM_LV[level].snice; M->nice = (uint32_t)(E->combo ? KM_LV[level].snice : KM_LV[level].nice);
     M->h4 = malloc(sizeof(uint32_t) << hlog); M->h3 = malloc(sizeof(uint32_t) << 16); M->h2 = malloc(sizeof(uint32_t) << 16); if (M->bt) M->son = malloc(sizeof(uint32_t) * 2 * (n + 1)); else M->chain = malloc(sizeof(uint32_t) * (n + 1));
     if (!M->h4 || !M->h3 || !M->h2 || !(M->bt ? (void *)M->son : (void *)M->chain) || km_model_init(&E->m, lc, lp, pb)) goto out;
     memset(M->h4, 0xFF, sizeof(uint32_t) << hlog); memset(M->h3, 0xFF, sizeof(uint32_t) << 16); memset(M->h2, 0xFF, sizeof(uint32_t) << 16);
@@ -481,8 +483,8 @@ size_t kolmo_klzma_compress_el(const uint8_t *in, size_t n, uint8_t *out, size_t
     km_probs *P = &E->m.p; const uint32_t pbm = (1u << pb) - 1;
     uint32_t pos = 0;
     while (pos < n) {
-        if (E->len_cnt >= E->refresh) { km_len_prices(E, &P->len, E->lenp); km_len_prices(E, &P->rlen, E->rlenp); E->len_cnt = 0; }
-        if (E->dist_cnt >= E->refresh) { km_dist_prices(E); E->dist_cnt = 0; }
+        if (E->len_cnt >= 128) { km_len_prices(E, &P->len, E->lenp); km_len_prices(E, &P->rlen, E->rlenp); E->len_cnt = 0; }
+        if (E->dist_cnt >= 128) { km_dist_prices(E); E->dist_cnt = 0; }
         uint32_t nd = km_optimal(E, pos);
         for (uint32_t k = 0; k < nd; k++) {
             const km_dec *d = &E->D[k]; const int st = E->state; const uint32_t ps = pos & pbm;

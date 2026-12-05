@@ -1,5 +1,41 @@
 # KLZMA parse: composite paths and nice 273 (review40 #93, R19)
 
+## Round 2 (2026-12-05): the gated version this PR now carries
+
+After the fleet review (C03, A02) the change is gated. Encoder only; the payload format is unchanged.
+- **Gate C03-1.** KLZMA has the strong parse ("match, literal, rep 0" and "rep k, literal, rep 0" composite paths,
+  plus nice 273 at level 8) only as an opt-in (`KOLMO_KLZMA_STRONG` or'ed into the level). Without it, every level
+  codes exactly as on main. `blocks.c` asks for it (`codec_ctx.final_coding`) only in the block's own coding at `-9`.
+  Every trial and probe coding (BWT-vs-LZMA slices, plain-vs-transformed trials, the graph probes, ultra's LZMA
+  trials) codes main's bytes and no longer pays for the strong parse.
+- **Loss gate.** The strong parse is used only on table columns (tflag 4), 16-bit image residuals (6), records (7)
+  and x86 code (8). These were chosen on dev and checked on holdout. On dev, tflag 0 already lost (canterbury.tar
+  +1.07%, magika@200K +22 B, hubble@3.5K +1 B). On holdout, tflag 1, 2 and 5 lost (bgl-1m +1.25%, bgl-128k, bgl-16k,
+  nasa-16k/128k, mr@48K), while dev showed only gains on them. No cheap feature (type, size, tflag) separated
+  tflag 0's large gains (mozilla -0.53%, kennedy-xls -6.8%, wasmtime -0.85%) from its losses, which agrees with
+  C03 section 4.
+- **Dropped:** price refresh every 32 lengths (C03: -0.006%, kennedy-xls +3%). Prices are refreshed every 128 lengths, as on main.
+
+Sizes (`kolmo -9 -T 4`) on 522 distinct files (1.27 GB): C03's file set plus A02's cuts (3 KB to whole files). Rows are in
+`round2-sizes.tsv`. Every frame was decoded by main's binary and checked by SHA-256 (0 failures).
+
+| set | main | ungated (round 1) | change | gated (this PR) | change | files larger than main |
+|---|---:|---:|---:|---:|---:|---:|
+| dev | 142,327,409 | 142,173,791 | -0.108% | 142,272,485 | **-0.039%** | 0 (round 1: 6) |
+| holdout | 178,023,532 | 177,911,890 | -0.063% | 178,012,317 | **-0.006%** | 0 (round 1: 21) |
+
+- 43 files change, and **none is larger than main**. Examples: ooffice -0.78%, exe ooffice-x86 -0.84%, tables -0.02 to
+  -2.37% (ghcn-rows-16k), owid-co2 -0.30%, sao -0.16% (4 MiB), x-ray -0.007%, silesia.tar -0.042%.
+- **-9 > -8 inversions:** the same files as on main (dev 12, holdout 4). Every change is a reduction, so none is new.
+- **Thread count:** frames are identical at -T1, -T4 and -T10 on all 144 files that changed in round 1 (which include the 43).
+- **Timing:** queued for the quiet window as `R19-93b` (`review40b/work/R19-93b`). Arms are main, main again (A/A) and
+  this build. The cells are the 43 changed files plus 6 controls that now code main's bytes. Each cell runs 5 rounds at
+  T1/T4/T10, with encode and decode timed separately.
+
+Everything below is **round 1** (the ungated head 6edaf621): composite paths on every level-8 coding, nice 273, refresh 32.
+
+## Round 1 (2026-11-25/26, ungated)
+
 Encoder-only change to KLZMA (codec 24) at parse levels 6-9; the product's `-9` uses level 8. Levels 1-5 are unchanged.
 - The optimal parse prices "match, literal, rep 0" and "rep k, literal, rep 0" (one node per match's or rep's longest length).
 - Level 8's nice length is 273 (was 192), as in xz -9e.
