@@ -1054,6 +1054,20 @@ static int kfont_sniff(const uint8_t *s, size_t n) {
     uint32_t v = kfn_be32(s);
     return kfn_is_sfnt(v) || v == KFN_TAG('t', 't', 'c', 'f') || kfn_is_cff(s, n);
 }
+/* The fonts the whole-file route (core/compress.c) takes: TrueType outlines only, a TTF or a TTC whose first font is
+ * a TrueType one. OpenType/CFF and bare CFF gained under 0.6% in the measurements (formats/verdicts, section 7) and
+ * are left to the normal path; kfont_fwd still takes them (the PDF lane's API). With n < 16 only the magic is seen. */
+static int kfont_route_sniff(const uint8_t *s, size_t n) {
+    if (n < 12) return 0;
+    uint32_t v = kfn_be32(s);
+    if (v == 0x00010000u || v == KFN_TAG('t', 'r', 'u', 'e')) return 1;
+    if (v != KFN_TAG('t', 't', 'c', 'f')) return 0;
+    if (n < 16) return 1;
+    uint32_t o = kfn_be32(s + 12);
+    if ((uint64_t)o + 4 > n) return 0;
+    v = kfn_be32(s + o);
+    return v == 0x00010000u || v == KFN_TAG('t', 'r', 'u', 'e');
+}
 /* Where the coded frame cuts a layout into parts (core/compress.c codes each part as its own nested frame): every
  * stream of at least KFN_PART_MIN bytes is a part of its own, the smaller ones between them share one. Coding the
  * large streams apart lets each take its own plan and coder: on a 7.9 MB CJK collection the parts coded 4.31 MB at

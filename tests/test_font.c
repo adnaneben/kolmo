@@ -41,6 +41,52 @@ static uint8_t *synth_ttf(size_t *n) {
     }
     *n = tot; return f;
 }
+/* a TrueType font of g simple glyphs with smooth pseudo-random outlines (long loca, one metric per glyph, side
+ * bearings equal to xMin): the kind of input where the route's frame is smaller than the normal one at ultra */
+static uint8_t *synth_ttf_big(int g, size_t *n) {
+    uint32_t r = 12345; uint8_t *glyf = malloc((size_t)g * 600), *loca = malloc(4 * ((size_t)g + 1)), *hmtx = malloc(4 * (size_t)g);
+    size_t gl = 0;
+    for (int i = 0; i < g; i++) {
+        kfn_wbe32(loca + 4 * i, (uint32_t)gl);
+        r = r * 1103515245u + 12345u;
+        int np = 8 + (int)((r >> 16) % 33), x = 0, y = 0, xs[48], ys[48];
+        int x0 = 32767, y0 = 32767, x1 = -32768, y1 = -32768;
+        for (int k = 0; k < np; k++) {
+            r = r * 1103515245u + 12345u; x += (int)((r >> 16) % 121) - 60;
+            r = r * 1103515245u + 12345u; y += (int)((r >> 16) % 121) - 60;
+            xs[k] = x; ys[k] = y;
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+        }
+        uint8_t *q = glyf + gl;
+        kfn_wbe16(q, 1); kfn_wbe16(q + 2, (uint16_t)x0); kfn_wbe16(q + 4, (uint16_t)y0); kfn_wbe16(q + 6, (uint16_t)x1); kfn_wbe16(q + 8, (uint16_t)y1);
+        kfn_wbe16(q + 10, (uint16_t)(np - 1)); kfn_wbe16(q + 12, 0); q += 14;
+        for (int k = 0; k < np; k++) *q++ = 1;               /* on curve, 16-bit deltas */
+        for (int k = 0; k < np; k++) { kfn_wbe16(q, (uint16_t)(xs[k] - (k ? xs[k - 1] : 0))); q += 2; }
+        for (int k = 0; k < np; k++) { kfn_wbe16(q, (uint16_t)(ys[k] - (k ? ys[k - 1] : 0))); q += 2; }
+        while ((q - glyf) & 3) *q++ = 0;
+        gl = (size_t)(q - glyf);
+        kfn_wbe16(hmtx + 4 * i, (uint16_t)(x1 - x0 + 100)); kfn_wbe16(hmtx + 4 * i + 2, (uint16_t)x0);
+    }
+    kfn_wbe32(loca + 4 * g, (uint32_t)gl);
+    static const uint8_t tg[7][4] = {{'g','l','y','f'}, {'h','e','a','d'}, {'h','h','e','a'}, {'h','m','t','x'}, {'l','o','c','a'}, {'m','a','x','p'}, {'p','o','s','t'}};
+    uint8_t head[54] = {0, 1, 0, 0}, maxp[6] = {0, 0, 0x50, 0}, hhea[36] = {0, 1}, post[32] = {0, 3};
+    head[51] = 1; kfn_wbe16(maxp + 4, (uint16_t)g); kfn_wbe16(hhea + 34, (uint16_t)g);
+    const uint8_t *body[7] = {glyf, head, hhea, hmtx, loca, maxp, post};
+    size_t bl[7] = {gl, 54, 36, 4 * (size_t)g, 4 * ((size_t)g + 1), 6, 32};
+    size_t tot = 12 + 16 * 7; for (int k = 0; k < 7; k++) tot += (bl[k] + 3) & ~(size_t)3;
+    uint8_t *f = calloc(tot, 1); size_t at = 12 + 16 * 7;
+    kfn_wbe32(f, 0x00010000); kfn_wbe16(f + 4, 7); kfn_wbe16(f + 6, 64); kfn_wbe16(f + 8, 2); kfn_wbe16(f + 10, 48);
+    for (int k = 0; k < 7; k++) {
+        uint8_t *rr = f + 12 + 16 * k; memcpy(rr, tg[k], 4); memcpy(f + at, body[k], bl[k]);
+        kfn_wbe32(rr + 4, kfn_sum(f + at, bl[k])); kfn_wbe32(rr + 8, (uint32_t)at); kfn_wbe32(rr + 12, (uint32_t)bl[k]);
+        at += (bl[k] + 3) & ~(size_t)3;
+    }
+    free(glyf); free(loca); free(hmtx);
+    *n = tot; return f;
+}
 /* a bare CFF with two charstrings (one with hstem + hintmask) and one local subroutine */
 static uint8_t *synth_cff(size_t *n) {
     static const uint8_t c[] = {
@@ -97,9 +143,10 @@ static int one(const char *name, const uint8_t *s, size_t n, int verbose, const 
     return 0;
 }
 
-/* the whole route: a font frame (codec 54) is written when smaller, and every level decodes back exactly */
+/* the whole route: a font frame (codec 54) is written when smaller, at ultra only and for TrueType only (below ultra and
+ * for CFF the output is the normal frame), and every level decodes back exactly */
 static int frames(const char *name, const uint8_t *s, size_t n, int *used) {
-    static const kolmo_mode modes[] = {KOLMO_RT, KOLMO_FAST, KOLMO_ECO, KOLMO_HC, KOLMO_MAX};
+    static const kolmo_mode modes[] = {KOLMO_RT, KOLMO_FAST, KOLMO_ECO, KOLMO_HC, KOLMO_MAX, KOLMO_ULTRA};
     int fails = 0;
     for (size_t m = 0; m < sizeof modes / sizeof modes[0]; m++) {
         kolmo_params p = {modes[m], 0, 1, 0, 1}; size_t cap = kolmo_bound(n, &p);
@@ -109,6 +156,7 @@ static int frames(const char *name, const uint8_t *s, size_t n, int *used) {
         if (zn <= 0 || on != (int64_t)n || memcmp(o, s, n)) { printf("FAIL frame round trip: %s mode %d\n", name, (int)modes[m]); fails++; }
         else if (get32(z + 20) == 1 && z[HDR + 12] == C_FONT) {
             (*used)++;
+            if (modes[m] != KOLMO_ULTRA || !kfont_route_sniff(s, n)) { printf("FAIL font frame outside the gate: %s mode %d\n", name, (int)modes[m]); fails++; }
             kolmo_decode_cost c; if (kolmo_frame_cost(z, (size_t)zn, &c)) { printf("FAIL frame cost: %s\n", name); fails++; }
             for (size_t k = 0; k < 64 && zn > HDR + IDX + 8; k++) {   /* damaged nested frames: refused or decoded, never a crash */
                 size_t at = HDR + IDX + 4 + (size_t)((k * 2654435761u) % (uint64_t)(zn - HDR - IDX - 4));
@@ -145,6 +193,12 @@ int main(int argc, char **argv) {
         for (int k = 0; k < 64; k++) memcpy(big + k * n, s, n);
         fails += frames("synthetic.ttf", s, n, &used); free(s);
         fails += frames("synthetic.ttf x64", big, 64 * n, &used); free(big);
+        s = synth_ttf_big(400, &n);
+        t = kfont_fwd(s, n, &tn);
+        if (!t) { printf("FAIL synthetic 400-glyph TrueType not transformed\n"); fails++; } free(t);
+        fails += one("synthetic400.ttf", s, n, verbose, NULL, &tin, &tout);
+        fails += frames("synthetic400.ttf", s, n, &used); free(s);
+        if (!used) { printf("FAIL the route never wrote a font frame\n"); fails++; }
         uint8_t junk[64] = {0, 1, 0, 0, 0, 200};             /* claims 200 tables: not a font */
         if (kfont_fwd(junk, sizeof junk, &tn)) { printf("FAIL junk accepted\n"); fails++; }
     }

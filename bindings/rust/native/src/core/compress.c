@@ -29,54 +29,90 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
     return (int64_t)tot;
 }
-/* Format 2, fonts (codec 54, route R19): a whole TrueType/OpenType/TTC file or bare CFF program becomes one block
- * whose payload is the transforms/font.c layout coded with the caller's parameters as one or more Kolmo frames, one
- * after the other (kfont_cuts: each large stream its own frame, so each gets its own plan and coder). The file is
- * also coded the normal way and the smaller frame is written, so the route never makes a font larger. Both codings
- * are pure functions of the input and the parameters (never of the thread count). Returns the frame length written,
- * or 0 when the input is not a font the transform reads (the caller then codes it normally). */
+/* Format 2, fonts (codec 54, route R19): a whole TrueType file or TrueType collection becomes one block whose payload
+ * is the transforms/font.c layout coded as one or more Kolmo frames, one after the other (kfont_cuts: each large
+ * stream its own frame, so each gets its own plan and coder). Ultra only: at the other levels the route's encode time
+ * and memory were not paid back (formats/verdicts section 7), and OpenType/CFF gained under 0.6%; those files take the
+ * normal path untouched (font_route_on, kfont_route_sniff: no read, map or allocation). The file is also coded the
+ * normal way and the smaller frame is written, so the route never makes a font larger. Both codings are pure
+ * functions of the input and the parameters (never of the thread count).
+ * Memory: the normal coding runs first, read exactly as without the route, then the layout parts. During the normal
+ * coding of a file under 32 KiB or of 512 KiB and more, the context-mixing models take mapped pages (cm_big_map), which
+ * go back to the system when a model is freed (between the two sizes the allocator did better: median of 5 runs);
+ * with the allocator's memory its freed tables stayed resident beside the parts' (macOS: 1.2-1.5x the normal peak on
+ * large collections). The parts keep the allocator (mapped there too, they cost up to 1.8x: their tables no longer
+ * reuse the pages the allocator holds). The calling thread's retained contexts are dropped between the codings. The
+ * parts stop as soon as the frame could no longer be smaller; the frame is assembled in place in the parts' buffer.
+ * Returns the frame length written, or 0 when the route does not apply (the caller then codes the file normally). */
 #ifndef KOLMO_FONT_MAX
 #define KOLMO_FONT_MAX (64u << 20)
 #endif
-static __thread int font_route_busy;                    /* the normal coding inside the route: no route again */
-static int64_t font_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *q) {
-    if (n < 64 || n > KOLMO_FONT_MAX || q->mode == KOLMO_RT || !kfont_sniff(s, n)) return 0;
-    size_t tn = 0; uint8_t *t = kfont_fwd(s, n, &tn); if (!t) return 0;
-    size_t cut[KFN_NS + 1]; int np = kfont_cuts(t, tn, cut);    /* the layout in parts, each its own nested frame */
-    int64_t ret = 0; size_t ic = 0, pc = kolmo_bound(n, q), tot = 0; uint64_t mem = 0;
-    for (int k = 0; k < np; k++) ic += kolmo_bound(cut[k] - (k ? cut[k - 1] : 0), q);
-    uint8_t *in = np ? malloc(ic) : NULL, *plain = malloc(pc), *f = NULL; int64_t z = -1, zp = -1;
-    font_route_busy = 1;
-    /* The layout parts skip the analysis planner at max and ultra: on concatenated font streams it misfires
-     * (dev sample of 30 files: -9 6,423,477 -> 6,397,838, -U 5,857,948 -> 5,764,624; one PDF font 62,960 -> 44,043).
-     * Below max it is neutral (-3: +0.03%), so lower modes keep the caller's parameters. */
-    kolmo_params q0 = *q; if (q->mode >= KOLMO_MAX) q0.transforms = 0;
+#if defined(__APPLE__)
+#include <malloc/malloc.h>
+static void font_release(void) { tls_drop(); malloc_zone_pressure_relief(NULL, 0); }
+#elif defined(__GLIBC__)
+#include <malloc.h>
+static void font_release(void) { tls_drop(); malloc_trim(0); }
+#else
+static void font_release(void) { tls_drop(); }
+#endif
+static __thread int font_route_busy;                    /* the codings inside the route: no route again */
+static int font_route_on(const kolmo_params *q, size_t n) {
+    return q->mode == KOLMO_ULTRA && !font_route_busy && n >= 64 && n <= KOLMO_FONT_MAX;
+}
+/* The layout parts: kfont_fwd, then each part coded as its own frame into *inp (allocated here, with room for the
+ * outer header in front). Stops once the frame would not be smaller than lim. Returns the parts' length, or -1. */
+static int64_t font_parts(const uint8_t *s, size_t n, const kolmo_params *q, size_t lim, uint8_t **inp, uint64_t *memp, size_t *tnp) {
+    size_t tn = 0; uint8_t *t = kfont_fwd(s, n, &tn);
+    int64_t z = -1; *inp = NULL; *tnp = tn;
+    if (!t) return -1;
+    size_t cut[KFN_NS + 1], H = HDR + IDX + 4; int np = kfont_cuts(t, tn, cut);
+    /* The parts skip the analysis planner: on concatenated font streams it misfires (draft PR #126; dev sample of 30
+     * files at -U 5,857,948 -> 5,764,624 bytes, one PDF font 62,960 -> 44,043). */
+    kolmo_params q0 = *q; q0.transforms = 0;
+    size_t ic = H; for (int k = 0; k < np; k++) ic += kolmo_bound(cut[k] - (k ? cut[k - 1] : 0), &q0);
+    uint8_t *in = np ? malloc(ic) : NULL;
     if (in) {
         z = 0;
-        for (int k = 0; k < np && z >= 0; k++) {
-            size_t a = k ? cut[k - 1] : 0; int64_t y = compress_impl(t + a, -1, cut[k] - a, in + z, -1, ic - (size_t)z, &q0);
-            if (y <= 0) { z = -1; break; }
-            if (kmem_declared(in[z + 11]) > mem) mem = kmem_declared(in[z + 11]);
+        for (int k = 0; k < np; k++) {
+            size_t a = k ? cut[k - 1] : 0;
+            int64_t y = compress_impl(t + a, -1, cut[k] - a, in + H + z, -1, ic - H - (size_t)z, &q0);
+            if (y <= 0 || H + (size_t)(z + y) >= lim) { z = -1; break; }   /* failed, or no longer smaller */
+            if (kmem_declared(in[H + z + 11]) > *memp) *memp = kmem_declared(in[H + z + 11]);
             z += y;
         }
     }
-    if (plain) zp = compress_impl(s, -1, n, plain, -1, pc, q);
-    font_route_busy = 0;
     free(t);
+    if (z <= 0) { free(in); return -1; }
+    *inp = in; return z;
+}
+static int64_t font_compress_frame(const uint8_t *s, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *q) {
+    if (!font_route_on(q, n) || !kfont_route_sniff(s, n)) return 0;
+    int64_t ret = 0, z = -1, zp; size_t tot = 0, tn = 0; uint64_t mem = 0;
+    size_t pc = kolmo_bound(n, q); uint8_t *plain = malloc(pc), *in = NULL, *f;
+    if (!plain) return KOLMO_ERR_ALLOC;
+    font_route_busy = 1;
+    int map = n < (32u << 10) || n >= (512u << 10);      /* measured: between these, mapping cost the normal coding more */
+    if (map) atomic_fetch_add(&cm_big_map, 1);
+    zp = compress_impl(input_fd >= 0 ? (const uint8_t *)"" : s, input_fd, n, plain, -1, pc, q);   /* the normal frame */
+    if (map) atomic_fetch_sub(&cm_big_map, 1);
+    if (zp > 0) { font_release(); z = font_parts(s, n, q, (size_t)zp, &in, &mem, &tn); }
+    font_route_busy = 0;
     if (zp <= 0) { ret = zp < 0 ? zp : KOLMO_ERR_ALLOC; goto out; }
-    if (z > 0 && (tot = HDR + IDX + 4 + (size_t)z) < (size_t)zp && (f = malloc(tot))) {
+    if (z > 0 && (tot = HDR + IDX + 4 + (size_t)z) < (size_t)zp) {
+        f = in;
         memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)q->mode;
         f[11] = kmem_code(mem + 2 * (uint64_t)n + tn);         /* the nested frames' largest figure, the layout and the output */
         put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
         uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, blk_sum(s, n)); e[12] = C_FONT;
-        f[HDR + IDX] = T_NONE; memcpy(f + HDR + IDX + 4, in, (size_t)z);
+        f[HDR + IDX] = T_NONE;
         uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
-    } else { f = plain; plain = NULL; tot = (size_t)zp; }   /* the normal frame is smaller (or as small) */
+    } else { f = plain; tot = (size_t)zp; }               /* the normal frame is smaller (or as small) */
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); ret = r ? r : (int64_t)tot; }
     else if (tot > cap) ret = KOLMO_ERR_DSTSIZE;
     else { memcpy(dst, f, tot); ret = (int64_t)tot; }
 out:
-    free(in); free(plain); free(f);
+    free(in); free(plain);
     return ret;
 }
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
@@ -127,15 +163,15 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
     }
-    if (q.mode != KOLMO_RT && !font_route_busy && n >= 64 && n <= KOLMO_FONT_MAX) {   /* format 2: font route (codec 54) */
+    if (font_route_on(&q, n)) {                         /* format 2: font route (codec 54), ultra only */
         const uint8_t *fs = src; void *fm = MAP_FAILED;
-        if (input_fd >= 0) {                                    /* map the file only when it starts like a font */
+        if (input_fd >= 0) {                                    /* map the file only when it starts like a TrueType font */
             uint8_t m[12];
-            if (pread(input_fd, m, 12, 0) == 12 && kfont_sniff(m, 12)) {
+            if (pread(input_fd, m, 12, 0) == 12 && kfont_route_sniff(m, 12)) {
                 fm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); fs = fm == MAP_FAILED ? NULL : fm;
             } else fs = NULL;
         }
-        int64_t fr = fs && kfont_sniff(fs, n) ? font_compress_frame(fs, n, dst, output_fd, cap, &q) : 0;
+        int64_t fr = fs ? font_compress_frame(fs, input_fd, n, dst, output_fd, cap, &q) : 0;
         if (fm != MAP_FAILED) munmap(fm, n);
         if (fr) return fr;
     }
