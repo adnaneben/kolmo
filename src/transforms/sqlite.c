@@ -648,7 +648,7 @@ static int sq_dbtree(sq_dec *D, uint8_t *d, uint32_t h, uint8_t *cov, uint8_t *c
         }
         if (z > U) return -1;
         uint32_t span = z < 4 ? 4 : (uint32_t)z, pred = prev >= span ? prev - span : 0;
-        if (sq_rval(&D->g[SQ_CPTR], &v)) return -1;
+        if (sq_rval(&D->g[SQ_CPTR], &v) || v < -65536 || v > 65536) return -1;   /* bounded before the sum (no overflow) */
         int64_t off = (int64_t)pred + v;
         if (off < pe || off >= U || (uint64_t)off + z > U) return -1;
         for (size_t k = 0; k < z; k++) { if (cov[off + (int64_t)k]) return -1; cov[off + (int64_t)k] = 1; }
@@ -656,7 +656,7 @@ static int sq_dbtree(sq_dec *D, uint8_t *d, uint32_t h, uint8_t *cov, uint8_t *c
         sq_put16(d + h + (uint32_t)hsz + 2 * i, (uint32_t)off);
         prev = (uint32_t)off; if ((uint32_t)off < low) low = (uint32_t)off;
     }
-    if (sq_rval(&D->g[SQ_CSTART], &v)) return -1;
+    if (sq_rval(&D->g[SQ_CSTART], &v) || v < -65535 || v > 65535) return -1;
     v += (int64_t)(low & 0xFFFF); if (v < 0 || v > 65535) return -1;
     sq_put16(d + h + 5, (uint32_t)v);
     for (uint32_t k = pe; k < U;) {
@@ -737,7 +737,7 @@ static int sq_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
         D.kind[pg] = *k;
         if (*k == 0) { if (sq_rbytes(&D.g[SQ_RAWPG], P, &p)) goto out; memcpy(d, p, P); }
         else if (*k == 2 || *k == 3) {
-            if (!pg || wal || sq_rval(&D.g[SQ_OVNEXT], &v)) goto out;
+            if (!pg || wal || sq_rval(&D.g[SQ_OVNEXT], &v) || v < -((int64_t)1 << 33) || v > ((int64_t)1 << 33)) goto out;
             v += (int64_t)pg + 2; if (v < 0 || v > UINT32_MAX) goto out;
             sq_put32(d, (uint32_t)v);
             if (*k == 2) { if (sq_rbytes(&D.g[SQ_OVDATA], P - 4, &p)) goto out; memcpy(d + 4, p, P - 4); }

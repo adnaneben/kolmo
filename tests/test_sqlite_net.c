@@ -1,10 +1,13 @@
-/* The SQLite route's safety net (core/compress.c, sql_compress_frame): at ultra, a database never comes out larger than
- * on the normal path, even when the route is taken against the probe's advice.
- *   usage: test-sqlite-net DB...   (the fuzz seeds fuzz/corpus/sqlite/{p512,blobs}.db: one selector byte, then a database)
+/* The SQLite route keeps the smaller (core/compress.c, sql_compress_frame): at ultra, a database is coded on the normal
+ * path first and the route's frame is kept only when it is smaller, so it never comes out larger than on the normal
+ * path, even when the route is taken against the probe's advice.
+ *   usage: test-sqlite-net DB...   (the fuzz seeds fuzz/corpus/sqlite/{p512,blobs}.db: one selector byte, then a database;
+ *                                   tests/sqlite/adv-*.db: content the normal path codes in 1-10% of its size)
  * Each database is also rewritten with every page after the first replaced by random bytes (a valid header over
  * high-entropy pages, which the route codes no better than the normal path). For each input: the normal path's frame
  * (compress_core), then the frame with the route forced (sql_force_route = 1, the probe skipped) and with the probe;
- * neither may be larger than the normal frame, and both must decode back.
+ * neither may be larger than the normal frame, and both must decode back. Forced, the route must have been tried, and
+ * on the random pages (the adversarial case) the frame kept must be the normal path's.
  * Then the graph-leaf rule (formats/LANE_RULES.md, after the #130 review): a graph block (codec 12) takes its leaves'
  * codec ids from the payload with no allow-list, so codec 53 has no function in the codec table and only decode.c
  * decodes it (sql_decode_frame, the whole frame). A graph frame whose leaf names 53 must fail cleanly, in every mode;
@@ -18,7 +21,7 @@ static uint64_t rng = 0x9E3779B97F4A7C15ull;
 static uint8_t rnd8(void) { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return (uint8_t)(rng >> 24); }
 
 static int one(const char *name, const uint8_t *s, size_t n, int random_pages) {
-    kolmo_params p; kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &p); p.threads = 1;
+    kolmo_params p = {0}; kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &p); p.threads = 1;
     size_t cap = kolmo_bound(n, &p); uint8_t *a = malloc(cap), *b = malloc(cap), *o = malloc(n); int bad = 0;
     if (!a || !b || !o) { fprintf(stderr, "alloc\n"); exit(2); }
     int64_t zn = compress_core(s, -1, n, a, -1, cap, &p);
@@ -28,8 +31,10 @@ static int one(const char *name, const uint8_t *s, size_t n, int random_pages) {
         int ok = z > 0 && zn > 0 && z <= zn && kolmo_decompress(b, (size_t)z, o, n, 1) == (int64_t)n && !memcmp(o, s, n);
         int routed = z > 0 && b[HDR + 12] == C_SQL;
         printf("  %-14s %s: normal %lld, frame %lld (%s%s)%s\n", name, force ? "forced" : "probe ", (long long)zn, (long long)z,
-               routed ? "route" : "normal path", sql_net_runs > net0 ? ", safety net ran" : "", ok ? "" : "  FAIL");
-        if (force && random_pages && sql_net_runs == net0 && routed) { printf("  the net did not run on high-entropy pages  FAIL\n"); bad++; }
+               routed ? "route" : "normal path", sql_net_runs > net0 ? ", route tried" : "", ok ? "" : "  FAIL");
+        if (force && sql_net_runs == net0) { printf("  the route was not tried when forced  FAIL\n"); bad++; }
+        /* the adversarial case: on high-entropy pages the route loses, and the normal path's frame must be the one kept */
+        if (force && random_pages && (routed || z != zn)) { printf("  the normal path's frame was not kept on high-entropy pages  FAIL\n"); bad++; }
         bad += !ok;
     }
     sql_force_route = 0;
@@ -55,7 +60,7 @@ static int graph_leaf_53(const uint8_t *s, size_t n) {
     int bad = 0; const kolmo_codec *c = codec_get(C_SQL);
     if (!c || c->compress || c->decompress || c->bound) { printf("  codec 53 has a function in the codec table  FAIL\n"); bad++; }
     /* the leaf data: the database itself (as a stored leaf would hold it), then a real codec-53 block (the nested frame) */
-    kolmo_params p; kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &p); p.threads = 1;
+    kolmo_params p = {0}; kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &p); p.threads = 1;
     size_t cap = kolmo_bound(n, &p); uint8_t *z = malloc(cap), *f = malloc(cap + n + 64), *o = malloc(n);
     if (!z || !f || !o) { fprintf(stderr, "alloc\n"); exit(2); }
     sql_force_route = 1; int64_t zn = kolmo_compress(s, n, z, cap, &p); sql_force_route = 0;
@@ -90,7 +95,8 @@ int main(int argc, char **argv) {
         FILE *f = fopen(argv[i], "rb"); if (!f) { perror(argv[i]); return 2; }
         fseek(f, 0, SEEK_END); long l = ftell(f); fseek(f, 0, SEEK_SET);
         uint8_t *d = malloc((size_t)l); if (!d || fread(d, 1, (size_t)l, f) != (size_t)l) return 2; fclose(f);
-        const uint8_t *s = d + 1; size_t n = (size_t)l - 1;                 /* the selector byte of the fuzz seed */
+        int seed = l > 16 && memcmp(d, "SQLite format 3", 16) != 0;          /* a fuzz seed starts with its selector byte */
+        const uint8_t *s = d + seed; size_t n = (size_t)l - (size_t)seed;
         uint32_t P = (uint32_t)s[16] << 8 | s[17]; if (P == 1) P = 65536;
         bad += one(argv[i], s, n, 0);
         uint8_t *r = malloc(n); memcpy(r, s, n);

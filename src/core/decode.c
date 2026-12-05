@@ -377,7 +377,7 @@ out:
  * layout (transforms/sqlite.c), whose inverse rebuilds the database */
 static int64_t sql_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
                                 uint64_t lo, uint64_t hi, int range, const kolmo_decode_limits *limits) {
-    const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]);
+    const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]); (void)threads;
     if (P->psum || e[13] || cl < 4 + HDR + IDX || raw != P->orig) return KOLMO_ERR_CORRUPT;
     uint8_t *pb = NULL, *t = NULL, *full = NULL; const uint8_t *pay; int64_t ret = KOLMO_ERR_CORRUPT;
     if (input_fd >= 0) {
@@ -397,7 +397,10 @@ static int64_t sql_decode_frame(const parsed_t *P, const uint8_t *src, int input
     {
         kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
         if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
-        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
+        /* one thread: the layout's two parts (plan/meta.c, mt_ksql) decoded at once hold two context-mixing models
+         * besides the layout and the database (1.105x the normal path's decode peak at -T4 on an 8 MB database); one
+         * after the other the peak is the larger model, and the route still decodes faster than the normal path */
+        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, 1, 0, 0, 0, &in);
         if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
     }
     if (sq_inverse(t, (size_t)tn, full, raw)) goto out;

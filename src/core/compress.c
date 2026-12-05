@@ -37,25 +37,29 @@ static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t
 #ifndef KOLMO_SQL_PROBE
 #define KOLMO_SQL_PROBE 230    /* route when the probe codes the layout in at most this many 256ths of the database */
 #endif
-#ifndef KOLMO_SQL_NET
-#define KOLMO_SQL_NET 154      /* the safety net: a route frame above this many 256ths of the database's probe (0.60) */
-#endif
 static int sql_force_route;    /* tests: route every database the transform takes, whatever the probe says */
-static int sql_net_runs;       /* tests: how many times the safety net coded the normal path */
+static int sql_net_runs;       /* tests: how many times the route was coded against the normal path's frame */
 /* Format 2, SQLite (codec 53): a whole SQLite 3 database becomes one block whose payload is a Kolmo frame of its
- * page-split layout (transforms/sqlite.c), coded with the caller's parameters; the layout's structure and its values are its
- * two segments (plan/meta.c). Ultra only. A probe decides between the route and the normal path before either is coded,
- * so only one is: the size probe (KLZH2 level 1, well under 1% of ultra's time and a few MB of memory) measures the
- * layout and the database, and the route is taken when the layout's size is at most KOLMO_SQL_PROBE/256 (0.90) of the
- * database's. On the measured corpus (benchmark/sqlite) every database the probe sends to the route came out smaller
- * there than on the normal path (the worst 0.93), and every one it keeps on the normal path gained under 6%.
- * The safety net: when the route's frame is above KOLMO_SQL_NET/256 (0.60) of the database's probe, the normal path is
- * coded too, bounded by the route's frame, and the smaller frame is written. On the corpus the routed frames are at
- * most 0.50 of the probe (dickens; most 0.08-0.42), so the net costs them nothing, while a database the probe misjudges
- * comes out slow rather than larger. Before the layout is coded the input mapping is released, and the transform's
- * buffers are mapped and unmapped (transforms/sqlite.c), so the route's peak is the layout's ultra coding plus the
- * layout. Returns the frame length written (dst or output_fd), a negative error, or 0 when the route does not apply
- * (the caller then runs the normal path). */
+ * page-split layout (transforms/sqlite.c), coded with the caller's parameters; the layout's structure and its values are
+ * its two segments (plan/meta.c). Ultra only.
+ * Keep the smaller: a database the transform takes is coded on the normal path first, and the route's frame is kept
+ * only when it is smaller, so a database never comes out larger than on the normal path. The direct-path rule
+ * (formats/LANE_RULES.md) allows skipping the normal path only below a bar under the lowest ratio of the normal path's
+ * -U frame to the database's probe measured for the type. For SQLite that ratio runs from 0.046 (consecutive integers,
+ * tests/sqlite/adv-counter.db) and 0.140 (a write-ahead log whose repeated pages lie more than 1 MiB apart) to 0.81,
+ * while the routed frames are 0.025-0.50 of the probe, so such a bar would spare almost no database: there is none.
+ * The probe then decides whether the route is tried: the size probe (KLZH2 level 1, well under 1% of ultra's time and
+ * a few MB of memory) measures the layout and the database, and the route is tried when the layout's size is at most
+ * KOLMO_SQL_PROBE/256 (0.90) of the database's. On the measured corpus (benchmark/sqlite) every database the probe
+ * sends to the route came out smaller there than on the normal path (the worst 0.976), and every one it keeps on the
+ * normal path gained under 6%; a database the probe turns away costs the normal path, the transform and the probe.
+ * The route is coded bounded by the normal path's frame, after it: in that order the route reuses the memory the
+ * normal path freed. The other way round the route's freed memory (the probe's, the layout coder's) stayed resident
+ * under the normal path's, as macOS keeps freed large blocks: 1.5x the normal path's peak on a 1.3 MB database at
+ * -T1. Neither the layout nor the input mapping is held while the normal path codes: the transform checks the
+ * database first and runs again after (it is deterministic, and cheap next to ultra coding). Returns the frame length
+ * written (dst or output_fd), a negative error, or 0 when the route does not apply (the caller then runs the normal
+ * path). */
 /* the size probe in pieces of 1 MiB: its buffers stay small, and freed they are reused piece after piece */
 static size_t sql_probe(const uint8_t *p, size_t n) {
     size_t r = 0;
@@ -72,31 +76,35 @@ static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, ui
         m = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); if (m == MAP_FAILED) return 0;
         s = m;
     } else if (!src || !sq_magic(src, n)) return 0;
-    int64_t ret = 0; size_t tn = 0, zr = 0; uint8_t *t = sq_transform(s, n, &tn), *in = NULL, *f = NULL, *alt = NULL;
-    if (!t) goto done;
-    {
-        /* the probe: the size probe (KLZH2 1, common.h) of the layout against that of the database */
-        size_t zl = sql_probe(t, tn); zr = sql_probe(s, n);
-        if ((uint64_t)zl * 256 > (uint64_t)zr * KOLMO_SQL_PROBE && !sql_force_route) goto done;
+    int64_t ret = 0, r = -1; size_t tn = 0, best = 0; uint32_t sum = 0;
+    uint8_t *t = sq_transform(s, n, &tn), *in = NULL, *f = NULL, *alt = NULL;
+    if (!t) goto done;                                            /* not a database the route takes */
+    sq_layout_free(t, tn); t = NULL;
+    if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }
+    {   /* the normal path first, into memory */
+        size_t ac = kolmo_bound(n, p); alt = malloc(ac);
+        r = alt ? compress_core(src, input_fd, n, alt, -1, ac, p) : -1;
+        if (r <= 0) goto done;                                    /* ret 0: the caller runs the normal path */
+        best = (size_t)r < n ? (size_t)r : n;                     /* the frame the route must beat */
     }
+    if (best <= HDR + IDX + 4 + 1) goto normal;
+    if (input_fd >= 0) { m = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); if (m == MAP_FAILED) goto normal; s = m; }
+    t = sq_transform(s, n, &tn);                                  /* the same layout again */
+    if (t) {
+        /* the probe: the size probe (KLZH2 1, common.h) of the layout against that of the database */
+        size_t zl = sql_probe(t, tn), zr = sql_probe(s, n);
+        if ((uint64_t)zl * 256 > (uint64_t)zr * KOLMO_SQL_PROBE && !sql_force_route) { sq_layout_free(t, tn); t = NULL; }
+        else sum = blk_sum(s, n);
+    }
+    if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }        /* not needed again: the layout rebuilds it */
+    if (!t) goto normal;
     {
-        const uint32_t sum = blk_sum(s, n);
-        if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }   /* not needed again: the layout rebuilds it */
-        size_t ic = n; in = malloc(ic);                           /* a frame of n bytes or more is of no use */
+        size_t ic = best - (HDR + IDX + 4) - 1; in = malloc(ic);  /* the route's frame must come out smaller */
+        sql_net_runs++;
         int64_t z = in ? compress_core(t, -1, tn, in, -1, ic, p) : -1;   /* the layout is not a database */
         sq_layout_free(t, tn); t = NULL;
-        size_t tot = HDR + IDX + 4 + (size_t)(z > 0 ? z : 0);
-        if (z <= 0 || tot >= n) goto done;                        /* the route does not pay: the normal path runs */
-        if ((uint64_t)tot * 256 > (uint64_t)zr * KOLMO_SQL_NET) {  /* the safety net: the normal path, if smaller */
-            alt = malloc(tot - 1); sql_net_runs++;
-            int64_t r = alt ? compress_core(src, input_fd, n, alt, -1, tot - 1, p) : -1;
-            if (r > 0) {
-                if (output_fd >= 0) { int w = write_block(output_fd, alt, (size_t)r, 0); ret = w ? w : r; }
-                else if ((size_t)r <= cap) { memcpy(dst, alt, (size_t)r); ret = r; }
-                else ret = KOLMO_ERR_DSTSIZE;
-                goto done;
-            }
-        }
+        if (z <= 0) goto normal;                                  /* the route does not pay: the normal path's frame */
+        size_t tot = HDR + IDX + 4 + (size_t)z;
         f = output_fd >= 0 ? malloc(tot) : tot <= cap ? dst : NULL;
         if (!f) { ret = output_fd >= 0 ? KOLMO_ERR_ALLOC : KOLMO_ERR_DSTSIZE; goto done; }
         memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)p->mode;
@@ -107,7 +115,12 @@ static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, ui
         uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
         if (output_fd >= 0) { int w = write_block(output_fd, f, tot, 0); ret = w ? w : (int64_t)tot; free(f); }
         else ret = (int64_t)tot;
+        goto done;
     }
+normal:                                                           /* the normal path's frame */
+    if (output_fd >= 0) { int w = write_block(output_fd, alt, (size_t)r, 0); ret = w ? w : r; }
+    else if ((size_t)r <= cap) { memcpy(dst, alt, (size_t)r); ret = r; }
+    else ret = KOLMO_ERR_DSTSIZE;
 done:
     sq_layout_free(t, tn); free(in); free(alt);
     if (m != MAP_FAILED) munmap(m, n);
