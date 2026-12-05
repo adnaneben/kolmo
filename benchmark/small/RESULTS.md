@@ -1,8 +1,47 @@
 # Small inputs, phase 1: results
 
-Review 40, SYNTHESIS top-10 item 8 (claims #90, #92, #12 and #173). Main `a1d39559` against this branch, on
-Apple M5. The method and data are in [README.md](README.md). The format-changing half (compact frame, small-block
+Review 40, SYNTHESIS top-10 item 8 (claims #90, #92, #12 and #173), on Apple M5. The method and data are in [README.md](README.md). The format-changing half (compact frame, small-block
 entropy stage) is [docs/proposals/small-inputs.md](../../docs/proposals/small-inputs.md).
+
+## Revision 2 (2026-12-05, 0.0.3 candidate): byte-identical to main
+
+The acceptance standard (fleet4/reports/A02.md) keeps a change by default only where its per-cell effect pays. This
+revision rebases on main `44164f46` and changes two things, so that levels 1-9 write **main's bytes**: all 648
+settings of the harness (six kinds, 64 B-64 KiB, levels 1-9, one and ten threads) have the same output hash as main.
+The size ledger is unchanged apart from the empty file.
+
+1. **Clean per-thread tables instead of tables sized to the block.** Revision 1 sized the head tables to the block,
+   which changed 38 of 648 settings by -0.009% to +0.004% (some larger). Now a small block uses the level's full
+   table from a per-thread copy that is kept at its empty value, and after the parse resets only the entries its
+   positions can have written. It is the same table, so the matches and the bytes are the same. The level-4 chain
+   stays sized to the block, which was already exact.
+2. **The level 8-9 small-block trial is off** (`KOLMO_MAX_SMALL_BLOCK` 0; build with 65536 to measure it). Revision
+   1's quiet-window timings (below) put it under the standard's encode rule in 26 of 30 changed cells. Encode speed
+   was 0.08-0.77x of main, and 1.07x in one cell. The rule needs >= 0.67x, and >= 0.90x where the gain is under 2%.
+   No gate on size, level and plain/transformed passes every cell. The cells that passed (KV and binary at 4 KiB,
+   binary at 16 KiB, code at level 9 and 4 KiB) are kinds, not size classes.
+
+   | level, size, kind | bytes | encode speed vs main | decode speed vs main |
+   |---|---|---|---|
+   | 8, 256 B, log | -27.5% | 0.57x | 10.2x |
+   | 8, 1 KiB, csv | -33.0% | 0.57x | 12.8x |
+   | 8, 4 KiB, kv | -13.5% | 0.77x (pass) | 4.5x |
+   | 8, 4 KiB, json | -13.0% | 0.50x | 4.5x |
+   | 8, 16 KiB, binary | -1.0% | 0.95x (pass) | 1.1x |
+   | 9, 4 KiB, csv | -29.8% | 0.08x | 9.7x |
+   | 9, 16 KiB, json | -9.3% | 0.27x | 3.6x |
+
+   The encode cost is KLZMA's fixed set-up on a small block (two 2^16 hash tables, its encoder state and price
+   tables) next to QLFC's model set-up for BWT. The follow-up is to make that set-up cost scale with the block, then
+   time the trial again.
+
+Timing of this revision: the effect map queued in the review workspace's QUIET_WINDOW_QUEUE.txt (`small-inputs-effectmap`:
+arms A and A2 = main 44164f46, B = this branch; L1-9 at 64 B-64 KiB plus a 1 MiB control per kind; T1, T4 and T10;
+5 rounds; encode and decode time and max RSS per cell; `benchmark/small/effectmap.py`). Revision 1's timings, below,
+already show the size of the effect: they come from the same per-call savings (no 0.4-4 MiB fill per call), whose
+implementation differs in this revision.
+
+## Revision 1 (43dbd17d): results
 
 **Timings:** the review workspace's quiet window, 2026-11-26 05:40-06:02 UTC, through `tools/timed.sh`, with
 `compare.sh` running main and this branch interleaved per kind and size. The 1-minute load was 2.3-3.7 for every
@@ -22,7 +61,7 @@ sampled shares, not timings.
   - 0.8-16% smaller.
 - -T10 and -T1 take the same time and write the same bytes at every level (ratio 0.99-1.01).
 
-## What changed (encoder only; the format is unchanged)
+### What changed (encoder only; the format is unchanged)
 
 Every frame is version 12, and 0.0.1 and 0.0.2 decode all of it. Checked here: 1,440 decodes of this branch's frames
 of 0 B to 64 KiB, six kinds, levels 3, 4, 5, 8 and 9, with the 0.0.1 build and the 0.0.2 release, all byte-exact.
@@ -53,7 +92,7 @@ of 0 B to 64 KiB, six kinds, levels 3, 4, 5, 8 and 9, with the 0.0.1 build and t
 The segment arrays of `compress_impl` (80 KiB per call) were also sized to the input in this branch. That change was
 dropped, because the Codex lane makes the same change (`plan_segment_capacity`, PRs #103-#110).
 
-## Not changed, and why
+### Not changed, and why
 
 - **A per-thread workspace** (#12 item 5). After the tables are sized to the block, the remaining allocations of a
   small call grow with n (the sequences and stream buffers of KLZH2). The per-call heap at levels 4-7 at 4 KiB and
@@ -67,9 +106,9 @@ dropped, because the Codex lane makes the same change (`plan_segment_capacity`, 
   when a table costs more than it saves. The remaining loss needs a mode without a transmitted table, which is a
   format change (proposal P2).
 
-## Tables (one thread unless stated)
+### Tables (one thread unless stated)
 
-### Before and after, per level and input size (one thread, six kinds together)
+#### Before and after, per level and input size (one thread, six kinds together)
 
 Size: total output bytes, PR against main. Times: geometric mean over the six kinds of the per-call time ratio (below 1.00 is faster). Heap: the largest per-call heap working set over the six kinds, main -> PR.
 
@@ -130,7 +169,7 @@ Size: total output bytes, PR against main. Times: geometric mean over the six ki
 | 9 | 16 KiB | 6519765 | 6428912 | -1.39% | 1.31 | 0.77 | 4272 -> 2656 | 4096 -> 2480 |
 | 9 | 64 KiB | 5123127 | 5123127 | +0.00% | 0.99 | 1.00 | 26336 -> 26336 | 4096 -> 2480 |
 
-### Size change per kind (PR against main, one thread)
+#### Size change per kind (PR against main, one thread)
 
 Only settings whose bytes changed; every other (kind, size, level) wrote identical bytes (same FNV-1a hash).
 
@@ -187,7 +226,7 @@ Only settings whose bytes changed; every other (kind, size, level) wrote identic
 
 276 settings identical, 48 changed.
 
-### One and ten threads (PR)
+#### One and ten threads (PR)
 
 | level | settings | same bytes at -T1 and -T10 | compress time T10/T1 (geo. mean) | decompress time T10/T1 |
 |---|---|---|---|---|
@@ -201,7 +240,7 @@ Only settings whose bytes changed; every other (kind, size, level) wrote identic
 | 8 | 36 | 36 | 1.00 | 1.00 |
 | 9 | 36 | 36 | 1.00 | 1.01 |
 
-### Ratio against zstd, Brotli and LZ4 (PR, one thread)
+#### Ratio against zstd, Brotli and LZ4 (PR, one thread)
 
 Input bytes / output bytes over all items of the kind and size (higher is better). Kolmo frames carry 52 bytes of container per item (32 header, 16 index, 4 plan), zstd 9-13 (content size, no checksum), the LZ4 frame 7-15 + 4, Brotli none.
 
@@ -244,7 +283,7 @@ Input bytes / output bytes over all items of the kind and size (higher is better
 | binary | 16 KiB | 1.332 | 1.652 | 1.907 | 2.053 | 2.112 | 2.248 | 1.410 | 1.737 | 1.799 | 1.847 | 1.973 | 1.886 | 2.032 |
 | binary | 64 KiB | 1.403 | 1.738 | 2.060 | 2.244 | 2.304 | 2.467 | 1.467 | 1.727 | 1.834 | 1.956 | 2.090 | 2.005 | 2.182 |
 
-### Time per call, microseconds (PR, one thread): compress / decompress
+#### Time per call, microseconds (PR, one thread): compress / decompress
 
 | kind | size | K1 | K2 | K3 | K5 | K7 | K9 | lz4 1 | zstd 1 | zstd 3 | zstd 9 | zstd 19 | brotli 5 | brotli 11 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -285,7 +324,7 @@ Input bytes / output bytes over all items of the kind and size (higher is better
 | binary | 16 KiB | 87.0 / 4.6 | 132 / 16.3 | 795 / 23.4 | 2738 / 24.8 | 4513 / 27.2 | 2943 / 220 | 19.3 / 3.2 | 30.5 / 13.5 | 41.5 / 15.3 | 265 / 14.9 | 1288 / 19.9 | 233 / 51.7 | 11945 / 66.2 |
 | binary | 64 KiB | 289 / 18.1 | 394 / 46.3 | 1835 / 73.2 | 10305 / 76.9 | 18054 / 81.6 | 17442 / 792 | 82.1 / 13.3 | 93.3 / 47.0 | 135 / 49.5 | 707 / 53.9 | 6082 / 69.4 | 882 / 190 | 66330 / 226 |
 
-### Heap working set of one call, KiB (PR): compress / decompress, largest over the six kinds
+#### Heap working set of one call, KiB (PR): compress / decompress, largest over the six kinds
 
 | size | K1 | K2 | K3 | K5 | K7 | K9 | lz4 1 | zstd 1 | zstd 3 | zstd 9 | zstd 19 | brotli 5 | brotli 11 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -296,7 +335,7 @@ Input bytes / output bytes over all items of the kind and size (higher is better
 | 16 KiB | 402 / 0 | 402 / 16 | 1152 / 49 | 2150 / 49 | 2150 / 49 | 2656 / 2480 | 21 / 145 | 310 / 102 | 374 / 102 | 374 / 102 | 678 / 102 | 1669 / 63 | 1813 / 100 |
 | 64 KiB | 688 / 0 | 688 / 65 | 2437 / 869 | 26589 / 869 | 26682 / 869 | 26336 / 2480 | 21 / 145 | 406 / 102 | 758 / 102 | 1014 / 102 | 1862 / 102 | 10682 / 137 | 5521 / 196 |
 
-### Container share of Kolmo's output (PR, level 3, one thread)
+#### Container share of Kolmo's output (PR, level 3, one thread)
 
 frame_bytes / out_bytes; a one-block compact frame (docs/proposals/small-inputs.md) would replace 52 bytes per item by about 13.
 
@@ -310,7 +349,7 @@ frame_bytes / out_bytes; a one-block compact frame (docs/proposals/small-inputs.
 | binary | 45.2% | 18.0% | 6.0% | 2.1% | 0.6% | 0.2% |
 
 
-## Caveats
+### Caveats
 
 - **Heap at 64 KiB, levels 4-9:** the largest per-call heap is JSON's, 26-35 MiB, from the planner's JSON token trial
   (`log_encode_m`). It varies between runs of the same code (26.5 and 34.7 MiB at level 5), so the main -> PR
@@ -319,7 +358,7 @@ frame_bytes / out_bytes; a one-block compact frame (docs/proposals/small-inputs.
 - Level 9's 2,480 KiB decoder heap at 256 B and up is the KLZMA decoder's tables. Main writes KLZMA at those sizes
   too.
 
-## Findings for later work
+### Findings for later work
 
 - CSV at 16 KiB: level 9 is 1.24x zstd -19, and level 3 is 1.2-1.7x zstd -3 at 256 B-16 KiB (the table-transform
   route on short inputs).

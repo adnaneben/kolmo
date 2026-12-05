@@ -40,9 +40,10 @@ There are two causes, measured separately.
    as stored bytes, at 8-9 bits per code (R21 F2: on NASA 1 KiB chunks, 12.6% of the output is khuf tables and 23.5%
    is stored chunks). This is why level 3 stays 12-40% above zstd -3 at 1-4 KiB even without the container.
 
-Phase 1 already removed the encoder-side losses: the 32-byte empty frame, tables sized to the block, and KLZMA for
-small max blocks. Level 8 got 1-33% smaller and level 9 up to 30% smaller below 64 KiB. Every other setting writes
-the same bytes as before.
+Phase 1 removed the per-call costs that need no format change (the 32-byte empty frame, no large hash-table fill
+per small call) and writes main's bytes otherwise. Its level 8-9 trial (KLZMA against BWT on plain blocks under
+64 KiB: 1-33% smaller) is off until KLZMA's small-block encode is cheaper. The figures in this file come from the
+first revision of phase 1, whose level 3 frames are the same bytes as main's; the level 9 rows include that trial.
 
 ## 2. P1: compact frame `CZM1` (claim #90)
 

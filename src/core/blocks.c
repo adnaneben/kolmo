@@ -388,9 +388,9 @@ static void *compress_worker(void *arg) {
         }
         if (codec == C_CM && tflag == 9) { in = raw; inlen = len; tflag = 0; meta = 0; }                    /* ultra: CM models words itself */
         int l8lz = 0;   /* level 8 (max -l 1), a binary block: KLZMA level 1, because a slice found BWT not 2% smaller */
-        /* levels 8-9, a plain block under KOLMO_MAX_SMALL_BLOCK that used to go to BWT unconditionally: coded both ways,
-         * and the smaller kept (no margin, so it is never larger than before; KLZMA on a tie) */
-        const int small_plain = codec == R_LZMA && !tflag && len < KOLMO_MAX_SMALL_BLOCK;
+        /* levels 8-9, a plain block under KOLMO_MAX_SMALL_BLOCK (0 by default: off) that goes to BWT unconditionally:
+         * coded both ways, and the smaller kept (no margin, so it is never larger; KLZMA on a tie) */
+        const int small_plain = KOLMO_MAX_SMALL_BLOCK > 0 && codec == R_LZMA && !tflag && len < (size_t)KOLMO_MAX_SMALL_BLOCK;
         int small_min = 0;
         if (codec == R_LZMA && level == 1) {   /* level 8: BWT for text, JSON token and log streams; other blocks by a slice */
             /* BWT for every block made -8 larger than -7 on executables and weights (mozilla +2.8%, bf16 +6.2%) and

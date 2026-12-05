@@ -12,10 +12,13 @@
 #define KOLMO_BWT_GAIN_PCT 3      /* max: least size gain (%) for BWT to replace LZMA2 on a binary block */
 #endif
 #ifndef KOLMO_MAX_SMALL_BLOCK
-#define KOLMO_MAX_SMALL_BLOCK (64u << 10) /* levels 8-9, a plain block below this size that went to BWT unconditionally
-                                    * (level 8: every one; level 9: text): KLZMA and BWT are both coded and the smaller kept,
-                                    * KLZMA on a tie. On 256 B-16 KiB items BWT was larger than level 7 and decoded 20-100x
-                                    * slower than KLZMA (QLFC's model set-up; benchmark/small/RESULTS.md) */
+#define KOLMO_MAX_SMALL_BLOCK 0   /* research switch, off: levels 8-9 code a plain block below this many bytes with both
+                                    * KLZMA and BWT and keep the smaller (KLZMA on a tie). On 64 B-16 KiB items that was
+                                    * 1-33% smaller and decoded 1.1-13x faster, but encoded at 0.08-0.77x of main's speed
+                                    * (one cell 1.07x); only 4 of 30 changed cells met the acceptance standard's encode rule
+                                    * (>= 0.67x, and >= 0.90x under a 2% gain), with no size class where all pass
+                                    * (benchmark/small/RESULTS.md). A cheaper KLZMA small-block encode is the follow-up;
+                                    * build with -DKOLMO_MAX_SMALL_BLOCK=65536 to measure it */
 #endif
 #ifndef KOLMO_BWT_SKIP_LZMA_PCT
 #define KOLMO_BWT_SKIP_LZMA_PCT 98 /* max: a slice with BWT at most this % of LZMA2 (preset 1) codes the block with BWT only.

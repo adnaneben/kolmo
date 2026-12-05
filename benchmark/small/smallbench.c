@@ -14,7 +14,8 @@
  * Frames: Kolmo's default frame, zstd's default frame (content size, no checksum), the LZ4 frame (no content
  * checksum), a raw Brotli stream (no container).
  *
- * usage: smallbench [-q] [-s SIZES] [-l LEVELS] [-T THREADS] [-c CODERS] KIND=FILE:CUT ...
+ * usage: smallbench [-q] [-H] [-m SEC] [-n ITEMS] [-s SIZES] [-l LEVELS] [-T THREADS] [-c CODERS] KIND=FILE:CUT ...
+ *   -H: no heap pass (heap columns 0); -m SEC: least time per timed phase (default 0.15); -n ITEMS: at most ITEMS items
  *   CUT: line (each item starts at a line start) or raw (at a multiple of min(size, 4096))
  *   -q: sizes and memory only (no timing); -s 64,256: item sizes; -l 1,3: Kolmo levels; -T 1,10: Kolmo threads;
  *   -c kolmo,zstd,brotli,lz4: coders. Items per size: min(256, 4 MiB / size), at least 16, spread over the file. */
@@ -146,17 +147,20 @@ static long long one_call_peak(cfg *c, int d, const uint8_t *in, size_t n, uint8
 static int parse_list(const char *s, int *v, int max) { int k = 0; while (*s && k < max) { v[k++] = atoi(s); while (*s && *s != ',') s++; if (*s) s++; } return k; }
 
 int main(int argc, char **argv) {
-    int quick = 0, sizes[16] = {64, 256, 1024, 4096, 16384, 65536}, ns = 6, lv[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9}, nl = 9;
+    int quick = 0, noheap = 0, maxitems = 0; double minsec = 0.15; int sizes[16] = {64, 256, 1024, 4096, 16384, 65536}, ns = 6, lv[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9}, nl = 9;
     int thr[4] = {1, 10}, nt = 2, use[4] = {1, 1, 1, 1}, a = 1;
     for (; a < argc && argv[a][0] == '-'; a++) {
         if (!strcmp(argv[a], "-q")) quick = 1;
+        else if (!strcmp(argv[a], "-H")) noheap = 1;
+        else if (!strcmp(argv[a], "-m") && a + 1 < argc) minsec = atof(argv[++a]);
+        else if (!strcmp(argv[a], "-n") && a + 1 < argc) maxitems = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-s") && a + 1 < argc) ns = parse_list(argv[++a], sizes, 16);
         else if (!strcmp(argv[a], "-l") && a + 1 < argc) nl = parse_list(argv[++a], lv, 16);
         else if (!strcmp(argv[a], "-T") && a + 1 < argc) nt = parse_list(argv[++a], thr, 4);
         else if (!strcmp(argv[a], "-c") && a + 1 < argc) { const char *s = argv[++a]; for (int i = 0; i < 4; i++) use[i] = strstr(s, CN[i]) != NULL; }
         else { fprintf(stderr, "unknown option %s\n", argv[a]); return 2; }
     }
-    if (a >= argc) { fprintf(stderr, "usage: smallbench [-q] [-s SIZES] [-l LEVELS] [-T THREADS] [-c CODERS] KIND=FILE:CUT ...\n"); return 2; }
+    if (a >= argc) { fprintf(stderr, "usage: smallbench [-q] [-H] [-m SEC] [-n ITEMS] [-s SIZES] [-l LEVELS] [-T THREADS] [-c CODERS] KIND=FILE:CUT ...\n"); return 2; }
     /* rivals at comparable levels: zstd 1/3/9/19, Brotli 1/5/9/11, LZ4 fast (1) and HC (9) */
     cfg C[64]; int nc = 0;
     if (use[C_KOLMO]) for (int i = 0; i < nl; i++) for (int t = 0; t < nt; t++) C[nc++] = (cfg){C_KOLMO, lv[i], thr[t], 0, 0, 0, 0};
@@ -166,7 +170,8 @@ int main(int argc, char **argv) {
     if (use[C_LZ4]) for (int i = 0; i < 2; i++) C[nc++] = (cfg){C_LZ4, LL[i], 1, 0, 0, 0, 0};
     for (int i = 0; i < nc; i++) ctx_new(&C[i]);
     printf("kind\tsize\tcoder\tlevel\tthreads\titems\traw_bytes\tout_bytes\tratio\tc_us\td_us\tc_kib\td_kib\tok\thash\tframe_bytes\n");
-    const size_t cap = (1u << 17) + (64u << 10);
+    size_t maxsz = 0; for (int i = 0; i < ns; i++) if ((size_t)sizes[i] > maxsz) maxsz = (size_t)sizes[i];
+    const size_t cap = 2 * maxsz + (64u << 10);   /* every coder's bound for one item, with room */
     uint8_t *out = malloc(cap), *back = malloc(cap);
     for (; a < argc; a++) {
         char *spec = strdup(argv[a]), *eq = strchr(spec, '='), *colon = strrchr(spec, ':');
@@ -174,7 +179,7 @@ int main(int argc, char **argv) {
         *eq = 0; *colon = 0; const char *kind = spec, *file = eq + 1; int line = !strcmp(colon + 1, "line");
         size_t fn; uint8_t *fb = slurp(file, &fn);
         for (int si = 0; si < ns; si++) {
-            size_t sz = (size_t)sizes[si], want = (4u << 20) / sz; if (want > 256) want = 256; if (want < 16) want = 16;
+            size_t sz = (size_t)sizes[si], want = (4u << 20) / sz; if (want > 256) want = 256; if (want < 16) want = 16; if (maxitems > 0 && want > (size_t)maxitems) want = (size_t)maxitems;
             item *it = malloc(want * sizeof *it); size_t ni = cut(fb, fn, sz, line, it, want);
             if (!ni) { free(it); continue; }
             uint8_t **ct = malloc(ni * sizeof *ct); size_t *cl = malloc(ni * sizeof *cl);
@@ -190,14 +195,14 @@ int main(int argc, char **argv) {
                     if (d != (int64_t)it[i].n || memcmp(back, it[i].p, it[i].n)) ok = 0;
                 }
                 long long cpk = 0, dpk = 0;
-                for (size_t i = 0; i < ni; i += 1 + ni / 32) {   /* heap working set, on up to 32 items */
+                for (size_t i = 0; !noheap && i < ni; i += 1 + ni / 32) {   /* heap working set, on up to 32 items */
                     long long g = one_call_peak(c, 0, it[i].p, it[i].n, out, cap); if (g > cpk) cpk = g;
                     g = one_call_peak(c, 1, ct[i], cl[i], back, cap); if (g > dpk) dpk = g;
                 }
                 double cu = 0, du = 0;
                 if (!quick) for (int ph = 0; ph < 2; ph++) {   /* the best pass of at least 3 and 0.15 s */
                     double best = 1e30, spent = 0; int passes = 0;
-                    while (passes < 3 || (spent < 0.15 && passes < 200)) {
+                    while (passes < 3 || (spent < minsec && passes < 200)) {
                         double t0 = now();
                         if (!ph) for (size_t i = 0; i < ni; i++) enc(c, it[i].p, it[i].n, out, cap);
                         else for (size_t i = 0; i < ni; i++) dec(c, ct[i], cl[i], back, cap);

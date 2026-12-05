@@ -9,14 +9,18 @@ key-value store, a message bus or a log shipper. Review 40, claims #173 (the ben
     benchmark/small/run.sh TREE OUT.tsv [options]       # builds smallbench against TREE's sources, runs it
     benchmark/small/compare.sh BASE NEW OUTDIR -T 1,10  # both trees, interleaved per kind and size
     python3 benchmark/small/summarize.py OUTDIR/base.tsv OUTDIR/new.tsv
+    benchmark/small/effectmap.py --arm A=BIN --arm A2=BIN --arm B=BIN --out ROWS.tsv   # per-cell effect map
 
-`smallbench.c` options: `-q` (sizes and memory only), `-s 64,256,...` (sizes), `-l 1,3` (Kolmo levels), `-T 1,10`
+`smallbench.c` options: `-q` (sizes and memory only), `-H` (no heap pass), `-m SEC` (least time per timed phase),
+`-n ITEMS` (at most ITEMS items), `-s 64,256,...` (sizes), `-l 1,3` (Kolmo levels), `-T 1,10`
 (Kolmo threads), `-c kolmo,zstd,brotli,lz4` (coders). Timed runs go through the review workspace's `tools/timed.sh`,
 one timed workload at a time. `compare.sh` alternates the two builds at every (kind, size), in swapped order each
 step, so that load from other work on the machine falls on both alike. A step runs only when the 1-minute load is
 at most 12 and keeps its rows only when the load is still there at its end (three attempts); otherwise the step is
 listed in `incomplete.txt` and the script exits 3 (`test_compare.sh` checks this with stubs). Two sequential runs differed by 2-4x on
-settings whose code did not change.
+settings whose code did not change. `effectmap.py` runs every (kind, size, level, threads) cell as its own process for
+each arm (max RSS from `/usr/bin/time -l`). Over 5 rounds it shuffles the cells with a fixed seed, rotates the arm
+order and waits before every run while the 1-minute load is 8 or more; each row records the load and a UTC time.
 
 ## What is measured
 
