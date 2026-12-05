@@ -76,6 +76,14 @@ typedef struct {
  * +10% (wide sparse CSV) at balanced, about 0% at hc and ratio on dense data. */
 #define KOLMO_T_COLUMNS 64
 
+/* Opt-in bit for kolmo_params.transforms (KOLMO_MAX, levels 8-9, and KOLMO_ULTRA; ignored elsewhere): stream rebuilds.
+ * bzip2 streams and GIF and TIFF LZW in the input (alone, or inside a tar, zip or other container) are replaced by their
+ * decoded content and a recipe that re-encodes them exactly, and the file is written as one stream-rebuild frame
+ * (codec 58, FORMAT.md 7.6) when that is smaller than the normal frame; a stream that cannot be reproduced stays as it
+ * is. No level sets it: without it every level writes the frames it wrote before. Experimental (R17): which level or
+ * option offers it (ultra+, "e") is not decided. Codec-58 frames are read with or without it; 0.0.2 cannot read them. */
+#define KOLMO_T_REBUILD 128
+
 #define KOLMO_ERR_CORRUPT   (-1)
 #define KOLMO_ERR_CHECKSUM  (-2)
 #define KOLMO_ERR_DSTSIZE   (-3)

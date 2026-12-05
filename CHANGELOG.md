@@ -101,9 +101,12 @@
 
 ### Added
 
-- **Stream rebuilds of bzip2 and LZW (codec 58, FORMAT.md §7.6; levels 8, 9 and ultra).** A file that holds bzip2
-  streams (`.bz2`, and inside tar or zip), GIF images or TIFF strips and tiles coded with LZW is coded as its decoded
-  data plus the few parameters that rebuild every stream byte for byte (`src/algo/srb.c`, `kbz2.c`, `klzw.c`).
+- **Stream rebuilds of bzip2 and LZW (codec 58, FORMAT.md §7.6; opt-in, levels 8, 9 and ultra).** Off by default:
+  no level sets the new opt-in bit `KOLMO_T_REBUILD` (`kolmo.h`), so every level writes the bytes it wrote before;
+  which level or option offers it (ultra+, `e`) is not decided, and until then the CLI sets it when `KOLMO_REBUILD=1`
+  is in the environment. With the bit, a file that holds bzip2 streams (`.bz2`, and inside tar or zip), GIF images or
+  TIFF strips and tiles coded with LZW is coded as its decoded data plus the few parameters that rebuild every stream
+  byte for byte (`src/algo/srb.c`, `kbz2.c`, `klzw.c`).
   bzip2 streams are rebuilt when libbzip2 wrote them (block sizes 1-9, `bzip2`, Python's `bz2`); LZW in its GIF,
   TIFF and PDF (EarlyChange 0 and 1) forms from any encoder, by listing the codes where it differs from a greedy one.
   A stream that cannot be rebuilt stays as it is, and the frame is written only when it is smaller than the normal
@@ -119,8 +122,8 @@
   large blocks, so there the nested and normal frames' peaks add up). At ultra the level-9 nested frame is also
   made, on one thread, when its estimate fits beside the buffers (layouts up to 16 MiB), and kept when smaller.
   PackBits and PSD RLE rebuilds (`kpackbits.c`, kinds 4 and 5) are decoded but not written by default
-  (`KOLMO_SRB_KINDS`): they gained 0-2%. Levels 1-7 are unchanged (`KOLMO_SRB_MODES`). 0.0.2 cannot read these
-  frames. New fuzz target `fuzz_srb`.
+  (`KOLMO_SRB_KINDS`): they gained 0-2%. Levels 1-7 ignore the bit (`KOLMO_SRB_MODES`). Codec-58 frames are read
+  with or without the bit; 0.0.2 cannot read them. New fuzz target `fuzz_srb`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded

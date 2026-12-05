@@ -254,7 +254,8 @@ encoder wrote such a frame. With this rule a frame of modes 0 to 4 never runs a 
 
 ### 7.6 Stream-rebuild frame (codec 58)
 
-*Written by the R17 lane build (levels 8, 9 and ultra); not written by 0.0.2.* A frame whose single block has codec 58
+*Written by the R17 lane build at levels 8, 9 and ultra when the opt-in bit `KOLMO_T_REBUILD` is set (no level sets it);
+not written by 0.0.2.* A frame whose single block has codec 58
 follows the rules of a video frame (§7.3): `nblocks = 1`, `raw = orig`, flag bit 0 clear, tflag 0, plan `0,0,0,0`, and
 the rest of the payload is a complete nested version-12 frame, which must not itself have a single block of codec 20 or
 58. The nested frame decodes to an *SRB1 layout* of at most `64 · raw + 2 MiB` bytes (a larger one is corrupt); the
@@ -340,7 +341,7 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
-| 58 | SRB (stream-rebuild frame: bzip2, LZW, PackBits) | block | written (R17 lane: levels 8, 9, ultra; kinds 1-3 by default, 4-5 read) | **§7.6** |
+| 58 | SRB (stream-rebuild frame: bzip2, LZW, PackBits) | block | written (R17 lane: opt-in `KOLMO_T_REBUILD` at levels 8, 9, ultra; kinds 1-3, 4-5 read) | **§7.6** |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;

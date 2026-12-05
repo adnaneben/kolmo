@@ -30,7 +30,8 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     return (int64_t)tot;
 }
 #ifndef KOLMO_SRB_MODES
-#define KOLMO_SRB_MODES 0x30   /* modes in which the stream-rebuild route (codec 58) runs: max (levels 8-9) and ultra */
+#define KOLMO_SRB_MODES 0x30   /* modes in which the stream-rebuild route (codec 58) runs when KOLMO_T_REBUILD is set:
+                                * max (levels 8-9) and ultra */
 #endif
 #ifndef KOLMO_SRB_MAX
 #define KOLMO_SRB_MAX ((size_t)1 << 30)   /* largest input the route considers */
@@ -164,20 +165,22 @@ static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     return (int64_t)tot;
 }
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
- * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF and KOLMO_T_COLUMNS. */
+ * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF, KOLMO_T_COLUMNS and
+ * KOLMO_T_REBUILD. */
 static int kolmo_params_valid(const kolmo_params *p) {
     if ((unsigned)p->mode > KOLMO_ULTRA) return 0;
     if (p->level < (p->mode == KOLMO_FAST ? -1 : 0) || (p->level > 22 && !(p->mode == KOLMO_MAX && p->level >= 100 && p->level <= 999))) return 0;
-    int t = p->transforms & ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS);
+    int t = p->transforms & ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS | KOLMO_T_REBUILD);
     return t >= 0 && t <= 3;
 }
 /* Every frame written is version 12 (KOLMO_MAX_VERSION): Kolmo's own coders only, no dictionary, no profile. */
 static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
     kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1}; if (!p) p = &d;
     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
-    /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
-     * other use of transforms sees the analysis level alone. The native leaf applies to balanced (KOLMO_FAST) with
-     * analysis on; elsewhere it is ignored. */
+    /* KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF, KOLMO_T_COLUMNS and KOLMO_T_REBUILD are opt-in bits of transforms: read
+     * them, then clear them so every other use of transforms sees the analysis level alone (and the rebuild route's
+     * nested and normal frames never route again). The native leaf applies to balanced (KOLMO_FAST) with analysis on;
+     * elsewhere it is ignored. */
     kolmo_params q = *p;
 #ifdef KOLMO_IMPACT
     impact_params(&q);                                   /* research build only (core/impact.c) */
@@ -185,7 +188,8 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     int native_leaf = (q.transforms & KOLMO_T_NATIVE_LEAF) != 0;
     int typed_huf = (q.transforms & KOLMO_T_TYPED_HUF) != 0;
     int columns = (q.transforms & KOLMO_T_COLUMNS) != 0;
-    q.transforms &= ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS);
+    const int rebuild = (q.transforms & KOLMO_T_REBUILD) != 0;
+    q.transforms &= ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS | KOLMO_T_REBUILD);
     columns = columns && q.transforms && q.mode != KOLMO_RT;
     native_leaf = native_leaf && q.mode == KOLMO_FAST && q.transforms; p = &q;
     if (cap < HDR + IDX) return KOLMO_ERR_DSTSIZE;
@@ -211,7 +215,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
     }
-    if (!srb_active && q.mode != KOLMO_RT && ((KOLMO_SRB_MODES >> q.mode) & 1) && n >= 64 && n <= KOLMO_SRB_MAX) {   /* codec 58 */
+    if (rebuild && !srb_active && ((KOLMO_SRB_MODES >> q.mode) & 1) && n >= 64 && n <= KOLMO_SRB_MAX) {   /* codec 58, opt-in */
         const uint8_t *rs = src; void *rm = MAP_FAILED;
         if (input_fd >= 0) { rm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); rs = rm == MAP_FAILED ? NULL : rm; }
         int64_t rr = rs ? srb_compress_frame(rs, n, dst, output_fd, cap, &q) : 0;

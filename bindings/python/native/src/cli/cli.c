@@ -1148,6 +1148,9 @@ int main(int argc, char **argv) {
     if (o.native_leaf && o.typed_huf) { usage_error("choose --native-leaf or --typed-huf, not both%s", ""); goto done; }
     if (o.native_leaf && o.P.transforms) o.P.transforms |= KOLMO_T_NATIVE_LEAF;   /* applied by the library at level 3 only */
     if (o.typed_huf && o.P.transforms) o.P.transforms |= KOLMO_T_TYPED_HUF;       /* library: level 3, default codec level, one thread */
+    /* stream rebuilds (KOLMO_T_REBUILD, levels 8-9 and ultra): no option offers them until their place is decided;
+     * KOLMO_REBUILD=1 in the environment sets the bit (measurements, tests/test_srb.py) */
+    { const char *rb = getenv("KOLMO_REBUILD"); if (rb && !strcmp(rb, "1")) o.P.transforms |= KOLMO_T_REBUILD; }
     if (o.memspec && kolmo_mem_parse(o.memspec, &o.memlimit)) {
         fprintf(stderr, "kolmo: %s '%s': a size (512M, 8G), a share of RAM (50%%), auto or max\n", o.mem_from_env ? "KOLMO_MEMLIMIT" : "--memlimit", o.memspec);
         goto done;

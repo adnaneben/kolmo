@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Stream-rebuild route (codec 58, FORMAT.md 7.6) through the command line.
 
-Inputs are made here: bzip2 streams from Python's bz2 (levels 1 and 9, several streams, inside a tar), a GIF and a
-TIFF whose LZW is written by a plain greedy encoder (GIF form, and TIFF form with early change). Every input must
-round-trip at -5, -9 and -U; at -9 and -U the frame must be a rebuild frame (`kolmo -l` names the engine `rebuild`)
-smaller than at -5; -U is never larger than -9; output must not depend on the thread count; levels 1-7 never write
-codec 58; damaged rebuild frames fail with an error, never a crash; under -U -M 256M the route has no room and the
-file gets the normal frame. Two inputs must not be routed: a TIFF with PackBits strips (not looked for by default)
-and a bzip2 stream of random bytes (left as it is by the first-block probe).
+The route is opt-in (KOLMO_T_REBUILD; the CLI sets it when KOLMO_REBUILD=1 is in the environment): without it -9
+and -U never write codec 58. Inputs are made here: bzip2 streams from Python's bz2 (levels 1 and 9, several streams,
+inside a tar), a GIF and a TIFF whose LZW is written by a plain greedy encoder (GIF form, and TIFF form with early
+change). With the switch, every input must round-trip at -5, -9 and -U; at -9 and -U the frame must be a rebuild frame
+(`kolmo -l` names the engine `rebuild`) smaller than at -5; -U is never larger than -9; output must not depend on the
+thread count; levels 1-7 never write codec 58; damaged rebuild frames fail with an error, never a crash; under -U -M
+256M the route has no room and the file gets the normal frame. Two inputs must not be routed: a TIFF with PackBits
+strips (not looked for by default) and a bzip2 stream of random bytes (left as it is by the first-block probe).
 usage: test_srb.py build/kolmo"""
 import bz2, io, os, random, struct, subprocess, sys, tarfile, tempfile
 
@@ -153,8 +154,12 @@ inputs = {
 }
 
 
-def run(args, inp=None):
-    return subprocess.run([K] + args, input=inp, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+ENV_ON = dict(os.environ, KOLMO_REBUILD='1')
+ENV_OFF = {k: v for k, v in os.environ.items() if k != 'KOLMO_REBUILD'}
+
+
+def run(args, inp=None, on=True):
+    return subprocess.run([K] + args, input=inp, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=ENV_ON if on else ENV_OFF)
 
 
 def engine(frame):
@@ -170,6 +175,8 @@ for name, (data, routed) in inputs.items():
         print('FAIL %s: level 5 wrote a rebuild frame' % name); fail += 1
     size9 = None
     for lv in ('-9', '-U'):
+        if 'rebuild' in engine(run([lv, '-T1', '-c', src], on=False).stdout):
+            print('FAIL %s %s: a rebuild frame without KOLMO_REBUILD' % (name, lv)); fail += 1
         fr = [run([lv, '-T%d' % t, '-c', src]).stdout for t in (1, 4, 10)]
         if size9 is None: size9 = len(fr[0])
         elif len(fr[0]) > size9:
@@ -209,4 +216,4 @@ for args, routed in ((['-U', '-M', '256M'], False), (['-U', '-M', '300M'], True)
         print('FAIL l9.bz2 %s: round trip' % ' '.join(args)); fail += 1
 if fail:
     sys.exit('test_srb: %d failures' % fail)
-print('stream rebuilds: ok (%d inputs: bzip2, GIF and TIFF LZW; PackBits and random bzip2 not routed)' % len(inputs))
+print('stream rebuilds: ok (%d inputs: bzip2, GIF and TIFF LZW; PackBits and random bzip2 not routed; none without the switch)' % len(inputs))
