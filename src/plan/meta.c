@@ -492,9 +492,10 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
 /* the layout of a SQLite database (transforms/sqlite.c, codec 53, coded at ultra): two parts, the header with the page
  * structure and the type codes (classes 0 and 1), then the values (integers, floats, text, blobs, residue, raw pages).
  * One part per class was 1-2% smaller but its plans held up to 1.6x the normal path's peak memory at ultra; two parts
- * stay within 1.10x on the corpus (benchmark/sqlite) and keep most of the gain. */
+ * stay within 1.10x on the corpus (benchmark/sqlite) and keep most of the gain. A layout under 2 MiB stays one part:
+ * with threads its two parts were coded at once, two models where the normal path has one (up to 1.34x at -T10). */
 static int mt_ksql(const uint8_t *s, size_t n, mt_segs *g) {
-    if (n < 80 || memcmp(s, "KSQL", 4) || s[4] != 1 || s[7] != 8) return 0;
+    if (n < ((size_t)2 << 20) || memcmp(s, "KSQL", 4) || s[4] != 1 || s[7] != 8) return 0;
     uint64_t hn = mt_le32(s + 8), tot = 0;
     if (hn < 80 || hn > n) return 0;
     for (int c = 0; c < 8; c++) { uint64_t l = mt_le64(s + 16 + 8 * c); if (l > n) return 0; tot += l; }
