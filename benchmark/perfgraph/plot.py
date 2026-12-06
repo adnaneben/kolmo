@@ -9,13 +9,21 @@ Per input: encode and decode times are the medians of the REPS runs; the combine
 is the median of the per-round encode+decode sums (Codex's tip-benchmark definition).
 Per group: ratio = sum(original) / sum(compressed); speeds = sum(original) / sum(times).
 
-  python3 plot.py rows/dev.jsonl [more.jsonl ...] --out charts/dev
+  python3 plot.py rows/dev.jsonl [more.jsonl ...] --out charts/dev [--threads 4] [--size 1M]
+  python3 plot.py rows/full.jsonl --out charts/full --matrix
+
+--threads N / --size B pick one slice of the thread x size matrix (default 1 / native).
+On a multi-thread chart, tools that run single-threaded only (configs.MT_TOOLS) are drawn
+from their thread-1 rows and labelled "1T". A group is drawn from the inputs it has at
+that size; the subtitle lists them. --matrix draws every (threads, size) present into
+<out>/T<n>/<size>/ and writes <out>/matrix.csv with every point.
 """
 import argparse
 import csv
 import json
 import os
 import statistics
+import sys
 from collections import defaultdict
 
 import matplotlib
@@ -26,6 +34,9 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from configs import MT_TOOLS  # noqa: E402
+
 GROUPS = json.load(open(os.path.join(HERE, "groups.json")))
 
 INK = "#1f1f1f"
@@ -109,7 +120,21 @@ def fmt(v):
     return f"{v:.0f}" if v >= 10 else (f"{v:.1f}" if v >= 1 else f"{v:.2f}")
 
 
-def draw(pts, title, subtitle, path_base):
+def select(rows, threads, size):
+    """Rows of one (threads, size) slice, with input names reduced to their manifest name."""
+    out = []
+    for r in rows:
+        if r.get("size_bucket", "native") != size:
+            continue
+        t = r.get("threads", 1)
+        if t == threads:
+            out.append(dict(r, input=r.get("input_base", r["input"])))
+        elif threads > 1 and t == 1 and r["tool"] not in MT_TOOLS:
+            out.append(dict(r, input=r.get("input_base", r["input"]), label=r["label"] + " 1T"))
+    return out
+
+
+def draw(pts, title, subtitle, path_base, threads=1):
     fig, ax = plt.subplots(figsize=(15, 9.5), dpi=150)
     ax.set_yscale("log")
     ax.grid(True, which="major", color=GRID, linewidth=0.8)
@@ -174,7 +199,8 @@ def draw(pts, title, subtitle, path_base):
     xs = [p["ratio"] for p in pts]
     ax.set_xlim(min(xs) * 0.97 - 0.05, max(xs) * 1.06)
     fig.text(0.01, 0.005, "Point label: tool/level, e = encode MB/s, d = decode MB/s (decimal MB, wall time incl. "
-             "process start, median of 3, one thread). K = Kolmo level. Dashed arrows join the same Kolmo level "
+             "process start, median of 3, " + ("one thread" if threads == 1 else
+             f"{threads} threads where the tool can use them; 1T = single-threaded tool") + "). K = Kolmo level. Dashed arrows join the same Kolmo level "
              "across snapshots.", fontsize=7, color=MUTED)
     fig.tight_layout(rect=(0, 0.015, 1, 1))
     fig.savefig(path_base + ".png")
@@ -239,7 +265,10 @@ def main():
     ap.add_argument("rows", nargs="+")
     ap.add_argument("--out", required=True)
     ap.add_argument("--set", default="dev")
-    ap.add_argument("--note", default="Apple M-series Mac, 1 thread per tool, warm cache")
+    ap.add_argument("--note", default="Apple M-series Mac, warm cache")
+    ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--size", default="native", help="size bucket: native (the manifest inputs) or e.g. 1M")
+    ap.add_argument("--matrix", action="store_true", help="draw every (threads, size) slice present")
     ap.add_argument("--snapshots", default="", help="comma list of Kolmo snapshots to draw (default: all)")
     ap.add_argument("--sizes", action="store_true", help="also write sizes.md/sizes.csv from the size-only rows")
     a = ap.parse_args()
@@ -251,36 +280,66 @@ def main():
         keep = set(a.snapshots.split(","))
         rows = [r for r in rows if r["tool"] != "kolmo" or r.get("snapshot") in keep]
     check_sizes(rows, [r for r in load(a.rows, size_only=True) if r["set"] == a.set])
+    if not a.matrix:
+        table = draw_slice(rows, a.threads, a.size, a.out, a)
+        write_points(table, os.path.join(a.out, "points.csv"))
+        print(f"{len(table)} points -> {a.out}")
+        return
+    combos = sorted({(r.get("threads", 1), r.get("size_bucket", "native")) for r in rows},
+                    key=lambda c: (c[0], c[1] != "native", size_bytes(c[1])))
+    allpts = []
+    for t, z in combos:
+        out = os.path.join(a.out, f"T{t}", z)
+        os.makedirs(out, exist_ok=True)
+        table = draw_slice(rows, t, z, out, a)
+        write_points(table, os.path.join(out, "points.csv"))
+        allpts += [dict(p, threads=t, size=z) for p in table]
+        print(f"T{t} {z}: {len(table)} points -> {out}")
+    write_points(allpts, os.path.join(a.out, "matrix.csv"), extra=["threads", "size"])
+
+
+def size_bytes(z):
+    u = {"K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
+    return 0 if z == "native" else (int(z[:-1]) * u[z[-1].upper()] if z[-1].upper() in u else int(z))
+
+
+def write_points(table, path, extra=()):
+    with open(path, "w", newline="") as f:
+        cols = [*extra, "group", "config", "tool", "snapshot", "snapshot_label", "label", "level", "n_inputs", "bytes",
+                "comp", "ratio", "enc_mbs", "dec_mbs", "comb_mbs", "peak_rss_mb"]
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        for t in table:
+            w.writerow({k: (round(v, 4) if isinstance(v, float) else v) for k, v in t.items()})
+
+
+def draw_slice(rows, threads, size, out, a):
+    rows = select(rows, threads, size)
+    have = {r["input"] for r in rows}
+    tdesc = "1 thread per tool" if threads == 1 else f"{threads} threads (single-threaded tools marked 1T)"
+    zdesc = "" if size == "native" else f"first {size} of each input, "
     table = []
     every = []
     for g in GROUPS["order"]:
-        inputs = GROUPS[a.set][g]
-        every += inputs
-        have = {r["input"] for r in rows}
-        if not set(inputs) <= have:
+        inputs = [i for i in GROUPS[a.set][g] if i in have] if size != "native" else GROUPS[a.set][g]
+        if not inputs or not set(inputs) <= have:
             continue
+        every += inputs
         pts = aggregate(rows, set(inputs))
         if not pts:
             continue
         mb = pts[0]["bytes"] / 1e6
         draw(pts, f"{GROUPS['titles'][g]} — ratio vs combined speed",
-             f"{a.set} set: {', '.join(inputs)} ({mb:.1f} MB). {a.note}.", os.path.join(a.out, g))
+             f"{a.set} set, {zdesc}{tdesc}: {', '.join(inputs)} ({mb:.1f} MB). {a.note}.", os.path.join(out, g), threads)
         table += [dict(group=g, **p) for p in pts]
-    if set(every) <= {r["input"] for r in rows}:
+    if every:
         pts = aggregate(rows, set(every))
         if pts:
             draw(pts, "All data groups — ratio vs combined speed",
-                 f"{a.set} set, {len(every)} inputs, {pts[0]['bytes'] / 1e6:.1f} MB in all. {a.note}.",
-                 os.path.join(a.out, "overall"))
+                 f"{a.set} set, {zdesc}{tdesc}, {len(every)} input{'s' if len(every) != 1 else ''}, {pts[0]['bytes'] / 1e6:.1f} MB in all. {a.note}.",
+                 os.path.join(out, "overall"), threads)
             table += [dict(group="overall", **p) for p in pts]
-    with open(os.path.join(a.out, "points.csv"), "w", newline="") as f:
-        cols = ["group", "config", "tool", "snapshot", "snapshot_label", "label", "level", "n_inputs", "bytes", "comp",
-                "ratio", "enc_mbs", "dec_mbs", "comb_mbs", "peak_rss_mb"]
-        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
-        w.writeheader()
-        for t in table:
-            w.writerow({k: (round(v, 4) if isinstance(v, float) else v) for k, v in t.items()})
-    print(f"{len(table)} points -> {a.out}")
+    return table
 
 
 if __name__ == "__main__":
