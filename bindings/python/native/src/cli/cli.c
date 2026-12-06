@@ -1037,7 +1037,7 @@ static const char *codec_name(int c) {
         case 0: return "store"; case 5: return "bsc"; case 7: return "cm"; case 12: return "graph"; case 16: return "fqfam";
         case 17: return "cm-image"; case 18: return "bwt"; case 19: return "audio"; case 20: return "video";
         case 24: return "klzma"; case 26: return "gr6"; case 28: return "klz"; case 29: return "klzh"; case 31: return "kimg";
-        case 32: return "klzh2";
+        case 32: return "klzh2"; case 58: return "rebuild";
     }
     return "other";
 }
@@ -1148,6 +1148,9 @@ int main(int argc, char **argv) {
     if (o.native_leaf && o.typed_huf) { usage_error("choose --native-leaf or --typed-huf, not both%s", ""); goto done; }
     if (o.native_leaf && o.P.transforms) o.P.transforms |= KOLMO_T_NATIVE_LEAF;   /* applied by the library at level 3 only */
     if (o.typed_huf && o.P.transforms) o.P.transforms |= KOLMO_T_TYPED_HUF;       /* library: level 3, default codec level, one thread */
+    /* stream rebuilds (KOLMO_T_REBUILD, levels 8-9 and ultra): no option offers them until their place is decided;
+     * KOLMO_REBUILD=1 in the environment sets the bit (measurements, tests/test_srb.py) */
+    { const char *rb = getenv("KOLMO_REBUILD"); if (rb && !strcmp(rb, "1")) o.P.transforms |= KOLMO_T_REBUILD; }
     if (o.memspec && kolmo_mem_parse(o.memspec, &o.memlimit)) {
         fprintf(stderr, "kolmo: %s '%s': a size (512M, 8G), a share of RAM (50%%), auto or max\n", o.mem_from_env ? "KOLMO_MEMLIMIT" : "--memlimit", o.memspec);
         goto done;
