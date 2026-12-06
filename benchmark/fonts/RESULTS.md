@@ -8,6 +8,46 @@ The sizes were measured on macOS arm64 with one thread per tool, using `run.sh`,
 FlateDecode font programs of the PDF dev corpus. The split is fixed: a file goes to holdout when sha256[0] < 0x33.
 WOFF2 (`woff2_compress`) is not installed, so it was not run.
 
+## R19c (2026-12-06): memory after the fonts-r19b verdict
+
+The route is the same as in R19b (ultra, TrueType only). Two things changed, both for memory:
+
+- **Order of the two codings, set by size.** Under 512 KiB the layout parts are coded first, with their
+  context-mixing tables mapped, and the file is then coded the normal way. From 512 KiB the normal coding runs first,
+  with its tables mapped, as in R19b.
+- **The parts' trials.** The parts no longer run the block-sorting trial or the parallel trials beside context mixing.
+  LZMA2 runs only on parts that context mixing leaves above 30% of their size, the only parts where a trial won.
+
+The cause, on macOS: memory a coding frees stays resident and adds to the next coding's peak. Malloc pressure relief
+did not lower resident memory at all. Coding the normal path first left its trial buffers (qlfc 2.5 MB, lzp, KLZMA,
+about 4.3 MB) under the parts' tables.
+
+**Sizes, -U** (rerun_u.sh; -3/-5/-9 byte-identical to main, every -U output decoded and compared):
+
+| | main | R19b | R19c |
+|---|---:|---:|---:|
+| dev (419) | 78,380,005 | 73,915,976 (-5.70%) | 73,920,640 (-5.69%) |
+| holdout (98) | 7,707,325 | 6,977,973 (-9.46%) | 6,979,336 (-9.45%) |
+
+PDF TrueType and the paq8px subsets are unchanged. No file is larger than main.
+
+**Encode RSS against main** (-U, median of 3, interleaved; main's own figure moves by up to 20%):
+
+| | T1 | T4 | T10 |
+|---|---:|---:|---:|
+| the fonts-r19b fails: reigate_english, forward_reverse, algorithmic_patterns.12/.14, exemplar.22 | 0.98-1.04 | 1.00-1.04 | 1.00-1.04 |
+| the other 9 timing fonts | 0.97-1.05 | 0.99-1.04 | 0.99-1.05 |
+
+At T1, reigate_english was 1.125 (+4.5 MiB) in the verdict and is now 1.04 (+1.6 MiB). The largest increase measured
+is +4.3 MiB on Iowan at T4, which is 1.02x.
+
+**Encode time** is still about 0.5-0.6 of main's on fonts of 80 KB and more. The cause is structural: the font is
+coded twice, by context mixing both times. Fewer trials gain 0.01-0.07.
+
+A probe like the sqlite lane's (route only, without the normal coding) does not work here. Main's -U is 0.35-0.80 of
+its -3 on these fonts. A probe threshold that keeps every file no larger than main would skip the normal coding for
+only 6 of the 335 routed dev files.
+
 ## R19b (2026-12-05): ultra only, TrueType only
 
 The route changed after the fonts-r19 verdict (formats/verdicts, section 7):

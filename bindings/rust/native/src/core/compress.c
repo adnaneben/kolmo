@@ -36,13 +36,9 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
  * normal path untouched (font_route_on, kfont_route_sniff: no read, map or allocation). The file is also coded the
  * normal way and the smaller frame is written, so the route never makes a font larger. Both codings are pure
  * functions of the input and the parameters (never of the thread count).
- * Memory: the normal coding runs first, read exactly as without the route, then the layout parts. During the normal
- * coding of a file under 32 KiB or of 512 KiB and more, the context-mixing models take mapped pages (kmem_tls_cmmap), which
- * go back to the system when a model is freed (between the two sizes the allocator did better: median of 5 runs);
- * with the allocator's memory its freed tables stayed resident beside the parts' (macOS: 1.2-1.5x the normal peak on
- * large collections). The parts keep the allocator (mapped there too, they cost up to 1.8x: their tables no longer
- * reuse the pages the allocator holds). The calling thread's retained contexts are dropped between the codings. The
- * parts stop as soon as the frame could no longer be smaller; the frame is assembled in place in the parts' buffer.
+ * Memory: the layout parts are coded first, then the file the normal way (font_compress_frame says why); the
+ * calling thread's retained contexts are dropped between the codings, and the frame is assembled in place in the
+ * parts' buffer.
  * Returns the frame length written, or 0 when the route does not apply (the caller then codes the file normally). */
 #ifndef KOLMO_FONT_MAX
 #define KOLMO_FONT_MAX (64u << 20)
@@ -56,7 +52,8 @@ static void font_release(void) { tls_drop(); malloc_trim(0); }
 #else
 static void font_release(void) { tls_drop(); }
 #endif
-static __thread int font_route_busy;                    /* the codings inside the route: no route again */
+static __thread int font_route_busy;   /* the codings inside the route: no route again */
+static __thread int font_cm_only;      /* set around the parts only: the block job reads it (J.cm_only) */
 static int font_route_on(const kolmo_params *q, size_t n) {
     return q->mode == KOLMO_ULTRA && !font_route_busy && n >= 64 && n <= KOLMO_FONT_MAX;
 }
@@ -92,26 +89,56 @@ static int64_t font_parts(const uint8_t *t, size_t tn, const kolmo_params *q, si
     if (z <= 0) { free(in); return -1; }
     *inp = in; return z;
 }
-/* s: the file (buffer API), or NULL with input_fd: then the normal coding reads the descriptor as without the route,
- * and the file is mapped only while the transform reads it (released before the parts are coded). */
+/* The layout of the file (kfont_fwd) and the file's checksum, with the file mapped only while they read it. */
+static uint8_t *font_layout(const uint8_t *s, int input_fd, size_t n, size_t *tn, uint32_t *sum) {
+    void *fm = MAP_FAILED; const uint8_t *fs = s;
+    if (!fs) { fm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); fs = fm == MAP_FAILED ? NULL : fm; }
+    uint8_t *t = fs && kfont_route_sniff(fs, n) ? kfont_fwd(fs, n, tn) : NULL;
+    if (t) *sum = blk_sum(fs, n);
+    if (fm != MAP_FAILED) munmap(fm, n);                  /* not needed again: the normal coding reads s or the descriptor */
+    return t;
+}
+/* The layout parts, coded with context mixing alone (J.cm_only: no block-sorting trial, and LZMA2 only on the parts
+ * context mixing leaves above 30%, the only parts where a trial won; their buffers stayed resident). map: the
+ * context-mixing tables as mapped pages (kmem_tls_cmmap), on this thread and the call's threads only. */
+static int64_t font_parts_coded(const uint8_t *t, size_t tn, const kolmo_params *q, size_t lim, uint8_t **in, uint64_t *mem, int map) {
+    const int cmm0 = kmem_tls_cmmap; if (map) kmem_tls_cmmap = 1; font_cm_only = 1;
+    int64_t z = font_parts(t, tn, q, lim, in, mem);
+    kmem_tls_cmmap = cmm0; font_cm_only = 0;
+    return z;
+}
+/* s: the file (buffer API), or NULL with input_fd. On macOS memory a coding frees stays resident and adds to the next
+ * coding's peak, so the order of the two codings is set by memory (benchmark/fonts/RESULTS.md, R19c):
+ *  - under 512 KiB, the parts first, their context-mixing tables mapped (munmap returns them), so they leave little
+ *    behind; then the normal coding, as without the route. The other order kept 1.08-1.12x main's peak (the normal
+ *    coding's freed trial buffers sat under the parts' tables).
+ *  - from 512 KiB, the normal coding first with its tables mapped, then the parts on the allocator (they reuse the
+ *    pages it holds, and stop once they could no longer be smaller). Parts first cost up to 1.11x here (Iowan: the
+ *    parts' LZMA2 and layout buffers sat under the normal coding).
+ * The normal coding makes the same calls and bytes as without the route. The smaller frame is kept: never larger than
+ * the normal coding. */
 static int64_t font_compress_frame(const uint8_t *s, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *q) {
     if (!font_route_on(q, n) || (s ? !kfont_route_sniff(s, n) : input_fd < 0 || !font_sniff_fd(input_fd, n))) return 0;
-    int64_t ret = 0, z = -1, zp; size_t tot = 0, tn = 0; uint64_t mem = 0; uint32_t sum = 0;
-    size_t pc = kolmo_bound(n, q); uint8_t *plain = malloc(pc), *in = NULL, *f;
-    if (!plain) return KOLMO_ERR_ALLOC;
+    int64_t ret = 0, z = -1, zp; size_t tot = 0, tn = 0, pc = kolmo_bound(n, q); uint64_t mem = 0; uint32_t sum = 0;
+    uint8_t *in = NULL, *plain = NULL, *f, *t;
+    const uint8_t *src = s ? s : (const uint8_t *)""; const int fd = s ? -1 : input_fd;
     font_route_busy = 1;
-    int map = n < (32u << 10) || n >= (512u << 10);      /* measured: between these, mapping cost the normal coding more */
-    const int cmm0 = kmem_tls_cmmap; if (map) kmem_tls_cmmap = 1;   /* this thread and the call's threads only */
-    zp = compress_impl(s ? s : (const uint8_t *)"", s ? -1 : input_fd, n, plain, -1, pc, q);   /* the normal frame */
-    kmem_tls_cmmap = cmm0;
-    if (zp > 0) {
-        font_release();
-        void *fm = MAP_FAILED; const uint8_t *fs = s;
-        if (!fs) { fm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); fs = fm == MAP_FAILED ? NULL : fm; }
-        uint8_t *t = fs && kfont_route_sniff(fs, n) ? kfont_fwd(fs, n, &tn) : NULL;
-        if (t) sum = blk_sum(fs, n);
-        if (fm != MAP_FAILED) munmap(fm, n);              /* not needed again: the layout rebuilds it */
-        if (t) { z = font_parts(t, tn, q, (size_t)zp, &in, &mem); free(t); }
+    if (n < (512u << 10)) {
+        if ((t = font_layout(s, input_fd, n, &tn, &sum))) {
+            z = font_parts_coded(t, tn, q, pc, &in, &mem, 1);   /* no frame is larger than the bound */
+            free(t); font_release();
+        }
+        plain = malloc(pc);
+        zp = plain ? compress_impl(src, fd, n, plain, -1, pc, q) : KOLMO_ERR_ALLOC;   /* the normal frame */
+    } else {
+        const int cmm0 = kmem_tls_cmmap; kmem_tls_cmmap = 1;
+        plain = malloc(pc);
+        zp = plain ? compress_impl(src, fd, n, plain, -1, pc, q) : KOLMO_ERR_ALLOC;   /* the normal frame */
+        kmem_tls_cmmap = cmm0;
+        if (zp > 0) {
+            font_release();
+            if ((t = font_layout(s, input_fd, n, &tn, &sum))) { z = font_parts_coded(t, tn, q, (size_t)zp, &in, &mem, 0); free(t); }
+        }
     }
     font_route_busy = 0;
     if (zp <= 0) { ret = zp < 0 ? zp : KOLMO_ERR_ALLOC; goto out; }
@@ -342,7 +369,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (workers > 1 && !(J.started = array_alloc(nb, 1, 1))) goto cleanup;
     }
     J.psum = p->mode == KOLMO_RT;
-    J.memcap = memcap; J.xcap = xcap; J.cmmap = kmem_tls_cmmap; J.cm_leaves = codec == C_CM && level == 2; atomic_init(&J.dneed, 0);
+    J.memcap = memcap; J.xcap = xcap; J.cmmap = kmem_tls_cmmap; J.cm_only = font_cm_only; J.cm_leaves = codec == C_CM && level == 2; atomic_init(&J.dneed, 0);
     J.dst = dst; J.cap = cap; J.wnext = 0; J.wpos = HDR + (size_t)nb * IDX; J.werr = 0;
     if (pthread_mutex_init(&J.wmu, NULL)) goto cleanup;
     mutex_ready = 1;
