@@ -179,6 +179,34 @@ fixes change.
   level. CI cross-builds the crate on each runner (x86-64 macOS from arm64, aarch64 Linux from x86-64, and the
   reverse).
 
+### Small inputs (review 40, item 8, phase 1)
+
+Encoder only. Apart from the empty input, every level writes the same bytes as before: all 648 settings of the new
+`benchmark/small` match (six data kinds, items of 64 B to 64 KiB, levels 1-9, one and ten threads), and so does the
+size ledger. Every frame keeps version 12, and 0.0.1 and 0.0.2 decode it.
+
+- **The empty input is a 32-byte frame**: the header with nblocks 0, as FORMAT.md §4 already specified. It used to be
+  52 bytes, with one stored empty block. 0.0.1 and 0.0.2 decode it, and a 32-byte output buffer is enough.
+- **Small blocks no longer fill a large hash table per call.** At levels 4-7, and in KLZH2's fast parse (levels 1-2
+  and the planner's size probe), every call allocated and filled 0.4-4 MiB whatever the input.
+  - A block much shorter than the table now takes a per-thread table that is kept clean between calls. After the
+    parse, only the entries its own positions can have written are reset.
+  - It is the same table, so the output is the same.
+  - The level-4 chain is sized to the block. That gives exactly the same matches.
+  - Each thread keeps what one call used to allocate (at most 4 MiB), freed when the thread exits.
+- **The planner counts delimited fields faster.** A line without quotes or brackets is counted in one vectorised pass,
+  with the same counts, so the output is unchanged.
+- Per-call speed: an earlier revision of this work, measured in a quiet window, compressed 3-7x faster at 64 B at levels
+  4-7, and 1.3x faster at 4 KiB at level 3. That revision sized the tables to the block, which changed a few bytes.
+  This revision's effect map is queued.
+- Levels 8-9 also have a trial that codes plain blocks under 64 KiB with both KLZMA and BWT and keeps the smaller. It
+  is 1-33% smaller and decodes 1.1-13x faster, but encodes at about half of main's speed, so it is **off**
+  (`-DKOLMO_MAX_SMALL_BLOCK=65536` turns it on for measurement).
+- `benchmark/small`: the harness (`smallbench.c`, `run.sh`, `compare.sh`, `effectmap.py`, `summarize.py`), with sizes,
+  per-call encode and decode time, heap and RSS, and round trips. `docs/proposals/small-inputs.md`: the compact frame
+  (`CZM1`) and the small-block entropy stage, with measured gains and proposed identifiers, for the owner. The size
+  ledger is refreshed for the empty file (32 bytes).
+
 ### Format
 
 - **Files of several members (FORMAT.md 10.1), and the `CZNS` header's reserved bytes (section 10).** A file is
