@@ -241,6 +241,27 @@ A frame whose single block has codec 20 is a video frame. It is subject to these
 The nested frame decodes to the kvid layout, which the kvid inverse turns back into the original Y4M bytes (SPEC.md,
 *Video frames*). The outer block's checksum covers the original. Codec 20 anywhere else is corrupt.
 
+### 7.4a Font frame (codec 54)
+
+A frame whose single block has codec 54 is a font frame (route R19, `src/transforms/font.c`). The rules of §7.3 apply,
+with one difference: after the plan the payload is one or more complete nested version-12 frames, one directly after
+the other (at most 24), none of them a video or font frame. Their decoded bytes, concatenated, are the font layout; the
+font inverse turns it back into the original file. The outer block's checksum covers the original.
+
+The layout is `"KFT1"`, uv `n` (the original size), uv `23` (the stream count), uv lengths of the 23 streams, then the
+streams in that order (uv: LEB128, at most 10 bytes). Streams: 0 structure, 1 gaps, 2 stored tables, 3-13 glyf (kind
+byte per glyph; contour counts; contour point counts; flag bytes; coordinate bytes point by point; instruction
+lengths; instruction bytes; composite records; stored bounding boxes; stored padding; stored glyphs and the bytes
+after the last glyph), 14-15 hmtx (advance widths; side-bearing mode and exceptions), 16-21 CFF (INDEX regions;
+element kind; operand counts and operators; operand bytes; hint masks; stored bytes), 22 patches. The structure stream
+gives the kind (sfnt, TTC, bare CFF), every table extent with its length and transform (0 stored, 1 glyf with its loca
+extent, format, glyph count and alignment, 2 loca rebuilt from glyf, 3 hmtx with its glyf extent, metric and glyph
+counts, 4 CFF, 5 head with a computed checksum adjustment), the TTC header, each table directory (version, tags,
+extent ids) and the file order of headers, directories and extents with the gap before each (zero padding to 4 bytes,
+or stored bytes). The decoder writes every table, then the directories with computed searchRange fields, offsets,
+lengths and checksums, then head.checkSumAdjustment, and applies the patch list (uv count, then uv skip, uv length and
+bytes per patch) last. Any count, length or offset that does not fit the output or its stream makes the frame corrupt.
+
 ### 7.4 Graph block (codec 12)
 
 Codec 12 must have plan type 9 and tflag 0, and plan type 9 must have codec 12. The payload after the plan is a graph
@@ -283,13 +304,14 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
+| 54 | FONT (font layout + nested frames) | block | written (Unreleased: ultra, TrueType fonts only) | §7.4a; `src/transforms/font.c` |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;
 - 8-11 are experimental codecs of builds made with `-DKOLMO_FRONTIER`, outside this format;
 - 30 is held for a later khuf.
 
-Ids 14, 15, 21, 23 and 27 are valid only as graph leaves, and 20 only as in §7.3. (Decoders before the Unreleased fix
+Ids 14, 15, 21, 23 and 27 are valid only as graph leaves, 20 only as in §7.3 and 54 only as in §7.4a. (Decoders before the Unreleased fix
 also accepted 14 and 27 as block codecs; no encoder writes them there.)
 
 ### 8.2 Other identifiers
