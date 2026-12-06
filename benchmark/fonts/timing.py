@@ -2,22 +2,23 @@
 """Timing of the font route (R19, codec 54), for the quiet-window queue (run through tools/timed.sh).
 
 Arms: A = Kolmo main, A2 = main again (A/A), B = this build. Cells: the files of CELLS (one per line) x levels
-3, 9, U (the route runs at U only; 3 and 9 check that the build costs nothing there). Each round visits the cells in
-an order shuffled with a fixed seed (SEED + round), so file order does not track load drift, and waits for load1 < 12
-before every cell (at most 20 minutes; the row records the load). Within a cell the arm order rotates with the round
-and the cell. Encode at -T1, -T4, -T10 and decode at -T1, -T4, -T10, each separately under /usr/bin/time -l (wall,
-user+sys CPU, peak RSS). Every decode is compared with the input by SHA-256. One JSON row per measurement, appended to
+LEVELS (default 3, 9, U: the route runs at U only; 3 and 9 check that the build costs nothing there). Each round visits
+the cells in an order shuffled with a fixed seed (SEED + round), so file order does not track load drift, and waits for
+load1 < LOAD (default 12) before every cell (at most 20 minutes; the row records the load). Within a cell the arm
+order rotates with the round and the cell. Encode at -T1, -T4, -T10 and decode at -T1, -T4, -T10, each separately under
+/usr/bin/time -l (wall, user+sys CPU, peak RSS). Every decode is compared with the input by SHA-256. One JSON row per measurement, appended to
 OUT (resumable: rows already in OUT are skipped).
 
-usage: timing.py MAIN BUILD CELLS OUT [ROUNDS] [SEED]
+usage: timing.py MAIN BUILD CELLS OUT [ROUNDS] [SEED] [LOAD] [LEVELS, e.g. 9,U]
 """
 import hashlib, json, os, random, subprocess, sys, tempfile, time
 
 MAIN, BUILD, CELLS, OUT = sys.argv[1:5]
 ROUNDS = int(sys.argv[5]) if len(sys.argv) > 5 else 3
 SEED = int(sys.argv[6]) if len(sys.argv) > 6 else 19
+LOAD = float(sys.argv[7]) if len(sys.argv) > 7 else 12
 ARMS = [("A", MAIN), ("A2", MAIN), ("B", BUILD)]
-LEVELS = ["3", "9", "U"]
+LEVELS = sys.argv[8].split(",") if len(sys.argv) > 8 else ["3", "9", "U"]
 THREADS = [1, 4, 10]
 
 
@@ -59,7 +60,7 @@ def main():
             if not todo:
                 continue
             waited = 0
-            while load1() >= 12 and waited < 1200:
+            while load1() >= LOAD and waited < 1200:
                 time.sleep(15)
                 waited += 15
             if f not in shas:
