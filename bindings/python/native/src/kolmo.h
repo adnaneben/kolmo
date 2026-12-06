@@ -35,8 +35,9 @@ typedef struct {
     int transforms;     /* 1 = analyse and transform (default), 0 = codec only, 2 = quick analysis: only the cheap
                            structure transforms (images, records, executables, tables), for the fastest settings;
                            3 = minimal analysis (level 1). kolmo_params_for_level sets mode, level and transforms.
-                           May be OR-ed with KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF or KOLMO_T_COLUMNS
-                           (below); other values fail with KOLMO_ERR_PARAM, and so does a mode outside rt..ultra. */
+                           May be OR-ed with KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF, KOLMO_T_COLUMNS or
+                           KOLMO_T_REBUILD (below); other values fail with KOLMO_ERR_PARAM, and so does a mode
+                           outside rt..ultra. */
     uint64_t mem_limit; /* memory limit (docs/MEMORY-MODEL.md): 0 = auto (50% of physical memory or of the cgroup's
                            limit; governs only how much runs at once), KOLMO_MEM_MAX = no limit, otherwise bytes: an
                            explicit cap, which also sizes the blocks of ratio and -x and the -x model tables so that
@@ -76,13 +77,13 @@ typedef struct {
  * +10% (wide sparse CSV) at balanced, about 0% at hc and ratio on dense data. */
 #define KOLMO_T_COLUMNS 64
 
-/* Opt-in bit for kolmo_params.transforms (KOLMO_MAX, levels 8-9, and KOLMO_ULTRA; ignored elsewhere): stream rebuilds.
- * bzip2 streams and GIF and TIFF LZW in the input (alone, or inside a tar, zip or other container) are replaced by their
- * decoded content and a recipe that re-encodes them exactly, and the file is written as one stream-rebuild frame
- * (codec 58, FORMAT.md 7.6) when that is smaller than the normal frame; a stream that cannot be reproduced stays as it
- * is. No level sets it: without it every level writes the frames it wrote before. Experimental (R17): which level or
- * option offers it (ultra+, "e") is not decided. Codec-58 frames are read with or without it; 0.0.2 cannot read them. */
-#define KOLMO_T_REBUILD 128
+/* Opt-in bit for kolmo_params.transforms (KOLMO_MAX, levels 8-9, and KOLMO_ULTRA; ignored elsewhere): rebuilds.
+ * Compressed streams inside the input that this build can reproduce exactly are coded as their decoded content and a
+ * recipe that re-encodes them byte for byte (which formats: CHANGELOG.md, FORMAT.md); the result is written only when
+ * it is smaller than the normal frame, and a stream that cannot be reproduced stays as it is. No level sets it:
+ * without it every level writes the frames it wrote before. Experimental: which level or option offers it (ultra+,
+ * "e") is not decided. Frames written with it are read with or without it; 0.0.2 cannot read them. */
+#define KOLMO_T_REBUILD 512   /* 128 is #105's wasm check, 256 is #122's; #57, 5 Dec */
 
 #define KOLMO_ERR_CORRUPT   (-1)
 #define KOLMO_ERR_CHECKSUM  (-2)
