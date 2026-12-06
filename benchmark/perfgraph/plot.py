@@ -222,13 +222,13 @@ def check_sizes(timed, sized):
 
 def write_sizes(rows, which, out):
     """Ratio table (rows = configurations, columns = groups + overall) from the untimed pass."""
-    groups = [g for g in GROUPS["order"] if set(GROUPS[which][g]) <= {r["input"] for r in rows}]
-    every = set().union(*[set(GROUPS[which][g]) for g in groups]) if groups else set()
+    groups = [g for g in GROUPS["order"] if GROUPS[which].get(g) and set(GROUPS[which][g]) <= {r["input"] for r in rows}]
+    every = set().union(*[set(GROUPS[which].get(g, [])) for g in groups]) if groups else set()
     cols = groups + (["overall"] if groups else [])
     res = defaultdict(dict)
     meta = {}
     for g in cols:
-        for p in aggregate(rows, every if g == "overall" else set(GROUPS[which][g])):
+        for p in aggregate(rows, every if g == "overall" else set(GROUPS[which].get(g, []))):
             res[p["config"]][g] = p
             meta[p["config"]] = p
 
@@ -321,7 +321,7 @@ def draw_slice(rows, threads, size, out, a):
     table = []
     every = []
     for g in GROUPS["order"]:
-        inputs = [i for i in GROUPS[a.set][g] if i in have] if size != "native" else GROUPS[a.set][g]
+        inputs = [i for i in GROUPS[a.set].get(g, []) if i in have] if size != "native" else GROUPS[a.set].get(g, [])
         if not inputs or not set(inputs) <= have:
             continue
         every += inputs

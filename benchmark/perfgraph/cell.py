@@ -23,13 +23,32 @@ def sha256(path):
     return h.hexdigest()
 
 
-def run(argv, stdin_path, stdout_path, cwd, env):
+def thread_count(pid):
+    """Threads of a running process (macOS `ps -M`: a header line, then one line per thread)."""
+    out = subprocess.run(["ps", "-M", "-p", str(pid)], capture_output=True, text=True).stdout
+    return max(len(out.strip().splitlines()) - 1, 0)
+
+
+def run(argv, stdin_path, stdout_path, cwd, env, sample=False):
+    """Wall ns, exit code, peak RSS, CPU s, stderr tail and (when sample) the most threads seen.
+
+    Sampling polls `ps` every 20 ms, so it is only used in the untimed size pass."""
     fin = open(stdin_path, "rb") if stdin_path else subprocess.DEVNULL
     fout = open(stdout_path, "wb") if stdout_path else subprocess.DEVNULL
     try:
         t0 = time.perf_counter_ns()
         p = subprocess.Popen(argv, stdin=fin, stdout=fout, stderr=subprocess.PIPE, cwd=cwd, env=env)
-        _, status, ru = os.wait4(p.pid, 0)
+        most = None
+        if sample:
+            most = 0
+            while True:
+                pid, status, ru = os.wait4(p.pid, os.WNOHANG)
+                if pid:
+                    break
+                most = max(most, thread_count(p.pid))
+                time.sleep(0.02)
+        else:
+            _, status, ru = os.wait4(p.pid, 0)
         t1 = time.perf_counter_ns()
         err = p.stderr.read().decode("utf-8", "replace")[-400:]
         p.stderr.close()
@@ -40,7 +59,7 @@ def run(argv, stdin_path, stdout_path, cwd, env):
         if stdout_path:
             fout.close()
     # macOS reports ru_maxrss in bytes.
-    return t1 - t0, p.returncode, ru.ru_maxrss, ru.ru_utime + ru.ru_stime, err
+    return t1 - t0, p.returncode, ru.ru_maxrss, ru.ru_utime + ru.ru_stime, err, most
 
 
 def main():
@@ -68,31 +87,40 @@ def main():
     enc_cwd = fill(spec["enc_cwd"]) if spec.get("enc_cwd") else work
     env = {k: v for k, v in os.environ.items() if not k.startswith("KOLMO_")}
     res = dict(enc_ns=[], dec_ns=[], enc_rss=[], dec_rss=[], enc_cpu=[], dec_cpu=[], comp_bytes=[], comp_sha=[],
-               rt_ok=[], error=None)
+               rt_ok=[], enc_threads_max=[], dec_threads_max=[], error=None)
+    sample = bool(spec.get("sample_threads"))
     for _ in range(spec["reps"]):
         for p in (subs["out"], subs["rt"]):
             if os.path.exists(p):
                 os.remove(p)
         shutil.rmtree(subs["rtdir"], ignore_errors=True)
-        ns, rc, rss, cpu, err = run(enc, None, subs["out"] if so_enc else None, enc_cwd, env)
+        ns, rc, rss, cpu, err, th = run(enc, None, subs["out"] if so_enc else None, enc_cwd, env, sample)
         if rc != 0:
             res["error"] = f"encode rc={rc}: {err}"
             break
         res["enc_ns"].append(ns); res["enc_rss"].append(rss); res["enc_cpu"].append(cpu)
+        res["enc_threads_max"].append(th)
         res["comp_bytes"].append(os.path.getsize(subs["out"]))
         res["comp_sha"].append(sha256(subs["out"]))
         os.makedirs(subs["rtdir"], exist_ok=True)
-        ns, rc, rss, cpu, err = run(dec, None, subs["rt"] if so_dec else None, work, env)
+        ns, rc, rss, cpu, err, th = run(dec, None, subs["rt"] if so_dec else None, work, env, sample)
         if rc != 0:
             res["error"] = f"decode rc={rc}: {err}"
             break
         res["dec_ns"].append(ns); res["dec_rss"].append(rss); res["dec_cpu"].append(cpu)
+        res["dec_threads_max"].append(th)
         ok = os.path.exists(rt_path) and sha256(rt_path) == spec["input_sha256"]
         res["rt_ok"].append(ok)
         if not ok:
             res["error"] = "round trip SHA-256 mismatch"
             break
     shutil.rmtree(work, ignore_errors=True)
+    # Threads actually used: CPU time / wall time per run (every run, timed or not); the most
+    # threads seen alive comes from the sampled size pass only.
+    res["enc_par"] = [round(c / (n / 1e9), 3) for c, n in zip(res["enc_cpu"], res["enc_ns"])]
+    res["dec_par"] = [round(c / (n / 1e9), 3) for c, n in zip(res["dec_cpu"], res["dec_ns"])]
+    if not sample:
+        del res["enc_threads_max"], res["dec_threads_max"]
     res["load_start"] = load_start
     res["load_end"] = os.getloadavg()[0]
     print(json.dumps(res))

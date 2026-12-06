@@ -52,6 +52,36 @@ L5 T4, 5.0 at L5 T10), lz4 and 7z LZMA2 a little (1.4-1.5), and zstd -19, xz -6,
 those tools needs inputs well above 24 MiB; the local originals in sources.json reach 5-24 MB
 (enwik8, 100 MB, is not a dev input).
 
+## Full-test input set (`--set large`)
+
+The full 0.0.3 test runs every level at T1/T4/T10 on inputs above 24 MiB, one per data type, listed with
+their SHA-256 in [large.json](large.json) (chosen by the coordinator, 2026-12-06; paths relative to `$V`):
+
+| Input | Group | File | Bytes |
+|---|---|---|---:|
+| text-wiki | Text | `mkt/data/enwik8` | 100,000,000 |
+| text-dict | Text | Silesia `webster` | 41,458,703 |
+| table-db | CSV and tables | Silesia `nci` | 33,553,445 |
+| weights-bf16 | Numeric arrays and weights | SmolLM2-135M bf16 safetensors | 269,060,552 |
+| weights-f32 | Numeric arrays and weights | GPT-2 f32 safetensors, first 128 MiB of 548 MB | 134,217,728 |
+| grid-float | Gridded float data | NCEP u-wind 2022 NetCDF | 34,045,869 |
+| genomics | Genomics | SRR2584863 FASTQ (domain copy) | 32,188,895 |
+| video-raw | Raw video | `mobile` CIF Y4M (domain copy) | 45,621,070 |
+| exe-bin | Executables | Silesia `mozilla` | 51,220,480 |
+| mixed-tar | Mixed tar | Silesia as one tar | 211,947,520 |
+| precompressed | Already compressed | Silesia as a zip | 68,182,744 |
+
+- No log file above 24 MiB exists locally: logs stay at their native size in the dev set; nothing is
+  concatenated or padded.
+- The held-out copies of mozilla, nci, the FASTQ and the Y4M files are sealed; these are the dev/domain copies.
+- **Cost cap:** on `mixed-tar` and `weights-bf16`, Kolmo ultra, xz and zpaq run at T1 with **one round**
+  instead of three (`cost_cap` in large.json; the row's `reps` says which). Everything else uses the normal
+  round count.
+- **Threads actually used** are recorded per run: `enc_par`/`dec_par` = CPU time / wall time (every run,
+  timed or not), and in the untimed size pass `enc_threads_max`/`dec_threads_max` = most threads seen alive
+  (sampled with `ps -M` every 20 ms). The second counts helper threads too (`zstd -T1` shows 4), so
+  `*_par` is the measure of parallel work.
+
 ## Method
 
 Aligned with Codex's `benchmark/waves/2026-11-25/overnight/tip-benchmark` on

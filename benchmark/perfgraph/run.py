@@ -56,6 +56,38 @@ def tool_version(cfg):
     return None
 
 
+def load_large(root, slice_dir):
+    """The full-test set (large.json): files above 24 MiB outside the manifest; prefix_bytes slices once."""
+    spec = json.load(open(os.path.join(HERE, "large.json")))
+    inputs = []
+    for d in spec["inputs"]:
+        src = os.path.join(root, d["path"])
+        if os.path.getsize(src) != d["source_bytes"] or sha256(src) != d["source_sha256"]:
+            sys.exit(f"large input {src}: size or SHA-256 differs from large.json")
+        path = src
+        if d.get("prefix_bytes"):
+            os.makedirs(slice_dir, exist_ok=True)
+            path = os.path.join(slice_dir, f"{d['name']}@{d['prefix_bytes']}")
+            if not os.path.exists(path) or sha256(path) != d["sha256"]:
+                with open(src, "rb") as f, open(path + ".tmp", "wb") as g:
+                    g.write(f.read(d["prefix_bytes"]))
+                os.replace(path + ".tmp", path)
+            if sha256(path) != d["sha256"]:
+                sys.exit(f"prefix of {src}: SHA-256 differs from large.json")
+        inputs.append(dict(group=d["group"], name=d["name"], kind=d["group"], path=path, bytes=d["bytes"],
+                           sha256=d["sha256"], source=d["source"]))
+    return inputs, spec.get("cost_cap")
+
+
+def capped_reps(cap, inp, c, reps):
+    """large.json cost cap: slow configurations on the largest inputs run fewer rounds."""
+    if not cap or inp.get("base", inp["name"]) not in cap["inputs"] or c["threads"] not in cap["threads"]:
+        return reps
+    if c["tool"] in cap["tools"] or (c["tool"] == "kolmo" and c["level"] in cap["kolmo_levels"]):
+        return min(reps, cap["reps"])
+    return reps
+
+
 def load_inputs(corpus, which):
     groups = json.load(open(os.path.join(HERE, "groups.json")))
     man = {}
@@ -65,7 +97,7 @@ def load_inputs(corpus, which):
             man[r["name"]] = r
     inputs = []
     for g in groups["order"]:
-        for name in groups[which][g]:
+        for name in groups[which].get(g, []):
             r = man[name]
             path = os.path.join(corpus, r["file"])
             got = sha256(path)
@@ -133,13 +165,15 @@ def wait_for_quiet(limit, log):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", required=True)
-    ap.add_argument("--set", default="dev", choices=["dev", "holdout"])
+    ap.add_argument("--set", default="dev", choices=["dev", "holdout", "large"],
+                    help="dev/holdout: manifest inputs; large: the full-test inputs in large.json")
     ap.add_argument("--out", required=True)
     ap.add_argument("--kolmo", action="append", default=[], help="SNAPSHOT=binary (repeatable)")
     ap.add_argument("--snapshot-label", action="append", default=[], help="SNAPSHOT=label for the chart")
     ap.add_argument("--competitors", action="store_true")
     ap.add_argument("--only", default="", help="comma list of config ids or prefixes")
     ap.add_argument("--groups", default="", help="comma list of groups")
+    ap.add_argument("--only-inputs", default="", help="comma list of input names")
     ap.add_argument("--timed", default="/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/tools/timed.sh")
     ap.add_argument("--tag", default="perfgraph")
     ap.add_argument("--max-load", type=float, default=12.0)
@@ -189,14 +223,21 @@ def main():
     if a.only:
         pre = a.only.split(",")
         cfgs = [c for c in cfgs if any(c["config"].startswith(p) for p in pre)]
-    inputs = load_inputs(a.corpus, a.set)
+    root = a.source_root or os.path.dirname(os.path.dirname(os.path.abspath(a.corpus)))
+    slice_dir = a.slice_dir or os.path.join(os.path.dirname(os.path.abspath(a.out)), ".slices")
+    cap = None
+    if a.set == "large":
+        inputs, cap = load_large(root, slice_dir)
+    else:
+        inputs = load_inputs(a.corpus, a.set)
+    if a.only_inputs:
+        inputs = [i for i in inputs if i["name"] in a.only_inputs.split(",")]
     if a.groups:
         inputs = [i for i in inputs if i["group"] in a.groups.split(",")]
     sources = {}
     if os.path.exists(a.sources):
-        sources = {k: dict(v, path=os.path.join(a.source_root or os.path.dirname(os.path.dirname(os.path.abspath(a.corpus))), v["path"])) for k, v in json.load(open(a.sources)).items()
+        sources = {k: dict(v, path=os.path.join(root, v["path"])) for k, v in json.load(open(a.sources)).items()
                    if not k.startswith("_")}
-    slice_dir = a.slice_dir or os.path.join(os.path.dirname(os.path.abspath(a.out)), ".slices")
     inputs = sized_inputs(inputs, a.sizes.split(","), sources, slice_dir, log)
 
     done = set()
@@ -213,7 +254,7 @@ def main():
     for n, (inp, c) in enumerate(todo, 1):
         spec = dict(input=inp["path"], input_sha256=inp["sha256"], enc=c["enc"], dec=c["dec"],
                     stdout=list(c["stdout"]), rt_path=c.get("rt_path", "{rt}"), enc_cwd=c.get("enc_cwd"),
-                    reps=a.reps, max_load=a.max_load, work=os.path.join(work, "cell"), subs={"kolmo": c.get("binary", "")})
+                    reps=capped_reps(cap, inp, c, a.reps), max_load=a.max_load, sample_threads=a.size_only, work=os.path.join(work, "cell"), subs={"kolmo": c.get("binary", "")})
         os.makedirs(work, exist_ok=True)
         spec_path = os.path.join(work, "spec.json")
         for attempt in range(a.max_retries):
@@ -249,7 +290,7 @@ def main():
                    tool=c["tool"], config=c["config"], label=c["label"], level=c["level"],
                    snapshot=c.get("snapshot"), snapshot_label=c.get("snapshot_label"),
                    binary=c.get("binary"), binary_sha256=c["binary_sha256"], version=c.get("version"),
-                   enc_argv=c["enc"], dec_argv=c["dec"], threads=c["threads"], reps=a.reps,
+                   enc_argv=c["enc"], dec_argv=c["dec"], threads=c["threads"], reps=spec["reps"],
                    size_only=a.size_only, load1_before=round(l_before, 2), load1_after=round(l_after, 2),
                    started_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0)),
                    wall_cell_s=round(time.time() - t0, 3), host=platform.node(), machine=platform.machine(),
