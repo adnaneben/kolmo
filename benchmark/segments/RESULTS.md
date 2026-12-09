@@ -6,10 +6,38 @@
 `kolmo.h`). No level sets it; the CLI sets it when `KOLMO_REBUILD=1` is in the environment, until the owner places
 Ultra+.
 
-- **Bit off (the default):** levels 1-9 and ultra write main's exact bytes; see *Identity with the bit off*.
-- **Bit on:** the rule below runs at mode max (levels 8 and 9); see *With the bit on*. `xseg_merge.c` sets the bit
-  on top of `kolmo_params_for_level`: `build/xseg-merge LEVEL THREADS on|off IN OUT`, where `off` writes the same
-  frame as `kolmo -LEVEL`.
+- **Bit off (the default, `KOLMO_REBUILD` unset):** levels 1-9 and ultra write main's exact bytes. See *Effect map*.
+- **Bit on:** the rule below runs at mode max (levels 8 and 9) and nowhere else. `xseg_merge.c` sets the bit on top of
+  `kolmo_params_for_level` (`build/xseg-merge LEVEL THREADS on|off IN OUT`; `off` writes the same frame as
+  `kolmo -LEVEL`); the CLI sets it with `KOLMO_REBUILD=1`.
+
+## Effect map (bit off and bit on)
+
+**Bit off: identical to main by SHA-256.** `identity.py` hashed every frame of main f58d3b69 (`src/` unchanged up
+to f3e3000b) and of this branch: 70 inputs (every file of `corpus/`, `corpus-holdout/`, `corpus-domain/` and
+`mkt/data/`, plus paxpipe.tar, big.tar, bigmember.tar and mix2g.tar), levels 1-9 and `-U`, `-T 1` and `-T 10`.
+**1,400 of 1,400 frames are identical** (`identity.tsv`).
+
+**Bit on** (sizes in bytes; every frame decoded by the 0.0.2 binary and checked by SHA-256):
+
+| input | -8 off | -8 on | -9 off | -9 on |
+|---|---:|---:|---:|---:|
+| mozilla | 14,447,505 | 14,390,162 (-0.40%) | 13,915,668 | 13,380,195 (-3.85%) |
+| samba | 3,986,902 | = | 3,945,893 | 3,887,666 (-1.48%) |
+| silesia.tar | 42,006,681 | 42,006,588 (-93 B) | 40,507,982 | 40,507,907 (-75 B) |
+| mix2g.tar | 656,021,582 | 655,304,799 (-0.11%) | 645,750,443 | 634,674,010 (-1.71%) |
+
+| level | bit off | bit on |
+|---|---|---|
+| 1-7 | = main (1,400 hashes above) | = bit off: the merge reads the bit only at mode max (checked through the CLI with `KOLMO_REBUILD=1` on mozilla and samba at -1, -3, -7) |
+| 8 | = main | merges up to 2 MiB: mozilla -0.40%, mix2g.tar -0.11%, silesia.tar -93 B, samba = |
+| 9 | = main | merges guarded, uncapped: mozilla -3.85%, samba -1.48%, mix2g.tar -1.71%, silesia.tar -75 B |
+| ultra (-U) | = main | = bit off (checked on mozilla and samba) |
+
+Across all corpus files the bit changes only multi-segment binary tars and archives (the per-kind tables below, taken
+on a1d39559 when the merge was on by default): every other file is identical at -8 and -9, and no file grows. The
+cost where it merges is under *Encode time and memory* and *Mitigating the encode-time cost*: mozilla -9 encodes
++31% slower at `-T 1` and +149% at `-T 10`, and decodes +344% at `-T 10`. That is why the bit is off by default.
 
 The rule with the bit on. The equal-plan merge pass that levels 3-7 already run (neighbouring tar members and content
 runs with the same plain or word plan are coded as one unit) also runs at levels 8 and 9, with a guard:
