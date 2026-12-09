@@ -342,6 +342,36 @@ static void decode_cost(void) {
     free(z); free(v);
 }
 
+/* kmp3 (codec 56) is decoded at block level only. A graph leaf naming it would run it outside the graph block's memory
+ * figure and outside the frame mode's cost class, so it is refused. The frame is the pinned kmp3 frame with its block
+ * rewritten as a graph program of one leaf: codec 56 and the kmp3 stream (refused), and as a control codec 0 and the
+ * original bytes (decodes). */
+static size_t put_uv(uint8_t *p, uint64_t v) { size_t i = 0; while (v >= 128) { p[i++] = (uint8_t)(v | 128); v >>= 7; } p[i++] = (uint8_t)v; return i; }
+static void kmp3_graph_leaf(void) {
+    size_t fn, on; uint8_t *f = slurp("tests/v12/codecs/kmp3/k3-mono-lsf.mp3.LU.kolmo", &fn);
+    uint8_t *orig = slurp("tests/v12/codecs/kmp3/in/k3-mono-lsf.mp3", &on);
+    assert(f && orig && get32(f + 20) == 1 && f[HDR + 12] == C_MP3);
+    const uint64_t q = payload_at(f, 0); const size_t kn = get32(f + HDR + 4) - 4;   /* the kmp3 stream (after the plan) */
+    for (int cc = C_MP3; ; cc = C_STORE) {
+        const uint8_t *d = cc == C_MP3 ? f + q + 4 : orig; size_t dn = cc == C_MP3 ? kn : on;
+        uint8_t *g = malloc(HDR + IDX + 64 + dn), *out = NULL; assert(g);
+        memcpy(g, f, HDR + IDX);
+        uint8_t *p = g + HDR + IDX; size_t k = 0;
+        p[k++] = T_KG; p[k++] = 0; p[k++] = 0; p[k++] = 0;             /* plan prefix */
+        p[k++] = 'G'; p[k++] = 1; k += put_uv(p + k, 0);                 /* no nodes: stream 0 is the output */
+        k += put_uv(p + k, 1); k += put_uv(p + k, 0); p[k++] = (uint8_t)cc;   /* one leaf: stream 0, codec cc */
+        k += put_uv(p + k, on); k += put_uv(p + k, dn); memcpy(p + k, d, dn); k += dn;
+        put32(g + HDR + 4, (uint32_t)k); g[HDR + 12] = C_GRAPH; g[HDR + 13] = 0; fix_crc(g);
+        int64_t r = decode_n(g, HDR + IDX + k, &out, 1, 0);
+        printf("ultra frame, graph leaf of codec %d -> %lld\n", cc, (long long)r);
+        if (cc == C_MP3) assert(r == KOLMO_ERR_CORRUPT);
+        else assert(r == (int64_t)on && !memcmp(out, orig, on));
+        free(out); free(g);
+        if (cc == C_STORE) break;
+    }
+    free(f); free(orig);
+}
+
 int main(void) {
     log_encoder_memory();
     formula_discovery_cap();
@@ -355,6 +385,7 @@ int main(void) {
     fastq_threads();
     block_strictness();
     decode_cost();
+    kmp3_graph_leaf();
     printf("test_decoder_hardening: ALL PASSED\n");
     return 0;
 }
