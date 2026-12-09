@@ -515,11 +515,12 @@ static void *compress_worker(void *arg) {
         }
         if (!cl) {
             /* the block's own coding: the strong KLZMA parse (composite paths, nice 273) here only, never in a trial or a
-             * probe (review40 #93, gate C03-1), and only on the streams where it never lost: table columns (tflag 4),
-             * 16-bit image residuals (6), records (7) and x86 code (8). On plain blocks (0), word, shuffle and log
-             * streams it was smaller on most files but larger on some (canterbury.tar +1.07%, bgl-1m +1.25%, 3 KB
-             * FASTQ +2.9%), and no cheap feature told them apart (benchmark/klzma/RESULTS.md) */
-            xp->final_coding = tflag == 4 || tflag == 6 || tflag == 7 || tflag == 8;
+             * probe (review40 #93, gate C03-1), and only on x86 code (tflag 8): the one stream type where it gained at
+             * least 0.5% (ooffice -0.8%) and never lost. Tables, records and 16-bit images gained under 0.3% and a
+             * table lost 4 B (ragged.csv); plain blocks, word, shuffle and log streams gained on most files but lost on
+             * some (canterbury.tar +1.07%, bgl-1m +1.25%, 3 KB FASTQ +2.9%), with no cheap feature telling them apart
+             * (benchmark/klzma/RESULTS.md) */
+            xp->final_coding = tflag == 8;
             cl = codec_compress(xp, codec, level, in, inlen, sl + meta, J->slot - meta); xp->final_coding = 0;
         }
         if (pl.verify && tflag == 1 && pl.t == T_SHUF && cl && len >= (64u << 10)) {   /* marked plan: this block may not suit the shuffle */
