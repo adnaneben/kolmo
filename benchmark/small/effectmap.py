@@ -5,7 +5,8 @@ cell, for the acceptance standard (fleet4/reports/A02.md; $V/formats/LANE_RULES.
 usage: effectmap.py --arm A=BIN --arm A2=BIN --arm B=BIN --out ROWS.tsv [--rounds 5] [--seed 1] [--threads 1,4,10]
                     [--levels 1-9] [--sizes 64,...,65536] [--control 1048576] [--sets sets.txt] [--maxload 8]
 
-- A cell is (kind, size, level, threads); every size of --sizes, plus one control item size per kind (--control).
+- A cell is (kind, size, level, threads); every size of --sizes, plus one control item per kind: the largest power of
+  two up to --control that the kind's file holds.
   Items per run: 16 (8 at 64 KiB, 2 for the control); time per call is the best of at least 3 passes and 0.05 s. Each round runs every cell once for every arm: the cells shuffled with a fixed seed per round, the arm
   order rotated each round. A and A2 should be the same binary (the A/A control).
 - Before EVERY run the 1-minute load is read; the run waits while it is at or above --maxload. The load before and
@@ -67,7 +68,12 @@ def main():
     cells = []
     for spec in sets:
         kind = spec.split("=", 1)[0]
-        for size in sizes + [a.control]:
+        # the control: the largest power of two up to --control that the kind's file holds (ghcn_test.csv is 600,000
+        # bytes, so CSV's control is 512 KiB; a size the file cannot hold gives smallbench no item)
+        fsize = os.path.getsize(os.path.join(V, spec.split("=", 1)[1].rsplit(":", 1)[0]))
+        control = a.control
+        while control > max(sizes) and control > fsize: control //= 2
+        for size in sizes + ([control] if control > max(sizes) else []):
             for lv in levels:
                 for t in threads:
                     cells.append((kind, spec, size, lv, t))
@@ -96,7 +102,7 @@ def main():
                 path, cut = spec.split("=", 1)[1].rsplit(":", 1)
                 cmd = ["/usr/bin/time", "-l", binpath, "-H", "-m", "0.05", "-c", "kolmo", "-s", str(size),
                        "-l", str(lv), "-T", str(t)]
-                cmd += ["-n", "2" if size == a.control else "8" if size >= 65536 else "16"]   # items per run
+                cmd += ["-n", "2" if size > max(sizes) else "8" if size >= 65536 else "16"]   # items per run
                 cmd.append("%s=%s:%s" % (kind, os.path.join(V, path), cut))
                 r = subprocess.run(cmd, capture_output=True, text=True)
                 l1 = load1()
