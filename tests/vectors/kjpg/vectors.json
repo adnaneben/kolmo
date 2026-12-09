@@ -1,0 +1,102 @@
+{
+ "note": "bare codec-52 streams (FORMAT.md 26) written by kjpg_compress; each decodes to tests/jpeg/<original>",
+ "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs), commit 155a8658 of branch claude/jpeg-recompress (kjpg stream version 1)",
+ "vectors": [
+  {
+   "file": "base411.c52.z",
+   "original": "base411.jpg",
+   "bytes": 4642,
+   "sha256": "c0c7521a817e2f9f2c225dfd89a3f611c7b7cc0c7f3c4970f432d7905d0272d7",
+   "decoded_bytes": 6972,
+   "decoded_sha256": "543daa95f554551223b9c3c414f3202530c2ced60a1ca3564662ca2bec2c04df"
+  },
+  {
+   "file": "base420.c52.z",
+   "original": "base420.jpg",
+   "bytes": 3165,
+   "sha256": "1e4e843835604b32a295ea9c6665a199ff568cccfb8fa9a9dd8eb12b91097794",
+   "decoded_bytes": 5101,
+   "decoded_sha256": "5d4795ff7a77a45876dfd01911bb2d1c6498789fb4d0881019875997973df4ae"
+  },
+  {
+   "file": "base444.c52.z",
+   "original": "base444.jpg",
+   "bytes": 8575,
+   "sha256": "20c42fbd540301e39c5fcefcec41e26d0467e322dcb0124bf30b36539f1752d6",
+   "decoded_bytes": 12659,
+   "decoded_sha256": "e645a759234073ce8a15716294500bf78046215d594508737a488af5d816ae63"
+  },
+  {
+   "file": "base_mixed.c52.z",
+   "original": "base_mixed.jpg",
+   "bytes": 4877,
+   "sha256": "e5aa6036b43ced680f5342bb6f4bd363490c6eafae74fa79fa38319292b7e960",
+   "decoded_bytes": 7312,
+   "decoded_sha256": "32c1c9713e8adf1e624d628b5f2952a962f5aebd055df757b1ba5603a26eb3ae"
+  },
+  {
+   "file": "fill_bytes.c52.z",
+   "original": "fill_bytes.jpg",
+   "bytes": 3169,
+   "sha256": "d25d1d48723559dfd75670374adee68be3e46099fa76af0bae6bf0930165f26e",
+   "decoded_bytes": 5104,
+   "decoded_sha256": "8239db3a4d07cca52d956a7936a15cca29273174a75a31043929ce7a24fabf91"
+  },
+  {
+   "file": "gray.c52.z",
+   "original": "gray.jpg",
+   "bytes": 2732,
+   "sha256": "d6c7b5e2303b8152029d7b71392a664ee9f6a765189a14d0dda9b1f66cd7b55e",
+   "decoded_bytes": 4116,
+   "decoded_sha256": "d0adbe768ba7756091f6b08b8ceade5974270a9fd8684f4510f4717c6bbd7df4"
+  },
+  {
+   "file": "prog_deep_approx.c52.z",
+   "original": "prog_deep_approx.jpg",
+   "bytes": 10025,
+   "sha256": "15d3c9cadfa4f147e7a07094dc12a683ed1861793ae394bfa9fa7315e9f0e419",
+   "decoded_bytes": 12232,
+   "decoded_sha256": "ef4380fce43bd0d40d8c318631d665f5dc5faed93e29b3cf89bf452befc090dd"
+  },
+  {
+   "file": "q3_16bit_tables.c52.z",
+   "original": "q3_16bit_tables.jpg",
+   "bytes": 572,
+   "sha256": "fc845b6a2fb353664d2fb838e54fff113dbaecef8e71232942cf3ff4c1099097",
+   "decoded_bytes": 1467,
+   "decoded_sha256": "72b53b7acf3abb61963562996c353f51c7fe668f65811cb9c7b72423ea832fb3"
+  },
+  {
+   "file": "tiny_1x1.c52.z",
+   "original": "tiny_1x1.jpg",
+   "bytes": 255,
+   "sha256": "cbd4234e77f1bec86eb835b02098bdc3027127f4cafc1ee0712c41ab79e03e24",
+   "decoded_bytes": 650,
+   "decoded_sha256": "51899c07cd00aa14015552e7dad311ae25b14aeb9162fa1a547617ccced195d0"
+  },
+  {
+   "file": "trailing.c52.z",
+   "original": "trailing.jpg",
+   "bytes": 3204,
+   "sha256": "c67a31e8160748da4d1d3e19f9170c78616b4701de52bce30781182b6fd7d091",
+   "decoded_bytes": 5146,
+   "decoded_sha256": "395cb1ecca1c5633cba2826cdf9ab7bfd887ca4b65369b3059e804536712ba14"
+  },
+  {
+   "file": "trunc_prog.c52.z",
+   "original": "trunc_prog.jpg",
+   "bytes": 2231,
+   "sha256": "ed64b9d45ca93dcf5e4dfe549917568fcd69a49c8f0fb93c25e801a90d823b7e",
+   "decoded_bytes": 3194,
+   "decoded_sha256": "d554ca91d781b4a1833f1829702effd358838d5c92b1a0ab634d94ce3e7b7c0c"
+  },
+  {
+   "file": "two_images.c52.z",
+   "original": "two_images.jpg",
+   "bytes": 13227,
+   "sha256": "f1832129f87974d671d7c268438e84055a0cff51e3c27bb47055e9f58e6d89f0",
+   "decoded_bytes": 18102,
+   "decoded_sha256": "277cb7b4ab4d9916a2e4ba600aabecf2dff7ced130b448bce1a7602d3b05d932"
+  }
+ ]
+}

@@ -120,9 +120,11 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-mp3 build/test-memlimit-roundtrip
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg
 	./build/test-mp3
 	./build/test-levels
+	./build/test-kjpg tests/jpeg/*.jpg
+	sh tests/test_kjpg.sh build/kolmo tests/jpeg
 	sh tests/check_no_abort.sh
 	./build/test-elastic
 	./build/test-memlimit-roundtrip
@@ -141,6 +143,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	python3 tests/kimg_reference.py tests/v12
 	python3 tests/kmp3_reference.py tests/v12
 	python3 tests/cm_reference.py tests/v12
+	python3 tests/kjpg_reference.py tests/v12
 	./build/test-harden
 	./build/kolmoresource
 	./build/kolmoparallel
@@ -153,6 +156,12 @@ build/test-decoder-hardening: tests/test_decoder_hardening.c src/kolmo.c src/kol
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_decoder_hardening.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-decoder-hardening-asan: tests/test_decoder_hardening.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) $(BWTSRC) $(BWTHDR) build/libkolmoarch.a
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_decoder_hardening.c $(BWTSRC) build/libkolmoarch.a -o $@ $(LIBS)
+build/test-kjpg-asan: tests/test_kjpg.c src/codecs/kjpg.c src/codecs/kjpg_prime.inc
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(FPFLAGS) tests/test_kjpg.c -o $@
+check-kjpg: build/test-kjpg-asan
+	./build/test-kjpg-asan tests/jpeg/*.jpg
+
 check-decoder-hardening: build/test-decoder-hardening-asan
 	./build/test-decoder-hardening-asan
 
@@ -165,6 +174,10 @@ build/test-memlimit-roundtrip: tests/test_memlimit_roundtrip.c src/kolmo.c src/k
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_memlimit_roundtrip.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-v12-corpus: tests/test_v12_corpus.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)
+# kjpg (codec 52): the JPEG variants of tests/jpeg; the codec is self-contained
+build/test-kjpg: tests/test_kjpg.c src/codecs/kjpg.c src/codecs/kjpg_prime.inc
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(FPFLAGS) tests/test_kjpg.c -o $@
 
 SANFLAGS ?= -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 override SANFLAGS += $(FPFLAGS)
@@ -359,7 +372,7 @@ check-memdyn: build/test-memdyn build/test-memdyn-asan
 	./build/test-memdyn
 	./build/test-memdyn-asan --quick
 .PHONY: check-memdyn
-check-rc: check-decoder-hardening check-meta check-memdyn check-features-b check-native check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-rc-options check-fqfam check-dispatch check-asm check-arch check-format2 check-profile
+check-rc: check-decoder-hardening check-kjpg check-meta check-memdyn check-features-b check-native check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-rc-options check-fqfam check-dispatch check-asm check-arch check-format2 check-profile
 .PHONY: check-meta check-rc check-features-b check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-fqfam check-dispatch check-asm check-arch check-format2
 # size ledger and level-order gate on the committed corpus (benchmark/ledger/ledger.py; --write to refresh)
 check-ledger: build/kolmo

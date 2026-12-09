@@ -1042,7 +1042,7 @@ static const char *codec_name(int c) {
         case 0: return "store"; case 5: return "bsc"; case 7: return "cm"; case 12: return "graph"; case 16: return "fqfam";
         case 17: return "cm-image"; case 18: return "bwt"; case 19: return "audio"; case 20: return "video";
         case 24: return "klzma"; case 26: return "gr6"; case 28: return "klz"; case 29: return "klzh"; case 31: return "kimg";
-        case 32: return "klzh2";
+        case 32: return "klzh2"; case 52: return "kjpg";
     }
     return "other";
 }

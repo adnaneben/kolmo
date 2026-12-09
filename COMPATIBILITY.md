@@ -44,7 +44,7 @@ it covers is specified in [FORMAT.md](FORMAT.md).
 
 ## How the promise is checked
 
-- **`tests/v12/` is the frozen corpus.** It holds 361 frames with their originals, and frames are added to it, never
+- **`tests/v12/` is the frozen corpus.** It holds 371 frames with their originals, and frames are added to it, never
   rewritten:
   - the top level: 84 frames in the six modes of 0.0.1;
   - `r0.0.2/`: 274 frames written by the 0.0.2 release binary. These cover every level 1 to 9 and ultra, the options
@@ -61,6 +61,9 @@ it covers is specified in [FORMAT.md](FORMAT.md).
     frozen before the release that ships it (folded into that release's directory when its frames are written).
     `codecs/kmp3/` holds 3 frames of codec 56 (kmp3, FORMAT.md section 25), written by the branch build that added the
     codec, from small synthetic MP3s.
+    `codecs/kjpg/` holds 10 frames with a kjpg block (codec 52, FORMAT.md section 26), written at ultra before
+    0.0.3 by the build that `frames.json` names, from JPEG files with a restart interval. `tests/vectors/kjpg/`
+    has bare kjpg streams for the JPEG variants the encoder does not route to the codec (FORMAT.md 26.13).
   - **Not in the corpus:** table v1 (tflag 3), which no release writes (FORMAT.md 20.9 has test vectors instead),
     and the read-only codecs 5 and 29. The promise covers them all the same.
 - **Four tests run in CI on Linux x86-64, Linux ARM64 and macOS, on every push and pull request** (all part of `make check`):
@@ -73,7 +76,7 @@ it covers is specified in [FORMAT.md](FORMAT.md).
     KLZH2, KLZMA, khuf, with krans), and the transforms of FORMAT.md section 20 over them, with an independent Python decoder written from
     FORMAT.md sections 14 to 21, `tests/bwt_reference.py` the block-sorting coder of section 22, `tests/kimg_reference.py` kimg (section 23), `tests/kmp3_reference.py` kmp3 (section 25), and
     `tests/cm_reference.py` context mixing (section 24, the first 1024 bytes of each corpus stream; `make
-    check-cm-reference` decodes them whole).
+    check-cm-reference` decodes them whole), and `tests/kjpg_reference.py` kjpg (section 26).
 - **Fuzzing and hardening tests** (`test-decoder-hardening`, `test-harden`) check that damaged input is refused.
 
 ## Rules for changing the format
