@@ -4,8 +4,9 @@
  * Input: sel u8 | payload.
  *   sel % 4 == 0: the payload as a whole file: meta_segments_x at every tensor setting (0 none and level 1; 1 level 2: PyTorch zip with its
  *                 pickle, ONNX, TFLite, safetensors, GGUF; 2 levels 4-7; 3 ultra; 4 levels 8-9; 5 balanced at other settings; 6 level 3:
- *                 ONNX and TFLite cut, MK_L3R): the parts must lie in order inside the file.
- *                 Then meta_l2_tensor_file (levels 4-9: level 3's frame on ONNX/TFLite, and the bytes of each float type).
+ *                 ONNX and TFLite cut, MK_L3R; safetensors float32/64 parts MK_L3R | MK_L3P): the parts must lie in order inside the file.
+ *                 Then meta_l2_tensor_file (levels 4-9: level 3's frame on ONNX/TFLite and on safetensors with float32/64
+ *                 parts, and the bytes of each float type).
  *   sel % 4 == 1: the payload as a pickle (mt_pickle): it must stop, and every key it reports lies inside the pickle.
  *   sel % 4 == 2: the payload as a graph block (kg_decode_x with and without a work buffer), decoded length from the
  *                 next 2 bytes (up to 64 KiB): any result is allowed, no crash or overread.

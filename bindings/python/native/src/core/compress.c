@@ -79,8 +79,8 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
     }
-    /* Level 3 (plan/meta.c meta_l3_route): the float parts of ONNX and TFLite files take the level-3 route, one coding
-     * (#133 round 7). Only when that frame came out more than 16 times smaller than its input (repeated
+    /* Level 3 (plan/meta.c meta_l3_route): the float parts of ONNX and TFLite files and the float32/64 parts of
+     * safetensors take the level-3 route, one coding (#133 rounds 7-8). Only when that frame came out more than 16 times smaller than its input (repeated
      * tensors: the route's parts and planes held 2x main's bytes on a generated float32 ONNX of one 4 KiB block
      * repeated) is main's level 3 coded too, its bytes counted (KW_FD_COUNT), and kept when smaller. Weights are 1.1-2x
      * compressible: no corpus file comes near the guard. The frame does not depend on the thread count. */
@@ -100,9 +100,9 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         kw_l2_nest = 0;
         return zm;
     }
-    /* Levels 4-9, an ONNX or TFLite file with float tensors (plan/meta.c meta_l2_tensor_file; level 3 cuts it into
-     * tensors, main codes it whole): the level's own frame is main's coding of the whole file, and level 3's frame is
-     * tried too; the smaller is kept (the level's own on a tie), so that no level is larger than main or than level 3
+    /* Levels 4-9, an ONNX or TFLite file with float tensors, or a safetensors file with float32/64 parts (plan/meta.c
+     * meta_l2_tensor_file; level 3 codes them its own way, not as main): the level's own frame is main's coding, and
+     * level 3's frame is tried too; the smaller is kept (the level's own on a tie), so that no level is larger than main or than level 3
      * on it. Levels 8-9 skip it on a file mostly of bfloat16 (it never won there), ultra on every file (never won).
      * Never two frames in memory: the level's own is written first (to dst or output_fd); level 3's is then coded with
      * its bytes counted, not kept (KW_FD_COUNT), and only when it is smaller is it coded again, over the first

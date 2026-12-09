@@ -1,11 +1,13 @@
-/* Weights lane (#133): ONNX weights at levels 3 and 5 (core/compress.c, plan/parallel.c).
+/* Weights lane (#133): ONNX and safetensors weights at levels 3 and 5 (core/compress.c, plan/parallel.c).
  *   - level 3 cuts ONNX into its tensors: float16 parts take level 2's route, float32 parts the FLOAT graph with level
- *     3's leaves. It must never be larger than main's level 3, nor larger than level 2 by more than 0.5%;
+ *     3's leaves; on safetensors float32 parts main's analysis runs first and its graph plan is kept, any other plan
+ *     gives way to that FLOAT graph. It must never be larger than main's level 3, nor larger than level 2 by more
+ *     than 0.5%;
  *   - a level-3 frame over 16 times smaller than its input is checked against main's level 3, the smaller kept;
  *   - level 5 is the smaller of main's level 5 and level 3's frame (main's on a tie): never larger than either;
  *   - inputs: float16 weights (narrow exponents, noisy mantissas); the same tensors each a 4 KiB block repeated (stock LZ
  *     codes the repeats across the block, the route's planes did not: the guard's case); float32 weights; float32
- *     holding small integers (level 2's route was larger than main's level 3 there);
+ *     holding small integers (level 2's route was larger than main's level 3 there), as ONNX and as safetensors;
  *   - every frame round trips and is the same at 1 and 4 threads. */
 #include "../src/kolmo.c"
 #include <stdio.h>
@@ -37,6 +39,19 @@ static buf mk_onnx(uint8_t *const *t, size_t cnt, int k, int es) {
     return m;
 }
 
+/* safetensors: {"wK": {"dtype": "F32", "shape": [cnt], "data_offsets": [a, b]}, ...}, the header padded to 8 bytes */
+static buf mk_st(uint8_t *const *t, size_t cnt, int k) {
+    buf h = {0}, m = {0}; char e[160]; size_t off = 0;
+    put8(&h, '{');
+    for (int i = 0; i < k; i++) {
+        const int l = snprintf(e, sizeof e, "%s\"w%d\": {\"dtype\": \"F32\", \"shape\": [%zu], \"data_offsets\": [%zu, %zu]}", i ? ", " : "", i, cnt, off, off + 4 * cnt);
+        put(&h, e, (size_t)l); off += 4 * cnt;
+    }
+    put8(&h, '}'); while (h.n % 8) put8(&h, ' ');
+    const uint64_t hl = h.n; put(&m, &hl, 8); put(&m, h.p, h.n); free(h.p);
+    for (int i = 0; i < k; i++) put(&m, t[i], 4 * cnt);
+    return m;
+}
 static int64_t enc(const buf *f, int lv, int T, uint8_t **out) {
     kolmo_params p = {0}; kolmo_params_for_level(lv, &p); p.threads = T;
     const size_t cap = f->n + f->n / 4 + (1 << 20); *out = malloc(cap);
@@ -94,14 +109,15 @@ int main(void) {
         const uint64_t q = rv(); const uint32_t u = (uint32_t)(((q >> 40) & 1) << 31 | (118 + q % 6) << 23 | ((q >> 8) & 0x7FFFFF));
         memcpy(t[k] + 4 * i, &u, 4);
     }
-    buf f = mk_onnx(t, N / 2, 2, 4);
+    buf f = mk_onnx(t, N / 2, 2, 4), fs = mk_st(t, N / 2, 2);
     /* float32 holding integers in [-128, 128) */
     for (int k = 0; k < 2; k++) for (size_t i = 0; i < N / 2; i++) {
         const float v = (float)((int)(rv() % 256) - 128); memcpy(t[k] + 4 * i, &v, 4);
     }
-    buf g = mk_onnx(t, N / 2, 2, 4);
-    if (check("f16", &w) || check("f16-repeats", &r) || check("f32", &f) || check("f32-integers", &g)) return 1;
-    free(t[0]); free(t[1]); free(w.p); free(r.p); free(f.p); free(g.p);
+    buf g = mk_onnx(t, N / 2, 2, 4), gs = mk_st(t, N / 2, 2);
+    if (check("f16", &w) || check("f16-repeats", &r) || check("f32", &f) || check("f32-integers", &g) || check("st-f32", &fs)
+        || check("st-f32-int", &gs)) return 1;
+    free(t[0]); free(t[1]); free(w.p); free(r.p); free(f.p); free(g.p); free(fs.p); free(gs.p);
     printf("test_weights: ok\n");
     return 0;
 }

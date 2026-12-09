@@ -33,10 +33,13 @@ static inline int meta_tensor_route(const kolmo_params *p) { return p->transform
 /* Level 3 (balanced, full analysis), weights lane #133 round 7: ONNX and TFLite are cut into their tensors as at level 2,
  * and their float parts are marked MK_L3R: plan/parallel.c gives 16-bit parts the level-2 route and 32/64-bit parts the
  * FLOAT graph with level 3's leaves. Main codes these files whole, and level 2's frame was 0.88-0.99 of main's level 3
- * on them, which made level 3 larger than level 2. Not safetensors, which main already cuts by type: there the route at
- * 3 was larger than main on float32 holding small integers (by 1% as level 2's route, by 4 bytes as level 3's FLOAT
- * graph). kw_l3_off: main's level 3 (core/compress.c) */
-enum { MK_L3R = 1 << 19 };
+ * on them, which made level 3 larger than level 2. The float32/64 parts of safetensors (which main cuts by type at
+ * every level) are marked MK_L3R | MK_L3P: main's analysis runs first, and its plan is kept when it is a graph; any
+ * other plan (records, shuffles, plain) gives way to the FLOAT graph with level 3's leaves. Records were 2.4% larger
+ * than that graph on GPT-2 float32 safetensors, which made level 3 1.2% larger than level 2; the FLOAT graph alone was
+ * 4 bytes larger than main on float32 holding small integers, where main's analysis picks the graph itself (#133
+ * round 8). kw_l3_off: main's level 3 (core/compress.c) */
+enum { MK_L3R = 1 << 19, MK_L3P = 1 << 20 };
 static _Thread_local int kw_l3_off;
 static inline int meta_l3_route(const kolmo_params *p) { return p->transforms == 1 && p->mode == KOLMO_FAST && !kw_l3_off; }
 static inline unsigned mt_dtype(uint32_t kind) { return (kind & 0xFF) >= MK_TENSOR ? (kind >> 8) & 0xFF : MD_NONE; }
@@ -659,7 +662,8 @@ static int mt_safetensors(const uint8_t *s, size_t n, mt_segs *g) {
     mt_emit(g, 0, base, base >= META_MINSEG ? MK_HEADER : MK_DATA, 0);   /* a short header joins the first tensors */
     for (size_t i = 0; i < np; i++) {
         if (P[i].a < g->se[g->k - 1]) continue;
-        mt_emit(g, P[i].a, P[i].b, (uint8_t)(MK_TENSOR + P[i].kind % 200) | (g->rt ? (uint32_t)P[i].md << 8 : 0), 1);
+        mt_emit(g, P[i].a, P[i].b, (uint8_t)(MK_TENSOR + P[i].kind % 200) | (g->rt ? (uint32_t)P[i].md << 8 : 0)
+                                   | (g->rt == 6 && mt_float_w(P[i].md) >= 4 ? (uint32_t)(MK_L3R | MK_L3P) : 0), 1);   /* level 3 */
     }
     mt_emit(g, g->se[g->k - 1], n, MK_DATA, 1);
     mt_heads(g, P, np);
@@ -923,10 +927,12 @@ static uint32_t meta_segments_x(const uint8_t *s, size_t n, uint64_t *ss, uint64
 static uint32_t meta_segments(const uint8_t *s, size_t n, uint64_t *ss, uint64_t *se, uint32_t *kind, uint32_t maxs) {
     return meta_segments_x(s, n, ss, se, kind, maxs, MT_EXE_MIN, 0);
 }
-/* Levels 4-9: whether level 2's cut takes the file as ONNX (1) or TFLite (2), with float tensor parts; 0 otherwise.
- * fb: the bytes of its float32/64, float16 and bfloat16 parts (core/compress.c chooses on them). ONNX and TFLite are
- * read first (most other inputs fail them at their first bytes); only a file they take runs the parsers that
- * meta_segments_x tries before them, any of which taking it means level 2 cuts it as that format instead. */
+/* Levels 4-9: whether level 3 takes the file as ONNX (1) or TFLite (2) with float tensor parts, or as safetensors (3)
+ * with float32/64 parts (the files where level 3's coding is not main's); 0 otherwise. fb: the bytes of its float32/64,
+ * float16 and bfloat16 parts (core/compress.c chooses on them). ONNX and TFLite are read first (most other inputs fail
+ * them at their first bytes); only a file they take runs the parsers that meta_segments_x tries before them, any of
+ * which taking it means level 3 cuts it as that format instead. Safetensors comes after the container and executable
+ * parsers, as in meta_segments_x. */
 static int meta_l2_tensor_file(const uint8_t *s, size_t n, uint64_t fb[3]) {
     enum { M = 4096 };
     fb[0] = fb[1] = fb[2] = 0;
@@ -943,6 +949,16 @@ static int meta_l2_tensor_file(const uint8_t *s, size_t n, uint64_t fb[3]) {
         if (r && ((g.k = 0, mt_tar(s, n, &g)) || (g.k = 0, mt_zip(s, n, &g)) || (g.k = 0, mt_elf(s, n, &g)) || (g.k = 0, mt_macho(s, n, &g))
                   || (g.k = 0, mt_fat(s, n, &g)) || (g.k = 0, mt_pe(s, n, &g)) || (g.k = 0, mt_safetensors(s, n, &g)) || (g.k = 0, mt_gguf(s, n, &g)))) {
             r = 0; fb[0] = fb[1] = fb[2] = 0;
+        }
+        if (!r && (g.k = 0, mt_safetensors(s, n, &g)) && !((g.k = 0, mt_tar(s, n, &g)) || (g.k = 0, mt_zip(s, n, &g)) || (g.k = 0, mt_elf(s, n, &g))
+                  || (g.k = 0, mt_macho(s, n, &g)) || (g.k = 0, mt_fat(s, n, &g)) || (g.k = 0, mt_pe(s, n, &g)))) {
+            g.k = 0; mt_safetensors(s, n, &g);
+            for (uint32_t k = 0; k < g.k; k++) {
+                const unsigned md = mt_dtype(kd[k]);
+                const int i = md == MD_F32 || md == MD_F64 ? 0 : md == MD_F16 ? 1 : md == MD_BF16 ? 2 : -1;
+                if (i >= 0) fb[i] += se[k] - ss[k];
+            }
+            if (fb[0]) r = 3; else fb[1] = fb[2] = 0;
         }
     }
     free(ss); free(se); free(kd);
