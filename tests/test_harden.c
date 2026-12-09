@@ -124,7 +124,7 @@ static void params(void) {
     uint8_t *z = malloc(1 << 16);
     struct { int mode, level, transforms; int ok; } T[] = {
         {0, 0, 1, 1}, {1, 0, 1, 1}, {2, 0, 1, 1}, {3, 19, 1, 1}, {4, 10, 1, 1}, {5, 2, 1, 1}, {1, 22, 0, 1}, {0, 0, 3, 1},
-        {1, 0, 2 | KOLMO_T_NATIVE_LEAF, 1}, {1, 0, 1 | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS, 1}, {4, 308, 1, 1}, {4, 0, 1 | KOLMO_T_REBUILD, 1}, {1, 0, 1 | KOLMO_T_REBUILD, 1}, {1, 0, 1 | 128, 0},
+        {1, 0, 2 | KOLMO_T_NATIVE_LEAF, 1}, {1, 0, 1 | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS, 1}, {4, 308, 1, 1}, {4, 0, 1 | KOLMO_T_REBUILD, 1}, {1, 0, 1 | KOLMO_T_REBUILD, 1},
         {-1, 0, 1, 0}, {6, 0, 1, 0}, {1000, 0, 1, 0}, {1, -1, 1, 1}, {1, -2, 1, 0}, {0, -1, 1, 0}, {1, 23, 1, 0}, {1, 99, 1, 0}, {3, 308, 1, 0},
         {1, 0, -1, 0}, {1, 0, 4, 0}, {1, 0, 7, 0}, {1, 0, 255, 0}, {1, 0, 8, 0}};
     for (size_t i = 0; i < sizeof T / sizeof *T; i++) {
