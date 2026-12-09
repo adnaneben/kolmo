@@ -4,6 +4,17 @@
 
 ### Fixed
 
+- **A forged kimg block no longer makes the decoder ask for tens of gigabytes.** A kimg block (codec 31, level 9
+  and ultra) sized its two error rows by the row width its header claims: 48 bytes per byte of width, however few
+  pixels the block holds. A fuzzed frame claiming rows of 1,145,241,632 bytes and no pixels asked calloc for 55 GB.
+  ASan aborted, and a normal build could fail the allocation or be killed. The rows now cover only the columns the
+  block's pixels reach, at most 48 bytes per pixel byte (plus 24). The decoder reads the same values, so every frame
+  decodes to the same bytes. Rows above the call's memory limit (`max_memory`, `--memlimit`, or auto) fail with
+  `KOLMO_ERR_MEMORY`. The figure a frame declares (header byte 11) does not count these rows, so a valid image with
+  very wide rows is now refused under a limit between the two, where it used to decode above the limit. Decoder
+  only: no frame changes. The fuzzer's input is in `fuzz/regressions/fuzz_ext` (and its frame in `fuzz/corpus/v12`).
+  CI's fuzz-smoke now replays `fuzz/regressions` for fuzz_codecs, fuzz_ext and fuzz_profile.
+  `tests/test_decoder_hardening.c` round-trips 692 run shapes under ASan and checks the limit.
 - **Levels 8 and 9 are no longer larger than 0.0.2 on bf16 weights.** A 47 MB bf16 safetensors file came out at
   27,186,418 bytes at -9 (0.0.2: 26,168,919, +3.9%) and 26,942,578 at -8 (0.0.2: 26,234,980, +2.7%). Cause: the
   KLZH2 chunk spans chosen by estimate (levels 1-4, from the encoder weak-spot changes below) also changed the

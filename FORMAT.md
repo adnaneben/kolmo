@@ -1552,6 +1552,8 @@ and the residual's magnitude, all 0 at the start.
 - `eW` is the current parity's entry at `x − ich`, and `eWW` its entry at `x − 2ich`.
 - `eN`, `eNW` and `eNE` are the other parity's entries at `x`, `x − ich` and `x + ich`.
 - Each is all zeros when its neighbour is missing. `eWW` is all zeros in version 1.
+- Only entries this block's samples wrote are ever read, so a decoder need not keep `2·iw` of them: when
+  `phase + npx ≤ 2·iw` the run never reaches a third row, and one entry per sample (`npx`) holds them all.
 
 **Prediction.**
 1. For predictor `i`, `s_i = o + eW[i] + eN[i] + eNW[i] + eNE[i] + eWW[i]`, where `o` is 4 in version 2 and 1 in
