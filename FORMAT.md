@@ -2402,18 +2402,20 @@ offset.
   main data, fits `p23` and parses cleanly. Other frames are opaque.
 - **Raw bytes** are coded by KLZMA when that is smaller.
 - **Verification.** A block is written as kmp3 only when it decodes back exactly.
-- **Gate.** Before any trial encode, ultra reads the headers of the first run in the first 256 KiB (up to 64 frames).
-  It does not try kmp3 when no frame after the first uses the bit reservoir (`main_data_begin` is 0), when the first
-  frame is mono at 22.05 kHz or less, or when it is CRC-protected. On the MP3 lane corpus these rules caught all 8
-  files where kmp3 misses the bar below, and 1 of the 61 where it passes (0.18% of kmp3's gain). The input is then
-  coded exactly as without kmp3.
+- **Gate.** Before any trial encode, ultra reads the frame headers of each block. A run is gated when, over its first
+  64 frames, no frame after the first uses the bit reservoir (`main_data_begin` is 0), or its first frame is mono at
+  22.05 kHz or less, or it is CRC-protected. Ultra does not try kmp3 on a block when gated runs hold more than half of
+  the block's frame bytes; the block is then coded exactly as without kmp3. On the MP3 lane corpus these rules caught
+  all 8 files where kmp3 misses the bar below, and 1 of the 61 where it passes (0.18% of kmp3's gain).
 - **Ultra.** Otherwise the block is first coded by kmp3. When that payload is at most 90% of a quick stock reference
   (R_LZH level 3), the other ultra coders are not tried (stock ultra was never below 92.8% of the reference on the MP3
   lane corpus). Otherwise the kmp3 payload is dropped and the block is coded exactly as without kmp3.
-- **Blocks.** Ultra tries kmp3 when the first 256 KiB hold chained frames that pass the gate. An input of at most
-  8 MiB keeps ultra's block size (one block). A larger input takes kmp3 only when chained frames cover at least 7/8 of
-  it and kmp3 passes the bar above on its first MiB, and is then cut into 8 MiB blocks (one thread each); otherwise it
-  is coded as without kmp3, in ultra's own blocks. A block that does not take kmp3 is therefore coded as without kmp3.
+- **Blocks.** Ultra tries kmp3 when the first 256 KiB hold chained frames. An input of at most 8 MiB keeps ultra's block
+  size (one block). A larger input takes kmp3 only when chained frames cover at least 7/8 of it and kmp3 passes the bar
+  above on the first MiB of its first 8 MiB stretch that passes the gate. It is then cut into 8 MiB blocks (one thread
+  each), each gated on its own headers (MP3 files joined into one input take kmp3 where their own frames allow);
+  otherwise it is coded as without kmp3, in ultra's own blocks. A block that does not take kmp3 is therefore coded as
+  without kmp3.
 
 ### 25.7 Test coverage
 

@@ -88,6 +88,7 @@ typedef struct {
     int psum;               /* checksums over stored bytes (rt) instead of decoded bytes */
     int aud_prof, aud_ch, aud_be; uint64_t aud_off, aud_end;   /* aud_be: AIFF, big-endian samples (swapped for kaud; plan prefix 0, 1) */
     int mp3_on;                                                /* kmp3 (codec 56): the input holds MPEG Layer III frames */
+    uint8_t *mp3_blk;                                          /* per block: kmp3 is tried (gate R6 passed, 4 KiB or more) */
     int img_on; uint32_t img_w, img_ch; uint64_t img_off, img_end;   /* kimg (codec 31): 8-bit image rows of img_w bytes, pixels [off, end) */
       /* format 2: 16-bit PCM WAV (kaud profile, channels, sample bytes [off, end)); aud_prof < 0: none */
     uint64_t memcap;        /* the call's limit for the governor (explicit, auto or unlimited) */
@@ -206,7 +207,8 @@ static void *compress_worker(void *arg) {
         /* the governor: this block's working set is reserved before it starts (it waits when memory is short; one
          * block always runs). Changes when blocks run, never what they write. */
         uint64_t resv = kmem_enc_block(J->codec, J->level, len, J->slot);
-        if (J->mp3_on && len >= 4096) {                 /* kmp3 runs first, with its own working set; the stock */
+        const int mp3b = J->mp3_blk && J->mp3_blk[i];
+        if (mp3b) {                                     /* kmp3 runs first, with its own working set; the stock */
             uint64_t k = kmem_enc_block(C_MP3, 0, len, J->slot);   /* coders run after it, or not at all */
             if (k > resv) resv = k;
         }
@@ -297,7 +299,7 @@ static void *compress_worker(void *arg) {
         /* trials run beside context mixing (ultra, core/trials.c), and whether this block is FASTQ for the family coder */
         enum { XT_ALT, XT_ALTS, XT_A1, XT_FQ, XT_ALTB, XT_N }; xtrial_t xt[XT_N]; memset(xt, 0, sizeof xt);
         const int xfq = J->codec == C_CM && J->level != 1 && len >= 64 && kf_fastq_like(raw, len);
-        if (J->mp3_on && len >= 4096) {
+        if (mp3b) {
             /* ultra, MP3 frames: kmp3 (codec 56) first, against a quick stock reference (fast LZ). When kmp3's payload
              * is at most 90% of it (KMP3_DIRECT_NUM / DEN) the block keeps it and the stock coders are not run: stock
              * ultra was at most 7.2% below the reference on the corpus, so such a block is no larger than stock ultra
