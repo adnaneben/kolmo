@@ -71,3 +71,27 @@ estimates here will be replaced by measurements as each step lands.
 | 9. stacking: #110 FASTQ cuts keep codec 16; #102 never under archive-max | #102 is not on main; to be guarded when it lands |
 
 **Transform bit:** `KOLMO_T_ULTRA_PLUS` moved from 128 to **256** (Codex keeps 128 for #105; #57, 26 Nov). The maintainer decides.
+
+## kaud / kimg wiring (design, 9 Dec; not built yet)
+
+Why UPX ties on audio and 8-bit photos: those blocks never reach codec 7. kaud (codec 19) and kimg (codec 31) predict
+the samples with their own integer predictors and code the residuals with small adaptive binary coders. UPX's byte
+contexts have nothing to add on raw PCM or pixels: on the dev cuts, plain UPX was +27-40% on audio and +17% on retina
+before routing.
+
+The plan keeps each coder's predictor and replaces only its residual coder with a mixing stage:
+- **kimg v3 (v13 frames only):** the same eight-predictor blend and folded residual. Each residual bit is coded by a
+  UPX-style float mixer (fixed 8-lane tree) whose inputs are kimg's current bit-context probability plus about 12 more
+  2-D contexts: W, N, NW and NE residuals; the expected-error bucket per channel; the earlier channel's residual at the
+  same pixel; a hash of quantised gradients. There are three APMs.
+  - Wire: kimg version byte 3. It is valid only in v13 frames, under the same `upx_allow` rule as nibble 11.
+  - Expected: −1 to −3% on photos, from paq8px's image model, where Kolmo trails by about 1% on x-ray and −0.9% on 16-bit.
+  - Cost: about 10× kimg's decode time.
+- **kaud KAU2 profile 2 (v13 only):** the profile-1 cascade unchanged. The final residual's bits are mixed from the
+  current magnitude contexts plus the cascade's last-stage errors, the stereo partner's residual and a short-history
+  context.
+  - Expected: −0.5 to −2% (cmix and OptimFROG-class gains over NLMS-only coders).
+  - Decode stays far above real time: kaud runs about 20 MB/s, so even 20× slower plays back.
+- Both reuse `upx.c`'s mixer, APM and coder code. They need determinism tests (the -O0 reference build and the x86-64
+  cross-ISA run) and a fuzz entry each before they count.
+- Order: kimg v3 first, since photos are more common in cold storage than raw PCM, then KAU2.
