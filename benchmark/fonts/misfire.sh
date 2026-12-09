@@ -6,6 +6,9 @@
 # usage: misfire.sh CORPUS_DIR SPLIT KOLMO_MAIN KOLMO_BUILD OUT.tsv [GLOB]
 # Columns: file bytes main9 main9_none build9 mainU mainU_none buildU
 set -eu
+# The font route is opt-in (KOLMO_T_REBUILD, which the CLI sets from KOLMO_REBUILD=1); main has no such switch and
+# ignores the variable.
+export KOLMO_REBUILD=1
 C=$1/$2; MAIN=$3; NEW=$4; OUT=$5; G=${6:-*}
 printf 'file\tbytes\tmain9\tmain9_none\tbuild9\tmainU\tmainU_none\tbuildU\n' > "$OUT"
 sz() { nice -n 15 "$@" | wc -c | tr -d ' '; }

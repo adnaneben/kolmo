@@ -143,20 +143,22 @@ static int one(const char *name, const uint8_t *s, size_t n, int verbose, const 
     return 0;
 }
 
-/* the whole route: a font frame (codec 54) is written when smaller, at ultra only and for TrueType only (below ultra and
- * for CFF the output is the normal frame), and every level decodes back exactly */
+/* the whole route: a font frame (codec 54) is written when smaller, only at ultra with the opt-in bit KOLMO_T_REBUILD
+ * and only for TrueType (without the bit, below ultra and for CFF the output is the normal frame), and every level
+ * decodes back exactly, with and without the bit */
 static int frames(const char *name, const uint8_t *s, size_t n, int *used) {
     static const kolmo_mode modes[] = {KOLMO_RT, KOLMO_FAST, KOLMO_ECO, KOLMO_HC, KOLMO_MAX, KOLMO_ULTRA};
     int fails = 0;
-    for (size_t m = 0; m < sizeof modes / sizeof modes[0]; m++) {
-        kolmo_params p = {modes[m], 0, 1, 0, 1}; size_t cap = kolmo_bound(n, &p);
+    for (size_t mr = 0; mr < 2 * sizeof modes / sizeof modes[0]; mr++) {
+        const size_t m = mr / 2; const int rb = mr % 2 ? KOLMO_T_REBUILD : 0;
+        kolmo_params p = {modes[m], 0, 1, 0, 1 | rb}; size_t cap = kolmo_bound(n, &p);
         uint8_t *z = malloc(cap), *o = malloc(n ? n : 1);
         int64_t zn = z ? kolmo_compress(s, n, z, cap, &p) : -1;
         int64_t on = zn > 0 && o ? kolmo_decompress(z, (size_t)zn, o, n, 2) : -1;
         if (zn <= 0 || on != (int64_t)n || memcmp(o, s, n)) { printf("FAIL frame round trip: %s mode %d\n", name, (int)modes[m]); fails++; }
         else if (get32(z + 20) == 1 && z[HDR + 12] == C_FONT) {
             (*used)++;
-            if (modes[m] != KOLMO_ULTRA || !kfont_route_sniff(s, n)) { printf("FAIL font frame outside the gate: %s mode %d\n", name, (int)modes[m]); fails++; }
+            if (modes[m] != KOLMO_ULTRA || !rb || !kfont_route_sniff(s, n)) { printf("FAIL font frame outside the gate: %s mode %d bit %d\n", name, (int)modes[m], rb); fails++; }
             kolmo_decode_cost c; if (kolmo_frame_cost(z, (size_t)zn, &c)) { printf("FAIL frame cost: %s\n", name); fails++; }
             for (size_t k = 0; k < 64 && zn > HDR + IDX + 8; k++) {   /* damaged nested frames: refused or decoded, never a crash */
                 size_t at = HDR + IDX + 4 + (size_t)((k * 2654435761u) % (uint64_t)(zn - HDR - IDX - 4));
@@ -175,7 +177,7 @@ static int back_to_back(const uint8_t *font, size_t fn) {
     int fails = 0; size_t tn = 50000; uint8_t *txt = malloc(tn);
     for (size_t i = 0; i < tn; i++) txt[i] = (uint8_t)("the quick brown fox jumps over the lazy dog "[i % 44] ^ (i % 997 == 0));
     for (int th = 1; th <= 4; th += 3) {
-        kolmo_params p = {KOLMO_ULTRA, 0, th, 0, 1};
+        kolmo_params p = {KOLMO_ULTRA, 0, th, 0, 1 | KOLMO_T_REBUILD};
         const uint8_t *in[3] = {font, font, txt}; size_t n[3] = {fn, fn, tn}; uint8_t *z[3] = {0}; int64_t zn[3];
         for (int k = 0; k < 3; k++) {
             size_t cap = kolmo_bound(n[k], &p); z[k] = malloc(cap);
