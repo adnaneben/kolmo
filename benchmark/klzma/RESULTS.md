@@ -1,36 +1,57 @@
 # KLZMA parse: composite paths and nice 273 (review40 #93, R19)
 
-## Round 2 (2026-12-05): the gated version this PR now carries
+## Round 2 (2026-12-05/09): the gated version this PR now carries (head 5d744c25)
 
 After the fleet review (C03, A02) the change is gated. Encoder only; the payload format is unchanged.
 - **Gate C03-1.** KLZMA has the strong parse ("match, literal, rep 0" and "rep k, literal, rep 0" composite paths,
-  plus nice 273 at level 8) only as an opt-in (`KOLMO_KLZMA_STRONG` or'ed into the level). Without it, every level
+  plus nice 273 at level 8) only as an opt-in (`KOLMO_KLZMA_STRONG` or'ed into the level). Without it every level
   codes exactly as on main. `blocks.c` asks for it (`codec_ctx.final_coding`) only in the block's own coding at `-9`.
-  Every trial and probe coding (BWT-vs-LZMA slices, plain-vs-transformed trials, the graph probes, ultra's LZMA
-  trials) codes main's bytes and no longer pays for the strong parse.
-- **Loss gate.** The strong parse is used only on table columns (tflag 4), 16-bit image residuals (6), records (7)
-  and x86 code (8). These were chosen on dev and checked on holdout. On dev, tflag 0 already lost (canterbury.tar
-  +1.07%, magika@200K +22 B, hubble@3.5K +1 B). On holdout, tflag 1, 2 and 5 lost (bgl-1m +1.25%, bgl-128k, bgl-16k,
-  nasa-16k/128k, mr@48K), while dev showed only gains on them. No cheap feature (type, size, tflag) separated
-  tflag 0's large gains (mozilla -0.53%, kennedy-xls -6.8%, wasmtime -0.85%) from its losses, which agrees with
-  C03 section 4.
-- **Dropped:** price refresh every 32 lengths (C03: -0.006%, kennedy-xls +3%). Prices are refreshed every 128 lengths, as on main.
+  Every trial and probe coding codes main's bytes.
+- **Type gate: x86 code only (tflag 8).** The per-type table below is from the first gated build, which used the
+  strong parse on tflags 4/6/7/8 (the streams where it never lost in the sweep). Only x86 executables reach the
+  0.5% acceptance floor. Tables, records and 16-bit images gain under 0.3%, and the ledger's ragged.csv (a table
+  stream) came out 4 B larger. The gate is therefore x86 code only.
+- **Why not tflag 0.** On plain blocks the parse gains on most files but loses on some: canterbury.tar +1.07%,
+  bgl-1m +1.25% (log stream), a 3 KB FASTQ +2.9%. No cheap feature (type, size, tflag) separated those from
+  mozilla -0.53%, kennedy-xls -6.8% and wasmtime -0.85%, which agrees with C03 section 4.
+- **Dropped:** price refresh every 32 lengths (C03: -0.006%, kennedy-xls +3%).
 
-Sizes (`kolmo -9 -T 4`) on 522 distinct files (1.27 GB): C03's file set plus A02's cuts (3 KB to whole files). Rows are in
-`round2-sizes.tsv`. Every frame was decoded by main's binary and checked by SHA-256 (0 failures).
+**Sizes, per type** (`kolmo -9 -T 4`): 522 distinct files (1.27 GB), C03's set plus A02's cuts. Every frame was decoded by
+main's binary and checked by SHA-256 (0 failures). Rows are in `round2-sizes.tsv`; gated = tflags 4/6/7/8.
+`-8` never changes: it uses parse level 1, which has no strong parse.
 
-| set | main | ungated (round 1) | change | gated (this PR) | change | files larger than main |
-|---|---:|---:|---:|---:|---:|---:|
-| dev | 142,327,409 | 142,173,791 | -0.108% | 142,272,485 | **-0.039%** | 0 (round 1: 6) |
-| holdout | 178,023,532 | 177,911,890 | -0.063% | 178,012,317 | **-0.006%** | 0 (round 1: 21) |
+| type | dev files (changed) | dev -9 change | holdout files (changed) | holdout -9 change |
+|---|---:|---:|---:|---:|
+| **exe** | 10 (7) | **-0.802%** | 6 (0) | 0.000% |
+| tsv | 6 (4) | -0.271% | 6 (3) | -0.040% |
+| csv | 26 (8) | -0.143% | 26 (14) | -0.193% |
+| tar | 5 (1) | -0.041% | 22 (0) | 0.000% |
+| numeric | 20 (0) | 0.000% | 13 (3) | -0.028% |
+| img16 | 11 (3) | -0.007% | 11 (0) | 0.000% |
+| audio, code, container, db, genomics, html, img8, json, log, text, video, weights, xml | 223 (0) | 0.000% | 242 (0) | 0.000% |
 
-- 43 files change, and **none is larger than main**. Examples: ooffice -0.78%, exe ooffice-x86 -0.84%, tables -0.02 to
-  -2.37% (ghcn-rows-16k), owid-co2 -0.30%, sao -0.16% (4 MiB), x-ray -0.007%, silesia.tar -0.042%.
-- **-9 > -8 inversions:** the same files as on main (dev 12, holdout 4). Every change is a reduction, so none is new.
-- **Thread count:** frames are identical at -T1, -T4 and -T10 on all 144 files that changed in round 1 (which include the 43).
-- **Timing:** queued for the quiet window as `R19-93b` (`review40b/work/R19-93b`). Arms are main, main again (A/A) and
-  this build. The cells are the 43 changed files plus 6 controls that now code main's bytes. Each cell runs 5 rounds at
-  T1/T4/T10, with encode and decode timed separately.
+With the x86-only gate (head 5d744c25), the files whose -9 frame changes are:
+
+| file | change |
+|---|---:|
+| exe ooffice-x86 (4 MiB) | -0.842% |
+| ooffice | -0.783% |
+| ooffice@786432 / @200000 / @65536 / @49152 / @16384 | -0.786% / -0.655% / -0.645% / -0.709% / -0.582% |
+| silesia.tar | -0.041% |
+
+- All 8 files are smaller and none is larger. Totals: dev -0.035%, holdout unchanged.
+- Determinism hashes equal main's.
+- Ledger: 2 executable -9 rows move (code.x86 -0.047%, exe.bin -0.64%).
+- -9 > -8 inversions are the same as on main.
+- Frames are identical at -T1, -T4 and -T10.
+
+**Caveat.** Every changed file is ooffice or contains it. Holdout has no x86 code (its executables are ARM64 and
+wasm, coded as plain blocks), so the gain is confirmed only on the ledger fixtures (code.x86, exe.bin), not on a
+second corpus.
+
+**Timing:** queued for the quiet window as `R19-93b` (`review40b/work/R19-93b`). Arms are main, main again (A/A) and
+this head. Cells: the 8 changed files plus 8 controls that must cost 1.0x. Each cell runs 5 rounds at T1/T4/T10, with
+encode and decode timed separately.
 
 Everything below is **round 1** (the ungated head 6edaf621): composite paths on every level-8 coding, nice 273, refresh 32.
 
