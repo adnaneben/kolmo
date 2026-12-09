@@ -6,6 +6,9 @@
 #   SPLIT: dev or holdout. With "paq", paq8px -8 runs on the subset (every 6th file of at most 1 MiB, by name).
 # Columns: file bytes brotli11 xz9e main3 main5 main9 mainU build3 build5 build9 buildU [woff2] paq8 (- when not run)
 set -eu
+# The font route is opt-in (KOLMO_T_REBUILD, which the CLI sets from KOLMO_REBUILD=1); main has no such switch and
+# ignores the variable.
+export KOLMO_REBUILD=1
 C=$1/$2; MAIN=$3; NEW=$4; OUT=$5; PAQ=${6:-}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 W2=$(command -v woff2_compress || true)

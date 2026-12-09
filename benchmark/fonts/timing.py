@@ -13,6 +13,10 @@ usage: timing.py MAIN BUILD CELLS OUT [ROUNDS] [SEED] [LOAD] [LEVELS, e.g. 9,U]
 """
 import hashlib, json, os, random, subprocess, sys, tempfile, time
 
+# The font route is opt-in (KOLMO_T_REBUILD, which the CLI sets from KOLMO_REBUILD=1). Every arm gets the variable;
+# main has no such switch and ignores it.
+os.environ["KOLMO_REBUILD"] = "1"
+
 MAIN, BUILD, CELLS, OUT = sys.argv[1:5]
 ROUNDS = int(sys.argv[5]) if len(sys.argv) > 5 else 3
 SEED = int(sys.argv[6]) if len(sys.argv) > 6 else 19

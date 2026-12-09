@@ -5,6 +5,9 @@
 #
 # usage: rerun_u.sh CORPUS_DIR SPLIT KOLMO_MAIN KOLMO_BUILD IN.tsv OUT.tsv
 set -eu
+# The font route is opt-in (KOLMO_T_REBUILD, which the CLI sets from KOLMO_REBUILD=1); main has no such switch and
+# ignores the variable.
+export KOLMO_REBUILD=1
 C=$1/$2; MAIN=$3; NEW=$4; IN=$5; OUT=$6
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 head -1 "$IN" > "$OUT"

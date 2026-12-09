@@ -42,9 +42,12 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
 }
 /* Format 2, fonts (codec 54, route R19): a whole TrueType file or TrueType collection becomes one block whose payload
  * is the transforms/font.c layout coded as one or more Kolmo frames, one after the other (kfont_cuts: each large
- * stream its own frame, so each gets its own plan and coder). Ultra only: at the other levels the route's encode time
- * and memory were not paid back (formats/verdicts section 7), and OpenType/CFF gained under 0.6%; those files take the
- * normal path untouched (font_route_on, kfont_route_sniff: no read, map or allocation). The file is also coded the
+ * stream its own frame, so each gets its own plan and coder). Ultra with KOLMO_T_REBUILD only (the `e` switch: -Ue,
+ * --rebuild, KOLMO_REBUILD=1; owner, 2026-12-10): the route codes the font twice and keeps the smaller, which the
+ * acceptance rules leave to the `e` tier (ACCEPTANCE.md 3b, 3c), and no cheap probe can stand in for the normal
+ * coding (benchmark/fonts/RESULTS.md, R19c). -9e and below give the plain level's bytes on fonts. At the other levels the route's encode time and memory
+ * were not paid back (formats/verdicts section 7), and OpenType/CFF gained under 0.6%. Without the bit, and for those
+ * files, the input takes the normal path untouched (font_route_on, kfont_route_sniff: no read, map or allocation). The file is also coded the
  * normal way and the smaller frame is written, so the route never makes a font larger. Both codings are pure
  * functions of the input and the parameters (never of the thread count).
  * Memory: the layout parts are coded first, then the file the normal way (font_compress_frame says why); the
@@ -184,10 +187,10 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
      * other use of transforms sees the analysis level alone. The native leaf applies to balanced (KOLMO_FAST) with
-     * analysis on; elsewhere it is ignored. KOLMO_T_REBUILD (the `e` level suffix, kolmo.h) is cleared with them: no
-     * rebuild route reads it yet, so a frame with it is the plain level's (tests/test_levels.c and
-     * tests/test_rebuild_switch.py check this). A route reads the bit here, before it is cleared, so that the frames it
-     * codes inside never route again. */
+     * analysis on; elsewhere it is ignored. KOLMO_T_REBUILD (the `e` level suffix, kolmo.h) is cleared with them: the
+     * font route (codec 54, below) is the one rebuild route that reads it, here, before it is cleared, so that the frames
+     * it codes inside never route again; elsewhere a frame with it is the plain level's (tests/test_levels.c and
+     * tests/test_rebuild_switch.py check this). */
     kolmo_params q = *p;
 #ifdef KOLMO_IMPACT
     impact_params(&q);                                   /* research build only (core/impact.c) */
@@ -195,6 +198,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     int native_leaf = (q.transforms & KOLMO_T_NATIVE_LEAF) != 0;
     int typed_huf = (q.transforms & KOLMO_T_TYPED_HUF) != 0;
     int columns = (q.transforms & KOLMO_T_COLUMNS) != 0;
+    const int rebuild = (q.transforms & KOLMO_T_REBUILD) != 0;
     q.transforms &= ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS | KOLMO_T_REBUILD);
     columns = columns && q.transforms && q.mode != KOLMO_RT;
     native_leaf = native_leaf && q.mode == KOLMO_FAST && q.transforms; p = &q;
@@ -221,7 +225,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
     }
-    if (font_route_on(&q, n)) {                         /* format 2: font route (codec 54), ultra only */
+    if (rebuild && font_route_on(&q, n)) {              /* format 2: font route (codec 54), ultra with KOLMO_T_REBUILD */
         int64_t fr = font_compress_frame(input_fd >= 0 ? NULL : src, input_fd, n, dst, output_fd, cap, &q);
         if (fr) return fr;
     }

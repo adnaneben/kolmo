@@ -8,6 +8,13 @@ The sizes were measured on macOS arm64 with one thread per tool, using `run.sh`,
 FlateDecode font programs of the PDF dev corpus. The split is fixed: a file goes to holdout when sha256[0] < 0x33.
 WOFF2 (`woff2_compress`) is not installed, so it was not run.
 
+## Placement: the `e` switch (KOLMO_T_REBUILD, bit 512; owner, 2026-12-10)
+
+The route codes a font twice and keeps the smaller, which ACCEPTANCE 3b/3c leave to the `e` tier. No cheap probe can
+replace the normal coding (see R19c below). So the route runs only at ultra with KOLMO_T_REBUILD: `-Ue`, `-U --rebuild`
+or KOLMO_REBUILD=1, which the scripts here export. Without the bit every level, -U included, writes main's frames;
+-9e and below write the plain level's frames on fonts too. With it, the -U frames are the R19c frames below.
+
 ## R19c (2026-12-06): memory after the fonts-r19b verdict
 
 The route is the same as in R19b (ultra, TrueType only). Two things changed, both for memory:
