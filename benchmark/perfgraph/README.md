@@ -25,6 +25,63 @@ xz -6 and -9e; 7-Zip `7zz` LZMA2 -mx9 and PPMd -mx9; bzip3; bsc; zpaq -m4 and -m
 Exact command lines are in [configs.py](configs.py) and in every row (`enc_argv`, `dec_argv`).
 PAQ8PX is not run here.
 
+## Threads and input sizes
+
+The runner and plotter cover a thread × size matrix for the full release test:
+
+- `--threads 1,4,10` runs every configuration at each count (`kolmo -T n`, `zstd -Tn`, `xz -Tn`, `lz4 -Tn`,
+  `7zz -mmtn`, `bzip3 -j n`, `zpaq -tn`). Thread-1 config ids are unchanged (`kolmo-A-L5`, `zstd-19`);
+  others end in `-T4`, `-T10`. brotli (no thread option), bsc (Homebrew build without OpenMP) and
+  7-Zip PPMd (single-threaded coder) run at one thread only; multi-thread charts draw their thread-1
+  points labelled `1T` (`configs.MT_TOOLS`).
+- `--sizes native,64K,1M,8M` adds size buckets. `native` is the manifest input, as before. A numeric
+  size is the first N bytes (K/M/G = KiB/MiB/GiB) of the input's full original, listed with its SHA-256 in
+  [sources.json](sources.json) (paths relative to `$V`; each manifest input was checked to be a prefix of its
+  original), or of the manifest input when there is no larger original. A size larger than the source is
+  skipped and logged, never padded or repeated. Slices are written once to `--slice-dir` and hashed; rows
+  carry `size_bucket`, `input_base` and `source_sha256`.
+- `plot.py --threads 4 --size 1M` draws one slice; `plot.py --matrix` draws every slice present into
+  `<out>/T<n>/<size>/` and writes `<out>/matrix.csv` (ratio, encode/decode/combined MB/s, peak RSS per
+  point). At a non-native size a group is drawn from the inputs it has at that size (listed in the subtitle).
+
+Untimed smoke pass, 2026-12-06 (main 44164f46): text and code groups at threads 1/4/10 and sizes
+native/64K/8M, 210 cells, every round trip OK. Kolmo's output is byte-identical at 1, 4 and 10 threads;
+xz's grows by 8 bytes with `-T`. On the 8 MiB dickens slice, Kolmo used the threads (encode CPU/wall 3.1 at
+L5 T4, 5.0 at L5 T10), lz4 and 7z LZMA2 a little (1.4-1.5), and zstd -19, xz -6, bzip3 and zpaq not at all:
+8 MiB is below their job or block size (xz -6 -T splits at 24 MiB blocks). A T4/T10 comparison against
+those tools needs inputs well above 24 MiB; the local originals in sources.json reach 5-24 MB
+(enwik8, 100 MB, is not a dev input).
+
+## Full-test input set (`--set large`)
+
+The full 0.0.3 test runs every level at T1/T4/T10 on inputs above 24 MiB, one per data type, listed with
+their SHA-256 in [large.json](large.json) (chosen by the coordinator, 2026-12-06; paths relative to `$V`):
+
+| Input | Group | File | Bytes |
+|---|---|---|---:|
+| text-wiki | Text | `mkt/data/enwik8` | 100,000,000 |
+| text-dict | Text | Silesia `webster` | 41,458,703 |
+| table-db | CSV and tables | Silesia `nci` | 33,553,445 |
+| weights-bf16 | Numeric arrays and weights | SmolLM2-135M bf16 safetensors | 269,060,552 |
+| weights-f32 | Numeric arrays and weights | GPT-2 f32 safetensors, first 128 MiB of 548 MB | 134,217,728 |
+| grid-float | Gridded float data | NCEP u-wind 2022 NetCDF | 34,045,869 |
+| genomics | Genomics | SRR2584863 FASTQ (domain copy) | 32,188,895 |
+| video-raw | Raw video | `mobile` CIF Y4M (domain copy) | 45,621,070 |
+| exe-bin | Executables | Silesia `mozilla` | 51,220,480 |
+| mixed-tar | Mixed tar | Silesia as one tar | 211,947,520 |
+| precompressed | Already compressed | Silesia as a zip | 68,182,744 |
+
+- No log file above 24 MiB exists locally: logs stay at their native size in the dev set; nothing is
+  concatenated or padded.
+- The held-out copies of mozilla, nci, the FASTQ and the Y4M files are sealed; these are the dev/domain copies.
+- **Cost cap:** on `mixed-tar` and `weights-bf16`, Kolmo ultra, xz and zpaq run at T1 with **one round**
+  instead of three (`cost_cap` in large.json; the row's `reps` says which). Everything else uses the normal
+  round count.
+- **Threads actually used** are recorded per run: `enc_par`/`dec_par` = CPU time / wall time (every run,
+  timed or not), and in the untimed size pass `enc_threads_max`/`dec_threads_max` = most threads seen alive
+  (sampled with `ps -M` every 20 ms). The second counts helper threads too (`zstd -T1` shows 4), so
+  `*_par` is the measure of parallel work.
+
 ## Method
 
 Aligned with Codex's `benchmark/waves/2026-11-25/overnight/tip-benchmark` on
@@ -32,7 +89,7 @@ Aligned with Codex's `benchmark/waves/2026-11-25/overnight/tip-benchmark` on
 CLI process including start-up and warm-input file I/O, and combined time = median of the
 per-round encode+decode sums.
 
-- Every tool runs on one thread: `kolmo -T 1`, `zstd -T1`, `xz -T1`, `lz4 -T1`, `7zz -mmt1`,
+- At thread count 1, every tool runs on one thread: `kolmo -T 1`, `zstd -T1`, `xz -T1`, `lz4 -T1`, `7zz -mmt1`,
   `bzip3 -j 1`, `zpaq -t1`; brotli is single-threaded and the Homebrew bsc 3.4.0 is not linked
   with OpenMP.
 - Each cell (configuration × input) runs 3 encodes and 3 decodes. Encode and decode speeds

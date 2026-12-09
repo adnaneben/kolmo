@@ -1,0 +1,63 @@
+{
+ "_doc": "Full originals of dev inputs, larger than the 4 MiB manifest slice. Paths are relative to $V (run.py --source-root). Size buckets are prefixes of these files. 'slice_is_prefix' says whether the manifest input is itself the first bytes of this original.",
+ "dickens": {
+  "path": "corpus/dickens",
+  "bytes": 10192446,
+  "sha256": "b24c37886142e11d0ee687db6ab06f936207aa7f2ea1fd1d9a36763c7a507e6a",
+  "slice_is_prefix": true
+ },
+ "silesia-xml": {
+  "path": "corpus/xml",
+  "bytes": 5345280,
+  "sha256": "0e82e54e695c1938e4193448022543845b33020c8be6bf3bf3ead2224903e08c",
+  "slice_is_prefix": true
+ },
+ "loghub": {
+  "path": "corpus/loghub_all.log",
+  "bytes": 4458875,
+  "sha256": "ea5aa204c09c6f06e4bdf40491aeed8e4978597a87a692699403e702686cccc7",
+  "slice_is_prefix": true
+ },
+ "energy-130col": {
+  "path": "corpus/energy_test.csv",
+  "bytes": 6922645,
+  "sha256": "3f89e200ea9e91a6a1491784d3fd6afe1643e01f3eb0ddf31a1c2214afbba0cb",
+  "slice_is_prefix": true
+ },
+ "ghcn-rows": {
+  "path": "review40b/work/R34/sqs/ghcn.rows.tsv",
+  "bytes": 23718996,
+  "sha256": "896054b934d30fbc4f577a59257545c654980bce5a135e6ba238be580b68fcd8",
+  "slice_is_prefix": true
+ },
+ "owid-f64": {
+  "path": "corpus/owid_energy_f64.npy",
+  "bytes": 23938176,
+  "sha256": "f59c89fb154fb0c63eb31d143062d46c582072078aaae8128ce3d9616272f8be",
+  "slice_is_prefix": true
+ },
+ "bf16-10mb": {
+  "path": "corpus/llm_bf16_10mb.safetensors",
+  "bytes": 10485880,
+  "sha256": "484c9535b461409206fd45b6ebd219a19fbd030d821b2573a8479a1d3829cb92",
+  "slice_is_prefix": true
+ },
+ "retina": {
+  "path": "corpus/retina.ppm",
+  "bytes": 5972780,
+  "sha256": "579afdca3e3aa8c12c032931411929d6a5e7156a158e90fd03c3a7abdb0b1f97",
+  "slice_is_prefix": true
+ },
+ "x-ray": {
+  "path": "corpus/x-ray",
+  "bytes": 8474240,
+  "sha256": "7de9fce1405dc44ae5e6813ed21cd5751e761bd4265655a005d39b9685d1c9ad",
+  "slice_is_prefix": true
+ },
+ "ooffice-x86": {
+  "path": "corpus/ooffice",
+  "bytes": 6152192,
+  "sha256": "e7ee013880d34dd5208283d0d3d91b07f442e067454276095ded14f322a656eb",
+  "slice_is_prefix": true
+ }
+}

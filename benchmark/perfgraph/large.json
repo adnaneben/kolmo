@@ -1,0 +1,134 @@
+{
+ "_doc": "Large inputs for the full 0.0.3 test at T1/T4/T10 (chosen by the coordinator, 2026-12-06). Public data on this Mac; paths are relative to $V (run.py --source-root). No log input above 24 MiB exists locally, so logs stay at native size in the dev set. The holdout copies (mozilla, nci, SRR2584863.fastq, the y4m files) are sealed: these are the dev/domain copies. prefix_bytes = only that many leading bytes are used (sliced once, hashed).",
+ "cost_cap": {
+  "_doc": "On the two largest inputs, Kolmo ultra and the slow leaders (xz, zpaq) run at T1 with 1 round instead of --reps.",
+  "inputs": [
+   "mixed-tar",
+   "weights-bf16"
+  ],
+  "threads": [
+   1
+  ],
+  "tools": [
+   "xz",
+   "zpaq"
+  ],
+  "kolmo_levels": [
+   "ultra"
+  ],
+  "reps": 1
+ },
+ "inputs": [
+  {
+   "name": "text-wiki",
+   "group": "text",
+   "path": "mkt/data/enwik8",
+   "source": "enwik8 (Hutter Prize, first 10^8 bytes of English Wikipedia XML)",
+   "source_bytes": 100000000,
+   "source_sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8",
+   "sha256": "2b49720ec4d78c3c9fabaee6e4179a5e997302b3a70029f30f2d582218c024a8",
+   "bytes": 100000000
+  },
+  {
+   "name": "text-dict",
+   "group": "text",
+   "path": "bench-page/data/corpus/silesia/webster",
+   "source": "Silesia webster (1913 Webster dictionary)",
+   "source_bytes": 41458703,
+   "source_sha256": "6a68f69b26daf09f9dd84f7470368553194a0b294fcfa80f1604efb11143a383",
+   "sha256": "6a68f69b26daf09f9dd84f7470368553194a0b294fcfa80f1604efb11143a383",
+   "bytes": 41458703
+  },
+  {
+   "name": "table-db",
+   "group": "csv-tables",
+   "path": "bench-page/data/corpus/silesia/nci",
+   "source": "Silesia nci (chemical structure database)",
+   "source_bytes": 33553445,
+   "source_sha256": "fc63a31770947b8c2062d3b19ca94c00485a232bb91b502021948fee983e1635",
+   "sha256": "fc63a31770947b8c2062d3b19ca94c00485a232bb91b502021948fee983e1635",
+   "bytes": 33553445
+  },
+  {
+   "name": "weights-bf16",
+   "group": "numeric-weights",
+   "path": "bench-page/data/weights/smollm2-135m-bf16.safetensors",
+   "source": "SmolLM2-135M bf16 safetensors",
+   "source_bytes": 269060552,
+   "source_sha256": "80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1",
+   "sha256": "80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1",
+   "bytes": 269060552
+  },
+  {
+   "name": "weights-f32",
+   "group": "numeric-weights",
+   "path": "bench-page/data/weights/gpt2-f32.safetensors",
+   "source": "GPT-2 f32 safetensors, first 128 MiB of 548 MB",
+   "source_bytes": 548105171,
+   "source_sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+   "prefix_bytes": 134217728,
+   "sha256": "945c55def769544fecd2155c3cd0171ca1cc143f6916bf185e42d5bde4febf1b",
+   "bytes": 134217728
+  },
+  {
+   "name": "grid-float",
+   "group": "grid-float",
+   "path": "bench-page/data/dl/ncep-uwnd-2022-uwnd.sig995.2022.nc",
+   "source": "NCEP reanalysis u-wind 2022 (NetCDF)",
+   "source_bytes": 34045869,
+   "source_sha256": "0b6ab901ddc7f628618bc2fbdc38d29f094922353cb2d459324f2cc8316f4ef0",
+   "sha256": "0b6ab901ddc7f628618bc2fbdc38d29f094922353cb2d459324f2cc8316f4ef0",
+   "bytes": 34045869
+  },
+  {
+   "name": "genomics",
+   "group": "genomics",
+   "path": "corpus-domain/SRR2584863_norm.fastq",
+   "source": "SRR2584863 FASTQ (normalised)",
+   "source_bytes": 32188895,
+   "source_sha256": "3328e4dcb3ef5c4154634b71e716fa6ac72ab17152d8ca475fadde721ec6f363",
+   "sha256": "3328e4dcb3ef5c4154634b71e716fa6ac72ab17152d8ca475fadde721ec6f363",
+   "bytes": 32188895
+  },
+  {
+   "name": "video-raw",
+   "group": "video-raw",
+   "path": "corpus-domain/mobile_cif_norm.y4m",
+   "source": "'mobile' CIF raw video (Y4M)",
+   "source_bytes": 45621070,
+   "source_sha256": "7036489d4ff5e7836b94d98da0be67390321b0cd616b450b1d95c589ca5b9c89",
+   "sha256": "7036489d4ff5e7836b94d98da0be67390321b0cd616b450b1d95c589ca5b9c89",
+   "bytes": 45621070
+  },
+  {
+   "name": "exe-bin",
+   "group": "binaries",
+   "path": "bench-page/data/corpus/silesia/mozilla",
+   "source": "Silesia mozilla (tar of Mozilla 1.0 executables)",
+   "source_bytes": 51220480,
+   "source_sha256": "657fc3764b0c75ac9de9623125705831ebbfbe08fed248df73bc2dc66e2a963b",
+   "sha256": "657fc3764b0c75ac9de9623125705831ebbfbe08fed248df73bc2dc66e2a963b",
+   "bytes": 51220480
+  },
+  {
+   "name": "mixed-tar",
+   "group": "mixed-tar",
+   "path": "mkt/data/silesia.tar",
+   "source": "Silesia corpus as one tar",
+   "source_bytes": 211947520,
+   "source_sha256": "a667bac80089b3d04d5496772149e632f0758974b0579d743cd8d6e5e0d63eb2",
+   "sha256": "a667bac80089b3d04d5496772149e632f0758974b0579d743cd8d6e5e0d63eb2",
+   "bytes": 211947520
+  },
+  {
+   "name": "precompressed",
+   "group": "precompressed",
+   "path": "bench-page/data/dl/silesia-silesia.zip",
+   "source": "Silesia corpus as a zip (already compressed)",
+   "source_bytes": 68182744,
+   "source_sha256": "0626e25f45c0ffb5dc801f13b7c82a3b75743ba07e3a71835a41e3d9f63c77af",
+   "sha256": "0626e25f45c0ffb5dc801f13b7c82a3b75743ba07e3a71835a41e3d9f63c77af",
+   "bytes": 68182744
+  }
+ ]
+}
