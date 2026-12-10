@@ -493,7 +493,7 @@ static void kimg_error_rows(void) {
 static void graph_leaf_srb(void) {
     size_t vn = 1u << 18; uint8_t *v = malloc(vn * 8); assert(v); uint64_t s = 7, t = 1700000000000ull;
     for (size_t i = 0; i < vn; i++) { s = s * 6364136223846793005ull + 1442695040888963407ull; t += 1000 + (s >> 58); put64(v + 8 * i, t); }
-    kolmo_params p; assert(!kolmo_params_for_level(3, &p)); p.threads = 1;
+    kolmo_params p = {0}; assert(!kolmo_params_for_level(3, &p)); p.threads = 1;
     size_t cap = kolmo_bound(vn * 8, &p); uint8_t *z = malloc(cap), *out = NULL; assert(z);
     int64_t zn = kolmo_compress(v, vn * 8, z, cap, &p); assert(zn > 0);
     int64_t r = decode_n(z, (size_t)zn, &out, 1, 0); assert(r == (int64_t)(vn * 8) && !memcmp(out, v, vn * 8)); free(out);
@@ -541,7 +541,7 @@ static void srb_declared_memory(void) {
                      for (size_t i = 0; x[i] && k < tn; i++) txt[k++] = (uint8_t)x[i]; if (k < tn) txt[k++] = (s >> 60) ? ' ' : '\n'; }
     kbz2_params bp; memset(&bp, 0, sizeof bp); bp.level = 9;
     uint8_t *bz = NULL; size_t bzn = 0; assert(kbz2_encode(txt, tn, &bp, &bz, &bzn) == 0 && bzn > 1024);
-    kolmo_params p; assert(!kolmo_params_for_level(9, &p)); p.threads = 1; p.transforms |= KOLMO_T_REBUILD;
+    kolmo_params p = {0}; assert(!kolmo_params_for_level(9, &p)); p.threads = 1; p.transforms |= KOLMO_T_REBUILD;   /* = {0}: block and mem_limit are kept from the caller */
     size_t cap = kolmo_bound(bzn, &p); uint8_t *z = malloc(cap), *out = NULL; assert(z);
     int64_t zn = kolmo_compress(bz, bzn, z, cap, &p); assert(zn > 0);
     assert(get32(z + 20) == 1 && z[HDR + 12] == C_SRB);
@@ -564,6 +564,46 @@ static void srb_declared_memory(void) {
     free(z); free(bz); free(txt);
 }
 
+/* #128 review (10 Dec): KOLMO_T_COLUMNS with KOLMO_T_REBUILD. The route's frames were made from parameters with the
+ * columns bit cleared, so with both bits the caller got either the codec-58 frame or a normal frame without the
+ * line-aligned blocks it asked for. Codec 58 now steps aside when columns is on: with both bits the frame is the
+ * columns frame, byte for byte. Input: CSV, a bzip2 stream of CSV (kbz2, level 9), CSV, which the route takes alone. */
+static size_t put_dec(uint8_t *o, uint64_t v) { char t[24]; size_t k = 0, i = 0; do t[k++] = (char)('0' + v % 10); while (v /= 10); while (k) o[i++] = (uint8_t)t[--k]; return i; }
+static size_t csv_rows(uint8_t *o, size_t rows, uint64_t s) {
+    size_t k = 0;
+    for (size_t r = 0; r < rows; r++) {
+        s = s * 6364136223846793005ull + 1442695040888963407ull;
+        k += put_dec(o + k, r); o[k++] = ','; k += put_dec(o + k, (s >> 40) % 100000); o[k++] = ',';
+        const char *w = (s >> 20) & 1 ? "alpha" : "beta"; while (*w) o[k++] = (uint8_t)*w++; o[k++] = ',';
+        k += put_dec(o + k, (s >> 8) % 1000); o[k++] = '.'; o[k++] = (uint8_t)('0' + (s >> 3) % 10); o[k++] = '\n';
+    }
+    return k;
+}
+static void srb_with_columns(void) {
+    uint8_t *b = malloc(1u << 20), *a = malloc(2u << 20); assert(a && b);
+    size_t bn = csv_rows(b, 15000, 2), an = csv_rows(a, 6000, 1);
+    kbz2_params bp; memset(&bp, 0, sizeof bp); bp.level = 9;
+    uint8_t *bz = NULL; size_t bzn = 0; assert(kbz2_encode(b, bn, &bp, &bz, &bzn) == 0 && an + bzn < (1u << 20));
+    memcpy(a + an, bz, bzn); an += bzn; an += csv_rows(a + an, 6000, 3); free(bz); free(b);
+    for (int lv = 8; lv <= 9; lv++) {
+        uint8_t *f[3]; int64_t fn[3]; const int t[3] = {KOLMO_T_COLUMNS, KOLMO_T_REBUILD, KOLMO_T_COLUMNS | KOLMO_T_REBUILD};
+        for (int i = 0; i < 3; i++) {
+            kolmo_params p = {0}; assert(!kolmo_params_for_level(lv, &p)); p.threads = 1; p.transforms |= t[i];
+            size_t cap = kolmo_bound(an, &p); f[i] = malloc(cap); assert(f[i]);
+            fn[i] = kolmo_compress(a, an, f[i], cap, &p); assert(fn[i] > 0);
+            uint8_t *out = NULL; int64_t r = decode_n(f[i], (size_t)fn[i], &out, 2, 0);
+            assert(r == (int64_t)an && !memcmp(out, a, an)); free(out);
+        }
+        printf("columns and rebuild, level %d, %zu bytes of CSV around a %zu-byte bzip2 stream: columns %lld, rebuild %lld "
+               "(codec %d), both %lld (codec %d)\n", lv, an, bzn, (long long)fn[0], (long long)fn[1], f[1][HDR + 12],
+               (long long)fn[2], f[2][HDR + 12]);
+        assert(get32(f[1] + 20) == 1 && f[1][HDR + 12] == C_SRB);                      /* the route takes it alone */
+        assert(fn[2] == fn[0] && !memcmp(f[2], f[0], (size_t)fn[0]));               /* both: the columns frame */
+        for (int i = 0; i < 3; i++) free(f[i]);
+    }
+    free(a);
+}
+
 int main(void) {
     log_encoder_memory();
     formula_discovery_cap();
@@ -581,6 +621,7 @@ int main(void) {
     kimg_error_rows();
     graph_leaf_srb();
     srb_declared_memory();
+    srb_with_columns();
     printf("test_decoder_hardening: ALL PASSED\n");
     return 0;
 }

@@ -169,7 +169,9 @@
   Under an explicit `-M` the route's budget is what the cap leaves beside the normal frame's encode estimate (one
   block's, as the governor reserves it; the whole cap when the input spans several blocks), so the phases fit the cap
   together even where the allocator keeps one phase's memory during the next; when nothing is left the route declines
-  and the file gets the plain level's frame. At ultra the level-9 nested frame is also made, on one thread, when its
+  and the file gets the plain level's frame; the cap is read rounded down to a step, as the normal path reads it
+  (#139), and a frame whose declaration (rounded up) would pass the cap is not written: the normal frame is. With
+  `KOLMO_T_COLUMNS` the route steps aside and the file gets the columns frame. At ultra the level-9 nested frame is also made, on one thread, when its
   estimate fits beside the buffers (layouts up to 16 MiB), and kept when smaller.
   Decoding is bounded by the frame's declared figure (byte 11: the nested frame's, twice the original, the layout and
   32 MiB for the re-encoders, `SRB_DEC_WORK`): a frame that needs more than it declares is corrupt, and the checks

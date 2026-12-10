@@ -133,8 +133,10 @@ static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (srb_active || n < 64 || n > KOLMO_SRB_MAX || !((KOLMO_SRB_MODES >> q->mode) & 1)) return 0;
     uint8_t *t = NULL; size_t tn = 0; srb_stats st;
     const int ultra = q->mode == KOLMO_ULTRA;
-    const uint64_t xcap = q->mem_limit && q->mem_limit != KOLMO_MEM_MAX ? q->mem_limit : 0, floor9 = kmem_floor(KOLMO_MAX);
-    if (xcap && xcap < kmem_floor(q->mode)) return 0;   /* the normal path refuses the call */
+    /* an explicit cap as the format decisions read it: rounded down to a step (kmem_cap_step, as compress_impl) */
+    const uint64_t xlimit = q->mem_limit && q->mem_limit != KOLMO_MEM_MAX ? q->mem_limit : 0, floor9 = kmem_floor(KOLMO_MAX);
+    if (xlimit && xlimit < kmem_floor(q->mode)) return 0;   /* the normal path refuses the call */
+    const uint64_t xcap = kmem_cap_step(xlimit);
     /* the nested frame's parameters and the route's memory: the layout limit follows from them */
     kolmo_params qn = *q, q9 = *q; uint64_t mem;
     q9.mode = KOLMO_MAX; q9.level = 0; q9.mem_limit = floor9;   /* the level-9 nested frame (at ultra: the comparison) */
@@ -181,8 +183,11 @@ static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     free(t);
     srb_release();
     srb_active = 0;
+    /* the frame's declaration (byte 11, rounded up to a step): under an explicit cap it must not pass the cap, so that
+     * the frame decodes under the limit it was written under; otherwise the normal frame is the output */
+    const uint8_t memd = z > 0 ? kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn + SRB_DEC_WORK) : 0;
     if (z > 0) tot = HDR + IDX + 4 + (size_t)z;
-    if (z <= 0 || tot >= (size_t)b || tot > cap) {   /* the normal frame is smaller: it is the output */
+    if (z <= 0 || tot >= (size_t)b || tot > cap || (xcap && kmem_declared(memd) > xcap)) {   /* the normal frame is the output */
         free(in);
         if (output_fd >= 0) { int r = write_block(output_fd, ref, (size_t)b, 0); free(ref); return r ? r : b; }
         return b;
@@ -191,7 +196,7 @@ static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     uint8_t *f = output_fd >= 0 ? malloc(tot) : dst;
     if (!f) { free(in); return KOLMO_ERR_ALLOC; }
     memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)q->mode;
-    f[11] = kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn + SRB_DEC_WORK);   /* nested frame, layout, output, rebuild (algo/srb.h) */
+    f[11] = memd;   /* nested frame, layout, output, rebuild (algo/srb.h) */
     put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
     uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, blk_sum(s, n)); e[12] = C_SRB;
     f[HDR + IDX] = T_NONE; memcpy(f + HDR + IDX + 4, in, (size_t)z); free(in);
@@ -252,7 +257,10 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
     }
-    if (rebuild && !srb_active && ((KOLMO_SRB_MODES >> q.mode) & 1) && n >= 64 && n <= KOLMO_SRB_MAX) {   /* codec 58, opt-in */
+    /* codec 58 (the `e` switch). Not with KOLMO_T_COLUMNS: the route's frames are made from q, from which the columns bit
+     * is cleared above, so its normal frame would lack the line-aligned blocks the caller asked for, and its size would
+     * not be the columns frame's; with both bits the file gets the columns frame (#128 review, 10 Dec) */
+    if (rebuild && !columns && !srb_active && ((KOLMO_SRB_MODES >> q.mode) & 1) && n >= 64 && n <= KOLMO_SRB_MAX) {
         const uint8_t *rs = src; void *rm = MAP_FAILED;
         if (input_fd >= 0) { rm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); rs = rm == MAP_FAILED ? NULL : rm; }
         int64_t rr = rs ? srb_compress_frame(rs, n, dst, output_fd, cap, &q) : 0;
