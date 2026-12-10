@@ -334,20 +334,22 @@ def main():
         check("--rebuild" in h and "-9e" in h and "KOLMO_REBUILD=1" in h, "kolmo -h does not describe e / --rebuild")
         print("standard input, --stream, -d/-t with e, --rebuild=1 refused, help: ok")
 
-        # 4. routed pairs under a memory limit (-M; docs/ACCEPTANCE.md section 3c): at ultra's floor and at 1 GiB,
-        # -Ne -M is never larger than -N -M, the same at 1 and 4 threads, decodes back, and the process's peak resident
+        # 4. routed pairs under a memory limit (-M; docs/ACCEPTANCE.md section 3c): at ultra's floor, 1 GiB and 1100M,
+        # -Ne -M is never larger than -N -M, the same at 1 and 4 threads, decodes back (also under the same -M), and the process's peak resident
         # memory stays under the limit
         nm = 0
         for lv, n in sorted(ROUTED):
             if n not in data:
                 continue
-            for m, mb in (("256M", 256 << 20), ("1G", 1 << 30)):
+            for m, mb in (("256M", 256 << 20), ("1G", 1 << 30), ("1100M", 1100 << 20)):
                 a = run([f"-{lv}", "-M", m, "-q", "-c", n], cwd=d).stdout
                 b, peak = run_peak([f"-{lv}e", "-M", m, "-T1", "-q", "-c", n], d)
                 b4, peak4 = run_peak([f"-{lv}e", "-M", m, "-T4", "-q", "-c", n], d)
                 check(a and b and len(b) <= len(a), f"-{lv}e -M {m} {n}: {len(b)} bytes, -{lv} -M {m} gives {len(a)}")
                 check(b == b4, f"-{lv}e -M {m} {n}: -T4 differs from -T1")
                 check(decode(b) == data[n], f"-{lv}e -M {m} {n}: round trip")
+                r = run(["-d", "-M", m, "-c"], input=b)   # #139: a frame written under -M X decodes under -M X
+                check(r.returncode == 0 and r.stdout == data[n], f"-{lv}e -M {m} {n}: -d -M {m} exit {r.returncode}")
                 check(0 < peak <= mb and 0 < peak4 <= mb, f"-{lv}e -M {m} {n}: peak RSS {peak} / {peak4} bytes over the limit")
                 nm += 1
         print(f"routed pairs under -M: {nm} checked")

@@ -98,12 +98,21 @@ static int font_sniff_fd(int fd, size_t n) {
 }
 /* The layout parts: each part of t coded as its own frame into *inp (allocated here, with room for the outer header in
  * front). Stops once the frame would not be smaller than lim. Returns the parts' length, or -1. */
-static int64_t font_parts(const uint8_t *t, size_t tn, const kolmo_params *q, size_t lim, uint8_t **inp, uint64_t *memp) {
+static int64_t font_parts(const uint8_t *t, size_t tn, size_t n, const kolmo_params *q, size_t lim, uint8_t **inp, uint64_t *memp) {
     int64_t z = -1; *inp = NULL;
     size_t cut[KFN_NS + 1], H = HDR + IDX + 4; int np = kfont_cuts(t, tn, cut);
     /* The parts skip the analysis planner: on concatenated font streams it misfires (draft PR #126; dev sample of 30
      * files at -U 5,857,948 -> 5,764,624 bytes, one PDF font 62,960 -> 44,043). */
     kolmo_params q0 = *q; q0.transforms = 0;
+    /* Under an explicit cap the font frame's declaration (font_compress_frame: the parts' largest figure, the layout
+     * and twice the output, rounded up to a step) must be at most the cap, as every frame's is (#139): the parts are
+     * sized against what this frame's own buffers leave of the cap read as a step (kmem_cap_step). When that is under
+     * the mode's floor the route stops here and the normal frame is written. */
+    const uint64_t own = 2 * (uint64_t)n + tn, xc = q->mem_limit && q->mem_limit != KOLMO_MEM_MAX ? kmem_cap_step(q->mem_limit) : 0;
+    if (xc) {
+        if (xc <= own || xc - own < kmem_floor(q->mode)) return -1;
+        q0.mem_limit = xc - own;
+    }
     size_t ic = H; for (int k = 0; k < np; k++) ic += kolmo_bound(cut[k] - (k ? cut[k - 1] : 0), &q0);
     uint8_t *in = np ? malloc(ic) : NULL;
     if (!in) return -1;
@@ -115,6 +124,7 @@ static int64_t font_parts(const uint8_t *t, size_t tn, const kolmo_params *q, si
         if (kmem_declared(in[H + z + 11]) > *memp) *memp = kmem_declared(in[H + z + 11]);
         z += y;
     }
+    if (z > 0 && xc && kmem_declared(kmem_code(*memp + own)) > xc) z = -1;   /* never declare above the cap */
     if (z <= 0) { free(in); return -1; }
     *inp = in; return z;
 }
@@ -130,9 +140,9 @@ static uint8_t *font_layout(const uint8_t *s, int input_fd, size_t n, size_t *tn
 /* The layout parts, coded with context mixing alone (J.cm_only: no block-sorting trial, and LZMA2 only on the parts
  * context mixing leaves above 30%, the only parts where a trial won; their buffers stayed resident). map: the
  * context-mixing tables as mapped pages (kmem_tls_cmmap), on this thread and the call's threads only. */
-static int64_t font_parts_coded(const uint8_t *t, size_t tn, const kolmo_params *q, size_t lim, uint8_t **in, uint64_t *mem, int map) {
+static int64_t font_parts_coded(const uint8_t *t, size_t tn, size_t n, const kolmo_params *q, size_t lim, uint8_t **in, uint64_t *mem, int map) {
     const int cmm0 = kmem_tls_cmmap; if (map) kmem_tls_cmmap = 1; font_cm_only = 1;
-    int64_t z = font_parts(t, tn, q, lim, in, mem);
+    int64_t z = font_parts(t, tn, n, q, lim, in, mem);
     kmem_tls_cmmap = cmm0; font_cm_only = 0;
     return z;
 }
@@ -155,7 +165,7 @@ static int64_t font_compress_frame(const uint8_t *s, int input_fd, size_t n, uin
     font_route_busy = 1;
     if (n < (512u << 10)) {
         if ((t = font_layout(s, input_fd, n, &tn, &sum))) {
-            z = font_parts_coded(t, tn, q, pc, &in, &mem, 1);   /* no frame is larger than the bound */
+            z = font_parts_coded(t, tn, n, q, pc, &in, &mem, 1);   /* no frame is larger than the bound */
             free(t); font_release();
         }
         plain = malloc(pc);
@@ -167,7 +177,7 @@ static int64_t font_compress_frame(const uint8_t *s, int input_fd, size_t n, uin
         kmem_tls_cmmap = cmm0;
         if (zp > 0) {
             font_release();
-            if ((t = font_layout(s, input_fd, n, &tn, &sum))) { z = font_parts_coded(t, tn, q, (size_t)zp, &in, &mem, 0); free(t); }
+            if ((t = font_layout(s, input_fd, n, &tn, &sum))) { z = font_parts_coded(t, tn, n, q, (size_t)zp, &in, &mem, 0); free(t); }
         }
     }
     font_route_busy = 0;
