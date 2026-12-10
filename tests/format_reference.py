@@ -12,7 +12,7 @@ FORMAT.md. Run over the frozen corpus it checks, for every frame and its origina
   - each block's checksum equals the low 32 bits of khash64 of the original's bytes for that block (or, in a frame
     with flag bit 0, of the stored payload seeded with its plan bytes), which pins down khash64 on real data;
   - the khash64 test vectors of tests/khash64_vectors.txt (every length class, three seeds) are reproduced;
-  - stored blocks (codec 0) decode by the rule of section 7, and the codec 20 payload holds a valid nested frame.
+  - stored blocks (codec 0) decode by the rule of section 7, and a codec 20 or 57 payload holds a valid nested frame.
 The coders' own streams (section 8) are not decoded here.
 """
 import os, struct, sys
@@ -102,7 +102,7 @@ class Bad(Exception): pass
 
 MAXF = {0: 0, 1: 2, 2: 2, 3: 4, 4: 10, 5: 6, 6: 7, 7: 8, 8: 9, 9: 0, 10: 12, 11: 14}
 STEPS = [1048576, 1143481, 1246975, 1359835, 1482911, 1617126, 1763488, 1923097]
-V12_CODECS = {0, 5, 7, 12, 14, 16, 17, 18, 19, 20, 24, 25, 26, 27, 28, 29, 31, 32, 56}
+V12_CODECS = {0, 5, 7, 12, 14, 16, 17, 18, 19, 20, 24, 25, 26, 27, 28, 29, 31, 32, 56, 57}
 LEAF_ONLY = {14, 15, 21, 23, 27}   # 14 and 27: refused as block codecs from the Unreleased fix (FORMAT.md 8.1)
 
 
@@ -151,16 +151,22 @@ def check_frame(f, orig=None, nested=False):
     if f[11]:
         floor = max((2 * b[0] + b[0] // 8 + 16384 + (1 << 20) for b in blocks), default=0)
         if floor > memd_bytes(f[11]): raise Bad("memd below the buffer floor")
-    if nb == 1 and blocks[0][3] == 20:   # video: one block, plan bytes 0, then a nested frame (section 7.3)
+    if nb == 1 and blocks[0][3] in (20, 57):   # video, columnar: one block, plan bytes 0, then a nested frame (7.3, 26.1)
         raw, comp, ck, codec, tflag, p0, _ = blocks[0]
         if rt or tflag or raw != o or f[p0:p0 + 4] != b"\0\0\0\0": raise Bad("video block")
-        check_frame(f[p0 + 4:p0 + comp], None, nested=True)
+        if nested: raise Bad("a video or columnar frame inside one")
+        g = f[p0 + 4:p0 + comp]
+        check_frame(g, None, nested=True)
+        if codec == 57:   # 26.1, 26.4: the layout's length, and a declared figure that covers the frame's own buffers
+            tn = struct.unpack_from("<Q", g, 12)[0]
+            if not 0 < tn <= 10 * raw + (1 << 20): raise Bad("columnar layout length")
+            if not f[11] or memd_bytes(g[11]) + 2 * raw + tn > memd_bytes(f[11]): raise Bad("columnar frame: memd below its buffers")
         if orig is not None:
             if (khash64(orig, 0x637a6e31) & 0xFFFFFFFF) != ck: raise Bad("video checksum")
             checked += 1
         return checked
     for raw, comp, ck, codec, tflag, p0, r0 in blocks:
-        if codec == 20 or codec in LEAF_ONLY: raise Bad("codec %d as a block" % codec)
+        if codec in (20, 57) or codec in LEAF_ONLY: raise Bad("codec %d as a block" % codec)
         if comp < 4: raise Bad("no plan prefix")
         t, a, b, c = f[p0:p0 + 4]
         if t > 11 or (t == 11 and (b > 15 or c)): raise Bad("plan prefix")

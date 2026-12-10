@@ -23,7 +23,8 @@
 #   fuzz_ext             KEXT trailer, IDX1 index and queries, DDP1 archives
 #   fuzz_profile         the --target parser and cost evaluator
 #   fuzz_mp3             kmp3 (codec 56): its decoder on arbitrary payloads, and MP3 round trips with damaged decodes
-# The last four include src/kolmo.c themselves and are built with KOLMO_FUZZ_NO_CM (the context-mixing decoders
+#   fuzz_kcol            columnar frames (codec 57): the layout decoder, the encoder's transform and the Snappy coder
+# The last five include src/kolmo.c themselves and are built with KOLMO_FUZZ_NO_CM (the context-mixing decoders
 # return at once; their setup costs seconds per input and would read as timeouts). The research decoders
 # (fuzz_fastq, fuzz_kbcx, fuzz_krc) are not part of the shipped library and are not built here.
 #
@@ -43,7 +44,7 @@ for t in fuzz_decompress fuzz_limited fuzz_stream fuzz_stream_limited fuzz_round
 done
 $CC $FLAGS -c fuzz/fuzz_native.c -o fuzz_native.o
 $CXX $CFLAGS $LIB_FUZZING_ENGINE fuzz_native.o build/libkolmoarch.a -lpthread -lm -o "$OUT/fuzz_native"
-for t in fuzz_codecs fuzz_ext fuzz_profile fuzz_mp3; do
+for t in fuzz_codecs fuzz_ext fuzz_profile fuzz_mp3 fuzz_kcol; do
   $CC $FLAGS -DKOLMO_FUZZ_NO_CM -c fuzz/$t.c -o $t.o
   $CXX $CFLAGS $LIB_FUZZING_ENGINE $t.o build/libkolmoarch.a -lpthread -lm -o "$OUT/$t"
 done
@@ -75,10 +76,12 @@ mkdir -p "$tmp/mp3"   # fuzz_mp3: the MP3 inputs of tests/v12 behind the round-t
 for f in tests/v12/r*/in/*.mp3 tests/v12/codecs/*/in/*.mp3; do if [ -f "$f" ]; then { printf '\001'; cat "$f"; } > "$tmp/mp3/$(basename "$f")"; fi; done
 mapfile -t MP3 < <(find "$tmp/mp3" -type f | sort)
 seeds fuzz_mp3 "${MP3[@]}"
+mapfile -t KCOL < <(find tests/kcol -type f -name 'seed_*' | sort)   # fuzz_kcol: small Parquet and Arrow IPC files
+seeds fuzz_kcol "${KCOL[@]}"
 rm -rf "$tmp"
 # fuzz_nplane, fuzz_codecs, fuzz_ext and fuzz_profile take their own input layouts and start from their regressions
 # and random inputs (their round-trip modes make valid streams). Every target: inputs up to 1 MiB, 2.5 GiB of memory, 60 s per input.
 for t in fuzz_decompress fuzz_limited fuzz_stream fuzz_stream_limited fuzz_roundtrip fuzz_native fuzz_nplane \
-         fuzz_codecs fuzz_ext fuzz_profile fuzz_mp3; do
+         fuzz_codecs fuzz_ext fuzz_profile fuzz_mp3 fuzz_kcol; do
   printf '[libfuzzer]\nmax_len = 1048576\nrss_limit_mb = 2560\ntimeout = 60\n' > "$OUT/$t.options"
 done

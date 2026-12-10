@@ -200,7 +200,8 @@ the head of its payload, the same on both sides (`blk_dec_need`, `src/core/memne
 
 where `t` is the codec's output (the block, or the transformed block up to `raw + raw / 8 + 16384`). `memd` codes the
 largest figure of the frame, rounded up. A video frame (codec 20) declares the nested frame's figure plus `2 × orig`
-and the layout.
+and the layout; a columnar frame (codec 57) the same plus the scratch of its largest Snappy page, and a reader
+refuses one whose figure is below that sum (FORMAT.md 26.4).
 
 A reader:
 - rejects a frame whose largest block's buffers exceed `memd` (when `memd` is not 0);
@@ -262,6 +263,7 @@ version number; it was not tagged or published. 1.2.0 is this build, a release c
 | 28 | KLZ (byte-aligned LZ77) | blocks and graph leaves; version 12: `speed` (level 1; level 3 for the LZ4-HC role); format in `src/algo/klz.h` | rc3 wave 2 |
 | 29 | KLZH (LZ77 with Huffman-coded streams) | blocks and graph leaves; read, not written by version 12 (KLZH2 is); format in `src/algo/klz.h` | rc3 wave 2 |
 | 32 | KLZH2 (KLZH with a mode byte per stream: Huffman, or KRANS static rANS for the sequence-code streams) | blocks and graph leaves; version 12: `balanced` (level 3), `hc` (level 9) and `eco` (level 7), the roles of zstd and Brotli; formats in `src/algo/klz.h` and `src/algo/krans.h` | night 2 (2026-11-21) |
+| 57 | KCOL (columnar layout + nested frame; FORMAT.md section 26) | the only block of a version 12 frame; written for Snappy Parquet and uncompressed Arrow IPC files by `ultra` with the rebuild switch (`-Ue`) when smaller than the normal path's frame | 0.0.3 (columnar lane) |
 
 **ARM64 branch filter (plan type 11, tflag 14, version 11; rc3 wave 2)**: the plan prefix is `11, a, b, 0`, where
 `a | (b & 15) << 8` is the block's *page phase* P (0-4095). The payload is the coded stream of the filtered block,
@@ -598,6 +600,24 @@ left, upper and upper-left samples. Predictors 1 and 2 are invalid in the first 
 zigzag((sample - prediction) mod 256 as int8). The writer takes this route for a whole Y4M file in every mode but
 `rt`, coding the layout with the caller's mode and threads, when the result is smaller than the file. A reader decodes
 the nested frame, inverts the layout and checks the block checksum; a range read decodes the whole file first.
+
+## Columnar frames (codec 57, version 12)
+
+A frame whose only block has codec 57 is a Parquet file (`PAR1` at both ends) or an Arrow IPC file (`ARROW1` at both
+ends) coded by the columnar front end (`src/codecs/kcol.c`). As for video frames, the block's raw length is the file
+size, its plan prefix `0, 0, 0, 0`, its tflag 0, its checksum over the file, and the payload after the plan prefix a
+complete Kolmo frame (not itself codec 20 or 57) of the **layout**: the file's bytes sorted into streams, with Snappy
+pages unwrapped and re-created exactly by the decoder. The layout, the Snappy compressor's eight variants, the
+refusal rules and the declared working set are specified in **FORMAT.md section 26**.
+
+The writer takes this route at `ultra` with the rebuild switch (`-Ue`, `KOLMO_T_REBUILD`; `docs/ACCEPTANCE.md`
+section 3c) for a whole file whose footer alone shows it is worth reading: a Parquet file with at least one Snappy
+column chunk, not encrypted, or an Arrow IPC file whose first record batch is not compressed. At least one page must
+split (an uncompressed page, or a Snappy page that one variant re-creates byte for byte). The writer decodes the
+layout and compares before it is used. It codes the layout cut at its streams and by content, at the caller's
+parameters and at levels 5 and 9's, keeps the smallest, and writes it only when it is smaller than the frame the
+normal path writes for the same input and parameters; otherwise it writes that frame. Without the switch, and at
+every other level with it, the file is coded as before.
 
 ## FASTQ family blocks (codec 16, version 10)
 

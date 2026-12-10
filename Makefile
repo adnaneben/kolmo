@@ -128,6 +128,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	./build/test-memlimit-roundtrip
 	python3 tests/test_cli.py build/kolmo
 	python3 tests/test_rebuild_switch.py build/kolmo
+	python3 tests/test_kcol.py build/kolmo
 	sh tests/test_archive_safety.sh build/kolmo build/mkarchive
 	sh tests/test_filter.sh build/kolmo
 	python3 tests/test_fast_file.py
@@ -140,6 +141,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	python3 tests/bwt_reference.py tests/v12
 	python3 tests/kimg_reference.py tests/v12
 	python3 tests/kmp3_reference.py tests/v12
+	python3 tests/kcol_reference.py tests/v12 build/kolmo
 	python3 tests/cm_reference.py tests/v12
 	./build/test-harden
 	./build/kolmoresource
@@ -155,6 +157,15 @@ build/test-decoder-hardening-asan: tests/test_decoder_hardening.c src/kolmo.c sr
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_decoder_hardening.c $(BWTSRC) build/libkolmoarch.a -o $@ $(LIBS)
 check-decoder-hardening: build/test-decoder-hardening-asan
 	./build/test-decoder-hardening-asan
+
+# columnar route (codec 57): the fuzz target under ASan/UBSan with the local driver (seeds: tests/kcol), and the
+# page statistics tool (benchmark/columnar)
+build/fuzz-kcol-asan: fuzz/fuzz_kcol.c fuzz/run_local.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) -Ifuzz -DKOLMO_FUZZ_NO_CM fuzz/fuzz_kcol.c fuzz/run_local.c build/libkolmoarch-asan.a -o $@ $(LIBS)
+check-fuzz-kcol: build/fuzz-kcol-asan
+	UBSAN_OPTIONS=halt_on_error=1 ./build/fuzz-kcol-asan 2000 tests/kcol/seed_*
+build/kcol-stats: benchmark/columnar/kcol_stats.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) benchmark/columnar/kcol_stats.c build/libkolmoarch.a -o $@ $(LIBS)
 
 build/test-harden: tests/test_harden.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)

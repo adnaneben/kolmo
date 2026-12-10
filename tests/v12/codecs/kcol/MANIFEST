@@ -1,0 +1,4 @@
+codecs/kcol/seed_arrow.feather.LUe.kolmo codecs/kcol/in/seed_arrow.feather
+codecs/kcol/seed_mixed.parquet.LUe.kolmo codecs/kcol/in/seed_mixed.parquet
+codecs/kcol/seed_snappy.parquet.LUe.kolmo codecs/kcol/in/seed_snappy.parquet
+codecs/kcol/seed_v2.parquet.LUe.kolmo codecs/kcol/in/seed_v2.parquet

@@ -83,6 +83,8 @@ int kolmo_force_c;
 #include "codecs/audio.c"
 #include "codecs/video.c"
 #include "codecs/mp3.c"               /* codec 56: lossless MP3 (Layer III) recoding (ultra) */
+#include "algo/snappy.c"            /* Snappy: decoder and the reference compressor, for exact page rebuilds */
+#include "codecs/kcol.c"            /* codec 57: columnar files (Parquet), whole-file layout (format 2)*/
 #include "codecs/planes_leaf.c"
 #include "codecs/zrun_leaf.c"
 #include "codecs/nplane.c"

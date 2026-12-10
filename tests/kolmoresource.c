@@ -167,8 +167,44 @@ static void wide_transpose(void) {
     }
     free(rows); free(pos); free(b); free(a); free(raw);
 }
+/* The columnar route (codec 57, core/compress.c kc_compress_frame; docs/ACCEPTANCE.md 3c). A failure inside the route
+ * never gives the route's frame: when the transform or any coding of the layout fails, the frame is the one the
+ * same call writes without the rebuild bit; when the normal path's frame (the comparison) cannot be coded, the call
+ * returns its error. And the comparison is made with the caller's own flags: with KOLMO_T_COLUMNS set too, the
+ * result is never larger than the same call without the bit. */
+static void columnar_route_failures(void) {
+    FILE *fp = fopen("tests/kcol/seed_snappy.parquet", "rb"); assert(fp);
+    static uint8_t in[65536]; size_t n = fread(in, 1, sizeof in, fp); fclose(fp); assert(n > 1000 && n < sizeof in);
+    for (int cols = 0; cols < 2; cols++) {
+        kolmo_params p; assert(!kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &p)); p.threads = 1;
+        if (cols) p.transforms |= KOLMO_T_COLUMNS;
+        kolmo_params e = p; e.transforms |= KOLMO_T_REBUILD;
+        size_t cap = kolmo_bound(n, &e); uint8_t *a = malloc(cap), *b = malloc(cap), *o = malloc(n); assert(a && b && o);
+        int64_t za = kolmo_compress(in, n, a, cap, &p), zb = kolmo_compress(in, n, b, cap, &e);
+        assert(za > 0 && zb > 0 && zb < za && a[HDR + 12] != C_KCOL && b[HDR + 12] == C_KCOL);   /* routed, and smaller */
+        assert(kolmo_decompress(b, (size_t)zb, o, n, 1) == (int64_t)n && !memcmp(o, in, n));
+        /* a buffer of exactly the routed frame's length is enough, though the normal frame (coded for the comparison)
+         * is larger; one byte less is too small for either frame */
+        {
+            const int64_t zr = zb; uint8_t *x = malloc((size_t)zr); assert(x);
+            assert(kolmo_compress(in, n, x, (size_t)zr, &e) == zr && !memcmp(x, b, (size_t)zr));
+            assert(kolmo_compress(in, n, x, (size_t)zr - 1, &e) == KOLMO_ERR_DSTSIZE);
+            free(x);
+        }
+        for (int k = 1; k <= 3; k++) {                          /* the transform, every coding, one coding of several */
+            kc_test_fail = k; kc_test_codings = 0; memset(b, 0xA5, cap);
+            zb = kolmo_compress(in, n, b, cap, &e); kc_test_fail = 0;
+            assert(zb == za && !memcmp(a, b, (size_t)za));
+        }
+        kc_test_fail = 4; zb = kolmo_compress(in, n, b, cap, &e); kc_test_fail = 0;   /* no comparison: no frame */
+        assert(zb == KOLMO_ERR_ALLOC);
+        free(a); free(b); free(o);
+    }
+    puts("columnar route: forced failures give the plain frame or the error, with and without KOLMO_T_COLUMNS");
+}
 int main(void) {
     pool_failures();
+    columnar_route_failures();
     formula_thread_failure();
     legacy_frames();
     legacy_version_byte();

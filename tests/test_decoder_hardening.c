@@ -486,8 +486,97 @@ static void kimg_error_rows(void) {
     free(z); free(v);
 }
 
+/* Whole-frame codecs (20 video, 57 columnar) are registered without coder functions (codecs/codec.c) and decoded
+ * only by core/decode.c as a frame's single block: a graph leaf (transforms/graph.c names its codec from the payload)
+ * that names one is refused, in every mode, before any of its decoder runs (formats/LANE_RULES.md, after #130). */
+static void graph_leaf_frame_codecs(void) {
+    size_t vn = 1u << 18; uint8_t *v = malloc(vn * 4), *out = NULL; assert(v); uint64_t s = 1; uint32_t t = 1000;
+    for (size_t i = 0; i < vn; i++) { s = s * 6364136223846793005ull + 1442695040888963407ull; t += 3 + (uint32_t)(s >> 60); put32(v + 4 * i, t); }
+    kolmo_params p = {KOLMO_FAST, 0, 1, 0, 1, 0};               /* level 3: this series is a graph block */
+    size_t cap = kolmo_bound(vn * 4, &p); uint8_t *z = malloc(cap), *g = malloc(cap); assert(z && g);
+    int64_t zn = kolmo_compress(v, vn * 4, z, cap, &p); assert(zn > 0 && get32(z + 20) == 1 && z[HDR + 12] == C_GRAPH);
+    assert(decode_n(z, (size_t)zn, &out, 1, 0) == (int64_t)(vn * 4) && !memcmp(out, v, vn * 4)); free(out);
+    for (int c = 0; c < 2; c++) for (int mode = KOLMO_FAST; mode <= KOLMO_ULTRA; mode += KOLMO_ULTRA - KOLMO_FAST) {
+        const int codec = c ? C_KCOL : C_VID;
+        memcpy(g, z, (size_t)zn); g[5] = (uint8_t)mode; fix_crc(g);
+        const uint8_t *q = g + payload_at(g, 0); size_t n = (size_t)zn - payload_at(g, 0), i = 0, leaves = 0, at[64]; uint8_t was[64];
+        while (i + 1 < n && !(q[i] == 'G' && q[i + 1] == 1)) i++;   /* the graph program after the plan prefix */
+        assert(i + 1 < n); i += 2;
+        uint64_t nn, nl, u; assert(!kg_getuv(q, n, &i, &nn));
+        for (uint64_t k = 0; k < nn; k++) {                    /* nodes: op, inputs, outputs, parameters */
+            uint64_t nin, nout, pl; i++; assert(!kg_getuv(q, n, &i, &nin));
+            for (uint64_t r = 0; r < nin; r++) assert(!kg_getuv(q, n, &i, &u));
+            assert(!kg_getuv(q, n, &i, &nout) && !kg_getuv(q, n, &i, &pl)); i += (size_t)pl;
+        }
+        assert(!kg_getuv(q, n, &i, &nl));
+        for (uint64_t k = 0; k < nl; k++) {                    /* leaves: stream, codec byte, raw and coded lengths */
+            uint64_t rl, zl; assert(!kg_getuv(q, n, &i, &u) && i < n);
+            assert(leaves < 64); at[leaves] = (size_t)payload_at(g, 0) + i; was[leaves] = g[at[leaves]];
+            g[at[leaves]] = (uint8_t)codec; i++; leaves++;
+            assert(!kg_getuv(q, n, &i, &rl) && !kg_getuv(q, n, &i, &zl)); i += (size_t)zl;
+        }
+        assert(leaves);
+        int64_t r = decode_n(g, (size_t)zn, &out, 1, 0); free(out);
+        printf("graph leaves naming codec %d, mode %d -> %lld\n", codec, mode, (long long)r);
+        assert(r == KOLMO_ERR_CORRUPT);
+        r = decode_n(g, (size_t)zn, &out, 4, 0); free(out); assert(r == KOLMO_ERR_CORRUPT);
+        for (size_t k = 0; k < leaves; k++) g[at[k]] = was[k];  /* control: the leaves as written decode */
+        if (mode == KOLMO_FAST) { r = decode_n(g, (size_t)zn, &out, 1, 0); assert(r == (int64_t)(vn * 4) && !memcmp(out, v, vn * 4)); free(out); }
+    }
+    free(z); free(g); free(v);
+}
+
+/* Columnar frames (codec 57): the layout's size and every Snappy page's scratch are read from the stream, so each is
+ * checked against the figure the frame declares before it is allocated. The frame is the pinned
+ * tests/v12/codecs/kcol frame of the Snappy seed. As written it decodes under a limit at its declared figure and is
+ * refused (memory) one byte under; its figure covers the nested frame's, the layout, twice the file and the scratch of
+ * its largest page; with any lower figure in header byte 11 (or none) it is corrupt, at any limit; a layout longer than
+ * the bound for its file is corrupt before the nested frame is decoded; and kc_inverse refuses a page above the
+ * scratch it is given. */
+static void kcol_declared_figure(void) {
+    size_t fn, on; uint8_t *f = slurp("tests/v12/codecs/kcol/seed_snappy.parquet.LUe.kolmo", &fn);
+    uint8_t *orig = slurp("tests/v12/codecs/kcol/in/seed_snappy.parquet", &on), *out = NULL;
+    assert(f && orig && get32(f + 20) == 1 && f[HDR + 12] == C_KCOL && get64(f + 12) == on);
+    uint8_t *g = f + HDR + IDX + 4; const size_t gn = fn - (HDR + IDX + 4);
+    const uint64_t inner = kmem_declared(g[11]), tn = get64(g + 12), D = kmem_declared(f[11]);
+    int64_t r = decode_n(f, fn, &out, 1, D); assert(r == (int64_t)on && !memcmp(out, orig, on)); free(out);
+    r = decode_n(f, fn, &out, 4, D); assert(r == (int64_t)on && !memcmp(out, orig, on)); free(out);
+    r = decode_n(f, fn, &out, 1, D - 1); free(out); assert(r == KOLMO_ERR_MEMORY);
+    /* the layout, and what its pages need */
+    uint8_t *t = malloc((size_t)tn), *o = malloc(on); uint64_t sc = 0; assert(t && o);
+    assert(kolmo_decompress(g, gn, t, (size_t)tn, 1) == (int64_t)tn);
+    assert(!kc_inverse(t, (size_t)tn, o, on, UINT64_MAX, &sc) && !memcmp(o, orig, on) && sc > 0);
+    assert(!kc_inverse(t, (size_t)tn, o, on, sc, NULL) && kc_inverse(t, (size_t)tn, o, on, sc - 1, NULL) == -1);
+    assert(kc_inverse(t, (size_t)tn, o, on, 0, NULL) == -1);
+    const uint64_t need = inner + 2 * (uint64_t)on + tn + sc;
+    assert(need <= D && tn <= kc_layout_max(on));
+    printf("columnar frame: %zu B file, layout %llu B, page scratch %llu B, nested figure %llu B: needs %llu B, declares %llu B\n",
+           on, (unsigned long long)tn, (unsigned long long)sc, (unsigned long long)inner, (unsigned long long)need, (unsigned long long)D);
+    /* every figure header byte 11 can hold: decodes when it covers the need, corrupt below (never an allocation) */
+    const uint8_t was = f[11]; int ok = 0, refused = 0;
+    for (int v = 0; v < 256; v++) {
+        f[11] = (uint8_t)v; fix_crc(f);
+        r = decode_n(f, fn, &out, 1, KOLMO_MEM_MAX);
+        if (v && kmem_declared((uint8_t)v) >= need) { assert(r == (int64_t)on && !memcmp(out, orig, on)); ok++; }
+        else { assert(r == KOLMO_ERR_CORRUPT); refused++; }
+        free(out);
+    }
+    assert(ok && refused >= was);
+    printf("columnar frame: %d declared figures decode, %d below the need are corrupt\n", ok, refused);
+    f[11] = was; fix_crc(f);
+    /* a nested frame that claims a layout past the bound for the file (10 x the file + 1 MiB) */
+    const uint64_t tn0 = get64(g + 12);
+    put64(g + 12, kc_layout_max(on) + 1); fix_crc(g);
+    r = decode_n(f, fn, &out, 1, KOLMO_MEM_MAX); free(out); assert(r == KOLMO_ERR_CORRUPT);
+    put64(g + 12, tn0); fix_crc(g);
+    r = decode_n(f, fn, &out, 1, 0); assert(r == (int64_t)on && !memcmp(out, orig, on)); free(out);
+    free(t); free(o); free(f); free(orig);
+}
+
 int main(void) {
     log_encoder_memory();
+    graph_leaf_frame_codecs();
+    kcol_declared_figure();
     formula_discovery_cap();
     query_threads();
     table_v1_rows();
