@@ -168,7 +168,9 @@ checked by SHA-256 on the review corpora and six real tars, `benchmark/segments/
 - Never larger than the plain level: when the merge changes the layout, the plain layout is also sized (a count-only
   pass, nothing written) and kept if it is smaller. Frames do not depend on the thread count.
 - Cost where it merges: more encode time and memory, slower decode of the merged blocks (mozilla -9e: encode +31% at
-  `-T 1`, +149% at `-T 10`; decode +344% at `-T 10`; peak memory 1,301 MiB against 855 at `-T 10`).
+  `-T 1`, +149% at `-T 10`; decode +344% at `-T 10`; peak memory 583 MiB against 285 at `-T 1`, 678 against 659 at
+  `-T 10`), always within the level's cap and `-M`: a frame written under `-M X` decodes under `-M X` (accepted by the
+  owner, 2026-12-10; docs/ACCEPTANCE.md 3c). If the sizing pass fails, the plain frame is written.
 
 ### Encoder routing: nine planner and coder fixes from the 40-reviewer review (and two more)
 
