@@ -39,6 +39,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         }
         case 1: {
             if (kw_long_repeats(data, size) > size) __builtin_trap();   /* level 2's repeat probe (core/blocks.c): bytes it finds lie inside */
+            for (size_t o = 0; o + 65 <= size && o < 4096; o++) {   /* its anchors: the NEON kernel and the C loop agree */
+                kolmo_force_c = 1; const uint64_t y = kw_anchors64(data + o); kolmo_force_c = 0;
+                if (kw_anchors64(data + o) != y) __builtin_trap();
+            }
             mt_pkey K[64]; size_t nk = mt_pickle(data, size, K, 64);
             for (size_t i = 0; i < nk; i++) if (K[i].a > size || K[i].b > size - K[i].a) __builtin_trap();
             break;

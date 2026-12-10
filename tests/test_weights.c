@@ -90,8 +90,14 @@ static int64_t enc_b(const buf *f, uint32_t B) {
 static int review_case(void) {
     enum { NE = 4u << 20, B = 1u << 20 }; uint8_t *t = malloc(2 * (size_t)NE); uint16_t rep16[2048];
     for (int i = 0; i < 2048; i++) { const uint64_t r = rv(); rep16[i] = (uint16_t)(((r >> 40) & 1) << 15 | (7 + r % 5) << 10 | ((r >> 8) & 0x3FF)); }
-    for (int pat = 0; pat < 2; pat++) {
+    /* between the slices: 0 a 4 KiB unit repeated, 1 zeros, 2 one value, 3-6 a varied unit of 7, 33, 4097 or 65537 bytes
+     * repeated (distances that are not multiples of the element or of 32 bytes) */
+    static const char *const nm[] = {"repeats", "zeros", "one value", "period 7", "period 33", "period 4097", "period 65537"};
+    static const size_t per[] = {0, 0, 0, 7, 33, 4097, 65537};
+    for (int pat = 0; pat < 7; pat++) {
         for (size_t i = 0; i < NE; i++) { const uint16_t v = pat ? 0 : rep16[i % 2048]; memcpy(t + 2 * i, &v, 2); }
+        if (pat == 2) memset(t, 0x3C, 2 * (size_t)NE);
+        if (per[pat]) { for (size_t i = 0; i < per[pat]; i++) t[i] = (uint8_t)rv(); for (size_t i = per[pat]; i < 2 * (size_t)NE; i++) t[i] = t[i - per[pat]]; }
         buf x = mk_st(&t, NE, 1, "F16", 2); const size_t hdr = x.n - 2 * (size_t)NE; free(x.p);
         for (size_t bs = 0; bs < hdr + 2 * (size_t)NE; bs += B) {   /* the slices kw_route_block codes plainly, in each block */
             const size_t len = bs + B <= hdr + 2 * (size_t)NE ? B : hdr + 2 * (size_t)NE - bs, sn = 64u << 10; if (len < 256u << 10) continue;
@@ -105,10 +111,18 @@ static int review_case(void) {
         const int64_t a = enc_b(&f, B), m = enc_b(&g, B);
         if (a <= 0 || m <= 0) FAIL("review case %d: coding or round trip", pat);
         if (a > m + 16) FAIL("review case %d: level 2 %lld, main's coding %lld", pat, (long long)a, (long long)m);
-        printf("test_weights: review %-7s level 2 %lld, main's coding %lld\n", pat ? "zeros" : "repeats", (long long)a, (long long)m);
+        printf("test_weights: review %-11s level 2 %lld, main's coding %lld\n", nm[pat], (long long)a, (long long)m);
         free(f.p); free(g.p);
     }
-    free(t); return 0;
+    free(t);
+    /* the anchors of level 2's repeat probe: the NEON kernel and the C loop agree */
+    uint8_t q[65 * 64];
+    for (size_t i = 0; i < sizeof q; i++) q[i] = (uint8_t)(i % 7 == 0 ? rv() : i % 5 ? 0x3C : rv() & 3);
+    for (size_t o = 0; o + 65 <= sizeof q; o++) {
+        kolmo_force_c = 0; const uint64_t x = kw_anchors64(q + o); kolmo_force_c = 1; const uint64_t y = kw_anchors64(q + o); kolmo_force_c = 0;
+        if (x != y) FAIL("repeat probe anchors at %zu: %016llx, C %016llx", o, (unsigned long long)x, (unsigned long long)y);
+    }
+    return 0;
 }
 
 int main(void) {
