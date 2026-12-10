@@ -535,6 +535,22 @@ static void kjpg_memory_limit(void) {
     assert(kjpg_cap_before(o, on, 0) && kjpg_cap_before(o, on, encl) && !kjpg_cap_before(o, on, encl - 1));
     assert(dec == decl || !kjpg_cap_after(f + k + 4, zl, on, dec));           /* the exact figure, below the step: not enough */
     assert(!kjpg_cap_before(o, 1, 256 * KMEM_MIB) && !kjpg_cap_after(f + k + 4, 3, on, 256 * KMEM_MIB));   /* no frame, no stream: not kept */
+    /* The block coder reads the limit rounded down to a declarable step (kmem_cap_step, core/compress.c). With that,
+     * for limits at a step, one byte to either side of it and one byte under the next: a stream that is kept declares
+     * no more than the limit as given, so the frame decodes under the same -M; one byte under the step the figure
+     * rounds up to, the stream is not kept; and the working memory the codec is told is within what the stepped limit
+     * leaves beside the block's buffers. */
+    {
+        const uint64_t up = kmem_declared((uint8_t)(kmem_code(dec) + 1)), xs[] = { decl - 1, decl, decl + 1, up - 1, up, encl - 1, encl, encl + 1 };
+        for (size_t i = 0; i < sizeof xs / sizeof *xs; i++) {
+            const uint64_t x = xs[i], c = kmem_cap_step(x); assert(c <= x && kmem_declared(kmem_code(c)) == c);
+            const int after = kjpg_cap_after(f + k + 4, zl, on, c), before = kjpg_cap_before(o, on, c);
+            assert(after == (x >= decl) && before == (x >= encl));
+            assert(!after || kmem_declared(f[11]) <= x);                         /* kept: the frame's declaration is within the limit */
+            assert(kjpg_cap_mem(on, c) <= c - kmem_buffers(on) && (!before || kjpg_cap_mem(on, c) >= kjpg_frame_need(o, on)));
+        }
+        assert(kmem_cap_step(decl - 1) < decl && !kjpg_cap_after(f + k + 4, zl, on, kmem_cap_step(decl - 1)));
+    }
     free(f); free(o);
 }
 
