@@ -11,6 +11,20 @@ Ultra+.
   `kolmo_params_for_level` (`build/xseg-merge LEVEL THREADS on|off IN OUT`; `off` writes the same frame as
   `kolmo -LEVEL`); the CLI sets it with `KOLMO_REBUILD=1`.
 
+## The `e` tier rules (docs/ACCEPTANCE.md 3c, on #138's switch)
+
+The merge now runs with `-8e` / `-9e` (`KOLMO_T_REBUILD`, from #138). `compress_impl` reads the bit before
+`compress_core` clears it.
+
+| rule | status |
+|---|---|
+| off: byte-identical | met: 1,400 of 1,400 frames (below); `tests/test_rebuild_switch.py`: 250 `-Ne`/`-N` pairs identical (the route takes none of its inputs) |
+| on, file not taken: same bytes, same speed | same bytes (one pass; the frame is the plain level's). Speed: the repeat probe runs where neighbours have equal plans (silesia.tar: within noise in the earlier run); queued as `item5e-nobit` / `item5e-biton` |
+| on: never larger | met by construction: when the merge changed the layout, the plain layout is sized with a count-only pass (KOLMO_FD_COUNT) and coded again in place if smaller (checked by forcing that branch: `-9e` = `-9` byte for byte, file and stdout) |
+| on: memory within the level's cap and `-M` | **open.** The merged pass alone peaks below plain at `-T 10` (mozilla 665 MiB against 855). The fallback's passes stack, though: pass 1's memory stays resident through the sizing pass although every worker's buffers are released and freed pages are returned (`pass_release`). mozilla `-9e -M 1G`: 845 / 1,110 / 1,301 MiB at `-T 1/4/10`, against 517 / 704 / 855 for `-9`; samba 390 / 541 / 587 against 207 / 359 / 371; silesia.tar `-T 10` 2,256 against 2,041. `-M` does not bound RSS at the plain level either (silesia.tar `-9 -M 1G -T 10`: 2,041 MiB). |
+| on: no thread-dependent bytes | met: every choice depends on the input bytes alone (T1/T10 frames identical in every pair compared) |
+| on: decode may be slower | yes, on merged files (mozilla `-T 10` +344%) |
+
 ## Effect map (bit off and bit on)
 
 **Bit off: identical to main by SHA-256.** `identity.py` hashed every frame of main f58d3b69 (`src/` unchanged up

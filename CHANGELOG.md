@@ -143,19 +143,20 @@
   bytes as fast (LZ, Huffman, rANS, store), sort (BWT, KLZMA, audio profile 0) and model (context mixing, FASTQ
   family, GR6+, kimg, audio profile 1). A service bounds work by refusing frames over its model-byte budget.
 
-### Opt-in: a segment merge for levels 8-9 behind `KOLMO_T_REBUILD`, off by default (Ultra+ ingredient)
+### `-8e` and `-9e`: neighbouring segments that share content are merged (rebuild tier)
 
-No output changes: levels 1-9 and ultra write the same bytes as before at every thread count (checked by SHA-256 on
-the review corpora and six real tars, `benchmark/segments/RESULTS.md`).
+Without `e` nothing changes: levels 1-9 and ultra write the same bytes as before at every thread count (1,400 frames
+checked by SHA-256 on the review corpora and six real tars, `benchmark/segments/RESULTS.md`).
 
-- `src/core/compress.c` can merge neighbouring segments with equal plans at levels 8-9, as levels 3-7 already do,
-  behind the opt-in bit `KOLMO_T_REBUILD` (512, `kolmo.h`), the bit the stream rebuilds also use. No level sets it, and
-  no option offers it yet; the CLI sets it when `KOLMO_REBUILD=1` is in the environment. Two
-  neighbours merge when both are at most 8 MiB, or when a sampled 32-byte repeat probe finds at least 0.4% of the
-  later one in the earlier one; at level 8 a merged unit stays at most 2 MiB. With the bit at -9: mozilla -3.85%,
-  samba -1.48%, mix2g.tar -1.71%, silesia.tar unchanged (R03 #10/#34).
-- It is off because it costs time where it merges: on mozilla, -9 encodes +31% slower at `-T 1` and +149% at
-  `-T 10`, and decodes +344% at `-T 10`, as 33 blocks become one. It is kept for the owner's Ultra+ tier.
+- With `e` (`KOLMO_T_REBUILD`, docs/ACCEPTANCE.md 3c), levels 8 and 9 merge neighbouring segments with equal plans,
+  as levels 3-7 already do: two neighbours merge when both are at most 8 MiB, or when a sampled 32-byte repeat probe
+  finds at least 0.4% of the later one in the earlier one; at level 8 a merged unit stays at most 2 MiB. -9e against
+  -9: mozilla -3.85%, samba -1.48%, mix2g.tar -1.71%, silesia.tar -75 B; files the merge does not take give the -9
+  bytes (R03 #10/#34).
+- Never larger than the plain level: when the merge changes the layout, the plain layout is also sized (a count-only
+  pass, nothing written) and kept if it is smaller. Frames do not depend on the thread count.
+- Cost where it merges: more encode time and memory, slower decode of the merged blocks (mozilla -9e: encode +31% at
+  `-T 1`, +149% at `-T 10`; decode +344% at `-T 10`; peak memory 1,301 MiB against 855 at `-T 10`).
 
 ### Encoder routing: nine planner and coder fixes from the 40-reviewer review (and two more)
 

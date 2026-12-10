@@ -1,0 +1,49 @@
+#!/bin/bash
+# #117 on #138 (the `e` tier): two timing jobs for the quiet window. Run only through tools/timed.sh.
+#   timing3.sh nobit   (a) bit off against main: no slowdown. Alternating rounds main, branch, main again (a copy: the
+#                      A/A pair gives the noise floor), branch, on a small set at -8, -9, -U; encode and decode.
+#   timing3.sh biton   (b) bit on (-Ne) against bit off (-N): mozilla, samba, mix2g.tar (merged) and files the merge
+#                      leaves alone; -T 1, -T 4, -T 10; encode, decode and peak RSS.
+# Columns: job, file, binary, setting, op, threads, round, wall s, peak RSS bytes, frame bytes, load before, load after.
+# Load guard: each row waits for a 1-minute load <= 12 and is retried (up to 6 times) when the load before or after it
+# is above 12; rows already within the limit in the output are skipped (resumable).
+# Binaries (bin/): kolmo-main = main 3a28ff70, kolmo-main-aa = a copy of it, kolmo-e = this branch.
+V=$HOME/Kolmo-Reviews/review-20261119T083610Z.J62kQD; D=$V/review40b/work/item5; B=$D/bin; tmp=$D/tmp; mkdir -p $tmp
+job=$1; out=$D/timing3-$job.tsv
+load() { sysctl -n vm.loadavg | awk '{print $2}'; }
+waitload() { local i=0; while awk "BEGIN{exit !($(load) > 12)}" && [ $i -lt 240 ]; do sleep 15; i=$((i+1)); done; }
+have() { [ -f $out ] && awk -F'\t' -v k="$1" '($2"|"$3"|"$4"|"$5"|"$6"|"$7)==k && $11<=12 && $12<=12' $out | wc -l | tr -d ' ' || echo 0; }
+row() {   # file bin setting op threads round frame-bytes load-before
+  printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" $job "$1" "$2" "$3" "$4" "$5" "$6" "$(awk '/real/{print $1}' $tmp/t3.err)" \
+    "$(awk '/maximum resident/{print $1}' $tmp/t3.err)" "$7" "$8" "$(load)" >> $out
+}
+one() {   # file bin setting threads round: encode then decode, each within the load limit
+  local f=$1 b=$2 s=$3 t=$4 r=$5 fr=$tmp/t3.frame
+  for op in enc dec; do
+    [ "$(have "$(basename $f)|$b|$s|$op|$t|$r")" -ge 1 ] && continue
+    for try in 1 2 3 4 5 6; do
+      $B/$b $s -T $t -f -c $V/$f > $fr 2>/dev/null                      # the frame (untimed; frames do not depend on -T)
+      waitload; local l0=$(load)
+      if [ $op = enc ]; then /usr/bin/time -l $B/$b $s -T $t -f -c $V/$f > /dev/null 2> $tmp/t3.err
+      else /usr/bin/time -l $B/kolmo-main -d -T $t -c $fr > /dev/null 2> $tmp/t3.err; fi
+      row "$(basename $f)" $b "$s" $op $t $r $(stat -f%z $fr) $l0
+      tail -1 $out | awk -F'\t' '{exit !($11<=12 && $12<=12)}' && break
+    done
+  done
+}
+case $job in
+  nobit)
+    for f in corpus/dickens corpus/ooffice corpus-holdout/samba corpus/xml; do
+      for s in -8 -9 -U; do for t in 1 10; do
+        for r in 1 2; do one $f kolmo-main $s $t $r; one $f kolmo-e $s $t $r; one $f kolmo-main-aa $s $t $r; one $f kolmo-e $s $t $((r + 2)); done
+      done; done
+    done;;
+  biton)
+    for f in corpus-holdout/mozilla corpus-holdout/samba review40b/work/exec-R06R07/data/mix2g.tar mkt/data/silesia.tar corpus/dickens corpus/ooffice corpus/x-ray; do
+      levels="8 9"; case $f in *mix2g*) levels=9;; esac          # mix2g.tar (2.25 GB): -9 only, where its gain is
+      for L in $levels; do for t in 1 4 10; do
+        for r in 1 2; do one $f kolmo-e -$L $t $r; one $f kolmo-e -${L}e $t $r; done
+      done; done
+    done;;
+  *) echo "usage: $0 nobit|biton" >&2; exit 2;;
+esac
