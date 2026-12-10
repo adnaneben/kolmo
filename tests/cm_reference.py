@@ -603,7 +603,7 @@ def main():
         try:
             for g in R.frames_of(f):
                 seg = o[ro:ro + struct.unpack_from("<Q", g, 12)[0]]; ro += len(seg)
-                if struct.unpack_from("<I", g, 20)[0] == 1 and g[44] == 20:
+                if struct.unpack_from("<I", g, 20)[0] == 1 and g[44] in (20, 57):   # video, columnar: the nested frame holds the layout
                     g = g[52:48 + struct.unpack_from("<I", g, 36)[0]]; seg = None
                 for bi, (raw, ck, codec, tflag, pay, r0) in enumerate(R.blocks_of(g)):
                     key = "%s#%d" % (fr, bi)

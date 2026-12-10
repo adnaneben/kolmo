@@ -11,7 +11,7 @@ int main(int argc, char **argv) {
         if (!s || fread(s, 1, (size_t)n, f) != (size_t)n) { fclose(f); free(s); continue; }
         fclose(f);
         kc_stats st; memset(&st, 0, sizeof st); size_t tn = 0;
-        uint8_t *t = kc_transform(s, (size_t)n, &tn, &st);
+        uint8_t *t = kc_transform(s, (size_t)n, &tn, &st, 0, NULL);
         printf("%s\t%ld\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%zu\t", argv[a], n, (unsigned long long)st.pages,
                (unsigned long long)st.plain, (unsigned long long)st.snappy, (unsigned long long)st.snappy_exact,
                (unsigned long long)st.snappy_bytes, (unsigned long long)st.snappy_exact_bytes, (unsigned long long)st.keep,
