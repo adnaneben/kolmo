@@ -112,18 +112,18 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         madvise(planning_map, n, MADV_RANDOM);
         src = planning_map;
     }
-    /* kmp3 (codec 56, ultra only): MPEG audio Layer III frames in the first 256 KiB, unless their headers rule kmp3 out
-     * (kmp3_gate: no bit reservoir, mono at 22.05 kHz or less, or CRC; such input is coded as without kmp3, with no
-     * trial encode). Every block is first coded by the MP3 recoder (core/blocks.c); blocks of at most KMP3_BLOCK, so
-     * the recoder (one thread per block) runs on every thread and its memory stays bounded. An input larger than
-     * KMP3_BLOCK takes kmp3 only when MP3 frames cover it and kmp3 wins on its start (kmp3_split); otherwise it is
-     * coded as without kmp3 (the mode's blocks, which smaller ones would make worse for stock ultra, and no kmp3
-     * attempt on them). Levels 1-9 do not route MP3 (at 8-9 its time and memory fail the high tier; an archive mode
-     * could take it there). An input of at most KMP3_BLOCK keeps the mode's block size (one block either way): the
-     * header then matches main's, so a block kmp3 does not take is main's frame */
+    /* kmp3 (codec 56, ultra only): MPEG audio Layer III frames in the first 256 KiB. Each block is first coded by the
+     * MP3 recoder (core/blocks.c) unless its own frame headers rule kmp3 out (kmp3_gate, per block below: no bit
+     * reservoir, mono at 22.05 kHz or less, or CRC; such a block is coded as without kmp3, with no trial encode).
+     * Blocks are at most KMP3_BLOCK, so the recoder (one thread per block) runs on every thread and its memory stays
+     * bounded. An input larger than KMP3_BLOCK takes kmp3 only when MP3 frames cover it and kmp3 wins on the start of
+     * its first block the gate passes (kmp3_split); otherwise it is coded as without kmp3 (the mode's blocks, which
+     * smaller ones would make worse for stock ultra, and no kmp3 attempt on them). Levels 1-9 do not route MP3 (at 8-9
+     * its time and memory fail the high tier; an archive mode could take it there). An input of at most KMP3_BLOCK
+     * keeps the mode's block size (one block either way): the header then matches main's, so a block kmp3 does not
+     * take is main's frame */
     const size_t mp3_sniff = n < (256u << 10) ? n : (256u << 10);
-    int mp3_on = p->mode == KOLMO_ULTRA && src && n >= 4096 && kmp3_detect(src, mp3_sniff)
-                 && !kmp3_gate(src, mp3_sniff);
+    int mp3_on = p->mode == KOLMO_ULTRA && src && n >= 4096 && kmp3_detect(src, mp3_sniff);
     if (mp3_on && n > KMP3_BLOCK && !kmp3_split(src, n)) mp3_on = 0;
     if (mp3_on && !p->block && n > KMP3_BLOCK && B > KMP3_BLOCK) B = KMP3_BLOCK;
 #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
@@ -221,6 +221,13 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         }
     }
     J.mp3_on = mp3_on;
+    if (mp3_on) {                                       /* gate R6 per block, from the block's own frame headers */
+        if (!(J.mp3_blk = calloc(nb, 1))) goto cleanup;
+        for (uint32_t i = 0; i < nb; i++) {
+            const size_t bl = starts[i + 1] - starts[i];
+            J.mp3_blk[i] = bl >= 4096 && !kmp3_gate(src + starts[i], bl);
+        }
+    }
     J.img_on = 0;
     if (p->mode >= KOLMO_MAX && src && n >= (128u << 10)) {
         /* kimg (codec 31, ratio and ultra): an 8-bit image header (PNM/PAM, NPY, BMP, TIFF: plan/meta.c). Every block
@@ -293,7 +300,7 @@ cleanup:
     kolmo_reorder_held_max = J.held_max;   /* (tests: the reorder buffer's high-water mark of the last call) */
     free(J.started); kolmo_budget_destroy(J.bud);
     if (plans) for (uint32_t g = 0; g < nseg; g++) { free(plans[g].fs); free(plans[g].rec); free(plans[g].cmpz); }
-    free(J.out); free(starts); free(bplan); free(rstart); free(plans); free(ss); free(se); free(skind);
+    free(J.out); free(J.mp3_blk); free(starts); free(bplan); free(rstart); free(plans); free(ss); free(se); free(skind);
     zs_trim();
     if (ret) { free(file_index); zs_trim(); return ret; }
     memcpy(dst, "CZN1", 4); dst[4] = KOLMO_MAX_VERSION; dst[5] = (uint8_t)p->mode; dst[6] = dst[7] = dst[8] = dst[9] = 0; dst[10] = (uint8_t)J.psum;

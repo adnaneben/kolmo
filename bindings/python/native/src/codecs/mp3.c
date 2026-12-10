@@ -736,29 +736,33 @@ static int kmp3_detect(const uint8_t *in, size_t n) {
     if (nr != (size_t)-1) { for (size_t i = 0; i < nr; i++) if (r[i].nfr >= 8 || r[i].end - r[i].start >= n / 2) ok = 1; free(r); }
     return ok;
 }
-/* ultra (core/compress.c): MP3 inputs kmp3 is not tried on, decided from headers before any trial encode (the -U
- * format-route rule). From the first run of the sniffed bytes, up to 64 frames: no frame after the first uses the bit
+/* ultra (core/compress.c): MP3 blocks kmp3 is not tried on, decided from headers before any trial encode (the -U
+ * format-route rule). Per run of frames, from its first 64 frames: no frame after the first uses the bit
  * reservoir (main_data_begin 0; a one-frame run: that frame), the first frame is mono at 22.05 kHz or less, or it is
  * CRC-protected. On the MP3 lane corpus (formats/mp3, rows/gate_analysis.md, rule R6; picked on dev, checked on holdout
  * and edge) these were all 8 files where kmp3 does not reach 90% of the quick reference, and 1 of the 61 where it does
- * (0.18% of kmp3's gain). Gated inputs are coded exactly as without kmp3. */
+ * (0.18% of kmp3's gain). Gated blocks are coded exactly as without kmp3. */
+static int k3_gate_run(const uint8_t *in, size_t n, const k3_run *r) {
+    int gate = 0, rsv = 0, mdb0 = 0; size_t k = 0, p = r->start; k3_fr f;
+    while (k < 64 && p + 4 <= r->end && !k3_hparse(in + p, &f, r->freelen) && f.len <= r->end - p) {
+        const size_t s = p + 4 + 2u * f.prot;                         /* side information: main_data_begin first */
+        const unsigned mdb = s + 2 > n ? 0 : f.lsf ? in[s] : (unsigned)(in[s] << 1 | in[s + 1] >> 7);
+        if (!k) { gate = (f.nch == 1 && k3_srt[f.sr9] <= 22050) || f.prot; mdb0 = mdb > 0; }
+        else if (mdb) rsv = 1;
+        p += f.len; k++;
+    }
+    if (k && !(k > 1 ? rsv : mdb0)) gate = 1;                         /* no reservoir */
+    return gate;
+}
+/* A block (or input) is gated when the runs the rule above gates hold more than half of its frame bytes: a block that
+ * starts with a few gated files and goes on with others (MP3 files joined) still takes kmp3. No frames: not gated. */
 static int kmp3_gate(const uint8_t *in, size_t n) {
     k3_run *r = NULL; size_t nr = k3_runs(in, n, &r);
     if (nr == (size_t)-1) return 0;
-    int gate = 0, rsv = 0, mdb0 = 0; size_t k = 0;
-    if (nr) {
-        size_t p = r[0].start; k3_fr f;
-        while (k < 64 && p + 4 <= r[0].end && !k3_hparse(in + p, &f, r[0].freelen) && f.len <= r[0].end - p) {
-            const size_t s = p + 4 + 2u * f.prot;                     /* side information: main_data_begin first */
-            const unsigned mdb = s + 2 > n ? 0 : f.lsf ? in[s] : (unsigned)(in[s] << 1 | in[s + 1] >> 7);
-            if (!k) { gate = (f.nch == 1 && k3_srt[f.sr9] <= 22050) || f.prot; mdb0 = mdb > 0; }
-            else if (mdb) rsv = 1;
-            p += f.len; k++;
-        }
-        if (k && !(k > 1 ? rsv : mdb0)) gate = 1;                     /* no reservoir */
-    }
+    uint64_t gb = 0, tb = 0;
+    for (size_t i = 0; i < nr; i++) { const uint64_t b = r[i].end - r[i].start; tb += b; if (k3_gate_run(in, n, &r[i])) gb += b; }
     free(r);
-    return gate;
+    return tb && gb * 2 > tb;
 }
 /* ---------------------------------------------------------------- varints */
 static size_t k3_pv(uint8_t *p, uint64_t v) { size_t i = 0; while (v >= 128) { p[i++] = (uint8_t)(v | 128); v >>= 7; } p[i++] = (uint8_t)v; return i; }
@@ -973,8 +977,10 @@ static size_t kmp3_compress(const uint8_t *in, size_t n, uint8_t *out, size_t ca
  * KMP3_BLOCK blocks. Smaller blocks pay only when kmp3 codes them; for stock ultra the mode's larger block is as small
  * or smaller (a 21 MB file of 0.8 MB MP3 then text and binaries came out 2.5% larger in 8 MiB blocks), and a kmp3
  * attempt on a large block of other data costs time and memory for nothing. So kmp3 needs chained frames over at least
- * 7/8 of the input, and passing the direct bar (core/blocks.c) on its first KMP3_PROBE bytes; otherwise the input is
- * coded as without kmp3. Depends on the input only (the block size is a format decision). */
+ * 7/8 of the input, and passing the direct bar (core/blocks.c) on the first KMP3_PROBE bytes of the first KMP3_BLOCK
+ * stretch whose headers pass the gate (kmp3_gate on the stretch; the blocks themselves are gated in
+ * core/compress.c); otherwise the input is coded as without kmp3. Depends on the input only (the block size is a
+ * format decision). */
 #define KMP3_PROBE (1u << 20)
 static int kmp3_split(const uint8_t *in, size_t n) {
     k3_run *r = NULL; size_t nr = k3_runs(in, n, &r), cov = 0;
@@ -982,6 +988,10 @@ static int kmp3_split(const uint8_t *in, size_t n) {
     for (size_t i = 0; i < nr; i++) cov += r[i].end - r[i].start;
     free(r);
     if (cov < n - n / 8) return 0;
+    size_t o = 0;
+    while (o < n && kmp3_gate(in + o, n - o < KMP3_BLOCK ? n - o : KMP3_BLOCK)) o += KMP3_BLOCK;
+    if (o >= n) return 0;                                  /* every stretch gated: no kmp3, no probe */
+    in += o; n -= o;
     size_t pn = n < KMP3_PROBE ? n : KMP3_PROBE, cap = pn + pn / 8 + 65536, kz = 0, ref = 0;
     uint8_t *a = malloc(cap), *b = malloc(cap);
     if (a && b && (kz = kmp3_compress(in, pn, a, cap))) {
