@@ -161,6 +161,11 @@ same level without `e`:
 - **On, otherwise:** never larger than the plain level; peak memory within the level's declared cap and within `-M`;
   decoding of the rebuilt parts may be slower; no output byte depends on the thread count (or on a GPU).
 - **Ultra+ always includes `e`.**
+- **Memory where a route applies (owner, 2026-12-10, on #117):** "within the level's cap and `-M`" is meant as
+  `docs/MEMORY-MODEL.md` defines them: every block's encoder estimate fits the cap (the level's block size under `-M`,
+  `kmem_block_for_cap`), and the frame's declared decode figure is at most `-M`, so a frame written under `-M X`
+  decodes under `-M X`. It is not a ratio to the plain level: -9e's segment merge may use about twice plain -9's peak
+  where it merges (mozilla, one thread: 583 against 285 MiB), which is what plain -9 uses for one block of that size.
 
 A route PR lists the inputs it may change in the `ROUTED` table of `tests/test_rebuild_switch.py`. Every other level
 and input stays byte-identical there; the routed ones are checked for size, round trip and thread count. Memory and
