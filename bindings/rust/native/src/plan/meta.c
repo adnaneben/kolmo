@@ -489,6 +489,32 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
     return 1;
 }
 
+/* The columnar layout (codecs/kcol.c, the nested input of codec 57): "KCL1", varint ncol, 6 + 4 * ncol varint stream
+ * lengths, the streams. Each stream is a part (a column's values get their own plan); the kept compressed pages
+ * (stream 5) are packed content. The encoder also codes the layout cut by content alone (mt_kcol_off) and keeps the
+ * smaller frame: neither wins everywhere (many short columns: one LZ window over them is smaller; 4% to 13% at -9). */
+static _Thread_local int mt_kcol_off;   /* core/compress.c: the second coding of a layout, cut by content instead */
+static int mt_kcol(const uint8_t *s, size_t n, mt_segs *g) {
+    if (mt_kcol_off || n < 16 || memcmp(s, "KCL1", 4)) return 0;
+    size_t i = 4; uint64_t v[2]; uint64_t ncol = 0, at = 0;
+    for (int sh = 0; ; sh += 7) { if (i >= n || sh > 56) return 0; ncol |= (uint64_t)(s[i] & 127) << sh; if (!(s[i++] & 128)) break; }
+    if (ncol > 4096) return 0;
+    const size_t ns = 6 + 4 * (size_t)ncol; size_t i0 = i;
+    for (size_t k = 0; k < ns; k++) {                           /* first pass: the lengths add up to the rest */
+        uint64_t l = 0; for (int sh = 0; ; sh += 7) { if (i >= n || sh > 56) return 0; l |= (uint64_t)(s[i] & 127) << sh; if (!(s[i++] & 128)) break; }
+        if (l > n) return 0; at += l;
+    }
+    if (at != n - i) return 0;
+    uint64_t off = i; i = i0;
+    mt_emit(g, 0, off, MK_DATA, 0);
+    for (size_t k = 0; k < ns; k++) {
+        uint64_t l = 0; for (int sh = 0; ; sh += 7) { l |= (uint64_t)(s[i] & 127) << sh; if (!(s[i++] & 128)) break; }
+        v[0] = off; v[1] = off + l; off += l;
+        mt_emit(g, v[0], v[1], k == 5 ? MK_PACKED : MK_DATA, 0);
+    }
+    return g->k > 0;
+}
+
 /* a member of an archive cut by its own format (no nested archives) */
 static int mt_nested(const uint8_t *s, size_t n, mt_segs *g) {
     g->k = 0; if (mt_zip(s, n, g)) return 1;
@@ -513,7 +539,8 @@ static uint32_t meta_segments_x(const uint8_t *s, size_t n, uint64_t *ss, uint64
     uint32_t kk[1]; mt_segs g = {ss, se, kind, 0, maxs, exemin};
     if (!kind) { g.kind = kk; g.maxs = 1; }
     if (s && n && kind && maxs >= 4) {
-        if (mt_tar(s, n, &g)) return g.k;
+        if (mt_kcol(s, n, &g)) return g.k;
+        g.k = 0; if (mt_tar(s, n, &g)) return g.k;
         g.k = 0; if (mt_zip(s, n, &g)) return g.k;
         g.k = 0; if (mt_elf(s, n, &g)) return g.k;
         g.k = 0; if (mt_macho(s, n, &g)) return g.k;
