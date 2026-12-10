@@ -334,3 +334,12 @@ static uint8_t kmem_code(uint64_t need) {
     for (int v = 1; v < 256; v++) if (kmem_declared((uint8_t)v) >= need) return (uint8_t)v;
     return 255;
 }
+/* An explicit cap as the format decisions read it: the largest figure a frame can declare that is not above the cap.
+ * The decoder compares the declared (rounded-up) figure with its limit, so blocks and tables sized against this value
+ * declare at most the cap, and a frame written under a limit decodes under the same limit. A cap that is a step value
+ * is unchanged; 0 (none) and KMEM_UNLIMITED pass through. */
+static uint64_t kmem_cap_step(uint64_t cap) {
+    if (!cap || cap == KMEM_UNLIMITED || cap < kmem_declared(1)) return cap;
+    uint8_t v = kmem_code(cap);
+    return kmem_declared(v) > cap ? kmem_declared((uint8_t)(v - 1)) : kmem_declared(v);
+}
