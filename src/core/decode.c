@@ -145,6 +145,12 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
+    if (codec == C_KJPG) {                                      /* kjpg block: a JPEG file or stream */
+        if (pl.t != T_NONE || pl.a || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
+        if (kjpg_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
+        if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
+        return 0;
+    }
     if (codec == C_MP3) {                                       /* kmp3 MP3 block (codec 56) */
         if (pl.t != T_NONE || pl.a || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
         if (kmp3_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
