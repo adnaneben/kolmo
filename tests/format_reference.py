@@ -12,7 +12,7 @@ FORMAT.md. Run over the frozen corpus it checks, for every frame and its origina
   - each block's checksum equals the low 32 bits of khash64 of the original's bytes for that block (or, in a frame
     with flag bit 0, of the stored payload seeded with its plan bytes), which pins down khash64 on real data;
   - the khash64 test vectors of tests/khash64_vectors.txt (every length class, three seeds) are reproduced;
-  - stored blocks (codec 0) decode by the rule of section 7, and the codec 20 payload holds a valid nested frame.
+  - stored blocks (codec 0) decode by the rule of section 7, and a codec 20 or 53 payload holds a valid nested frame.
 The coders' own streams (section 8) are not decoded here.
 """
 import os, struct, sys
@@ -131,7 +131,7 @@ def check_frame(f, orig=None, nested=False):
         raw, comp, ck, codec, tflag = struct.unpack_from("<IIIBB", f, 32 + 16 * i)   # bytes 14-15: ignored
         if raw > o - ro: raise Bad("raw sizes exceed orig")
         if codec == 0 and comp != raw + 4: raise Bad("stored block size")
-        if codec not in V12_CODECS and codec != 20: raise Bad("codec %d not in version 12" % codec)
+        if codec not in V12_CODECS and codec not in (20, 53): raise Bad("codec %d not in version 12" % codec)
         if po + comp > len(f): raise Bad("payload outside the frame")
         blocks.append((raw, comp, ck, codec, tflag, po, ro)); po += comp; ro += raw
     if ro != o: raise Bad("raw sizes do not add up to orig")
@@ -151,16 +151,18 @@ def check_frame(f, orig=None, nested=False):
     if f[11]:
         floor = max((2 * b[0] + b[0] // 8 + 16384 + (1 << 20) for b in blocks), default=0)
         if floor > memd_bytes(f[11]): raise Bad("memd below the buffer floor")
-    if nb == 1 and blocks[0][3] == 20:   # video: one block, plan bytes 0, then a nested frame (section 7.3)
+    if nb == 1 and blocks[0][3] in (20, 53):   # video, SQLite: one block, plan bytes 0, then a nested frame (7.3, 7.5)
         raw, comp, ck, codec, tflag, p0, _ = blocks[0]
         if rt or tflag or raw != o or f[p0:p0 + 4] != b"\0\0\0\0": raise Bad("video block")
-        check_frame(f[p0 + 4:p0 + comp], None, nested=True)
+        g = f[p0 + 4:p0 + comp]
+        if codec == 53 and len(g) >= 48 and r32(g, 20) == 1 and g[44] in (20, 53): raise Bad("SQLite frame nesting a format-2 frame")
+        check_frame(g, None, nested=True)
         if orig is not None:
             if (khash64(orig, 0x637a6e31) & 0xFFFFFFFF) != ck: raise Bad("video checksum")
             checked += 1
         return checked
     for raw, comp, ck, codec, tflag, p0, r0 in blocks:
-        if codec == 20 or codec in LEAF_ONLY: raise Bad("codec %d as a block" % codec)
+        if codec in (20, 53) or codec in LEAF_ONLY: raise Bad("codec %d as a block" % codec)
         if comp < 4: raise Bad("no plan prefix")
         t, a, b, c = f[p0:p0 + 4]
         if t > 11 or (t == 11 and (b > 15 or c)): raise Bad("plan prefix")

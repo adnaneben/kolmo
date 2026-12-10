@@ -40,6 +40,140 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
     return (int64_t)tot;
 }
+static int kolmo_params_valid(const kolmo_params *p);
+static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
+#ifndef KOLMO_SQL_MODES
+#define KOLMO_SQL_MODES 0x20   /* modes (bit = kolmo_mode) in which a SQLite database takes its route (codec 53): ultra */
+#endif
+#ifndef KOLMO_SQL_PROBE
+#define KOLMO_SQL_PROBE 230    /* route when the probe codes the layout in at most this many 256ths of the database */
+#endif
+static _Thread_local int sql_force_route;    /* tests (this thread's calls): route every database the transform takes, whatever the probe says */
+static _Thread_local int sql_net_runs;       /* tests: how many times the route was coded against the normal path's frame */
+static _Thread_local uint64_t sql_decl_extra;  /* tests: bytes added to the route's decode figure (a declaration at the cap) */
+static _Thread_local uint64_t sql_held;   /* bytes the SQLite route holds while it codes its layout (compress_core) */
+/* Format 2, SQLite (codec 53): a whole SQLite 3 database becomes one block whose payload is a Kolmo frame of its
+ * page-split layout (transforms/sqlite.c), coded with the caller's parameters; the layout's structure and its values are
+ * its two segments (plan/meta.c). Only behind the `e` switch, at ultra (-Ue; KOLMO_T_REBUILD, read in compress_impl;
+ * docs/ACCEPTANCE.md 3c): plain -U writes the normal path's frame, main's bytes, because coding both paths costs
+ * 0.50-0.65x the normal path's encode speed (sqlite-r14c, r14d).
+ * Keep the smaller: a database the transform takes is coded on the normal path first, and the route's frame is kept
+ * only when it is smaller, so a database never comes out larger than on the normal path. The direct-path rule
+ * (formats/LANE_RULES.md) allows skipping the normal path only below a bar under the lowest ratio of the normal path's
+ * -U frame to the database's probe measured for the type. For SQLite that ratio runs from 0.046 (consecutive integers,
+ * tests/sqlite/adv-counter.db) and 0.140 (a write-ahead log whose repeated pages lie more than 1 MiB apart) to 0.81,
+ * while the routed frames are 0.025-0.50 of the probe, so such a bar would spare almost no database: there is none.
+ * Nor would the probe alone do: on write-ahead logs that rewrite the same pages (tests/sqlite/adv-wal-counter.wal,
+ * formats/sqlite/adv2) it sends logs to the route whose frames are 1.03-1.13x the normal path's.
+ * The probe then decides whether the route is tried: the size probe (KLZH2 level 1, well under 1% of ultra's time and
+ * a few MB of memory) measures the layout and the database, and the route is tried when the layout's size is at most
+ * KOLMO_SQL_PROBE/256 (0.90) of the database's. On the measured corpus (benchmark/sqlite) every database the probe
+ * sends to the route came out smaller there than on the normal path (the worst 0.976), and every one it keeps on the
+ * normal path gained under 6%; a database the probe turns away costs the normal path, the transform and the probe.
+ * The route is coded bounded by the normal path's frame, after it: in that order the route reuses the memory the
+ * normal path freed. The other way round the route's freed memory (the probe's, the layout coder's) stayed resident
+ * under the normal path's, as macOS keeps freed large blocks: 1.5x the normal path's peak on a 1.3 MB database at
+ * -T1. Neither the layout nor the input mapping is held while the normal path codes: the transform checks the
+ * database first and runs again after (it is deterministic, and cheap next to ultra coding). Returns the frame length
+ * written (dst or output_fd), a negative error, or 0 when the route does not apply (the caller then runs the normal
+ * path). */
+/* the size probe in pieces of 1 MiB: its buffers stay small, and freed they are reused piece after piece */
+static size_t sql_probe(const uint8_t *p, size_t n) {
+    size_t r = 0;
+    for (size_t o = 0; o < n; o += (size_t)1 << 20) r += kprobe_size_l(p + o, n - o < ((size_t)1 << 20) ? n - o : (size_t)1 << 20, 1);
+    return r;
+}
+static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+    if (!p || !kolmo_params_valid(p) || n < 512 || n > UINT32_MAX || !((KOLMO_SQL_MODES >> p->mode) & 1)) return 0;
+    if (!(p->transforms & 3) || (p->transforms & (KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS))) return 0;
+    /* an explicit cap (-M, mem_limit) must cover the route beside the mode's floor: the transform holds the input
+     * mapped and the layout (about 2n), else the normal path alone (main's frame). The route's own coding then runs
+     * under the cap less what it holds (below), and a frame whose decode figure exceeds the cap is not kept. */
+    /* the cap as the format decisions read it: rounded down to a declarable step (kmem_cap_step, as compress_core) */
+    const uint64_t xcap = kmem_cap_step(p->mem_limit && p->mem_limit != KOLMO_MEM_MAX ? p->mem_limit : 0);
+    if (xcap && xcap < 2 * (uint64_t)n + kmem_floor(p->mode)) return 0;
+    const uint8_t *s = src; void *m = MAP_FAILED;
+    if (input_fd >= 0) {                                        /* map the file only when it starts like a database */
+        uint8_t h[16];
+        if (pread(input_fd, h, 16, 0) != 16 || !sq_magic(h, 16)) return 0;
+        m = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); if (m == MAP_FAILED) return 0;
+        s = m;
+    } else if (!src || !sq_magic(src, n)) return 0;
+    int64_t ret = 0, r = -1; size_t tn = 0, best = 0; uint32_t sum = 0;
+    uint8_t *t = sq_transform(s, n, &tn), *in = NULL, *f = NULL, *alt = NULL;
+    if (!t) goto done;                                            /* not a database the route takes */
+    sq_layout_free(t, tn); t = NULL;
+    if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }
+    {   /* the normal path first, into memory */
+        size_t ac = kolmo_bound(n, p); alt = malloc(ac);
+        r = alt ? compress_core(src, input_fd, n, alt, -1, ac, p) : -1;
+        if (r <= 0) goto done;                                    /* ret 0: the caller runs the normal path */
+        best = (size_t)r < n ? (size_t)r : n;                     /* the frame the route must beat */
+        uint8_t *shrunk = realloc(alt, (size_t)r); if (shrunk) alt = shrunk;   /* hold the frame, not its bound */
+    }
+    if (best <= HDR + IDX + 4 + 1) goto normal;
+    if (input_fd >= 0) { m = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); if (m == MAP_FAILED) goto normal; s = m; }
+    t = sq_transform(s, n, &tn);                                  /* the same layout again */
+    if (t) {
+        /* the probe: the size probe (KLZH2 1, common.h) of the layout against that of the database */
+        size_t zl = sql_probe(t, tn), zr = sql_probe(s, n);
+        if ((uint64_t)zl * 256 > (uint64_t)zr * KOLMO_SQL_PROBE && !sql_force_route) { sq_layout_free(t, tn); t = NULL; }
+        else sum = blk_sum(s, n);
+    }
+    if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }        /* not needed again: the layout rebuilds it */
+    if (!t) goto normal;
+    {
+        size_t ic = best - (HDR + IDX + 4) - 1; in = malloc(ic);  /* the route's frame must come out smaller */
+        sql_net_runs++;
+        /* held while the layout is coded: the layout, the normal frame and the route's output (at most 2n beside the
+         * layout); the outer frame declares the same allowance over the nested frame's figure (below) */
+        kolmo_params rq = *p; const uint64_t held = (uint64_t)tn + 2 * (uint64_t)n;
+        if (xcap && xcap < held + kmem_floor(p->mode)) { sq_layout_free(t, tn); t = NULL; goto normal; }
+        if (xcap) rq.mem_limit = xcap - held;
+        sql_held = held;
+        int64_t z = in ? compress_core(t, -1, tn, in, -1, ic, &rq) : -1;   /* the layout is not a database */
+        sql_held = 0;
+        sq_layout_free(t, tn); t = NULL;
+        if (z <= 0) goto normal;                                  /* the route does not pay: the normal path's frame */
+        /* the decode figure: the nested frame's, the layout and the output, rounded up as the header codes it. Under an
+         * explicit cap a frame must decode within the cap it was written with: a larger figure keeps the normal frame */
+        const uint8_t decl = kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn + sql_decl_extra);
+        if (xcap && kmem_declared(decl) > xcap) goto normal;
+        size_t tot = HDR + IDX + 4 + (size_t)z; uint8_t hb[HDR + IDX + 4];
+        f = output_fd >= 0 ? hb : tot <= cap ? dst : NULL;          /* to a file: the header, then the nested frame */
+        if (!f) { ret = KOLMO_ERR_DSTSIZE; goto done; }
+        memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)p->mode;
+        f[11] = decl;
+        put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
+        uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, sum); e[12] = C_SQL;
+        f[HDR + IDX] = T_NONE;
+        uint32_t hc = kolmo_crc32c(0, f, 28); hc = kolmo_crc32c(hc, f + HDR, IDX); put32(f + 28, hc);
+        if (output_fd >= 0) {
+            int w = write_block(output_fd, hb, sizeof hb, 0); if (!w) w = write_block(output_fd, in, (size_t)z, (off_t)sizeof hb);
+            ret = w ? w : (int64_t)tot;
+        } else { memcpy(f + HDR + IDX + 4, in, (size_t)z); ret = (int64_t)tot; }
+        goto done;
+    }
+normal:                                                           /* the normal path's frame */
+    if (output_fd >= 0) { int w = write_block(output_fd, alt, (size_t)r, 0); ret = w ? w : r; }
+    else if ((size_t)r <= cap) { memcpy(dst, alt, (size_t)r); ret = r; }
+    else ret = KOLMO_ERR_DSTSIZE;
+done:
+    sq_layout_free(t, tn); free(in); free(alt);
+    if (m != MAP_FAILED) munmap(m, n);
+    return ret;
+}
+/* KOLMO_T_REBUILD (the `e` switch, kolmo.h) turns the SQLite route on (at ultra); it is read here and cleared before
+ * anything else sees the parameters, so the route's nested frame and its normal-path frame never route again. Without
+ * it every database is coded on the normal path, at -U too: the bytes main writes. */
+static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+    if (p && (p->transforms & KOLMO_T_REBUILD) && kolmo_params_valid(p)) {
+        kolmo_params q = *p; q.transforms &= ~KOLMO_T_REBUILD;
+        int64_t r = sql_compress_frame(src, input_fd, n, dst, output_fd, cap, &q);
+        return r ? r : compress_core(src, input_fd, n, dst, output_fd, cap, &q);
+    }
+    return compress_core(src, input_fd, n, dst, output_fd, cap, p);
+}
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
  * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF, KOLMO_T_COLUMNS and
  * KOLMO_T_REBUILD. */
@@ -50,15 +184,15 @@ static int kolmo_params_valid(const kolmo_params *p) {
     return t >= 0 && t <= 3;
 }
 /* Every frame written is version 12 (KOLMO_MAX_VERSION): Kolmo's own coders only, no dictionary, no profile. */
-static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
     kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1}; if (!p) p = &d;
     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
      * other use of transforms sees the analysis level alone. The native leaf applies to balanced (KOLMO_FAST) with
-     * analysis on; elsewhere it is ignored. KOLMO_T_REBUILD (the `e` level suffix, kolmo.h) is cleared with them: no
-     * rebuild route reads it yet, so a frame with it is the plain level's (tests/test_levels.c and
-     * tests/test_rebuild_switch.py check this). A route reads the bit here, before it is cleared, so that the frames it
-     * codes inside never route again. */
+     * analysis on; elsewhere it is ignored. KOLMO_T_REBUILD (the `e` level suffix, kolmo.h) is cleared with them: the
+     * routes behind it read it in compress_impl, before it is cleared (the SQLite route, sql_compress_frame), so the
+     * frames they code inside never route again; elsewhere a frame with it is the plain level's (tests/test_levels.c
+     * and tests/test_rebuild_switch.py check this). */
     kolmo_params q = *p;
 #ifdef KOLMO_IMPACT
     impact_params(&q);                                   /* research build only (core/impact.c) */
@@ -109,7 +243,11 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
      * the output (blocks of ratio and -x, the -x tables), so that it decodes within the same limit. The header declares
      * the decode figure rounded up to a step (kmem_code) and the decoder compares that with its limit, so the format
      * decisions read the cap rounded down to a step (kmem_cap_step): what they size then declares at most the cap. */
-    const uint64_t xlimit = p->mem_limit && p->mem_limit != KOLMO_MEM_MAX ? p->mem_limit : 0, memcap = kmem_limit_of(p->mem_limit);
+    const uint64_t xlimit = p->mem_limit && p->mem_limit != KOLMO_MEM_MAX ? p->mem_limit : 0;
+    uint64_t memcap = kmem_limit_of(p->mem_limit);
+    /* the SQLite route (sql_compress_frame) codes its layout while holding the layout and the normal path's frame: the
+     * governor's budget for this call leaves them out (it decides only how many blocks run at once, never the bytes) */
+    if (sql_held && memcap != KMEM_UNLIMITED) memcap = memcap > sql_held + kmem_floor(p->mode) ? memcap - sql_held : kmem_floor(p->mode);
     if (xlimit && xlimit < kmem_floor(p->mode)) return KOLMO_ERR_MEMORY;
     const uint64_t xcap = kmem_cap_step(xlimit);
     if (!p->block) B = kmem_block_for_cap(p->mode, codec, level, B, xcap);

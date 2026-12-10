@@ -19,4 +19,17 @@ def run(which):
 
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     list(pool.map(run, range(4)))
-print('CONCURRENCY PASSED (80 concurrent round trips at levels 1-9)')
+
+# the SQLite route (codec 53, -Ue): four threads at once, each with its own frame; all must be the same bytes, the
+# route's (the test hooks of core/compress.c are per thread, so concurrent routed calls do not share them)
+db = (pathlib.Path(__file__).resolve().parent / 'v12/codecs/sqlite/in/sq-users-p512.db').read_bytes()
+
+def run_db(_):
+    blob = kolmo.compress(db, level='ultra', threads=2, rebuild=True)
+    assert kolmo.decompress(blob, threads=2) == db
+    return blob
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+    frames = list(pool.map(run_db, range(4)))
+assert len(set(frames)) == 1 and frames[0][32 + 12] == 53, 'concurrent -Ue frames differ or did not route'
+print('CONCURRENCY PASSED (80 concurrent round trips at levels 1-9, 4 concurrent -Ue SQLite frames)')
