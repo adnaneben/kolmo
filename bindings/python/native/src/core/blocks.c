@@ -513,7 +513,16 @@ static void *compress_worker(void *arg) {
             if (!sb || !slz || (uint64_t)sb * 100 > (uint64_t)slz * 103) slice_verdict = -1;
             else if ((uint64_t)sb * 100 <= (uint64_t)slz * KOLMO_BWT_SKIP_LZMA_PCT && (uint64_t)slz * 100 <= (uint64_t)sn * KOLMO_BWT_REACH_PCT) { codec = C_BWT; level = 9; slice_verdict = 1; }
         }
-        if (!cl) cl = codec_compress(xp, codec, level, in, inlen, sl + meta, J->slot - meta);
+        if (!cl) {
+            /* the block's own coding: the strong KLZMA parse (composite paths, nice 273) here only, never in a trial or a
+             * probe (review40 #93, gate C03-1), and only on x86 code (tflag 8): the one stream type where it gained at
+             * least 0.5% (ooffice -0.8%) and never lost. Tables, records and 16-bit images gained under 0.3% and a
+             * table lost 4 B (ragged.csv); plain blocks, word, shuffle and log streams gained on most files but lost on
+             * some (canterbury.tar +1.07%, bgl-1m +1.25%, 3 KB FASTQ +2.9%), with no cheap feature telling them apart
+             * (benchmark/klzma/RESULTS.md) */
+            xp->final_coding = tflag == 8;
+            cl = codec_compress(xp, codec, level, in, inlen, sl + meta, J->slot - meta); xp->final_coding = 0;
+        }
         if (pl.verify && tflag == 1 && pl.t == T_SHUF && cl && len >= (64u << 10)) {   /* marked plan: this block may not suit the shuffle */
             uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
             size_t a1 = alt ? codec_compress(xp, codec, level, raw, len, alt, J->slot) : 0;
