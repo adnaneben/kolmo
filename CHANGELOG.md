@@ -4,6 +4,18 @@
 
 ### Fixed
 
+- **A frame written under `--memlimit X` now always decodes under `--memlimit X`.** 37 MB of text compressed with
+  `-U -M 1100M` was refused by `-d -M 1100M` ("needs 1.1 GiB to decode (limit 1.1 GiB)"); 0.0.2 does the same. Cause:
+  the header declares the decode figure rounded up to a step of about 9% (byte 11) and the decoder compares that
+  with its limit, but the encoder sized the ultra tables and the blocks of levels 8, 9 and ultra against the exact
+  limit. A limit between two steps (1100M lies between 1024 and 1116.7 MiB) could keep tables that need less than
+  the limit and declare more. The encoder now sizes against the limit rounded down to a step (`kmem_cap_step`), and
+  a Y4M file's nested frame is coded again under what the video layout's own buffers leave when the sum would
+  pass the limit. The decoder is unchanged. Frames written without an explicit limit, or under a limit that is a
+  step value (256M, 512M, 1G, 2G, ...), are byte-identical. Under other limits ultra frames can be larger where the
+  old ones were refused or sat within 9% of the limit (the 37 MB file under 1100M: as under 1024M). Frames 0.0.2
+  wrote this way are valid: they decode under the next step up or `--memlimit max`. `tests/test_memlimit_roundtrip.c`
+  (in `make check`) sweeps non-step limits at ultra and levels 8 and 9.
 - **A forged kimg block no longer makes the decoder ask for tens of gigabytes.** A kimg block (codec 31, level 9
   and ultra) sized its two error rows by the row width its header claims: 48 bytes per byte of width, however few
   pixels the block holds. A fuzzed frame claiming rows of 1,145,241,632 bytes and no pixels asked calloc for 55 GB.
