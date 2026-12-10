@@ -8,8 +8,8 @@ static pthread_once_t tls_once = PTHREAD_ONCE_INIT;
 static int tls_key_valid;
 /* the scratch buffers come from grow (bigmem.h for the large ones), so they are freed with their capacities */
 static void tls_free_bufs(tls_t *s) {
-    kolmo_big_free(s->tbuf, s->tcap); kolmo_big_free(s->slot, s->scap); kolmo_big_free(s->rbuf, s->rbcap);
-    kolmo_big_free(s->pos, s->pcap); kolmo_big_free(s->rowbuf, s->rcap);
+    kolmo_big_free2(s->tbuf, s->tcap); kolmo_big_free2(s->slot, s->scap); kolmo_big_free2(s->rbuf, s->rbcap);
+    kolmo_big_free2(s->pos, s->pcap); kolmo_big_free2(s->rowbuf, s->rcap);
 }
 static void tls_destroy(void *arg) {
     tls_t *s = arg;
@@ -36,7 +36,7 @@ static void tls_end(tls_t *s) {
  * or replaced rather than staying in malloc's large-allocation cache */
 static void *grow(void *p, size_t *cap, size_t need) {
     if (need <= *cap) return p;
-    kolmo_big_free(p, *cap); p = kolmo_big_alloc(need); *cap = p ? need : 0; return p;
+    kolmo_big_free2(p, *cap); p = kolmo_big_alloc2(need); *cap = p ? need : 0; return p;
 }
 
 static int default_threads(void) { long n = sysconf(_SC_NPROCESSORS_ONLN); return n > 0 ? (int)n : 1; }
