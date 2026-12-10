@@ -3,7 +3,10 @@
  *     marked part is cut as at the other levels (main's level 2); ONNX is not cut at any level (one part);
  *   - on every input level 3 is never larger than level 2 by more than 0.5% (no inversion where the route runs);
  *   - level 2 frames are the same at 1 and 4 threads, and every frame round trips;
- *   - inputs: float16, bfloat16 and float32 safetensors weights, float32 holding small integers, and float16 ONNX. */
+ *   - inputs: float16, bfloat16 and float32 safetensors weights, float32 holding small integers, and float16 ONNX;
+ *   - the #133 review case: a float16 tensor at 1 MiB blocks whose three 64 KiB slices per block are varied and whose
+ *     bytes between them are one 4 KiB block repeated (or zeros): level 2 is within 16 bytes of the same bytes declared
+ *     I16 (not routed, main's coding). With the slices alone deciding, it was 3.7x and 1.6x. */
 #include "../src/kolmo.c"
 #include <stdio.h>
 
@@ -78,6 +81,36 @@ static int check(const char *name, const buf *f, int want_routed, int want_cut) 
     return 0;
 }
 
+/* level 2 at block size B, one thread */
+static int64_t enc_b(const buf *f, uint32_t B) {
+    kolmo_params p = {0}; kolmo_params_for_level(2, &p); p.threads = 1; p.block = B;
+    const size_t cap = f->n + f->n / 4 + (1 << 20); uint8_t *o = malloc(cap); if (!o) return -1;
+    const int64_t z = kolmo_compress(f->p, f->n, o, cap, &p); const int ok = roundtrip(f, o, z); free(o); return ok ? z : -1;
+}
+static int review_case(void) {
+    enum { NE = 4u << 20, B = 1u << 20 }; uint8_t *t = malloc(2 * (size_t)NE); uint16_t rep16[2048];
+    for (int i = 0; i < 2048; i++) { const uint64_t r = rv(); rep16[i] = (uint16_t)(((r >> 40) & 1) << 15 | (7 + r % 5) << 10 | ((r >> 8) & 0x3FF)); }
+    for (int pat = 0; pat < 2; pat++) {
+        for (size_t i = 0; i < NE; i++) { const uint16_t v = pat ? 0 : rep16[i % 2048]; memcpy(t + 2 * i, &v, 2); }
+        buf x = mk_st(&t, NE, 1, "F16", 2); const size_t hdr = x.n - 2 * (size_t)NE; free(x.p);
+        for (size_t bs = 0; bs < hdr + 2 * (size_t)NE; bs += B) {   /* the slices kw_route_block codes plainly, in each block */
+            const size_t len = bs + B <= hdr + 2 * (size_t)NE ? B : hdr + 2 * (size_t)NE - bs, sn = 64u << 10; if (len < 256u << 10) continue;
+            const size_t off[3] = {bs, bs + (((len - sn) / 2) & ~(size_t)63), bs + len - sn};
+            for (int k = 0; k < 3; k++) for (size_t j = off[k]; j < off[k] + sn; j += 2) if (j >= hdr && j - hdr + 2 <= 2 * (size_t)NE) {
+                const uint64_t r = rv(); const uint16_t v = (uint16_t)(((r >> 40) & 1) << 15 | (7 + r % 5) << 10 | ((r >> 8) & 0x3FF));
+                memcpy(t + j - hdr, &v, 2);
+            }
+        }
+        buf f = mk_st(&t, NE, 1, "F16", 2), g = mk_st(&t, NE, 1, "I16", 2);
+        const int64_t a = enc_b(&f, B), m = enc_b(&g, B);
+        if (a <= 0 || m <= 0) FAIL("review case %d: coding or round trip", pat);
+        if (a > m + 16) FAIL("review case %d: level 2 %lld, main's coding %lld", pat, (long long)a, (long long)m);
+        printf("test_weights: review %-7s level 2 %lld, main's coding %lld\n", pat ? "zeros" : "repeats", (long long)a, (long long)m);
+        free(f.p); free(g.p);
+    }
+    free(t); return 0;
+}
+
 int main(void) {
     enum { N = 1536 << 10 };   /* elements per tensor */
     uint8_t *t[2] = {malloc(4 * (size_t)N), malloc(4 * (size_t)N)};
@@ -105,7 +138,7 @@ int main(void) {
     }
     buf g = mk_st(t, N / 2, 2, "F32", 4);
     if (check("st-f16", &h, 1, -1) || check("st-bf16", &bf, 1, -1) || check("st-f32", &f, 0, -1) || check("st-f32-int", &g, 0, -1)
-        || check("onnx-f16", &o, 0, 0)) return 1;
+        || check("onnx-f16", &o, 0, 0) || review_case()) return 1;
     free(t[0]); free(t[1]); free(h.p); free(o.p); free(bf.p); free(f.p); free(g.p);
     printf("test_weights: ok\n");
     return 0;

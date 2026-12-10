@@ -6,7 +6,8 @@
  *                 PyTorch zip with its pickle, TFLite, safetensors, GGUF, the route's parts marked MK_L2R; 2-5: the typed cut
  *                 no level uses now), and at 1 meta_l2_unrouted (main's cut when no part routes): the parts must lie in
  *                 order inside the file, and only float tensor parts carry MK_L2R.
- *   sel % 4 == 1: the payload as a pickle (mt_pickle): it must stop, and every key it reports lies inside the pickle.
+ *   sel % 4 == 1: the payload as a pickle (mt_pickle): it must stop, and every key it reports lies inside the pickle; and
+ *                 level 2's repeat probe (kw_long_repeats): never more bytes than the payload.
  *   sel % 4 == 2: the payload as a graph block (kg_decode_x with and without a work buffer), decoded length from the
  *                 next 2 bytes (up to 64 KiB): any result is allowed, no crash or overread.
  *   sel % 4 == 3: round trip of kg_encode_fast (element width (sel >> 2) % 4 -> 0, 2, 4, 8; head from the next byte;
@@ -37,6 +38,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
             break;
         }
         case 1: {
+            if (kw_long_repeats(data, size) > size) __builtin_trap();   /* level 2's repeat probe (core/blocks.c): bytes it finds lie inside */
             mt_pkey K[64]; size_t nk = mt_pickle(data, size, K, 64);
             for (size_t i = 0; i < nk; i++) if (K[i].a > size || K[i].b > size - K[i].a) __builtin_trap();
             break;

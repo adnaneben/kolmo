@@ -179,19 +179,48 @@ static int64_t claim_block(job_t *J, int own) {
     return got;
 }
 
+static inline uint64_t kw_rd64(const uint8_t *q) { uint64_t v; memcpy(&v, q, 8); return v; }
+/* The bytes of p[0, n) inside repeats of 48 bytes or more of earlier bytes at a distance that is a multiple of 32 (runs of
+ * one byte value and repeated rows of 32-byte multiples included), found greedily: the 16-byte windows at multiples of
+ * 32 are hashed into a table, and each is looked up before it is added. Plain LZ codes these bytes almost for free where
+ * the route's planes (Huffman or stored) cannot. Repeats at other distances are not seen (the slices below sample
+ * them). Deterministic; one hash and one lookup per 32 bytes. */
+static size_t kw_long_repeats(const uint8_t *p, size_t n) {
+    enum { HB = 14 }; uint32_t *T = calloc((size_t)1 << HB, sizeof *T); size_t cov = 0;
+    if (!T || n < 64 || n > UINT32_MAX - 1) { free(T); return 0; }
+#define KW_H(q) ((uint32_t)(((kw_rd64(q) * 0x9E3779B97F4A7C15ULL) ^ (kw_rd64((q) + 8) * 0xC2B2AE3D27D4EB4FULL)) >> (64 - HB)))
+    for (size_t i = 0; i + 16 <= n;) {
+        const uint32_t h = KW_H(p + i), j = T[h];
+        if (j && kw_rd64(p + j - 1) == kw_rd64(p + i) && kw_rd64(p + j + 7) == kw_rd64(p + i + 8)) {
+            size_t L = 16; const size_t s = j - 1;
+            while (i + L < n && p[s + L] == p[i + L]) L++;
+            if (L >= 48) {
+                cov += L; const size_t e = i + L;
+                for (; i + 16 <= e && i + 16 <= n; i += 32) T[KW_H(p + i)] = (uint32_t)i + 1;
+                i = (e + 31) & ~(size_t)31; continue;
+            }
+        }
+        T[h] = (uint32_t)i + 1; i += 32;
+    }
+#undef KW_H
+    free(T); return cov;
+}
 /* Level 2, a part for the tensor route (plan/parallel.c, fastf 1): the block as FLOAT planes with Huffman or stored
  * leaves (kg_encode_fast), into sl. 0 when it does not apply or the plain block of the level's coder is smaller: level
- * 2's plain coder may still win (repeats: zero padding, weights widened from a shorter type). Small blocks are coded
- * both ways; larger ones when three 64 KiB slices (start, middle, end) coded plainly come within 2% of the route's
- * rate, so that the route never loses to the plain block. Out of line: compress_worker, every other level's hot path,
- * keeps main's code but for one branch. */
+ * 2's plain coder may still win (repeats: zero padding, weights widened from a shorter type). The whole plain block is
+ * coded, and the smaller kept, when the block is under 256 KiB, when over 1/64 of its bytes lie in long repeats
+ * (kw_long_repeats), or when three 64 KiB slices (start, middle, end) coded plainly come within 2% of the route's rate.
+ * Otherwise the route is kept without the plain coding: a corpus result, not a bound (repeats at distances that are not
+ * 32-byte multiples, placed between the slices, are not seen). A generated float16 tensor with varied slices and one
+ * 4 KiB block repeated between them was 7.5x main's level 2 when the slices alone decided (#133 review, round 12).
+ * Out of line: compress_worker, every other level's hot path, keeps main's code but for one branch. */
 static __attribute__((noinline)) size_t kw_route_block(codec_ctx *xp, const plan_t *pl, const uint8_t *raw, size_t len, uint64_t rs,
                                                        uint8_t *sl, size_t cap, int codec, int level, tls_t *S) {
     const size_t w = (size_t)(pl->b & 15) > 1 ? (size_t)(pl->b & 15) : 0, hd = w ? ((size_t)pl->c + w - (size_t)(rs % w)) % w : 0;   /* this block's first element */
     uint8_t *scr = S->rbuf = grow(S->rbuf, &S->rbcap, cap + 4);
     size_t cl = kg_encode_fast(xp, raw, len, (int)w, hd, sl, cap, scr, scr ? cap : 0);
     if (cl) {
-        uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, cap + 4); int full = len < (256u << 10);
+        uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, cap + 4); int full = len < (256u << 10) || kw_long_repeats(raw, len) * 64 > len;
         if (alt && !full) {
             const size_t sn = 64u << 10; size_t cs = 0;
             for (int k = 0; k < 3; k++) {
