@@ -1,14 +1,20 @@
 /* Threads: per-thread state kept across calls, the persistent worker pool, and the default thread count. */
+#include "../algo/bigmem.h"
 /* per-thread state kept across calls (pool threads persist): codec contexts and scratch buffers */
 typedef struct { codec_ctx x; uint8_t *tbuf, *slot, *rbuf; uint32_t *pos, *rowbuf; size_t tcap, scap, rbcap, pcap, rcap; int retained; } tls_t;
 static __thread tls_t *TLS;
 static pthread_key_t tls_key;
 static pthread_once_t tls_once = PTHREAD_ONCE_INIT;
 static int tls_key_valid;
+/* the scratch buffers come from grow (bigmem.h for the large ones), so they are freed with their capacities */
+static void tls_free_bufs(tls_t *s) {
+    kolmo_big_free2(s->tbuf, s->tcap); kolmo_big_free2(s->slot, s->scap); kolmo_big_free2(s->rbuf, s->rbcap);
+    kolmo_big_free2(s->pos, s->pcap); kolmo_big_free2(s->rowbuf, s->rcap);
+}
 static void tls_destroy(void *arg) {
     tls_t *s = arg;
     codec_ctx_free(&s->x);
-    free(s->tbuf); free(s->slot); free(s->rbuf); free(s->pos); free(s->rowbuf);
+    tls_free_bufs(s);
     free(s);
 }
 static void tls_init(void) { tls_key_valid = pthread_key_create(&tls_key, tls_destroy) == 0; }
@@ -26,9 +32,11 @@ static void tls_end(tls_t *s) {
     /* Without a destructor, retain nothing after a completed call. */
     if (!s->retained) { TLS = NULL; tls_destroy(s); }
 }
+/* a per-thread buffer of at least need bytes; a large one is mapped (bigmem.h), so it leaves memory when it is freed
+ * or replaced rather than staying in malloc's large-allocation cache */
 static void *grow(void *p, size_t *cap, size_t need) {
     if (need <= *cap) return p;
-    free(p); p = malloc(need); *cap = p ? need : 0; return p;
+    kolmo_big_free2(p, *cap); p = kolmo_big_alloc2(need); *cap = p ? need : 0; return p;
 }
 
 static int default_threads(void) { long n = sysconf(_SC_NPROCESSORS_ONLN); return n > 0 ? (int)n : 1; }
@@ -112,7 +120,7 @@ static void tls_release_self(void) {
     tls_t *s = TLS;
     if (s) {
         codec_ctx_free(&s->x); memset(&s->x, 0, sizeof s->x);
-        free(s->tbuf); free(s->slot); free(s->rbuf); free(s->pos); free(s->rowbuf);
+        tls_free_bufs(s);
         s->tbuf = s->slot = s->rbuf = NULL; s->pos = s->rowbuf = NULL; s->tcap = s->scap = s->rbcap = s->pcap = s->rcap = 0;
     }
     zs_trim();
