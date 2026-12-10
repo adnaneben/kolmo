@@ -4,6 +4,17 @@
 
 ### Fixed
 
+- **A forged kimg block no longer makes the decoder ask for tens of gigabytes.** A kimg block (codec 31, level 9
+  and ultra) sized its two error rows by the row width its header claims: 48 bytes per byte of width, however few
+  pixels the block holds. A fuzzed frame claiming rows of 1,145,241,632 bytes and no pixels asked calloc for 55 GB.
+  ASan aborted, and a normal build could fail the allocation or be killed. The rows now cover only the columns the
+  block's pixels reach, at most 48 bytes per pixel byte (plus 24). The decoder reads the same values, so every frame
+  decodes to the same bytes. Rows above the call's memory limit (`max_memory`, `--memlimit`, or auto) fail with
+  `KOLMO_ERR_MEMORY`. The figure a frame declares (header byte 11) does not count these rows, so a valid image with
+  very wide rows is now refused under a limit between the two, where it used to decode above the limit. Decoder
+  only: no frame changes. The fuzzer's input is in `fuzz/regressions/fuzz_ext` (and its frame in `fuzz/corpus/v12`).
+  CI's fuzz-smoke now replays `fuzz/regressions` for fuzz_codecs, fuzz_ext and fuzz_profile.
+  `tests/test_decoder_hardening.c` round-trips 692 run shapes under ASan and checks the limit.
 - **Levels 8 and 9 are no longer larger than 0.0.2 on bf16 weights.** A 47 MB bf16 safetensors file came out at
   27,186,418 bytes at -9 (0.0.2: 26,168,919, +3.9%) and 26,942,578 at -8 (0.0.2: 26,234,980, +2.7%). Cause: the
   KLZH2 chunk spans chosen by estimate (levels 1-4, from the encoder weak-spot changes below) also changed the
@@ -179,7 +190,49 @@ fixes change.
   level. CI cross-builds the crate on each runner (x86-64 macOS from arm64, aarch64 Linux from x86-64, and the
   reverse).
 
+### Small inputs (review 40, item 8, phase 1)
+
+Encoder only. Apart from the empty input, every level writes the same bytes as before: all 648 settings of the new
+`benchmark/small` match (six data kinds, items of 64 B to 64 KiB, levels 1-9, one and ten threads), and so does the
+size ledger. Every frame keeps version 12, and 0.0.1 and 0.0.2 decode it.
+
+- **The empty input is a 32-byte frame**: the header with nblocks 0, as FORMAT.md §4 already specified. It used to be
+  52 bytes, with one stored empty block. 0.0.1 and 0.0.2 decode it, and a 32-byte output buffer is enough.
+- **Small blocks no longer fill a large hash table per call.** At levels 4-7, and in KLZH2's fast parse (levels 1-2
+  and the planner's size probe), every call allocated and filled 0.4-4 MiB whatever the input.
+  - A block much shorter than the table now takes a per-thread table that is kept clean between calls. After the
+    parse, only the entries its own positions can have written are reset.
+  - It is the same table, so the output is the same.
+  - The level-4 chain is sized to the block. That gives exactly the same matches.
+  - Each thread keeps what one call used to allocate (at most 4 MiB), freed when the thread exits.
+- **The planner counts delimited fields faster.** A line without quotes or brackets is counted in one vectorised pass,
+  with the same counts, so the output is unchanged.
+- Per-call speed: an earlier revision of this work, measured in a quiet window, compressed 3-7x faster at 64 B at levels
+  4-7, and 1.3x faster at 4 KiB at level 3. That revision sized the tables to the block, which changed a few bytes.
+  This revision's effect map is queued.
+- Levels 8-9 also have a trial that codes plain blocks under 64 KiB with both KLZMA and BWT and keeps the smaller. It
+  is 1-33% smaller and decodes 1.1-13x faster, but encodes at about half of main's speed, so it is **off**
+  (`-DKOLMO_MAX_SMALL_BLOCK=65536` turns it on for measurement).
+- `benchmark/small`: the harness (`smallbench.c`, `run.sh`, `compare.sh`, `effectmap.py`, `summarize.py`), with sizes,
+  per-call encode and decode time, heap and RSS, and round trips. `docs/proposals/small-inputs.md`: the compact frame
+  (`CZM1`) and the small-block entropy stage, with measured gains and proposed identifiers, for the owner. The size
+  ledger is refreshed for the empty file (32 bytes).
+
 ### Format
+
+- **Codec 56, kmp3: lossless MP3 recompression at ultra (FORMAT.md section 25).** A block of MPEG-1/2/2.5 Layer III
+  frames is coded as its quantised lines under a context-mixing model, and the decoder rebuilds the exact Huffman
+  bitstream. The side information, CRCs, reservoir layout and stuffing are kept, and tags, Xing/LAME frames, junk and
+  frames that do not parse stay as raw bytes. On the MP3 lane corpus (generated and public MP3s) ultra output is
+  81.71% of the original on holdout (stock ultra 92.19%, paq8px -8 90.58%, xz -9e 93.73%). Levels 1-9 are unchanged.
+  Ultra does not try kmp3 on a block whose frame headers show mostly streams it gains little on (no bit reservoir,
+  mono at 22.05 kHz or less, or CRC-protected). Otherwise a block takes kmp3 only when kmp3 is at most 90% of a quick LZ
+  reference, and is coded as before when it is not. An input over 8 MiB takes kmp3 only when MP3 frames cover it and
+  kmp3 wins on the first MiB of its first stretch the gate passes, and is then coded in 8 MiB blocks (one thread each),
+  each gated on its own headers. Codec 56 is a block codec only: a graph leaf naming it is refused. Earlier releases refuse the codec id. `tests/kmp3_reference.py` is an independent decoder. `tests/v12/codecs/kmp3/` holds
+  three kmp3 frames. Codec folders (`tests/v12/codecs/<name>/`, own `MANIFEST` and `frames.json`) freeze a new codec's
+  frames before its release; the corpus tests read them. `tests/make_v12_frames.py --codec NAME --add FILE:LEVELS`
+  writes them.
 
 - **Files of several members (FORMAT.md 10.1), and the `CZNS` header's reserved bytes (section 10).** A file is
   one or more CZNS streams and CZN1 frames, decoded in order; other bytes after a member are an error. The stream

@@ -87,6 +87,8 @@ typedef struct {
     pthread_mutex_t wmu; uint32_t wnext; size_t wpos, cap; int werr;   /* blocks are written to dst in order as they finish */
     int psum;               /* checksums over stored bytes (rt) instead of decoded bytes */
     int aud_prof, aud_ch, aud_be; uint64_t aud_off, aud_end;   /* aud_be: AIFF, big-endian samples (swapped for kaud; plan prefix 0, 1) */
+    int mp3_on;                                                /* kmp3 (codec 56): the input holds MPEG Layer III frames */
+    uint8_t *mp3_blk;                                          /* per block: kmp3 is tried (gate R6 passed, 4 KiB or more) */
     int img_on; uint32_t img_w, img_ch; uint64_t img_off, img_end;   /* kimg (codec 31): 8-bit image rows of img_w bytes, pixels [off, end) */
       /* format 2: 16-bit PCM WAV (kaud profile, channels, sample bytes [off, end)); aud_prof < 0: none */
     uint64_t memcap;        /* the call's limit for the governor (explicit, auto or unlimited) */
@@ -204,7 +206,12 @@ static void *compress_worker(void *arg) {
         size_t len = J->starts[i + 1] - J->starts[i];
         /* the governor: this block's working set is reserved before it starts (it waits when memory is short; one
          * block always runs). Changes when blocks run, never what they write. */
-        const uint64_t resv = kmem_enc_block(J->codec, J->level, len, J->slot);
+        uint64_t resv = kmem_enc_block(J->codec, J->level, len, J->slot);
+        const int mp3b = J->mp3_blk && J->mp3_blk[i];
+        if (mp3b) {                                     /* kmp3 runs first, with its own working set; the stock */
+            uint64_t k = kmem_enc_block(C_MP3, 0, len, J->slot);   /* coders run after it, or not at all */
+            if (k > resv) resv = k;
+        }
         kmem_reserve(resv, J->memcap); held = resv;
         kmem_tls_job = 1; kmem_tls_cap = J->xcap; kmem_tls_raw = len;
         const uint8_t *raw;
@@ -292,6 +299,23 @@ static void *compress_worker(void *arg) {
         /* trials run beside context mixing (ultra, core/trials.c), and whether this block is FASTQ for the family coder */
         enum { XT_ALT, XT_ALTS, XT_A1, XT_FQ, XT_ALTB, XT_N }; xtrial_t xt[XT_N]; memset(xt, 0, sizeof xt);
         const int xfq = J->codec == C_CM && J->level != 1 && len >= 64 && kf_fastq_like(raw, len);
+        if (mp3b) {
+            /* ultra, MP3 frames: kmp3 (codec 56) first, against a quick stock reference (fast LZ). When kmp3's payload
+             * is at most 90% of it (KMP3_DIRECT_NUM / DEN) the block keeps it and the stock coders are not run: stock
+             * ultra was at most 7.2% below the reference on the corpus, so such a block is no larger than stock ultra
+             * would make it. Otherwise kmp3's payload is dropped (before its check decode) and the block is coded
+             * exactly as without kmp3. Coding both and keeping the smaller is not done at ultra: it cost 0.42-0.57x
+             * encode speed (timing mp3-kmp3c) and belongs to a slower tier. */
+            size_t ref = codec_compress(xp, KMP3_REF_CODEC, KMP3_REF_LEVEL, raw, len, sl, J->slot);
+            if (!ref || ref >= len) ref = len;
+            uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
+            size_t kz = alt ? kmp3_compress_bar(raw, len, alt, len < J->slot ? len : J->slot, ref) : 0;
+            if (k3_ref_log) fprintf(stderr, "kmp3 block %u: len %zu kmp3 %zu ref %zu\n", i, len, kz, ref);
+            if (kz) {
+                memcpy(sl, alt, kz); cl = kz; codec = C_MP3; tflag = 0; meta = 0; modes = 128; in = raw; inlen = len;
+                slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0; goto coded;
+            }
+        }
         if (pl.packed && meta_incompressible(raw, len)) { cl = 0; goto coded; }   /* compressed content: stored */
         if (xfq && len >= (64u << 10)) {
             /* ultra, a FASTQ block: the family coder first, with every thread the block has. It has beaten context
@@ -411,21 +435,28 @@ static void *compress_worker(void *arg) {
         }
         if (codec == C_CM && tflag == 9) { in = raw; inlen = len; tflag = 0; meta = 0; }                    /* ultra: CM models words itself */
         int l8lz = 0;   /* level 8 (max -l 1), a binary block: KLZMA level 1, because a slice found BWT not 2% smaller */
+        /* levels 8-9, a plain block under KOLMO_MAX_SMALL_BLOCK (0 by default: off) that goes to BWT unconditionally:
+         * coded both ways, and the smaller kept (no margin, so it is never larger; KLZMA on a tie) */
+        const int small_plain = KOLMO_MAX_SMALL_BLOCK > 0 && codec == R_LZMA && !tflag && len < (size_t)KOLMO_MAX_SMALL_BLOCK;
+        int small_min = 0;
         if (codec == R_LZMA && level == 1) {   /* level 8: BWT for text, JSON token and log streams; other blocks by a slice */
             /* BWT for every block made -8 larger than -7 on executables and weights (mozilla +2.8%, bf16 +6.2%) and
              * slower to decode than -9. A 512 KiB slice from the middle (blocks of up to 2 MiB: the whole block) is coded
              * both ways, and BWT is kept only where it is at least 2% smaller than KLZMA 1 */
             int textish = tflag == 9 || tflag == 10 || (tflag == 5 && pl.t == T_LOG && pl.a == 1) || (!tflag && looks_text_latin(raw, len));
-            if (!textish && inlen >= (64u << 10)) {   /* blocks of up to 2 MiB are coded both ways whole: a slice of an eighth of them misjudged a 1.2 MB executable and a 135 KB table by 12% */
+            if ((!textish && inlen >= (64u << 10)) || small_plain) {   /* blocks of up to 2 MiB are coded both ways whole: a slice of an eighth of them misjudged a 1.2 MB executable and a 135 KB table by 12% */
                 uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
                 size_t sn = inlen <= (2u << 20) ? inlen : 512u << 10, so = ((inlen - sn) / 2) & ~(size_t)63;
                 size_t sb = alt ? codec_compress(xp, C_BWT, 9, in + so, sn, alt, J->slot - meta) : 0, slz = sb ? codec_compress(xp, R_LZMA, 1, in + so, sn, alt, J->slot - meta) : 0;
-                if (sb && slz && (uint64_t)sb * 100 > (uint64_t)slz * 98) l8lz = 1;
+                if (sb && slz && (small_plain ? sb >= slz : (uint64_t)sb * 100 > (uint64_t)slz * 98)) l8lz = 1;
             }
             if (!l8lz) { codec = C_BWT; if (tflag == 9) { in = raw; inlen = len; tflag = 0; meta = 0; } }
         }
         else if (codec == R_LZMA && (tflag == 10 || (tflag == 5 && pl.t == T_LOG && pl.a == 1))) codec = C_BWT;            /* max, JSON token streams (minified or one record per line): BWT won over LZMA2 by 10%; coding it first skips the LZMA2 pass */
-        else if (codec == R_LZMA && (!tflag || tflag == 9) && looks_text_latin(raw, len)) { codec = C_BWT; if (tflag == 9) { in = raw; inlen = len; tflag = 0; meta = 0; } }   /* max: text to BWT */
+        else if (codec == R_LZMA && (!tflag || tflag == 9) && looks_text_latin(raw, len)) {   /* max: text to BWT */
+            if (small_plain) small_min = 1;   /* a small plain block: KLZMA, then BWT below when it is smaller */
+            else { codec = C_BWT; if (tflag == 9) { in = raw; inlen = len; tflag = 0; meta = 0; } }
+        }
         else if (KOLMO_ECO_TEXT_BWT && codec == R_ECO && J->default_level && len >= (64u << 10)
                  && (tflag == 10 || (tflag == 5 && pl.t == T_LOG && pl.a == 1))) codec = C_BWT, level = 9;   /* eco, JSON token streams: as max */
         else if (KOLMO_ECO_TEXT_BWT && codec == R_ECO && J->default_level && (!tflag || tflag == 9) && len >= (64u << 10)
@@ -516,7 +547,7 @@ static void *compress_worker(void *arg) {
             /* BWT is tried only where it has won in tests: not on x86 or ARM64 code (tflag 14 treated as 8, unmeasured), typed table columns or log token streams (4 to 12% larger), and only when LZMA2 already reaches
              * KOLMO_BWT_REACH_PCT or less (was 35%: on less compressible binary data BWT was 1.5 to 8% larger, but the
              * 3% gain rule below already refuses those; raw video residual planes gained 5-6%) */
-            uint8_t *alt = tflag == 8 || tflag == 14 || tflag == 4 || tflag == 5 || (uint64_t)cl * 100 > (uint64_t)inlen * KOLMO_BWT_REACH_PCT ? NULL : (S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4));
+            uint8_t *alt = !small_min && (tflag == 8 || tflag == 14 || tflag == 4 || tflag == 5 || (uint64_t)cl * 100 > (uint64_t)inlen * KOLMO_BWT_REACH_PCT) ? NULL : (S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4));
             if (slice_verdict < 0 || l8lz) alt = NULL;     /* a slice above already ruled BWT out */
             else if (alt && inlen > (8u << 20) && !slice_verdict) {   /* large blocks only: on small ones the slice costs as much as the attempt */
                 /* a short slice from the middle, coded both ways (BWT against LZMA2 at its fastest preset), predicts the
@@ -527,7 +558,7 @@ static void *compress_worker(void *arg) {
                 if (!sb || !slz || (uint64_t)sb * 100 > (uint64_t)slz * 103) alt = NULL;
             }
             size_t c2 = alt ? codec_compress(xp, C_BWT, 9, in, inlen, alt, J->slot - meta) : 0;
-            if (c2 && (uint64_t)c2 * 100 <= (uint64_t)cl * (100 - KOLMO_BWT_GAIN_PCT)) { memcpy(sl + meta, alt, c2); cl = c2; codec = C_BWT; }
+            if (c2 && (small_min ? c2 < cl : (uint64_t)c2 * 100 <= (uint64_t)cl * (100 - KOLMO_BWT_GAIN_PCT))) { memcpy(sl + meta, alt, c2); cl = c2; codec = C_BWT; }
         }
         if ((codec == R_LZMA || codec == C_BWT) && J->codec == R_LZMA && cl && in != raw && len >= (64u << 10)) {
             /* max, transformed block: the transform was chosen by its zstd score, and under block sorting or LZMA2 the
