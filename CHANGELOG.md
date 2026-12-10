@@ -127,8 +127,11 @@
   The switch itself changes no frame and needs no format change: no route reads the bit yet, so `-Ne` writes exactly
   what `-N` writes. `tests/test_rebuild_switch.py` (in `make check`) checks this for every level on 25 inputs (the
   tests/v12 originals, three MP3 files, a tar, and gzip, bzip2, zlib, PDF, tar, zip and SQLite files made for the
-  routes) and 25 spellings; its `ROUTED` table is where each route declares the inputs it may change. `tests/test_levels.c` checks the same through the
-  library, at 1 and 4 threads. The routes land behind the switch one by one, each after its effect map: LZW, bzip2
+  routes) and 25 spellings; its `ROUTED` table is where each route declares the inputs it may change. Because the
+  frames are the same either way, it also reads the parameters the command line parsed (`-vvv` prints them; `-v` and
+  `-vv` are unchanged) and checks that every spelling sets bit 512 and that plain levels and other `KOLMO_REBUILD`
+  values leave it clear; the Python and Rust tests check the parameters they pass down against that line.
+  `tests/test_levels.c` checks the same through the library, at 1 and 4 threads. The routes land behind the switch one by one, each after its effect map: LZW, bzip2
   and PackBits rebuilds (#128), the levels 8-9 segment merge (#117), SQLite pages kept when smaller (#127) and the
   MP3 ultra+ path. Frames in which a route took part need 0.0.3 or later to decode.
 

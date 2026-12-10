@@ -12,12 +12,17 @@ ROUTED (below) lists the (level, input) pairs where a rebuild route may change t
 the plain level's bytes. A routed pair must follow the rule of the `e` tier instead: never larger than the plain
 level, a round trip, and the same bytes at 1 and 4 threads. A route PR adds its pairs to ROUTED (and, if a route takes
 one of its synthetic inputs, to rebuild_route in tests/test_levels.c, the library side of this check).
+
+Frames are the same with the bit set or clear until a route reads it, so the frame checks alone would pass a spelling
+that never sets it. Section 0 therefore reads the parameters the CLI parsed (the `kolmo: parameters:` line of -vvv)
+and checks bit 512 directly: set for every spelling of e, clear for the plain levels and other KOLMO_REBUILD values.
 """
 import bz2
 import gzip
 import io
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -141,6 +146,18 @@ def inputs(work):
     return out
 
 
+REBUILD = 512   # KOLMO_T_REBUILD, src/kolmo.h
+PARAMS = re.compile(rb"^kolmo: parameters: (.*), transforms (-?\d+), (.*)$", re.M)
+
+def parsed(args, env=None):
+    """(transforms, the rest of the -vvv parameters line) as the CLI parsed them for `kolmo ARGS`, or None."""
+    r = run(["-vvv", *args, "-c", "-"], input=b"parsed parameters\n", env=env)
+    m = PARAMS.search(r.stderr)
+    if r.returncode != 0 or not m or len(PARAMS.findall(r.stderr)) != 1:
+        check(False, f"kolmo -vvv {' '.join(args)}: no single parameters line (exit {r.returncode}) {r.stderr[:200]!r}")
+        return None
+    return int(m.group(2)), m.group(1) + b", " + m.group(3)
+
 def compress_all(flags, names, d, env=None):
     """kolmo FLAGS on every input in directory d; returns name -> frame (the .kolmo files are removed)."""
     r = run([*flags, "-q", "-f", *names], env=env, cwd=d)
@@ -167,6 +184,43 @@ def main():
         for n, b in data.items():
             open(os.path.join(d, n), "wb").write(b)
         names = sorted(data)
+
+        # 0. the parsed parameters: bit 512 set by every spelling of e, clear otherwise; nothing else changes
+        nbits = 0
+        for v in ("-v", "-vv"):   # the line is -vvv only: -v and -vv print what they printed before
+            r = run([v, "-9", "-c", "-"], input=b"x\n")
+            check(r.returncode == 0 and b"parameters:" not in r.stderr, f"kolmo {v}: prints a parameters line")
+        def expect(args, on, ref, env=None, what=None):
+            nonlocal nbits
+            got = parsed(args, env)
+            if got is None:
+                return
+            nbits += 1
+            label = what or "kolmo " + " ".join(args)
+            check(bool(got[0] & REBUILD) == on, f"{label}: transforms {got[0]}, bit 512 {'clear' if on else 'set'}")
+            if ref is not None:
+                check(got[0] & ~REBUILD == ref[0] & ~REBUILD and got[1] == ref[1],
+                      f"{label}: other parameters differ from the plain level: {got} against {ref}")
+        plain = {}
+        for lv in LEVELS:
+            plain[lv] = parsed([f"-{lv}"])
+            if plain[lv] is None:
+                continue
+            nbits += 1
+            check(not plain[lv][0] & REBUILD, f"kolmo -{lv}: transforms {plain[lv][0]} has bit 512")
+            for f in ([f"-{lv}e"], [f"-e{lv}"], [f"-{lv}", "-e"], [f"-{lv}", "--rebuild"], [f"-{lv}", "--extreme"]):
+                expect(f, True, plain[lv])
+            expect([f"-{lv}"], True, plain[lv], env=dict(ENV, KOLMO_REBUILD="1"), what=f"KOLMO_REBUILD=1 kolmo -{lv}")
+            for v in (None, "0", "", "yes"):   # unset, and values other than "1": the bit stays clear
+                env = ENV if v is None else dict(ENV, KOLMO_REBUILD=v)
+                expect([f"-{lv}"], False, plain[lv], env=env, what=f"KOLMO_REBUILD={v!r} kolmo -{lv}")
+        for f in (["-e"], ["--rebuild"], ["--extreme"], ["-0e"], ["-Xe"], ["-Le"], ["-ke"], ["--max", "-e"], ["--best", "-e"],
+                  ["--ultra", "-e"], ["--level", "ultra", "--extreme"], ["--level=max", "--rebuild"], ["-3e", "-9"],
+                  ["-e", "-1", "-9"], ["-9e", "-T4"]):
+            expect(f, True, None)
+        for f in (["-0"], ["-X"], ["-L"], ["--max"], ["--best"], ["--fast"], ["--ultra"], ["-9", "-T4"], ["-9", "-v"]):
+            expect(f, False, None)
+        print(f"parsed parameters: {nbits} command lines, bit 512 set exactly where e is given")
 
         # 1. every level: -Ne against -N, every input
         same = routed = 0

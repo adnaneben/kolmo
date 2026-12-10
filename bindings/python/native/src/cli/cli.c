@@ -1166,6 +1166,12 @@ int main(int argc, char **argv) {
     if (o.memlimit && o.memlimit != KOLMO_MEM_MAX && o.op == OP_COMPRESS && !o.range && o.memlimit < kolmo_mem_floor(o.P.mode)) {
         mem_error(NULL, 0, 0, o.P.mode, o.level, o.memlimit); goto done;
     }
+    /* -vvv: the parameters as parsed, before the library normalises them (tests/test_rebuild_switch.py reads this
+     * line to see which options set which bits; -v and -vv print nothing new) */
+    if (verbose > 2 && o.op == OP_COMPRESS)
+        fprintf(stderr, "kolmo: parameters: mode %d, level %d, threads %d, block %u, transforms %d, mem_limit %llu\n",
+                (int)o.P.mode, o.P.level, o.P.threads, (unsigned)o.P.block, o.P.transforms,
+                (unsigned long long)o.P.mem_limit);
 
     /* combinations */
     if (o.range) {

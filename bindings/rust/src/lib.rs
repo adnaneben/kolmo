@@ -63,6 +63,7 @@ impl std::str::FromStr for Level {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Params {
     mode: c_int,
     level: c_int,
@@ -116,6 +117,15 @@ fn err(code: i64) -> Error {
     Error { code, message: msg }
 }
 
+/// The parameters compress_limited passes to the library (the tests check them against `kolmo -vvv`).
+fn params(level: Level, threads: i32, mem_limit: u64) -> Result<Params, Error> {
+    let mut p = Params { mode: 0, level: 0, threads: threads as c_int, block: 0, transforms: 0, mem_limit };
+    let r = unsafe { kolmo_params_for_level(level.0 as c_int, &mut p) };
+    if r < 0 { return Err(err(r as i64)); }
+    if level.1 { p.transforms |= KOLMO_T_REBUILD; }
+    Ok(p)
+}
+
 /// Compress `data` at `level`. `threads` = 0 uses all cores (never changes the output).
 pub fn compress(data: &[u8], level: Level, threads: i32) -> Result<Vec<u8>, Error> {
     compress_limited(data, level, threads, 0)
@@ -125,10 +135,7 @@ pub fn compress(data: &[u8], level: Level, threads: i32) -> Result<Vec<u8>, Erro
 /// limit also sizes the blocks of levels 8, 9 and ultra so that the output decodes within it. Below the level's floor
 /// the call fails with code -12 (`KOLMO_ERR_MEMORY`).
 pub fn compress_limited(data: &[u8], level: Level, threads: i32, mem_limit: u64) -> Result<Vec<u8>, Error> {
-    let mut p = Params { mode: 0, level: 0, threads: threads as c_int, block: 0, transforms: 0, mem_limit };
-    let r = unsafe { kolmo_params_for_level(level.0 as c_int, &mut p) };
-    if r < 0 { return Err(err(r as i64)); }
-    if level.1 { p.transforms |= KOLMO_T_REBUILD; }
+    let p = params(level, threads, mem_limit)?;
     let cap = unsafe { kolmo_bound(data.len(), &p) };
     let mut out = vec![0u8; cap.max(1)];
     let n = unsafe { kolmo_compress(data.as_ptr(), data.len(), out.as_mut_ptr(), out.len(), &p) };
@@ -321,6 +328,31 @@ mod tests {
             assert_eq!(compress(&data, level, 4).unwrap(), blob, "{:?}: threads change the output", level);
             // rebuild (the CLI's -Ne): no embedded compressed data here, so the level's own bytes
             assert_eq!(compress(&data, level.rebuild(), 1).unwrap(), blob, "{:?}: rebuild changed the output", level);
+        }
+    }
+
+    /// rebuild() sets bit 512 (KOLMO_T_REBUILD) of the parameters passed down, and nothing else; the frames are the
+    /// same either way until a route reads the bit, so this is checked on the parameters themselves, and against the
+    /// parameters the CLI parsed for -N and -Ne (its -vvv line) when build/kolmo is there.
+    #[test]
+    fn rebuild_sets_the_parameter_bit() {
+        let manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let cli = std::env::var_os("KOLMO_CLI").map(std::path::PathBuf::from).unwrap_or_else(|| manifest.join("../../build/kolmo"));
+        for (i, level) in all_levels().into_iter().enumerate() {
+            let a = params(level, 0, 0).unwrap();
+            let b = params(level.rebuild(), 0, 0).unwrap();
+            assert_eq!(a.transforms & KOLMO_T_REBUILD, 0, "{:?}: bit 512 set without rebuild", level);
+            assert_eq!(b, Params { transforms: a.transforms | KOLMO_T_REBUILD, ..a }, "{:?}: rebuild changes more than bit 512", level);
+            if !cli.exists() { continue; }
+            let flag = if i == 9 { "-U".to_string() } else { format!("-{}", i + 1) };
+            for (f, p) in [(flag.clone(), a), (flag + "e", b)] {
+                let out = std::process::Command::new(&cli).args(["-vvv", f.as_str(), "-c", "-"])
+                    .env_remove("KOLMO_MEMLIMIT").env_remove("KOLMO_REBUILD")
+                    .stdin(std::process::Stdio::null()).output().expect("run kolmo");
+                let err = String::from_utf8_lossy(&out.stderr);
+                let want = format!("parameters: mode {}, level {}, threads {}, block {}, transforms {},", p.mode, p.level, p.threads, p.block, p.transforms);
+                assert!(out.status.success() && err.contains(&want), "kolmo -vvv {}: {:?}, Rust: {}", f, err, want);
+            }
         }
     }
 
