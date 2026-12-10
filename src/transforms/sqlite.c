@@ -511,7 +511,12 @@ fail:
 /* ------------------------------------------------------------------ decoder (reads untrusted bytes) */
 
 typedef struct { const uint8_t *b; size_t n, i; uint64_t prev; uint8_t mode; } sq_rd;
-static int sq_rbytes(sq_rd *r, size_t k, const uint8_t **p) { if (!r || r->n - r->i < k) return -1; *p = r->b + r->i; r->i += k; return 0; }
+/* k bytes of r; an absent stream (b NULL) gives a valid pointer for k = 0, so memcpy never sees NULL */
+static int sq_rbytes(sq_rd *r, size_t k, const uint8_t **p) {
+    static const uint8_t none[1];
+    if (!r || r->n - r->i < k) return -1;
+    *p = r->b ? r->b + r->i : none; r->i += k; return 0;
+}
 static int sq_rval(sq_rd *r, int64_t *v) {
     if (!r) return -1;
     uint64_t u = 0; int s = 0;
