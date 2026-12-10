@@ -17,6 +17,7 @@ typedef struct {
     uint8_t mode;                /* KPB_EXPLICIT: the headers are stored; KPB_RUN2/3: a reference encoder */
     size_t nhdr, cap; uint8_t *hdr;   /* the headers, in order (KPB_EXPLICIT) */
     unsigned ok;                 /* analysis: bit m set while reference encoder m still matches every segment */
+    size_t max_out;              /* kpb_encode_seg: fail (-1) when *outn would pass this; 0 = no limit (not stored) */
 } kpb_params;
 
 /* Analyse one segment in[0..n): decode it whole (it must end exactly at the end of its last header's data), append

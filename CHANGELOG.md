@@ -164,9 +164,17 @@
   1 GiB, also the nested frame's explicit cap; ultra: the nested frame under a 256 MiB cap, the buffers within 64 MiB),
   the layout is limited to what fits (about 35 MiB at levels 8-9, 24 MiB at ultra) and streams past it stay as they
   are (the limit counts the layout itself: the file with each kept stream's decoded bytes and recipe in its place).
-  Freed memory is handed back between the route's phases where the allocator allows it (glibc; macOS 27 keeps freed
-  large blocks, so there the nested and normal frames' peaks add up). At ultra the level-9 nested frame is also
-  made, on one thread, when its estimate fits beside the buffers (layouts up to 16 MiB), and kept when smaller.
+  The phases run one after another, the normal frame first, and freed memory is handed back between them where the
+  allocator allows it (glibc; macOS 27 keeps freed large blocks, which the nested frames' smaller tables then reuse).
+  Under an explicit `-M` the route's budget is what the cap leaves beside the normal frame's encode estimate (one
+  block's, as the governor reserves it; the whole cap when the input spans several blocks), so the phases fit the cap
+  together even where the allocator keeps one phase's memory during the next; when nothing is left the route declines
+  and the file gets the plain level's frame. At ultra the level-9 nested frame is also made, on one thread, when its
+  estimate fits beside the buffers (layouts up to 16 MiB), and kept when smaller.
+  Decoding is bounded by the frame's declared figure (byte 11: the nested frame's, twice the original, the layout and
+  32 MiB for the re-encoders, `SRB_DEC_WORK`): a frame that needs more than it declares is corrupt, and the checks
+  against the declaration and the caller's limit come before any allocation sized by the stream; the rebuilt output
+  never grows past the original size, and each stream's re-encoding stops at what is left of it.
   PackBits and PSD RLE rebuilds (`kpackbits.c`, kinds 4 and 5) are decoded but not written by default
   (`KOLMO_SRB_KINDS`): they gained 0-2%. Levels 1-7 ignore the bit (`KOLMO_SRB_MODES`). Codec-58 frames are read
   with or without the bit; 0.0.2 cannot read them. New fuzz target `fuzz_srb`.

@@ -25,6 +25,7 @@ typedef struct {
     uint32_t nclear; uint32_t *clear;   /* data codes before each clear code, counted from the previous clear */
     uint32_t nexc; klzw_exc *exc;       /* data codes that differ from the base encoder's, in order */
     size_t ntail; uint8_t *tail;        /* bytes after the byte that holds the end of the code stream */
+    size_t max_out;                     /* klzw_encode: fail (-1) past this many output bytes; 0 = no limit (not stored) */
 } klzw_params;
 
 /* Decode the code stream in[0..n) (variant, minimum code size mcs: 2..8 for GIF, 8 otherwise) and find the parameters

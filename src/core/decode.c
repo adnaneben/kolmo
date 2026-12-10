@@ -399,16 +399,24 @@ static int64_t srb_decode_frame(const parsed_t *P, const uint8_t *src, int input
     int64_t tn = kolmo_original_size(pay + 4, cl - 4);
     /* the layout is at most SRB_LAYOUT_FACTOR x the original + slack (algo/srb.h) */
     if (tn <= 0 || (uint64_t)tn > (uint64_t)SRB_LAYOUT_FACTOR * raw + 2 * (uint64_t)SRB_LAYOUT_SLACK) goto out;
-    uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), own = 2 * (uint64_t)raw + (uint64_t)tn;
-    if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    /* Memory, before anything sized by the stream is allocated. The frame declares (byte 11) the nested frame's figure
+     * + 2 x original + layout + SRB_DEC_WORK (core/compress.c); a frame whose own needs pass what it declares is
+     * corrupt. Then each phase against the caller's limit: the nested decode holds the layout (and the payload read
+     * from a file) besides its own figure, which it checks under what is left; the rebuild holds the layout, the output
+     * (at most the original), one stream's re-encoding (at most the original) and SRB_DEC_WORK (algo/srb.c). */
+    const uint64_t nested = kmem_declared(pay[4 + 11]), rebuild = 2 * (uint64_t)raw + (uint64_t)tn + SRB_DEC_WORK;
+    if (!P->memd || nested + rebuild > P->memd) goto out;
+    uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), held = (uint64_t)tn + (pb ? cl : 0);
+    if (rebuild > memcap || held >= memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
     t = malloc((size_t)tn);
     if (!t) { ret = KOLMO_ERR_ALLOC; goto out; }
     {
         kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
-        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
+        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - held;
         int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
         if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
     }
+    free(pb); pb = NULL;   /* the payload is not needed for the rebuild */
     { size_t fn = 0; int r = srb_inverse(t, (size_t)tn, raw, &full, &fn);
       if (r == -2) { ret = KOLMO_ERR_ALLOC; goto out; }
       if (r || fn != raw) goto out; }

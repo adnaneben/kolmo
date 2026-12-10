@@ -60,7 +60,7 @@ seeds() {   # seeds NAME FILE... : $OUT/NAME_seed_corpus.zip
   [ $# -gt 0 ] && printf '%s\n' "$@" | zip -q -j -@ "$z"
   return 0
 }
-mapfile -t FRAMES < <(find fuzz/corpus/v12 tests/v12 -type f -name '*.kolmo' 2>/dev/null | sort)
+mapfile -t FRAMES < <(find fuzz/corpus/v12 fuzz/corpus/srbframe tests/v12 -type f -name '*.kolmo' 2>/dev/null | sort)   # srbframe: codec-58 frames (-9e, -Ue)
 mapfile -t RAW < <(find tests/v12 -path '*/in/*' -type f -size -256k 2>/dev/null | sort)
 mapfile -t NATIVE < <(find fuzz/corpus/native -type f 2>/dev/null | sort)
 mapfile -t SRB < <(find fuzz/corpus/srb -type f 2>/dev/null | sort)

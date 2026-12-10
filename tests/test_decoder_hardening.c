@@ -13,6 +13,7 @@
 #include "../src/algo/qlfc.h"
 #include "../src/algo/khuf.h"
 #include "../src/algo/klzma.h"
+#include "../src/algo/kbz2.h"
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
@@ -527,6 +528,42 @@ static void graph_leaf_srb(void) {
     free(z); free(v);
 }
 
+/* #128 decoder audit (2026-12-10): a codec-58 frame declares (byte 11) the nested frame's figure, twice the original,
+ * the layout and SRB_DEC_WORK, and the decoder checks that sum against the declaration and the caller's limit before
+ * it allocates anything sized by the stream. A frame that declares less than it needs is corrupt (it would otherwise
+ * allocate past its own figure, up to the caller's limit); a limit one MiB below the figure is refused with
+ * KOLMO_ERR_MEMORY; at the figure it decodes. The frame: a bzip2 stream written by kbz2 (level 9, 1.3 MB of words),
+ * coded at level 9 with KOLMO_T_REBUILD. */
+static void srb_declared_memory(void) {
+    static const char *const w[] = {"stream", "rebuild", "layout", "the", "of", "memory", "figure", "declared", "frame", "a"};
+    size_t tn = 1300000, k = 0; uint8_t *txt = malloc(tn); assert(txt); uint64_t s = 58;
+    while (k < tn) { s = s * 6364136223846793005ull + 1442695040888963407ull; const char *x = w[(s >> 33) % 10];
+                     for (size_t i = 0; x[i] && k < tn; i++) txt[k++] = (uint8_t)x[i]; if (k < tn) txt[k++] = (s >> 60) ? ' ' : '\n'; }
+    kbz2_params bp; memset(&bp, 0, sizeof bp); bp.level = 9;
+    uint8_t *bz = NULL; size_t bzn = 0; assert(kbz2_encode(txt, tn, &bp, &bz, &bzn) == 0 && bzn > 1024);
+    kolmo_params p; assert(!kolmo_params_for_level(9, &p)); p.threads = 1; p.transforms |= KOLMO_T_REBUILD;
+    size_t cap = kolmo_bound(bzn, &p); uint8_t *z = malloc(cap), *out = NULL; assert(z);
+    int64_t zn = kolmo_compress(bz, bzn, z, cap, &p); assert(zn > 0);
+    assert(get32(z + 20) == 1 && z[HDR + 12] == C_SRB);
+    const uint64_t fig = kmem_declared(z[11]);
+    int64_t r = decode_n(z, (size_t)zn, &out, 1, fig); assert(r == (int64_t)bzn && !memcmp(out, bz, bzn)); free(out);
+    r = decode_n(z, (size_t)zn, &out, 4, fig); assert(r == (int64_t)bzn && !memcmp(out, bz, bzn)); free(out);
+    r = decode_n(z, (size_t)zn, &out, 1, fig - (1u << 20)); free(out);
+    printf("codec 58: %zu-byte bzip2 stream, frame %lld bytes, declares %llu MiB: at it ok, 1 MiB below -> %lld\n",
+           bzn, (long long)zn, (unsigned long long)(fig >> 20), (long long)r);
+    assert(r == KOLMO_ERR_MEMORY);
+    /* the declaration lowered (one step, then halved): refused as corrupt, with any limit, before the layout is made */
+    for (int d = 1; d <= 8; d += 7) {
+        uint8_t *g = malloc((size_t)zn); assert(g); memcpy(g, z, (size_t)zn); g[11] = (uint8_t)(z[11] - d); fix_crc(g);
+        int64_t a = decode_n(g, (size_t)zn, &out, 1, KOLMO_MEM_MAX); free(out);
+        printf("codec 58: byte 11 lowered by %d (%llu MiB declared) -> %lld\n", d, (unsigned long long)(kmem_declared(g[11]) >> 20), (long long)a);
+        /* the payload of the one block starts after the header and index, then 4 plan bytes, then the nested frame */
+        if (kmem_declared(g[11]) < kmem_declared(z[HDR + IDX + 4 + 11]) + 2 * (uint64_t)bzn + SRB_DEC_WORK) assert(a == KOLMO_ERR_CORRUPT);
+        free(g);
+    }
+    free(z); free(bz); free(txt);
+}
+
 int main(void) {
     log_encoder_memory();
     formula_discovery_cap();
@@ -543,6 +580,7 @@ int main(void) {
     kmp3_graph_leaf();
     kimg_error_rows();
     graph_leaf_srb();
+    srb_declared_memory();
     printf("test_decoder_hardening: ALL PASSED\n");
     return 0;
 }

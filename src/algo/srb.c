@@ -233,20 +233,28 @@ static void try_psd(const uint8_t *in, size_t n, size_t maxraw, srb_list *L, uin
     if (st && L->n > before) st->rebuilt[SRB_K_PSD]++;
 }
 
-/* ---- rebuilding one stream ---- */
-typedef struct { uint8_t *p; size_t n, cap; } obuf;
+/* ---- rebuilding one stream ----
+ * Memory (the decoder's figure, SRB_DEC_WORK): the output buffer never holds more than lim bytes (the original size),
+ * and a stream's re-encoding, made before it is appended, stops at what is left of lim (max_out of each coder), so the
+ * two together stay within lim; the coders' own tables are within SRB_DEC_WORK. */
+typedef struct { uint8_t *p; size_t n, cap, lim; } obuf;
 static int ob_put(obuf *o, const uint8_t *s, size_t k) {
+    if (k > o->lim - o->n) return -1;   /* past the original size: not a valid layout */
     if (k > o->cap - o->n) {
         size_t c = o->cap ? o->cap : 65536; while (c - o->n < k) { if (c > SIZE_MAX / 2) return -2; c *= 2; }
-        uint8_t *q = realloc(o->p, c); if (!q) return -2; o->p = q; o->cap = c;
+        if (c > o->lim) c = o->lim;
+        uint8_t *q = realloc(o->p, c ? c : 1); if (!q) return -2; o->p = q; o->cap = c;
     }
     memcpy(o->p + o->n, s, k); o->n += k; return 0;
 }
 /* append the stream of kind with parameters par[*pos..) and content raw[0..rawn) to o */
 static int rebuild(int kind, const uint8_t *par, size_t pn, size_t *pos, const uint8_t *raw, size_t rawn, obuf *o) {
     uint8_t *s = NULL; size_t sn = 0; int r = -1;
+    const size_t left = o->lim - o->n;   /* the stream, as it is appended, fits in what is left of the output */
+    if (!left) return -1;
     if (kind == SRB_K_BZ2) {
         kbz2_params p; if (kbz2_params_get(par, pn, pos, &p)) return -1;
+        p.max_out = left;
         r = kbz2_encode(raw, rawn, &p, &s, &sn); kbz2_params_free(&p);
         if (!r) r = ob_put(o, s, sn);
     } else if (kind == SRB_K_GIF || kind == SRB_K_LZW) {
@@ -259,6 +267,7 @@ static int rebuild(int kind, const uint8_t *par, size_t pn, size_t *pos, const u
         }
         klzw_params p; if (klzw_params_get(par, pn, pos, &p)) return -1;
         if ((kind == SRB_K_GIF) != (p.variant == KLZW_GIF)) { klzw_params_free(&p); return -1; }
+        p.max_out = left;
         r = klzw_encode(raw, rawn, &p, &s, &sn); klzw_params_free(&p);
         if (r) goto out;
         if (kind == SRB_K_LZW) { r = ob_put(o, s, sn); goto out; }
@@ -279,6 +288,7 @@ static int rebuild(int kind, const uint8_t *par, size_t pn, size_t *pos, const u
         uint8_t z = 0; r = ob_put(o, &z, 1);
     } else if (kind == SRB_K_PB) {
         kpb_params p; if (kpb_params_get(par, pn, pos, &p)) return -1;
+        p.max_out = left;
         size_t hp = 0, cap = 0;
         r = kpb_encode_seg(raw, rawn, &p, &hp, &s, &sn, &cap);
         if (!r) r = ob_put(o, s, sn);
@@ -293,7 +303,9 @@ static int rebuild(int kind, const uint8_t *par, size_t pn, size_t *pos, const u
         if (uv_get(par, pn, pos, &rows) || uv_get(par, pn, pos, &rowlen) || *pos >= pn) return -1;
         int cw = par[(*pos)++];
         if ((cw != 2 && cw != 4) || !rows || rowlen == 0 || rows > rawn / rowlen || rows * rowlen != rawn) return -1;
+        if (rows > left / (uint64_t)cw) return -1;   /* the table alone would pass the original size */
         kpb_params p; if (kpb_params_get(par, pn, pos, &p)) return -1;
+        p.max_out = left - (size_t)rows * (size_t)cw; if (!p.max_out) { kpb_params_free(&p); return -1; }
         size_t hp = 0, cap = 0; r = 0;
         uint8_t *tab = malloc((size_t)rows * (size_t)cw); if (!tab) { kpb_params_free(&p); return -2; }
         for (uint64_t i = 0; i < rows && !r; i++) {
@@ -387,7 +399,7 @@ int srb_inverse(const uint8_t *in, size_t n, size_t cap, uint8_t **out, size_t *
     if (uv_get(in, n, &pos, &rl) || rl > n - pos) return -1;
     size_t rend = pos + (size_t)rl, bp = rend;
     if (uv_get(in, rend, &pos, &cnt) || cnt > rl) return -1;
-    obuf o = {0}; int r = 0;
+    obuf o = {0}; o.lim = cap; int r = 0;
     for (uint64_t k = 0; k < cnt && !r; k++) {
         uint64_t gap, dl;
         if (uv_get(in, rend, &pos, &gap) || uv_get(in, rend, &pos, &dl) || pos >= rend) { r = -1; break; }

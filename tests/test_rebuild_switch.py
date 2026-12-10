@@ -38,8 +38,12 @@ V12 = ROOT / "tests/v12"
 LEVELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "U"]
 
 # (level, input name) pairs a rebuild route may take; level is "1".."9" or "U". Route PRs add theirs here, e.g.
-# ("9", "text.txt.bz2"), ("U", "flate.pdf"). Empty: no route is wired yet, so -Ne gives -N's bytes everywhere.
-ROUTED = set()
+# ("9", "text.txt.bz2"), ("U", "flate.pdf"). Every pair not listed gives -N's bytes.
+ROUTED = {
+    # stream rebuilds (codec 58: bzip2, LZW; levels 8, 9 and ultra; #128). The route's gates (CHANGELOG.md) decline
+    # members.tar's bzip2 member, so that file stays byte-identical.
+    ("8", "text.txt.bz2"), ("9", "text.txt.bz2"), ("U", "text.txt.bz2"),
+}
 
 ENV = {k: v for k, v in os.environ.items() if k not in ("KOLMO_MEMLIMIT", "KOLMO_REBUILD")}
 fails = []
