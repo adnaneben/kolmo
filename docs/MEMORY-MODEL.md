@@ -71,7 +71,10 @@ default), and the tool adapts or refuses with a clear message.** Kolmo should fo
   3. smaller model tables (`-x`), with the size cost measured;
   4. only with `--memlimit-strict` unset, a lighter mode.
 
-  The output always decodes within the same limit on a machine of the same size.
+  The output always decodes within the same limit on a machine of the same size. The header declares the decode
+  figure rounded up to a 9% step and the decoder compares that with its limit, so the encoder sizes blocks and
+  tables against the explicit limit rounded down to a step (`kmem_cap_step`, `src/core/memory.c`): what it
+  declares is then never above the limit (`tests/test_memlimit_roundtrip.c`).
 - **Decoder adapts:** if the frame fits with fewer threads, it uses fewer. If even one thread does not fit, it
   stops with: `needs 4.7 GiB to decode (limit 2.0 GiB); run with --memlimit 5G or --memlimit max`.
 - **`max` keeps your flexibility.** Kolmo then uses whatever the machine has, as now, with rule 1 still protecting
