@@ -10,6 +10,7 @@
    other systems use malloc. Contents never depend on the path. */
 #ifndef KOLMO_ALGO_BIGMEM_H
 #define KOLMO_ALGO_BIGMEM_H
+#include <pthread.h>
 #include <stddef.h>
 #include <stdlib.h>
 #if defined(__linux__) || defined(__APPLE__)
@@ -23,10 +24,17 @@
 /* apple: also map on macOS (arrays of KOLMO_BIG_MIN_APPLE or more). The BWT arrays keep malloc there: mapping them
  * raised a single large block's peak (dickens -U -T 1: 376 -> 412 MiB), while KLZMA's tree, whose size follows the
  * block, and the scratch buffers stacked in malloc's cache across blocks of different sizes (mozilla -9 -T 1: 514 MiB). */
+#if (defined(__linux__) || defined(__APPLE__)) && defined(MAP_ANONYMOUS)
+/* KOLMO_NO_HUGEPAGE is read once per process under pthread_once: block workers reach this on their first buffers at the
+ * same time, and an unsynchronised cache of the setting was a data race (review on #140). */
+static pthread_once_t kolmo_big_once __attribute__((unused)) = PTHREAD_ONCE_INIT;
+static int kolmo_big_off __attribute__((unused));
+static inline void kolmo_big_init(void) { const char *e = getenv("KOLMO_NO_HUGEPAGE"); kolmo_big_off = e && *e && *e != '0'; }
+#endif
 static inline int kolmo_big_mapped_x(size_t n, int apple) {
 #if (defined(__linux__) || defined(__APPLE__)) && defined(MAP_ANONYMOUS)
-    static int off = -1;
-    if (off < 0) { const char *e = getenv("KOLMO_NO_HUGEPAGE"); off = e && *e && *e != '0'; }
+    pthread_once(&kolmo_big_once, kolmo_big_init);
+    const int off = kolmo_big_off;
 #if defined(__APPLE__)
     return apple && n >= KOLMO_BIG_MIN_APPLE && !off;
 #else
