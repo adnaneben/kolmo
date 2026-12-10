@@ -84,6 +84,7 @@ typedef struct {
     plan_t *plans; const kolmo_params *params;
     uint32_t count; int threads_per_plan, allow_frontier, member_fd, native_leaf; atomic_uint next;
     uint64_t xcap;                      /* the call's explicit memory cap (0: none): -x samples size tables with it */
+    int cmmap;                          /* the caller's kmem_tls_cmmap */
     const uint32_t *kind;               /* per segment: MK_* | phase << 8 (plan/meta.c), or NULL */
 } plan_job;
 #ifdef KOLMO_PLAN_HOOK
@@ -98,6 +99,7 @@ static plan_t plan_for(const uint8_t *src, size_t len, const kolmo_params *p, in
 static void *plan_worker(void *arg) {
     plan_job *j = arg; const kolmo_params *p = j->params;
     kmem_tls_cap = j->xcap;                                  /* -x samples size their tables as the blocks will */
+    const int cmm0 = kmem_tls_cmmap; kmem_tls_cmmap = j->cmmap;
     long page_size = j->member_fd >= 0 ? sysconf(_SC_PAGESIZE) : 0;
     for (;;) {
         uint32_t g = atomic_fetch_add(&j->next, 1); if (g >= j->count) break;
@@ -168,7 +170,7 @@ static void *plan_worker(void *arg) {
         j->plans[g] = pl;
         if (member != MAP_FAILED) munmap(member, mapped);
     }
-    kmem_tls_cap = 0;
+    kmem_tls_cap = 0; kmem_tls_cmmap = cmm0;
     zs_trim();
     return NULL;
 }

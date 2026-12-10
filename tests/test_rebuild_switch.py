@@ -38,8 +38,8 @@ V12 = ROOT / "tests/v12"
 LEVELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "U"]
 
 # (level, input name) pairs a rebuild route may take; level is "1".."9" or "U". Route PRs add theirs here, e.g.
-# ("9", "text.txt.bz2"), ("U", "flate.pdf"). Empty: no route is wired yet, so -Ne gives -N's bytes everywhere.
-ROUTED = set()
+# ("9", "text.txt.bz2"), ("U", "flate.pdf").
+ROUTED = {("U", "glyphs.ttf")}   # the font route (codec 54): ultra, TrueType (src/core/compress.c)
 
 ENV = {k: v for k, v in os.environ.items() if k not in ("KOLMO_MEMLIMIT", "KOLMO_REBUILD")}
 fails = []
@@ -85,6 +85,45 @@ def pdf_with_flate(content):
     return bytes(out)
 
 
+def synth_ttf(g=400):
+    """A TrueType font of g simple glyphs with smooth pseudo-random outlines (tests/test_font.c synth_ttf_big): the
+    kind of input the font route takes at ultra, and where its frame is smaller."""
+    import struct
+    def s16(v): return struct.pack(">H", v & 0xFFFF)
+    r, glyf, loca, hmtx = 12345, bytearray(), bytearray(), bytearray()
+    def nxt():
+        nonlocal r
+        r = (r * 1103515245 + 12345) & 0xFFFFFFFF
+        return r
+    for _ in range(g):
+        loca += struct.pack(">I", len(glyf))
+        np_ = 8 + (nxt() >> 16) % 33
+        x = y = 0; xs, ys = [], []
+        for _k in range(np_):
+            x += (nxt() >> 16) % 121 - 60; y += (nxt() >> 16) % 121 - 60
+            xs.append(x); ys.append(y)
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        q = s16(1) + s16(x0) + s16(y0) + s16(x1) + s16(y1) + s16(np_ - 1) + s16(0) + b"\x01" * np_
+        q += b"".join(s16(xs[k] - (xs[k - 1] if k else 0)) for k in range(np_))
+        q += b"".join(s16(ys[k] - (ys[k - 1] if k else 0)) for k in range(np_))
+        q += b"\0" * (-len(q) % 4)
+        glyf += q; hmtx += s16(x1 - x0 + 100) + s16(x0)
+    loca += struct.pack(">I", len(glyf))
+    head = bytearray(54); head[0:4] = b"\0\x01\0\0"; head[51] = 1
+    maxp = b"\0\0\x50\0" + s16(g); hhea = bytearray(36); hhea[0:2] = b"\0\x01"; hhea[34:36] = s16(g)
+    post = bytearray(32); post[0:2] = b"\0\x03"
+    tabs = [(b"glyf", bytes(glyf)), (b"head", bytes(head)), (b"hhea", bytes(hhea)), (b"hmtx", bytes(hmtx)),
+            (b"loca", bytes(loca)), (b"maxp", maxp), (b"post", bytes(post))]
+    def csum(b):
+        b = b + b"\0" * (-len(b) % 4)
+        return sum(struct.unpack(">%dI" % (len(b) // 4), b)) & 0xFFFFFFFF
+    at, dirs, body = 12 + 16 * len(tabs), b"", b""
+    for tag, b in tabs:
+        dirs += tag + struct.pack(">III", csum(b), at, len(b))
+        pad = b + b"\0" * (-len(b) % 4); body += pad; at += len(pad)
+    return struct.pack(">IHHHH", 0x00010000, len(tabs), 64, 2, 48) + dirs + body
+
+
 def tar_of(members):
     b = io.BytesIO()
     with tarfile.open(fileobj=b, mode="w", format=tarfile.USTAR_FORMAT) as t:
@@ -128,6 +167,7 @@ def inputs(work):
     for p in sorted((V12 / "codecs/kmp3/in").glob("*.mp3")):
         out[p.name] = p.read_bytes()
     out["bundle.tar"] = (V12 / "r0.0.2/in/bundle.tar").read_bytes()
+    out["glyphs.ttf"] = synth_ttf()   # a TrueType font: the font route takes it at -Ue (ROUTED)
     t1, t2 = words(60000, 1), words(60000, 2)
     out["text.txt.gz"] = gzip.compress(t1, 6, mtime=0)
     out["text.txt.bz2"] = bz2.compress(t2, 9)
@@ -169,6 +209,16 @@ def compress_all(flags, names, d, env=None):
         out[n] = open(p, "rb").read()
         os.unlink(p)
     return out
+
+
+def run_peak(args, cwd):
+    """(stdout, peak resident bytes) of `kolmo ARGS` (ru_maxrss: bytes on macOS, KiB on Linux)."""
+    p = subprocess.Popen([K, *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=ENV, cwd=cwd)
+    out = p.stdout.read(); p.stdout.close()
+    _, status, ru = os.wait4(p.pid, 0)
+    p.returncode = os.waitstatus_to_exitcode(status)
+    check(p.returncode == 0, f"kolmo {' '.join(args)}: exit {p.returncode}")
+    return out, ru.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
 
 
 def decode(frame):
@@ -283,6 +333,26 @@ def main():
         h = run(["-h"]).stdout.decode()
         check("--rebuild" in h and "-9e" in h and "KOLMO_REBUILD=1" in h, "kolmo -h does not describe e / --rebuild")
         print("standard input, --stream, -d/-t with e, --rebuild=1 refused, help: ok")
+
+        # 4. routed pairs under a memory limit (-M; docs/ACCEPTANCE.md section 3c): at ultra's floor, 1 GiB and 1100M,
+        # -Ne -M is never larger than -N -M, the same at 1 and 4 threads, decodes back (also under the same -M), and the process's peak resident
+        # memory stays under the limit
+        nm = 0
+        for lv, n in sorted(ROUTED):
+            if n not in data:
+                continue
+            for m, mb in (("256M", 256 << 20), ("1G", 1 << 30), ("1100M", 1100 << 20)):
+                a = run([f"-{lv}", "-M", m, "-q", "-c", n], cwd=d).stdout
+                b, peak = run_peak([f"-{lv}e", "-M", m, "-T1", "-q", "-c", n], d)
+                b4, peak4 = run_peak([f"-{lv}e", "-M", m, "-T4", "-q", "-c", n], d)
+                check(a and b and len(b) <= len(a), f"-{lv}e -M {m} {n}: {len(b)} bytes, -{lv} -M {m} gives {len(a)}")
+                check(b == b4, f"-{lv}e -M {m} {n}: -T4 differs from -T1")
+                check(decode(b) == data[n], f"-{lv}e -M {m} {n}: round trip")
+                r = run(["-d", "-M", m, "-c"], input=b)   # #139: a frame written under -M X decodes under -M X
+                check(r.returncode == 0 and r.stdout == data[n], f"-{lv}e -M {m} {n}: -d -M {m} exit {r.returncode}")
+                check(0 < peak <= mb and 0 < peak4 <= mb, f"-{lv}e -M {m} {n}: peak RSS {peak} / {peak4} bytes over the limit")
+                nm += 1
+        print(f"routed pairs under -M: {nm} checked")
 
     if fails:
         print(f"test_rebuild_switch: FAILED ({len(fails)})")

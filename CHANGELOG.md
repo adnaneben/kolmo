@@ -149,6 +149,17 @@
 
   **Intentional change:** `-e` and `--extreme` were first accepted with no effect (`-9e` was `-9`, for scripts written
   for xz). They now turn on rebuilds. No release shipped the old meaning: 0.0.2 refused `-e`.
+- **Fonts behind `-Ue`: the font table transform (codec 54, route R19)** (owner decision, 2026-12-10). At ultra with
+  the rebuild switch (`-Ue`, `-U --rebuild`, `KOLMO_REBUILD=1`), a TrueType font (`.ttf`, a `.ttc` whose first font is
+  TrueType, a TrueType program taken from a PDF) is also coded as a WOFF2-style layout: glyf split into its streams,
+  loca rebuilt from glyf, hmtx side bearings derived from the glyph boxes, every other table its own stream, each
+  large stream its own nested frame (`FORMAT.md` §7.4a). The file is coded the normal way as well and the smaller
+  frame is written, so the output is never larger than `-U`. On 419 dev fonts (231.9 MB) `-Ue` is 5.7% smaller than
+  `-U`, on 98 holdout fonts 9.5% (`benchmark/fonts/RESULTS.md`). Encoding takes about twice `-U`'s time on these
+  files; on 14 timing fonts the encode peak is 0.97-1.05x `-U`'s and the decode peak 0.52-1.00x. Under a memory limit
+  too tight for both codings and the route's buffers (`-M`), the font takes the plain `-U` path. Plain `-U`, `-9e` and
+  below, OpenType/CFF fonts and every other file write the bytes they wrote before. The decoder bounds the layout's
+  tables by the frame's declared memory figure. Frames with codec 54 need 0.0.3 or later to decode.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded

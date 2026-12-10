@@ -10,8 +10,10 @@ static const kolmo_codec *const kolmo_codecs[] = {
     [C_GR6] = &codec_gr6,
     [C_CMP] = &codec_cm_par,
     [C_KLZMA] = &codec_klzma, [C_KHUF] = &codec_khuf, [C_KLZ] = &codec_klz, [C_KLZH] = &codec_klzh,
-    [C_KIMG] = &codec_kimg, [C_KLZH2] = &codec_klzh2, [C_MP3] = &codec_mp3,
+    [C_KIMG] = &codec_kimg, [C_KLZH2] = &codec_klzh2, [C_FONT] = &codec_font, [C_MP3] = &codec_mp3,
 };
+/* a whole frame, coded by core/compress.c and decoded by core/decode.c (never a graph leaf): a name only */
+static const kolmo_codec codec_font = { C_FONT, "font", NULL, NULL, NULL, NULL };
 static const kolmo_codec codec_graph = { C_GRAPH, "graph", NULL, NULL, NULL, NULL };
 static inline const kolmo_codec *codec_get(int codec) {
     return codec >= 0 && (size_t)codec < sizeof kolmo_codecs / sizeof kolmo_codecs[0] ? kolmo_codecs[codec] : NULL;

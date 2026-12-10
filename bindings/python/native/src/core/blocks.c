@@ -92,6 +92,8 @@ typedef struct {
     int img_on; uint32_t img_w, img_ch; uint64_t img_off, img_end;   /* kimg (codec 31): 8-bit image rows of img_w bytes, pixels [off, end) */
       /* format 2: 16-bit PCM WAV (kaud profile, channels, sample bytes [off, end)); aud_prof < 0: none */
     uint64_t memcap;        /* the call's limit for the governor (explicit, auto or unlimited) */
+    int cmmap;              /* the caller's kmem_tls_cmmap, for the workers */
+    int cm_only;            /* font route parts (core/compress.c): no trials beside context mixing, LZMA2 after it only on poor parts */
     uint64_t xcap;          /* the explicit cap only (0: none): the one memory figure format decisions may read */
     _Atomic uint64_t dneed; /* the largest block decode figure (blk_dec_need), declared in header byte 11 */
     int cm_leaves;          /* ultra level 2: graph leaves may be context mixing */
@@ -194,7 +196,7 @@ static void *compress_worker(void *arg) {
         pthread_mutex_lock(&J->wmu); if (J->wcv_ready) pthread_cond_broadcast(&J->wcv); pthread_mutex_unlock(&J->wmu);
         kolmo_budget_give(J->bud, J->fqthreads); tls_end(S); return NULL;
     }
-    uint64_t held = 0;
+    uint64_t held = 0; const int cmm0 = kmem_tls_cmmap; kmem_tls_cmmap = J->cmmap;   /* restored on the way out */
     for (;;) {
 #ifdef KOLMO_GPU
         uint32_t nx = atomic_load(&J->next);
@@ -473,7 +475,7 @@ static void *compress_worker(void *arg) {
             if (cl) { tflag = 13; meta = 0; goto coded; }
         }
         /* ultra with threads to spare: the alternative coders start now, beside context mixing (core/trials.c) */
-        if (codec == C_CM && level != 1 && !cl && J->fqthreads > 1) {
+        if (codec == C_CM && level != 1 && !cl && J->fqthreads > 1 && !J->cm_only) {
             const int text = !tflag && looks_text(in, inlen), ak = text ? C_BWT : R_LZMA;
             xtrial_start(&xt[XT_ALT], ak, 9, in, inlen, J->slot - meta, 1);
             if (inlen > (2u << 20) && ak == R_LZMA) xtrial_start(&xt[XT_ALTS], ak, 9, in + (inlen - (1u << 20)) / 2, 1u << 20, J->slot - meta, 1);   /* only LZMA2 is gated by a slice */
@@ -563,6 +565,9 @@ static void *compress_worker(void *arg) {
                 int alts[2] = {R_LZMA, C_BWT};
                 for (int k = 0; k < 2; k++) {
                     int text = !tflag && looks_text(in, inlen);
+                    /* font route parts (J->cm_only): LZMA2 alone, and only where context mixing left more than 30% of the
+                     * part (the parts where it won, by 3-5% on the fonts traced; block sorting never won on a font part) */
+                    if (J->cm_only && (alts[k] != R_LZMA || (uint64_t)cl * 10 <= (uint64_t)inlen * 3)) continue;
                     if (alts[k] == R_LZMA && text) continue;  /* text: BWT always beat LZMA2 in tests; saves ~25% of the time */
                     int hit;
                     /* large block: LZMA2 (1-2 MB/s, a tenth of CM's time) is coded in full only when a 1 MiB slice from
@@ -612,7 +617,7 @@ static void *compress_worker(void *arg) {
                 }
                 /* GR6+ (codec 26: fields as decisions, column predictors and formulas, CM over 6-bit units) on the
                  * plain block, kept when smaller than the best so far (codecs/gr6.c; benchmark/rc3/gr6/RESULTS.md) */
-                if (gr6_applies(raw, len)) {
+                if (!J->cm_only && gr6_applies(raw, len)) {
                     size_t g = codec_compress(xp, C_GR6, level, raw, len, alt, J->slot);
                     if (g && (!cl || g < cl + meta)) {
                         memcpy(sl, alt, g); cl = g; codec = C_GR6; in = raw; inlen = len; tflag = 0; meta = 0; modes = 128;
@@ -702,6 +707,7 @@ coded:;
         pthread_mutex_lock(&J->wmu); if (J->wcv_ready) pthread_cond_broadcast(&J->wcv); pthread_mutex_unlock(&J->wmu);
     }
     kolmo_budget_give(J->bud, J->fqthreads);                  /* no block left: this worker's threads help the others */
+    kmem_tls_cmmap = cmm0;
     tls_end(S);
     return NULL;
 }
