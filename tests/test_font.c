@@ -216,14 +216,15 @@ static int graph_leaf_54(void) {
     return fails;
 }
 
-/* Memory limits (ACCEPTANCE.md 3c; the CLI's -M): at ultra's floor and at 1 GiB, with and without the bit, at 1 and 4
- * threads: the frame with the bit is never larger than without it under the same limit, the same at both thread
- * counts, and decodes within that limit. The route declines below its own figure (font_route_fits): then the bytes are
+/* Memory limits (ACCEPTANCE.md 3c; the CLI's -M; #139): at ultra's floor, 300 MiB, 1 GiB and 1100 MiB (the last two
+ * a step value and not), with and without the bit, at 1 and 4 threads: the frame with the bit is never larger than
+ * without it under the same limit, the same at both thread counts, declares at most the limit, and decodes under the
+ * same limit. The route declines below its own figure (font_route_fits): then the bytes are
  * the plain level's. */
 static int memlimit(const char *name, const uint8_t *s, size_t n, int *used) {
     int fails = 0;
-    const uint64_t lims[2] = {kolmo_mem_floor(KOLMO_ULTRA), (uint64_t)1 << 30};
-    for (int l = 0; l < 2; l++) {
+    const uint64_t lims[4] = {kolmo_mem_floor(KOLMO_ULTRA), (uint64_t)300 << 20, (uint64_t)1 << 30, (uint64_t)1100 << 20};
+    for (int l = 0; l < 4; l++) {
         kolmo_params p = {KOLMO_ULTRA, 0, 1, 0, 1}; p.mem_limit = lims[l];
         kolmo_params e = p; e.transforms |= KOLMO_T_REBUILD;
         size_t cap = kolmo_bound(n, &p);
