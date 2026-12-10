@@ -17,10 +17,12 @@ let part = kolmo::read_range(&blob, 1_000_000, 4096, 0)?;     // decode only the
 
 Levels: one scale, `Level::new(1..=9)`, from `Level::FASTEST` (1) through `Level::LIGHT` (3, the default),
 `Level::BALANCED` (5) and `Level::COMPACT` (7) to `Level::MAX` (9); `Level::ULTRA` is the context-mixing tier
-outside the scale. A level gives the same bytes as `kolmo -N` on the command line. `compress_limited` and
-`decompress_limited` take a memory limit (and `decompress_limited` an optional bound on the decoded size, advisable
-for untrusted input); `decompress` checks every frame before it reserves the output, and a size the system cannot
-reserve is an error, never an abort. The decoding functions read everything the command line writes: one frame,
+outside the scale. A level gives the same bytes as `kolmo -N` on the command line. `Level::MAX.rebuild()` (any level)
+is the command line's `e` suffix (`kolmo -9e`): compressed data found inside the input is also rebuilt where a rebuild
+route takes it, never larger than the level alone; an input that no route takes gives the level's own bytes.
+`compress_limited` and `decompress_limited` take a memory limit (and `decompress_limited` an optional bound on the
+decoded size, advisable for untrusted input); `decompress` checks every frame before it reserves the output, and a
+size the system cannot reserve is an error, never an abort. The decoding functions read everything the command line writes: one frame,
 frames one after another, and `kolmo --stream` output (also what the CLI writes for pipes over 256 MiB).
 
 The crate declares `links = "kolmo"`, so cargo refuses a dependency graph holding two versions of it (they would share

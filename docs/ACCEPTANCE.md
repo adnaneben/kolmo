@@ -149,6 +149,23 @@ outside the frame's declared memory bound and outside `deny_cm`. So:
 - `make check` gets a case where a graph frame whose leaf names the codec fails cleanly;
 - graph node ops keep decode memory inside the graph block's declared bound.
 
+## 3c. The `e` (rebuild) tier (owner, 2026-12-10)
+
+`e` after any level (`-9e`, `-Ue`; also `-e`, `--rebuild`, `KOLMO_REBUILD=1`) sets `KOLMO_T_REBUILD`. Routes that
+rebuild compressed data found inside the input, and the other routes placed behind the switch, are judged against the
+same level without `e`:
+
+- **Off: byte-identical.** Without `e`, no route may change a frame.
+- **On, a file without embedded compressed data: byte-identical to the plain level, at the same speed.** This is the
+  no-slowdown check: the route's detection must cost nothing measurable there (section 1, *cost with no gain*).
+- **On, otherwise:** never larger than the plain level; peak memory within the level's declared cap and within `-M`;
+  decoding of the rebuilt parts may be slower; no output byte depends on the thread count (or on a GPU).
+- **Ultra+ always includes `e`.**
+
+A route PR lists the inputs it may change in the `ROUTED` table of `tests/test_rebuild_switch.py`. Every other level
+and input stays byte-identical there; the routed ones are checked for size, round trip and thread count. Memory and
+speed go in the PR's effect map (section 5).
+
 ## 4. Patterns become routing
 
 A change that wins somewhere is not averaged away; it is routed there.

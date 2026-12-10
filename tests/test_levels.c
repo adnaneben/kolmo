@@ -1,6 +1,7 @@
 /* The level table (kolmo_params_for_level, docs/LEVELS.md): every level 1..9 and ultra round-trips on several kinds
  * of input, gives the same bytes on repeated calls and with 1 and 4 threads, keeps the caller's threads, block and
- * memory limit, rejects other levels, writes no table block 0.0.2 cannot read (a field over 65535 bytes), and level 1 is exactly the 0.0.1 CLI's "-m speed" (rt, transforms 3). */
+ * memory limit, rejects other levels, writes no table block 0.0.2 cannot read (a field over 65535 bytes), and level 1 is exactly the 0.0.1 CLI's "-m speed" (rt, transforms 3).
+ * With KOLMO_T_REBUILD (the `e` suffix) every level gives its own bytes on these inputs (rebuild_route, below). */
 #include "kolmo.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +17,14 @@ static int64_t enc(const uint8_t *s, size_t n, const kolmo_params *p, uint8_t **
     size_t cap = kolmo_bound(n, p); *out = malloc(cap);
     return *out ? kolmo_compress(s, n, *out, cap, p) : KOLMO_ERR_ALLOC;
 }
+
+/* Rebuilds (KOLMO_T_REBUILD, the CLI's `e` level suffix; docs/ACCEPTANCE.md section 3c). With the bit, every level
+ * must give its own bytes on these inputs. A rebuild route that may take one of them returns 1 here for that level
+ * and input; the check then becomes the rule of the `e` tier: never larger than the level alone, a round trip, and
+ * the same bytes at 1 and 4 threads. None of these inputs holds compressed data, so a route that only rebuilds
+ * embedded compressed data leaves this at 0. The CLI side, on inputs that do hold such data, is
+ * tests/test_rebuild_switch.py (its ROUTED table). */
+static int rebuild_route(int level, const char *input) { (void)level; (void)input; return 0; }
 
 int main(void) {
     /* inputs: text, CSV, integers, random bytes, empty and one byte */
@@ -87,8 +96,47 @@ int main(void) {
                 }
                 free(o);
             }
+            /* the same level with KOLMO_T_REBUILD, at 1 and 4 threads */
+            kolmo_params qe = q; qe.transforms |= KOLMO_T_REBUILD;
+            uint8_t *e1 = NULL, *e4 = NULL;
+            qe.threads = 1; int64_t ne1 = enc(in[k].p, in[k].n, &qe, &e1);
+            qe.threads = 4; int64_t ne4 = enc(in[k].p, in[k].n, &qe, &e4);
+            CHECK(ne1 >= 0 && ne4 >= 0, "level %d %s: compress with KOLMO_T_REBUILD: %s", lv, in[k].name, kolmo_strerror(ne1 < 0 ? ne1 : ne4));
+            if (na >= 0 && ne1 >= 0 && ne4 >= 0) {
+                CHECK(ne1 == ne4 && !memcmp(e1, e4, (size_t)ne1), "level %d %s: KOLMO_T_REBUILD: 1 and 4 threads differ", lv, in[k].name);
+                if (!rebuild_route(lv, in[k].name))
+                    CHECK(ne1 == na && !memcmp(e1, a, (size_t)na), "level %d %s: KOLMO_T_REBUILD changed the output (%lld -> %lld bytes)",
+                          lv, in[k].name, (long long)na, (long long)ne1);
+                else {
+                    CHECK(ne1 <= na, "level %d %s: KOLMO_T_REBUILD is larger (%lld -> %lld bytes)", lv, in[k].name, (long long)na, (long long)ne1);
+                    uint8_t *o = malloc(in[k].n + 1);
+                    int64_t r = kolmo_decompress(e1, (size_t)ne1, o, in[k].n, 2);
+                    CHECK(r == (int64_t)in[k].n && !memcmp(o, in[k].p, in[k].n), "level %d %s: KOLMO_T_REBUILD round trip", lv, in[k].name);
+                    free(o);
+                }
+            }
+            free(e1); free(e4);
             free(a); free(b); free(c);
         }
+    }
+    /* KOLMO_T_REBUILD is accepted with every analysis setting and the other opt-in bits; a bit no build defines is not */
+    for (int t = 0; t <= 3; t++) {
+        kolmo_params x = {0}, y; kolmo_params_for_level(9, &x); x.threads = 1; x.transforms = t; y = x;
+        y.transforms |= KOLMO_T_REBUILD;
+        uint8_t *a = NULL, *b = NULL;
+        int64_t na = enc(text, 100000, &x, &a), nb = enc(text, 100000, &y, &b);
+        CHECK(na >= 0 && na == nb && !memcmp(a, b, (size_t)na), "level 9, transforms %d: KOLMO_T_REBUILD changed the output", t);
+        free(a); free(b);
+    }
+    {
+        kolmo_params x = {0}, y; kolmo_params_for_level(3, &x); x.threads = 1;
+        x.transforms |= KOLMO_T_NATIVE_LEAF; y = x; y.transforms |= KOLMO_T_REBUILD;
+        uint8_t *a = NULL, *b = NULL;
+        int64_t na = enc(ints, in_, &x, &a), nb = enc(ints, in_, &y, &b);
+        CHECK(na >= 0 && na == nb && !memcmp(a, b, (size_t)na), "level 3 with KOLMO_T_NATIVE_LEAF: KOLMO_T_REBUILD changed the output");
+        free(a); free(b);
+        y.transforms = 1 | 1024; uint8_t out[64];
+        CHECK(kolmo_compress((const uint8_t *)"x", 1, out, sizeof out, &y) == KOLMO_ERR_PARAM, "transforms bit 1024 accepted");
     }
     free(lcsv[0]); free(lcsv[1]);
     /* each level differs from its neighbours somewhere (the table has ten distinct rows) */
@@ -100,6 +148,6 @@ int main(void) {
     }
     CHECK(distinct == KOLMO_LEVEL_ULTRA - 1, "neighbouring levels with the same settings");
     free(text); free(csv); free(ints); free(rb);
-    printf("test_levels: %s\n", fails ? "FAILED" : "OK (levels 1-9 and ultra: round trips, deterministic)");
+    printf("test_levels: %s\n", fails ? "FAILED" : "OK (levels 1-9 and ultra: round trips, deterministic; KOLMO_T_REBUILD gives each level's bytes)");
     return fails != 0;
 }

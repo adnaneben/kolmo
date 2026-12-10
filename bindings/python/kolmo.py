@@ -236,7 +236,20 @@ def _memlimit(memlimit):
         raise ValueError("memlimit must be bytes (int) or a string such as '512M'")
     return memlimit
 
-def compress(data, level=3, threads=0, memlimit=None, block=0, native_leaf=False, typed_huf=False):
+def _params(level=3, threads=0, memlimit=None, block=0, native_leaf=False, typed_huf=False, rebuild=False):
+    """The kolmo_params compress() passes to the library (test_kolmo.py checks them against `kolmo -vvv`)."""
+    lv = _ULTRA if level == "ultra" else _level(level)
+    if native_leaf and typed_huf:
+        raise ValueError("choose native_leaf or typed_huf, not both")
+    p = _Params(0, 0, threads, block, 0, _memlimit(memlimit))
+    _check(_lib.kolmo_params_for_level(lv, ctypes.byref(p)))
+    if p.transforms:   # 16 = KOLMO_T_NATIVE_LEAF, 32 = KOLMO_T_TYPED_HUF
+        p.transforms |= (16 if native_leaf else 0) | (32 if typed_huf else 0)
+    if rebuild:        # 512 = KOLMO_T_REBUILD, every level (as the CLI's -Ne)
+        p.transforms |= 512
+    return p
+
+def compress(data, level=3, threads=0, memlimit=None, block=0, native_leaf=False, typed_huf=False, rebuild=False):
     """Compress bytes; returns the compressed bytes, the same bytes as `kolmo -N` at the same level.
     level: 1 (fastest) .. 9 (max), 3 ("light") is the default; "ultra" is the extreme tier outside the scale (about as
     slow to decompress as to compress, ~1 GB+ of memory). Names: "fastest" (1), "light" (3), "balanced" (5),
@@ -249,15 +262,12 @@ def compress(data, level=3, threads=0, memlimit=None, block=0, native_leaf=False
     numeric columns, typically 5-12% smaller; such files decode ~1.5-2.6x slower).
     typed_huf: opt-in, level 3 with threads=1: a little-endian integer NPY array or a PCM16 WAV of at most 16 MiB is
     coded type first. Several times faster to compress, sometimes larger: compare sizes. Excludes native_leaf.
+    rebuild: any level, as the command line's `e` suffix (`kolmo -9e`, `-Ue`): compressed data found inside the input
+    is also rebuilt where a rebuild route takes it. Never larger than the level alone; rebuilt parts may decode more
+    slowly and need 0.0.3 or later. A file that no route takes gives the level's own bytes.
     Every blob is container version 12; blobs of earlier Kolmo versions are refused by decompress (KOLMO_ERR_LEGACY)."""
-    lv = _ULTRA if level == "ultra" else _level(level)
-    if native_leaf and typed_huf:
-        raise ValueError("choose native_leaf or typed_huf, not both")
+    p = _params(level, threads, memlimit, block, native_leaf, typed_huf, rebuild)
     data = bytes(data)
-    p = _Params(0, 0, threads, block, 0, _memlimit(memlimit))
-    _check(_lib.kolmo_params_for_level(lv, ctypes.byref(p)))
-    if p.transforms:   # 16 = KOLMO_T_NATIVE_LEAF, 32 = KOLMO_T_TYPED_HUF
-        p.transforms |= (16 if native_leaf else 0) | (32 if typed_huf else 0)
     cap = _lib.kolmo_bound(len(data), ctypes.byref(p))
     out = ctypes.create_string_buffer(cap)
     n = _check(_lib.kolmo_compress(data, len(data), out, cap, ctypes.byref(p)))

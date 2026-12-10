@@ -126,6 +126,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	sh tests/check_no_abort.sh
 	./build/test-elastic
 	python3 tests/test_cli.py build/kolmo
+	python3 tests/test_rebuild_switch.py build/kolmo
 	sh tests/test_archive_safety.sh build/kolmo build/mkarchive
 	sh tests/test_filter.sh build/kolmo
 	python3 tests/test_fast_file.py
