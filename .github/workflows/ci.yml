@@ -146,7 +146,9 @@ jobs:
               -Isrc -Ifuzz \
               fuzz/$t.c fuzz/run_local.c build/libkolmoarch-asan.a -lpthread -lm -o $t
             n=20000; [ $t = fuzz_codecs ] && n=5000      # its round trips encode (block sorting, audio, GR6+)
-            ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./$t $n
+            # the inputs that once failed the target (fuzz/regressions/TARGET, as the fuzz workflow seeds it), each
+            # replayed and mutated 500 times before the random inputs
+            ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./$t $n $(find fuzz/regressions/$t -type f 2>/dev/null | sort)
           done
           # kmp3 (codec 56): its decoder on damaged payloads and the round trip of the MP3 inputs of tests/v12 (seeds are
           # the files with a leading 0x01, the round-trip selector)

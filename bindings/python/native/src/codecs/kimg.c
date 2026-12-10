@@ -152,16 +152,45 @@ static inline int kimg_unfold(uint32_t u, int P, int V) {
     int a = (int)u - m; return P < V - P ? a : -a;     /* only the side with room is left */
 }
 
-/* the shared coding loop: enc = 1 codes px[0..npx) into r, enc = 0 decodes into px */
+#define KIMG_EMEM (-2)                 /* decoding: the error rows exceed the call's memory limit (KOLMO_ERR_MEMORY) */
+/* the error rows' layout (kimg_run_t): their entries (KIMG_ES values each, plus ez) and *base, the byte column of entry
+ * 0. Both layouts in kimg_run_t's comment: the run reaches a third row, or it does not. */
+static inline uint64_t kimg_rows(size_t npx, uint32_t iw, uint32_t phase, size_t *base) {
+    const int one = (uint64_t)phase + npx <= 2 * (uint64_t)iw;
+    *base = one ? phase : 0;
+    return one ? (uint64_t)npx : 2 * (uint64_t)iw;
+}
+/* the shared coding loop: enc = 1 codes px[0..npx) into r, enc = 0 decodes into px. 0, -1 (corrupt, no memory) or
+ * KIMG_EMEM */
 KIMG_AI int kimg_run_t(const int enc, const int ver, int16_t *px, size_t npx, uint32_t iw, uint32_t ich, uint32_t phase, const int *V, kimg_rc *r) {
     if (!iw || !ich || ich > 4 || iw % ich || phase >= iw) return -1;
+    /* Error rows: per predictor errors and the residual magnitude (KIMG_ES values) of the current row and the row above,
+     * by byte column: EP(row, x) is entry row * iw + x - base, and ez (entry ne, never written) stands for absent
+     * neighbours. Sample k is at p = phase + k: column x = p % iw, row parity p / iw % 2. Two layouts:
+     *  - the run reaches a third row (phase + npx > 2 iw): base 0, ne = 2 iw, every (parity, column); then iw < npx,
+     *    as phase < iw, so ne < 2 npx;
+     *  - otherwise base = phase and ne = npx (the run never wraps twice, so p < 2 iw and the parity is p / iw): sample
+     *    k writes entry p - phase = k < npx. Its reads, under the gates below (unchanged), are entries of earlier
+     *    samples of the run: W k - ich and WW k - 2 ich (hasW, hasWW: k >= ich, 2 ich, and x >= ich, 2 ich keeps them
+     *    in the row); N, NW, NE k - iw, k - iw - ich, k - iw + ich (hasN: k >= iw; hasNW: k >= iw + ich; hasNE:
+     *    k >= iw - ich). These three only occur in row 1, the other parity being row 0 at entry x - phase: k >= iw
+     *    puts p at iw or later, and with hasNE's x + ich < iw, row 0 (x = p) would need p < iw - ich <= k <= p. So
+     *    every index is in [0, k], inside the ne entries, and ez is never written.
+     * A gated read is always of a sample this run wrote, and no later sample of the run writes its entry first (both
+     * layouts give distinct entries to any 2 iw consecutive samples; the farthest read, NW, is iw + ich < 2 iw back,
+     * as it needs x >= ich), so the layouts read the same values and the coded bytes do not depend on which is used.
+     * The rows used to be 2 iw entries whatever the block held: 48 iw bytes, 55 GB for a forged header of 0 pixels
+     * (fuzz_ext, 2026-12-06). Now at most 48 npx + 24 bytes; when decoding, more than the call's limit
+     * (kmem_tls_dec_cap) is KIMG_EMEM. */
+    size_t base; const uint64_t ne = kimg_rows(npx, iw, phase, &base);
+    if (ne >= SIZE_MAX / (KIMG_ES * sizeof(uint16_t))) return -1;
+    if (!enc && kmem_tls_dec_cap && (ne + 1) * KIMG_ES * sizeof(uint16_t) > kmem_tls_dec_cap) return KIMG_EMEM;
     kimg_model *m = malloc(sizeof *m);
-    /* per predictor errors and the residual magnitude for two rows, indexed by byte column */
-    uint16_t *err = calloc((size_t)2 * KIMG_ES * iw + KIMG_ES, sizeof(uint16_t));   /* + one zero entry (absent neighbours) */
+    uint16_t *err = calloc((size_t)(ne + 1) * KIMG_ES, sizeof(uint16_t));
     if (!m || !err) { free(m); free(err); return -1; }
     kimg_model_init(m); kimg_init_tabs(); const uint16_t *dt = kimg_dt();
-#define EP(row, x) (err + ((size_t)(row) * iw + (x)) * KIMG_ES)   /* the KIMG_NP errors and the residual at one byte column */
-    const uint16_t *const ez = err + (size_t)2 * KIMG_ES * iw;
+#define EP(row, x) (err + ((size_t)(row) * iw + (x) - base) * KIMG_ES)   /* the KIMG_NP errors and the residual at one byte column */
+    const uint16_t *const ez = err + (size_t)ne * KIMG_ES;
     int prevres = 0, prevE[3] = {0, 0, 0};   /* the earlier channel of this pixel: its residual, its spatial errors */
     static uint64_t WT[16384]; static int wt_ready;   /* weight of an error sum s: 2^44 / s^KIMG_WP */
     if (!__atomic_load_n(&wt_ready, __ATOMIC_ACQUIRE)) { for (uint64_t s = 1; s < 16384; s++) WT[s] = ((uint64_t)1 << 44) / (KIMG_WP == 3 ? s * s * s : s * s); WT[0] = WT[1]; __atomic_store_n(&wt_ready, 1, __ATOMIC_RELEASE); }
@@ -329,9 +358,10 @@ static int kimg_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n)
     for (int i = 0; i < 4; i++) r.x = (r.x << 8) | (r.in < r.end ? *r.in++ : 0);
     int16_t *sb = malloc((npx ? npx : 1) * sizeof(int16_t)); if (!sb) return -1;
     int V[4]; kimg_ranges(t, V);
-    int e = kimg_run(0, in[0], sb, npx, iw, ich, phase, V, &r) || kimg_inv(t, sb, npx, ich, out + head);
+    int e = kimg_run(0, in[0], sb, npx, iw, ich, phase, V, &r);   /* KIMG_EMEM: the error rows exceed the limit */
+    if (!e && kimg_inv(t, sb, npx, ich, out + head)) e = -1;
     free(sb);
-    return e ? -1 : 0;
+    return e;
 }
 #ifdef KOLMO_CODEC_REGISTRY
 static int kimg_block_decompress(codec_ctx *x, const uint8_t *in, size_t cn, uint8_t *out, size_t n) { (void)x; return kimg_decompress(in, cn, out, n); }

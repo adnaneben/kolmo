@@ -372,6 +372,111 @@ static void kmp3_graph_leaf(void) {
     free(f); free(orig);
 }
 
+/* fuzz_ext, 2026-12-06: a kimg block (codec 31) sized its two error rows by the row width it claims, 48 bytes per byte
+ * of iw, however few pixels it held. The fuzzer's frame (iw 1,145,241,632, phase 552,545,074, 0 pixels) asked calloc
+ * for 55 GB and ASan aborted. The rows now cover the columns the pixels reach (at most 48 npx + 24 bytes, the same
+ * values read), and rows above the call's memory limit are KOLMO_ERR_MEMORY. */
+static void kimg_error_rows(void) {
+    size_t base;
+    assert(kimg_rows(0, 1145241632u, 552545074u, &base) == 0 && base == 552545074u);
+    assert(kimg_rows(5000, 640, 0, &base) == 1280 && base == 0);                 /* a whole image: both parities */
+    /* the fuzzer's input (sel, q, frame); fuzz_ext fixes the header CRC (sel bit 0) */
+    size_t n; uint8_t *f = slurp("fuzz/regressions/fuzz_ext/oom-kimg-error-rows", &n), *out = NULL;
+    assert(n == 129 && (f[0] & 1)); fix_crc(f + 2);
+    assert(get32(f + 2 + 20) == 1 && f[2 + HDR + 12] == C_KIMG);
+    for (int i = 0; i < 2; i++) {
+        int64_t r = decode_n(f + 2, n - 2, &out, 1, i ? KOLMO_MEM_MAX : 0); free(out);
+        printf("kimg: iw 1,145,241,632, phase 552,545,074, 0 pixels (%s limit) -> %lld\n", i ? "no" : "auto", (long long)r);
+        /* decoded (nothing), then refused by the block checksum; the frame declares 2.6 GiB, which the auto limit
+         * (half of RAM) refuses first on small hosts */
+        assert(r == KOLMO_ERR_CHECKSUM || (!i && r == KOLMO_ERR_MEMORY));
+    }
+    free(f);
+
+    /* Every shape of run against its round trip (under ASan: every entry inside the rows): 1-4 channels, the run within
+     * one row, wrapping once, reaching a third row, at its boundaries, and rows of 2^32 - 16 bytes. */
+    int shapes = 0;
+    for (uint32_t ich = 1; ich <= 4; ich++) {
+        const uint32_t ws[] = {ich, 2 * ich, 3 * ich, 16 * ich, 333 * ich, 0xFFFFFFF0u / ich * ich};
+        for (size_t wi = 0; wi < sizeof ws / sizeof *ws; wi++) {
+            const uint32_t iw = ws[wi];
+            const uint32_t ps[] = {0, ich, iw / 2 / ich * ich, iw - ich};
+            for (size_t pi = 0; pi < sizeof ps / sizeof *ps; pi++) {
+                const uint32_t ph = ps[pi]; int seen = ph >= iw;
+                for (size_t q = 0; q < pi; q++) seen |= ps[q] == ph;
+                if (seen) continue;
+                const uint64_t L1 = (uint64_t)iw - ph, L2 = 2 * (uint64_t)iw - ph;
+                const uint64_t ns[] = {0, 1, ich, 7 * ich + 1, L1 - 1, L1, L1 + 1, L2 - 1, L2, L2 + 1, L2 + 3 * (uint64_t)iw + 5};
+                for (size_t ni = 0; ni < sizeof ns / sizeof *ns; ni++) {
+                    const uint64_t npx = ns[ni]; if (npx > 20000) continue;
+                    const size_t head = 5, tail = 3, len = head + (size_t)npx + tail, cap = 2 * len + 256;
+                    uint8_t *in = malloc(len), *z = malloc(cap), *back = malloc(len); assert(in && z && back);
+                    uint64_t s = 99 + npx * 31 + ph;
+                    for (size_t k = 0; k < len; k++) {
+                        s = s * 6364136223846793005ull + 1442695040888963407ull;
+                        const uint64_t p = ph + (k >= head ? k - head : 0), x = p % iw, y = p / iw;
+                        in[k] = (uint8_t)(x * 3 + y * 5 + (x % ich) * 40 + (s >> 62));
+                    }
+                    size_t zn = kimg_compress(in, len, iw, ich, ph, head, (size_t)npx, z, cap);
+                    assert(zn > 0);
+                    memset(back, 0xEE, len);
+                    assert(kimg_decompress(z, zn, back, len) == 0 && !memcmp(back, in, len));
+                    assert(kimg_rows((size_t)npx, iw, ph, &base) <= 2 * npx);    /* at most 48 npx + 24 bytes */
+                    free(in); free(z); free(back); shapes++;
+                }
+            }
+        }
+    }
+    printf("kimg: %d shapes round-trip\n", shapes);
+    {   /* the limit on the stream itself: rows of 667 entries (5000 samples of 333-byte rows) are 16,008 bytes */
+        const size_t len = 5000; uint8_t *in = malloc(len), *z = malloc(2 * len + 256), *back = malloc(len); assert(in && z && back);
+        for (size_t k = 0; k < len; k++) in[k] = (uint8_t)((k % 333) * 3 + (k / 333) * 5 + (k * 7919 >> 3 & 3));
+        size_t zn = kimg_compress(in, len, 333, 1, 0, 0, len, z, 2 * len + 256); assert(zn > 0);
+        assert((kimg_rows(len, 333, 0, &base) + 1) * KIMG_ES * sizeof(uint16_t) == 16008);
+        kmem_tls_dec_cap = 16007; int r1 = kimg_decompress(z, zn, back, len);
+        kmem_tls_dec_cap = 16008; int r2 = kimg_decompress(z, zn, back, len);
+        kmem_tls_dec_cap = 0;
+        printf("kimg: rows of 16,008 B under a limit of 16,007 -> %d, of 16,008 -> %d\n", r1, r2);
+        assert(r1 == KIMG_EMEM && r2 == 0 && !memcmp(back, in, len));
+        free(in); free(z); free(back);
+    }
+
+    /* A valid wide image (4 rows of 400,000 bytes): its rows (19.2 MB) are more than the figure it declares, which does
+     * not count them. Refused under a limit at that figure, decoded without one. Then the same block claiming rows
+     * of 2^32 - 1 bytes from phase 2^32 - 16: 48 iw would be 206 GB; the rows are 24 npx now. */
+    const uint32_t W = 400000, H = 4; char hd[32]; const int hn = snprintf(hd, sizeof hd, "P5\n%u %u\n255\n", W, H);
+    const size_t vn = (size_t)hn + (size_t)W * H; uint8_t *v = malloc(vn); assert(v);
+    memcpy(v, hd, (size_t)hn);
+    {   /* rows of a random walk, the next row a little above it: kimg codes it smaller than the other codecs */
+        uint64_t s = 9; int w = 128; uint8_t *row = v + hn;
+        for (uint32_t x = 0; x < W; x++) { s = s * 6364136223846793005ull + 1442695040888963407ull; w += (int)((s >> 32) % 7) - 3; w = w < 8 ? 8 : w > 247 ? 247 : w; row[x] = (uint8_t)w; }
+        for (uint32_t y = 1; y < H; y++)
+            for (uint32_t x = 0; x < W; x++) { s = s * 6364136223846793005ull + 1442695040888963407ull; v[hn + (size_t)y * W + x] = (uint8_t)(row[x] + 2 * (int)y + (int)((s >> 32) % 3) - 1); }
+    }
+    kolmo_params p = {KOLMO_MAX, 0, 1, 0, 1, 0};
+    size_t cap = kolmo_bound(vn, &p); uint8_t *z = malloc(cap); assert(z);
+    int64_t zn = kolmo_compress(v, vn, z, cap, &p); assert(zn > 0);
+    if (get32(z + 20) == 1 && z[HDR + 12] == C_KIMG) {
+        const uint64_t k = payload_at(z, 0) + 4;                               /* the kimg stream */
+        const uint32_t iw = kimg_g32(z + k + 4), npx = kimg_g32(z + k + 16);
+        const uint64_t rows = (kimg_rows(npx, iw, kimg_g32(z + k + 8), &base) + 1) * KIMG_ES * sizeof(uint16_t);
+        int64_t d = kolmo_decode_memory(z, (size_t)zn); assert(d > 0 && rows > (uint64_t)d);
+        int64_t r = decode_n(z, (size_t)zn, &out, 1, (uint64_t)d); free(out);
+        printf("kimg: %zu B image, rows %llu B, declared %lld B: at the declared figure -> %lld\n", vn, (unsigned long long)rows, (long long)d, (long long)r);
+        assert(r == KOLMO_ERR_MEMORY);
+        r = decode_n(z, (size_t)zn, &out, 1, rows + (uint64_t)d); assert(r == (int64_t)vn && !memcmp(out, v, vn)); free(out);
+        r = decode_n(z, (size_t)zn, &out, 2, 0); assert(r == (int64_t)vn && !memcmp(out, v, vn)); free(out);
+        kimg_p32(z + k + 4, 0xFFFFFFFFu); kimg_p32(z + k + 8, 0xFFFFFFF0u);
+        r = decode_n(z, (size_t)zn, &out, 1, (uint64_t)d); free(out);
+        assert(r == KOLMO_ERR_MEMORY);
+        r = decode_n(z, (size_t)zn, &out, 1, KOLMO_MEM_MAX); free(out);
+        printf("kimg: the same block as rows of 2^32 - 1 bytes -> %lld under its figure, %lld without a limit\n",
+               (long long)KOLMO_ERR_MEMORY, (long long)r);
+        assert(r == KOLMO_ERR_CHECKSUM || r == KOLMO_ERR_CORRUPT);
+    } else printf("kimg: level 9 kept codec %d for the wide image: the limit is checked on the stream only\n", z[HDR + 12]);
+    free(z); free(v);
+}
+
 int main(void) {
     log_encoder_memory();
     formula_discovery_cap();
@@ -386,6 +491,7 @@ int main(void) {
     block_strictness();
     decode_cost();
     kmp3_graph_leaf();
+    kimg_error_rows();
     printf("test_decoder_hardening: ALL PASSED\n");
     return 0;
 }
