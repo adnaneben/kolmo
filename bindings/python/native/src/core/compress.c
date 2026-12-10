@@ -17,6 +17,17 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     size_t tn; uint8_t *t = kv_transform(s, n, &tn, q->threads > 0 ? q->threads : default_threads()); if (!t) return 0;
     size_t ic = kolmo_bound(tn, q), tot; uint8_t *in = malloc(ic), *f = NULL; int64_t z = -1;
     if (in) z = compress_impl(t, -1, tn, in, -1, ic, q);
+    if (z > 0 && q->mem_limit && q->mem_limit != KOLMO_MEM_MAX) {
+        /* Under an explicit cap this frame's declaration (below: the nested frame's figure, the layout and twice the
+         * output) must stay within it, as every frame's does. When the nested frame, sized against the whole cap,
+         * leaves too little, it is coded again under what this frame's own buffers leave of the cap; when that is
+         * under the mode's floor the nested call refuses and the file takes the ordinary route. */
+        const uint64_t own = 2 * (uint64_t)n + tn, xc = kmem_cap_step(q->mem_limit);
+        if (kmem_declared(in[11]) + own > xc) {
+            kolmo_params qi = *q; qi.mem_limit = xc > own ? xc - own : 1;
+            z = compress_impl(t, -1, tn, in, -1, ic, &qi);
+        }
+    }
     free(t);
     if (z <= 0 || (tot = HDR + IDX + 4 + (size_t)z) >= n) { free(in); return 0; }
     f = output_fd >= 0 ? malloc(tot) : tot <= cap ? dst : NULL;
@@ -147,9 +158,12 @@ static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t
         memcpy(dst, h, HDR); return (int64_t)HDR;
     }
     /* memory (docs/MEMORY-MODEL.md): the governor's limit, and the explicit cap, the only memory figure that may shape
-     * the output (blocks of ratio and -x, the -x tables), so that it decodes within the same limit */
-    const uint64_t xcap = p->mem_limit && p->mem_limit != KOLMO_MEM_MAX ? p->mem_limit : 0, memcap = kmem_limit_of(p->mem_limit);
-    if (xcap && xcap < kmem_floor(p->mode)) return KOLMO_ERR_MEMORY;
+     * the output (blocks of ratio and -x, the -x tables), so that it decodes within the same limit. The header declares
+     * the decode figure rounded up to a step (kmem_code) and the decoder compares that with its limit, so the format
+     * decisions read the cap rounded down to a step (kmem_cap_step): what they size then declares at most the cap. */
+    const uint64_t xlimit = p->mem_limit && p->mem_limit != KOLMO_MEM_MAX ? p->mem_limit : 0, memcap = kmem_limit_of(p->mem_limit);
+    if (xlimit && xlimit < kmem_floor(p->mode)) return KOLMO_ERR_MEMORY;
+    const uint64_t xcap = kmem_cap_step(xlimit);
     if (!p->block) B = kmem_block_for_cap(p->mode, codec, level, B, xcap);
     enum { MAXSEG = 4096 };
     int64_t ret = KOLMO_ERR_ALLOC; size_t w = 0;
