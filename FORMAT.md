@@ -181,7 +181,7 @@ parameters. Unless a codec in §7 says otherwise, the rest of the payload is:
 meta (0, 4, 8 or 4·(c+1) bytes, by tflag) | coded stream
 ```
 
-A decoder must refuse `t > 11`, and plan type 11 with `b > 15` or `c ≠ 0`.
+A decoder must refuse `t > 12`, plan type 11 with `b > 15` or `c ≠ 0`, and plan type 12 outside a PDF frame (§7.5).
 
 | t | Plan | Allowed tflag | Meta | Transformed length bound |
 |---|---|---|---|---|
@@ -197,6 +197,7 @@ A decoder must refuse `t > 11`, and plan type 11 with `b > 15` or `c ≠ 0`.
 | 9 | kolmo graph (codec 12 only, §7.4) | 0 | — | — |
 | 10 | line classes | 0, 12 | 4 | raw + 16384 |
 | 11 | ARM64 branch filter (a, b: page phase) | 0, 14 | — | in place |
+| 12 | PDF frame (codec 20 only, §7.5) | 15 | — | §7.5 |
 
 **Rules for tflag.**
 - tflag 0 means the plan was chosen but no transform was applied. The coded stream decodes to the block itself.
@@ -233,10 +234,10 @@ The plan must be `0,0,0,0`, tflag 0 and `comp = raw + 4`. The payload after the 
 ### 7.3 Video frame (codec 20)
 
 A frame whose single block has codec 20 is a video frame. It is subject to these rules:
-- `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0;
+- `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0 (tflag 15 makes it a PDF frame, §7.5; any other tflag is corrupt);
 - the plan is `0,0,0,0`;
 - the rest of the payload is a complete nested version-12 frame;
-- that nested frame must not itself be a video frame.
+- that nested frame must not itself have a codec 20 block.
 
 The nested frame decodes to the kvid layout, which the kvid inverse turns back into the original Y4M bytes (SPEC.md,
 *Video frames*). The outer block's checksum covers the original. Codec 20 anywhere else is corrupt.
@@ -251,6 +252,107 @@ Context-mixing leaves (codecs 7, 17 and 25, also as a sub-stream codec of a PLAN
 ultra level 2, whose header mode is 5. In a frame whose header mode is not 5 a decoder must refuse them. Decoders
 before the Unreleased fix accepted them under any mode, so a frame's mode said nothing about its decode cost; no
 encoder wrote such a frame. With this rule a frame of modes 0 to 4 never runs a context-mixing coder.
+
+### 7.5 PDF frame (codec 20 with tflag 15, plan type 12)
+
+*Written at ultra with the rebuild switch only (`-Ue`, `KOLMO_T_REBUILD`; docs/ACCEPTANCE.md 3c), and only when it is
+no larger than the frame ultra writes without the switch; not written by 0.0.2.* A frame whose single block has codec 20 and tflag 15 is a PDF frame (0.0.3; earlier version-12 decoders refuse codec 20
+with a tflag). It is subject to these rules:
+- `nblocks = 1`, `raw = orig`, flag bit 0 clear;
+- the plan is `12,a,0,0`, where `a` names what the recipe holds: bit 0 set exactly when a record has kind 2, bit 1
+  exactly when a record has kind 3, the other bits zero (a reader counts the decoding work from it without decoding the layout; a plan that
+  disagrees with the recipe is corrupt). Plan type 12 and tflag 15 occur nowhere else: any other block with either
+  is corrupt;
+- the rest of the payload is a complete nested version-12 frame, which must not itself have a codec 20 block;
+- the nested frame's original, the **PDX1 layout**, is at least 6 and at most `16·orig + 2097152` bytes long.
+
+The nested frame decodes to the layout, and the layout's inverse (below) gives the original, which must be exactly
+`orig` bytes. The outer block's checksum covers the original. The declared working set (§11) counts the nested
+frame's figure plus `orig`, the layout's length and the recipe's scratch figure (below; 2 MiB at least). A decoder
+checks this before it allocates: a frame that declares nothing, or less than the nested frame's figure plus `orig`,
+the layout's length and the scratch figure, is corrupt.
+
+**PDX1 layout.** `uvarint` is a little-endian base-128 integer of at most 64 bits in its shortest form (no final zero
+group except for the value 0); any other encoding is corrupt.
+
+```
+"PDX1" | uvarint R (≥ 1) | recipe (R bytes) | body
+recipe = uvarint count | count records, which fill the recipe exactly
+record = uvarint gap | uvarint ulen | kind u8 | parameters | L1, L2 (flag 16 only) | flen (flag 32 only)
+```
+
+The inverse walks the body once. For each record in order it copies `gap` body bytes to the output, then takes the
+next `ulen` body bytes (the *content*; `ulen ≤ 25165824`) and writes the stream the record describes. The low four
+bits of the kind byte are the kind; bit 4 (16) is the Type 1 flag and bit 5 (32) the font flag (below; never both,
+and neither with kinds 3 and 4); bits 6-7 are zero. After the last
+record the rest of the body is copied. A record that reaches past the body, or an output that is not `orig` bytes, is
+corrupt.
+
+| kind | Parameters | Stream written |
+|---|---|---|
+| 0 | `level \| strategy << 4` (u8), `memLevel` (u8), `windowBits` (u8) | the bytes zlib 1.2.12 `deflate()` writes for the content in one call with `Z_FINISH`, after `deflateInit2(level, Z_DEFLATED, windowBits, memLevel, strategy)`: zlib header, deflate blocks, Adler-32 |
+| 1 | `windowBits \| FLEVEL << 4 \| extra << 6` (u8, bit 7 clear), uvarint `B` | a zlib stream of stored blocks of `B` bytes (below) |
+| 2 | uvarint `D` (≥ 3), then `D` bytes, the *diff* | the zlib stream that the reconstruction of `src/algo/kreflate.c` (`kolmo_reflate_zlib_rebuild`) gives for the content and the diff: any encoder's deflate stream, described as its differences from a reference encoder |
+| 3 | uvarint `olen` (64 ≤ `olen` ≤ 25165824, `ulen < olen`) | the `olen` bytes that the JPEG codec (kjpg, `src/codecs/kjpg.c`) decodes from the content: a DCTDecode stream, that is, a JPEG file. The Type 1 flag is not allowed |
+| 4 | uvarint `P` (≥ 3), then `P` bytes, the *parameters* | the LZW code stream (LZWDecode) that `klzw_encode` of `src/algo/klzw.c` writes for the content under the parameters. The Type 1 flag is not allowed |
+| 5-15 | — | reserved (other descriptions of a stream, each with its own parameters); corrupt today |
+
+Kind 0: `level` 1-9, `memLevel` 1-9, `windowBits` 9-15, `strategy` 0 (default), 1 (`Z_FILTERED`, levels 4-9 only),
+2 (`Z_HUFFMAN_ONLY`, level 1 only), 3 (`Z_RLE`, level 1 only) or 4 (`Z_FIXED`); anything else is corrupt. The stream
+is a function of the content and these four values: `deflate.c` and `trees.c` of zlib 1.2.12 are the normative
+definition, and `src/algo/pdfflate.c` is a transcription of them that links no zlib (`tests/pdfflate/` holds streams
+written by zlib 1.2.12 at each strategy).
+
+Kind 1: `windowBits` 8-15, `B` 1-65535. The stream is the two-byte zlib header with `CINFO = windowBits − 8`, the
+given `FLEVEL`, no dictionary and the `FCHECK` that makes it a multiple of 31; then stored blocks, each
+`BFINAL` (one byte, 0 or 1), `LEN` and `~LEN` (`u16` little-endian) and `LEN` content bytes, where `LEN` is the lesser
+of `B` and the content left; then the content's Adler-32, big-endian. The final block is the first one that leaves no
+content (`extra = 0`), or the first one with `LEN < B` (`extra = 1`: an empty final block follows a content that is a
+multiple of `B`).
+
+Kind 2: the diff is `CMF`, `FLG` (the stream's two header bytes), a byte 0 or 1, four Adler-32 bytes when that byte
+is 1 (else the checksum is the content's own), then the deflate diff, whose layout the head of `src/algo/kreflate.c`
+defines (magic `0xD1`, the reference parameters, the deflate length, a range-coded body). The stream is the header,
+the reconstructed deflate bytes and the checksum; it is at most `2·ulen + 4096` bytes, and a diff that names more, or
+that does not rebuild, is corrupt.
+
+**Type 1 flag (16).** After the kind's parameters come two uvarints `L1` and `L2`, with `ulen ≤ 4194304`,
+`L1 ≤ ulen` and `L2 ≤ ulen − L1`. The content is a Type 1 font program whose eexec section, bytes `[L1, L1 + L2)`, is
+held decrypted. Before the stream is written, the inverse restores it in a copy of the content, in two steps. With
+`P` the section:
+1. *Charstrings.* Scan `P` from `pos = 0` for the first index `j ≥ pos` where `P[j..j+4)` is `" RD "` or `" -| "`.
+   Let `k` be the start of the run of decimal digits that ends at `j` (at most 7 digits, none before `pos`). If the
+   run is empty, or `k = pos`, or `P[k−1]` is not a space, continue the scan at `j + 1`. Otherwise the digits give
+   `len`; if `len` exceeds the bytes after `j + 4` the scan ends; else encrypt `P[j+4 .. j+4+len)` with key 4330 and
+   continue with `pos = j + 4 + len`.
+2. *eexec.* Encrypt all of `P` with key 55665.
+
+Encrypting bytes `p₀ p₁ …` with key `r`: `c = p XOR (r >> 8)`, then `r = ((c + r)·52845 + 22719) mod 65536`, for each
+byte in order (Adobe Type 1 Font Format, chapter 7). Every byte string is valid: the step is a bijection.
+
+Kind 3: the content is a kjpg stream as the head of `src/codecs/kjpg.c` defines it (parts of version, flags, counts
+and range-coded metadata and coefficients; the same stream is the payload of a codec-52 block where that codec is
+registered). A content that does not decode to exactly `olen` bytes is corrupt.
+
+Kind 4: the parameters are the record `src/algo/klzw.h` defines: `variant | mcs << 4` (variant 1: codes from the most
+significant bit with the early width change of TIFF and PDF; 2: the same without it, PDF's `/EarlyChange 0`; any
+other variant is corrupt here), flags, the padding bits, the positions of the clear codes, the codes that depart from
+the greedy encoder, and the bytes after the code stream. They must fill the `P` bytes exactly and fit the content.
+
+**Font flag (32).** After the kind's parameters comes uvarint `flen` (12 ≤ `flen` ≤ 25165824). The content is the
+layout (`"KFT1"`) that the font table transform of `src/transforms/font.c` gives for an sfnt, TTC or bare CFF font
+program of `flen` bytes. The inverse rebuilds the program (`kfont_inv`; a layout that does not give exactly `flen`
+bytes is corrupt) and the kind then writes the stream for the program in place of the content: wherever a kind
+above says `ulen` for the size of what it compresses, read `flen`.
+
+**Scratch figure.** 2 MiB; plus, when any record has kind 2, 2 MiB and 12 bytes per byte of (the largest kind-2
+`ulen` + 1); plus the largest `ulen` of a record with the Type 1 flag; plus the largest, over the kind-3 records, of
+the codec's working memory for the content (`kjpg_need`) plus `olen`. A kind-3 content with no valid stream header
+is corrupt. Plus the largest, over the kind-4 records, of 1 MiB + `5·ulen` + `4·P`. Plus the largest, over the records with the
+font flag, of 1 MiB + `4·flen` (and for a kind-2 record with the flag, `flen` stands for `ulen` in its term).
+
+An encoder may describe a stream only when the inverse reproduces it byte for byte; which streams it describes (the
+gate on stream size, the levels and the kinds of PDF it routes, which fonts it decrypts) is its own choice and does not affect decoding.
 
 ## 8. Codec registry
 
@@ -272,7 +374,7 @@ refused (corrupt).
 | 17 | CMI (context mixing, image model) | block | written (ultra) | **§24** |
 | 18 | BWT (Kolmo block sorting) | block, leaf | written | **§22** |
 | 19 | AUD (kaud, 16-bit PCM) | block | written | SPEC.md *Audio blocks*; `src/codecs/audio.c` |
-| 20 | VID (kvid layout + nested frame) | block | written | §7.3; SPEC.md *Video frames*; `src/codecs/video.c` |
+| 20 | VID (a layout + nested frame: kvid, or PDX1 with tflag 15) | block | written | §7.3, §7.5; SPEC.md *Video frames*; `src/codecs/video.c`, `src/algo/pdfflate.c` |
 | 21 | PLANES | leaf | written | SPEC.md *Format 2*; `src/codecs/planes_leaf.c` |
 | 23 | ZRUN | leaf | written | SPEC.md *Format 2*; `src/codecs/zrun_leaf.c` |
 | 24 | KLZMA | block, leaf | written | **§21** |

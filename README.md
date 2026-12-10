@@ -85,7 +85,8 @@ and the like) may then be coded as its decoded content plus a recipe that rebuil
 route takes it. A file without such data gives the plain level's bytes at the same speed. Otherwise the output is never
 larger than the plain level, stays within the level's memory cap and `-M`, and does not depend on the thread count;
 rebuilt parts may decode more slowly, and decoding them needs 0.0.3 or later. The routes land one by one
-(`CHANGELOG.md`); until a route takes a file, `-Ne` writes exactly what `-N` writes. As with xz's `-e`, the switch
+(`CHANGELOG.md`); until a route takes a file, `-Ne` writes exactly what `-N` writes. The first route is for PDFs
+at ultra: `kolmo -Ue file.pdf` codes the file's Flate, LZW and (some) JPEG streams as their content. As with xz's `-e`, the switch
 stays on when a later option changes the level. Library: `transforms |= KOLMO_T_REBUILD`; Python `rebuild=True`;
 Rust `Level::MAX.rebuild()`. The rules are in `docs/ACCEPTANCE.md` (section 3c).
 

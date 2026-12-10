@@ -38,8 +38,9 @@ V12 = ROOT / "tests/v12"
 LEVELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "U"]
 
 # (level, input name) pairs a rebuild route may take; level is "1".."9" or "U". Route PRs add theirs here, e.g.
-# ("9", "text.txt.bz2"), ("U", "flate.pdf"). Empty: no route is wired yet, so -Ne gives -N's bytes everywhere.
-ROUTED = set()
+# ("9", "text.txt.bz2").
+#   ("U", "streams.pdf"): the PDF route (FORMAT.md 7.5; ultra, PDFs of 64 KiB or more). flate.pdf is below its floor.
+ROUTED = {("U", "streams.pdf")}
 
 ENV = {k: v for k, v in os.environ.items() if k not in ("KOLMO_MEMLIMIT", "KOLMO_REBUILD")}
 fails = []
@@ -68,13 +69,17 @@ def csv(rows, seed):
                                       for i in range(rows))).encode()
 
 
-def pdf_with_flate(content):
-    """A small, well-formed PDF whose page content is one FlateDecode stream."""
+def pdf_with_flate(content, more=()):
+    """A small, well-formed PDF whose page content is one FlateDecode stream; `more` adds further Flate streams as
+    objects of their own, (content, zlib level) each."""
     z = zlib.compress(content, 6)
     objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
             b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>",
             b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(z) + z + b"\nendstream"]
+    for c, lv in more:
+        z = zlib.compress(c, lv)
+        objs.append(b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(z) + z + b"\nendstream")
     out, offs = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"), []
     for i, o in enumerate(objs, 1):
         offs.append(len(out))
@@ -137,6 +142,8 @@ def inputs(work):
         blob += bytes(rnd.getrandbits(8) for _ in range(2000)) + b"ZLIB" + zlib.compress(csv(300, 10 + i), 9)
     out["zlib-in-binary.bin"] = bytes(blob)
     out["flate.pdf"] = pdf_with_flate(words(40000, 4))
+    # above the PDF route's 64 KiB floor, four Flate streams at different zlib levels: the route takes it at ultra
+    out["streams.pdf"] = pdf_with_flate(words(40000, 5), [(csv(6000, 20 + i), lv) for i, lv in enumerate((1, 6, 9))])
     out["members.tar"] = tar_of([("a.txt.gz", gzip.compress(t1, 9, mtime=0)), ("b.csv", csv(1500, 6)),
                                  ("c.txt.bz2", bz2.compress(t2, 9))])
     out["deflate.zip"] = zip_of([("a.txt", t1), ("b.csv", csv(1500, 7)), ("c.txt", t2)])

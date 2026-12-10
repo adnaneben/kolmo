@@ -420,6 +420,28 @@ with tempfile.TemporaryDirectory() as tmp:
     expect(run("-d", "-f", src, "-o", dest), 1, "not a kolmo file")
     check(dest.read_bytes() == b"precious" and not list(rt.glob(".kolmo-*")), "failed decodes left staging files or changed output")
 
+    # ---- the rebuild bit (KOLMO_T_REBUILD; the e suffix, tests/test_rebuild_switch.py), here through KOLMO_REBUILD=1. A PDF at -U:
+    # without it the ordinary frame (other values of the variable included), with it a PDF frame (one block, codec 20,
+    # tflag 15), the same bytes with 1 and 4 threads; level 9 writes the ordinary frame either way; all decode
+    pdf = ROOT / "tests/pdfflate/dct.pdf"
+    off = {k: v for k, v in ENV.items() if k != "KOLMO_REBUILD"}
+    def pdf_frame(name, args, env):
+        z = T / name
+        expect(run(*args, "-q", "-f", pdf, "-o", z, env=env), 0, f"rebuild bit: {name}")
+        b = z.read_bytes() if z.exists() else b""
+        r = run("-dc", z, env=off); check(r.returncode == 0 and r.stdout == pdf.read_bytes(), f"rebuild bit: {name} decodes")
+        return b
+    is_pdf = lambda b: len(b) > 48 and int.from_bytes(b[20:24], "little") == 1 and b[44] == 20 and b[45] == 15
+    plain = pdf_frame("pdf.off.kolmo", ["-U", "-T", "1"], off)
+    check(not is_pdf(plain), "rebuild bit: -U wrote a PDF frame without KOLMO_REBUILD")
+    for v in ("0", "", "yes"):
+        check(pdf_frame("pdf.v.kolmo", ["-U", "-T", "1"], dict(off, KOLMO_REBUILD=v)) == plain, f"rebuild bit: KOLMO_REBUILD={v!r} changed -U")
+    routed = pdf_frame("pdf.on.kolmo", ["-U", "-T", "1"], dict(off, KOLMO_REBUILD="1"))
+    check(is_pdf(routed) and len(routed) < len(plain), f"rebuild bit: KOLMO_REBUILD=1 at -U: {len(routed)} bytes, ordinary {len(plain)}")
+    check(pdf_frame("pdf.on4.kolmo", ["-U", "-T", "4"], dict(off, KOLMO_REBUILD="1")) == routed, "rebuild bit: the PDF frame differs with 4 threads")
+    check(pdf_frame("pdf.on9.kolmo", ["-9", "-T", "1"], dict(off, KOLMO_REBUILD="1")) == pdf_frame("pdf.off9.kolmo", ["-9", "-T", "1"], off),
+          "rebuild bit: KOLMO_REBUILD=1 changed level 9 on a PDF")
+
     # ---- subcommands still dispatch (calibrate's own usage error; the archive commands in test_features_b_cli.sh)
     expect(run("calibrate", "--bogus"), 2, "calibrate usage")
     expect(run("contents", T / "nonexistent.kol"), 1, "kolmo contents dispatches")

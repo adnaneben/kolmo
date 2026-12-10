@@ -169,7 +169,12 @@ static int frame_cost(const uint8_t *src, size_t n, kolmo_decode_cost *c, int ne
         if (cl < 4) { r = KOLMO_ERR_CORRUPT; break; }
         if (codec == C_VID) {                                   /* a video frame: the nested frame, then a linear inverse */
             if (nested || P.nb != 1) { r = KOLMO_ERR_CORRUPT; break; }
-            r = frame_cost(pay + 4, cl - 4, c, 1); cost_add(c, KOLMO_COST_FAST, raw);
+            r = frame_cost(pay + 4, cl - 4, c, 1);
+            if (e[13] == TF_PDF) {                              /* a PDF frame: zlib's deflate runs again over the layout */
+                int64_t tn = r ? 0 : kolmo_original_size(pay + 4, cl - 4);
+                cost_add(c, KOLMO_COST_SORT, tn > 0 && (uint64_t)tn > raw ? (uint64_t)tn : raw);
+                if (pay[1] & PDFD_HAS_JPEG) cost_add(c, KOLMO_COST_MODEL, raw);   /* JPEG streams: the image codec's model, at most the whole file */
+            } else cost_add(c, KOLMO_COST_FAST, raw);
         } else if (codec == C_GRAPH) {
             if (cost_graph(pay + 4, cl - 4, raw, P.mode != KOLMO_ULTRA, c)) r = KOLMO_ERR_CORRUPT;
         } else cost_add(c, cost_class(codec, pay + 4, cl - 4), raw);
