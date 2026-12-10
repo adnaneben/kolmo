@@ -83,6 +83,7 @@ int kolmo_force_c;
 #include "codecs/audio.c"
 #include "codecs/video.c"
 #include "codecs/mp3.c"               /* codec 56: lossless MP3 (Layer III) recoding (ultra) */
+#include "transforms/sqlite.c"         /* SQLite database pages (codec 53, format 2; core/compress.c, core/decode.c) */
 #include "codecs/planes_leaf.c"
 #include "codecs/zrun_leaf.c"
 #include "codecs/nplane.c"
