@@ -69,6 +69,8 @@ BWTSRC  := src/algo/lzp.c src/algo/qlfc.c src/algo/par.c $(wildcard src/algo/sai
 # own like the block-sorting files and listed with them so every build and test that links those links these.
 NATSRC  := src/algo/khuf.c src/algo/krans.c src/algo/klz.c src/algo/klzma.c src/algo/khash.c
 BWTSRC  += $(NATSRC)
+# The zlib transcription of PDF frames (plan type 12, tflag 15; kolmo_pdfd_*), compiled on its own as well.
+BWTSRC  += src/algo/pdfflate.c src/algo/kreflate.c src/algo/klzw.c
 BWTHDR  := $(wildcard src/algo/*.h src/algo/sais/*.h) src/codecs/bwt_stream.h
 ARCHSRC := $(KSRC) $(BWTSRC) $(ASMSRC) $(GPUSRC)
 ARCHOBJ := $(addprefix build/obj/,$(addsuffix .o,$(basename $(ARCHSRC))))
@@ -117,12 +119,35 @@ build/kolmoresource: tests/kolmoresource.c tests/legacy_frames.h src/kolmo.c src
 kolmo-impact: build/kolmo-impact
 build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_IMPACT $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
+# Research build of the PDF route (benchmark/pdf/sweep.py): the gate, the keep-smaller trial and the settings mask from
+# the environment (KOLMO_PDF_GATE, KOLMO_PDF_TRIAL, KOLMO_PDF_KINDS), stream statistics on stderr (KOLMO_PDF_STATS).
+build/kolmo-pdftune: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_PDF_TUNE $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-mp3 build/test-memlimit-roundtrip
+# PDF FlateDecode rebuild (algo/pdfflate.c): zlib streams re-created byte for byte. PDFD_CHECK makes every encoder
+# run verify that it left its hash heads cleared (the next run depends on it).
+build/test-pdfflate: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h src/algo/kreflate.c src/algo/kreflate.h src/algo/klzw.c src/algo/klzw.h src/algo/par.c src/algo/par.h
+	$(CC) $(CFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c src/algo/kreflate.c src/algo/klzw.c src/algo/par.c -o $@ $(LIBS)
+build/test-pdfflate-asan: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h src/algo/kreflate.c src/algo/kreflate.h src/algo/klzw.c src/algo/klzw.h src/algo/par.c src/algo/par.h
+	$(CC) $(SANFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c src/algo/kreflate.c src/algo/klzw.c src/algo/par.c -o $@ $(LIBS)
+# PDF frames (plan type 12, tflag 15): the route through the library, on the same fixtures
+build/test-pdfroute: tests/test_pdfroute.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_pdfroute.c build/libkolmoarch.a -o $@ $(LIBS)
+build/test-pdfroute-asan: tests/test_pdfroute.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) $(ARCHSRC)
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) -DPDFD_CHECK $(INC) tests/test_pdfroute.c $(ARCHSRC) -o $@ $(LIBS)
+check-pdfflate: build/test-pdfflate build/test-pdfflate-asan build/test-pdfroute build/test-pdfroute-asan
+	./build/test-pdfroute
+	./build/test-pdfroute-asan
+	./build/test-pdfflate tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf tests/pdfflate/other_encoders.pdf
+	./build/test-pdfflate-asan tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf tests/pdfflate/other_encoders.pdf
+.PHONY: check-pdfflate
+
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic check-pdfflate build/test-kreflate build/test-mp3 build/test-memlimit-roundtrip
 	./build/test-mp3
 	./build/test-levels
+	./build/test-kreflate
 	sh tests/check_no_abort.sh
 	./build/test-elastic
 	./build/test-memlimit-roundtrip
@@ -359,7 +384,25 @@ check-memdyn: build/test-memdyn build/test-memdyn-asan
 	./build/test-memdyn
 	./build/test-memdyn-asan --quick
 .PHONY: check-memdyn
-check-rc: check-decoder-hardening check-meta check-memdyn check-features-b check-native check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-rc-options check-fqfam check-dispatch check-asm check-arch check-format2 check-profile
+# kreflate (src/algo/kreflate.c): exact reconstruction of deflate streams from their content plus a diff. A standalone
+# module, not yet part of the library (the PDF lane will call it). The unit test makes its own deflate streams; the
+# fuzz target runs under ASan/UBSan with the local driver for a few seconds over fuzz/corpus/kreflate.
+KRFSRC := src/algo/kreflate.c src/algo/kreflate.h
+build/test-kreflate: tests/test_kreflate.c $(KRFSRC)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(INC) tests/test_kreflate.c src/algo/kreflate.c -o $@
+build/test-kreflate-asan: tests/test_kreflate.c $(KRFSRC)
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(INC) tests/test_kreflate.c src/algo/kreflate.c -o $@
+build/fuzz-kreflate-asan: fuzz/fuzz_kreflate.c fuzz/run_local.c $(KRFSRC)
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(INC) -Ifuzz fuzz/fuzz_kreflate.c fuzz/run_local.c src/algo/kreflate.c -o $@
+check-kreflate: build/test-kreflate build/test-kreflate-asan build/fuzz-kreflate-asan
+	./build/test-kreflate
+	./build/test-kreflate-asan
+	./build/fuzz-kreflate-asan -20 fuzz/corpus/kreflate/*
+.PHONY: check-kreflate
+check-rc: check-kreflate check-decoder-hardening check-meta check-memdyn check-features-b check-native check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-rc-options check-fqfam check-dispatch check-asm check-arch check-format2 check-profile
 .PHONY: check-meta check-rc check-features-b check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-fqfam check-dispatch check-asm check-arch check-format2
 # size ledger and level-order gate on the committed corpus (benchmark/ledger/ledger.py; --write to refresh)
 check-ledger: build/kolmo
