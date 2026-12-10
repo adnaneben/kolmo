@@ -380,11 +380,20 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
      * what is left of the limit. The governor is not used here: the nested blocks reserve with it themselves. */
     uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), own = 2 * (uint64_t)raw + (uint64_t)tn;
     if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    /* a font frame also stays inside its own declared figure (frame_admit checked it against the limit): the encoder
+     * declares the nested frames' largest figure plus own (core/compress.c, font_compress_frame), so own above it is a
+     * damaged frame, the nested frames decode under what the figure leaves beside own, and the layout's model
+     * (kfont_inv_budget) gets what it leaves beside the layout and the output */
+    uint64_t fcap = memcap;
+    if (e[12] == C_FONT && P->memd) {
+        if (own > P->memd) goto out;
+        if (P->memd < fcap) fcap = P->memd;
+    }
     t = malloc((size_t)tn); full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
     if (!t || !full) { ret = KOLMO_ERR_ALLOC; goto out; }
     {   /* the caller's limits apply inside (the size limit to the outer frame, already checked: tn is bounded by raw) */
         kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
-        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
+        if (fcap != KMEM_UNLIMITED) in.max_memory = fcap - own > 0 ? fcap - own : 1;
         if (e[12] == C_FONT) {
             /* the nested frames decode one after the other: their context-mixing models take mapped pages, given back
              * when each is freed, so the next frame's model does not sit beside the last one's freed memory */
@@ -403,7 +412,8 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
             if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
         }
     }
-    if (e[12] == C_FONT ? kfont_inv(t, (size_t)tn, full, raw) : kv_inverse(t, (size_t)tn, full, raw, threads > 0 ? threads : default_threads())) goto out;
+    if (e[12] == C_FONT ? kfont_inv_budget(t, (size_t)tn, full, raw, fcap == KMEM_UNLIMITED ? 0 : fcap - (uint64_t)tn - raw)
+                        : kv_inverse(t, (size_t)tn, full, raw, threads > 0 ? threads : default_threads())) goto out;
     if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
     if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
     else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }

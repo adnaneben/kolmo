@@ -244,7 +244,7 @@ The nested frame decodes to the kvid layout, which the kvid inverse turns back i
 ### 7.4a Font frame (codec 54)
 
 A frame whose single block has codec 54 is a font frame (route R19, `src/transforms/font.c`; written only at ultra with the
-opt-in bit KOLMO_T_REBUILD, read always). The rules of §7.3 apply,
+rebuild switch `e`, KOLMO_T_REBUILD: `-Ue`; read always). The rules of §7.3 apply,
 with one difference: after the plan the payload is one or more complete nested version-12 frames, one directly after
 the other (at most 24), none of them a video or font frame. Their decoded bytes, concatenated, are the font layout; the
 font inverse turns it back into the original file. The outer block's checksum covers the original.
@@ -262,6 +262,12 @@ extent ids) and the file order of headers, directories and extents with the gap 
 or stored bytes). The decoder writes every table, then the directories with computed searchRange fields, offsets,
 lengths and checksums, then head.checkSumAdjustment, and applies the patch list (uv count, then uv skip, uv length and
 bytes per patch) last. Any count, length or offset that does not fit the output or its stream makes the frame corrupt.
+
+Memory: the header's declared figure (byte 11) covers the nested frames' largest figure plus the frame's own buffers,
+the layout and twice the original size. A decoder refuses a font frame whose own buffers exceed the declared figure,
+decodes the nested frames within what the figure leaves beside them, and builds the layout's tables of extents, fonts,
+records and items within what it leaves beside the layout and the output (each count is also bounded by the bytes the
+structure stream has left). A frame that breaks any of these is corrupt.
 
 ### 7.4 Graph block (codec 12)
 
@@ -305,7 +311,7 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
-| 54 | FONT (font layout + nested frames) | block | written (Unreleased: ultra with the opt-in KOLMO_T_REBUILD, TrueType fonts only) | §7.4a; `src/transforms/font.c` |
+| 54 | FONT (font layout + nested frames) | block | written (Unreleased: `-Ue`, the rebuild switch KOLMO_T_REBUILD, TrueType fonts only) | §7.4a; `src/transforms/font.c` |
 | 56 | KMP3 (MPEG audio Layer III recoding) | block | written (ultra) | **§25**; `src/codecs/mp3.c` |
 
 **Retired ids, never valid in version 12:**
