@@ -112,6 +112,28 @@
 
 ### Added
 
+- **`e`: an opt-in rebuild switch on every level** (owner decision, 2026-12-10). `e` after any level (`-1e` … `-9e`,
+  `-Ue`), `-e` alone (level 3), `--rebuild`, xz's `--extreme` and `KOLMO_REBUILD=1` in the environment set
+  `KOLMO_T_REBUILD` (512) on `kolmo_params.transforms`; Python: `compress(..., rebuild=True)`; Rust:
+  `Level::MAX.rebuild()`. As with xz's `-e`, the switch stays on when a later option changes the level. With it,
+  compressed data found inside the input may be coded as its decoded content plus a recipe that rebuilds it byte for
+  byte, where a rebuild route takes it. The rules (`docs/ACCEPTANCE.md` section 3c):
+  - without `e`, every frame is byte-identical to before;
+  - with `e`, a file without embedded compressed data gives the plain level's bytes at the same speed;
+  - otherwise the output is never larger than the plain level, stays within the level's memory cap and `-M`, and
+    does not depend on the thread count; rebuilt parts may decode more slowly;
+  - ultra+ always includes `e`.
+
+  The switch itself changes no frame and needs no format change: no route reads the bit yet, so `-Ne` writes exactly
+  what `-N` writes. `tests/test_rebuild_switch.py` (in `make check`) checks this for every level on 25 inputs (the
+  tests/v12 originals, three MP3 files, a tar, and gzip, bzip2, zlib, PDF, tar, zip and SQLite files made for the
+  routes) and 25 spellings; its `ROUTED` table is where each route declares the inputs it may change. `tests/test_levels.c` checks the same through the
+  library, at 1 and 4 threads. The routes land behind the switch one by one, each after its effect map: LZW, bzip2
+  and PackBits rebuilds (#128), the levels 8-9 segment merge (#117), SQLite pages kept when smaller (#127) and the
+  MP3 ultra+ path. Frames in which a route took part need 0.0.3 or later to decode.
+
+  **Intentional change:** `-e` and `--extreme` were first accepted with no effect (`-9e` was `-9`, for scripts written
+  for xz). They now turn on rebuilds. No release shipped the old meaning: 0.0.2 refused `-e`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded
@@ -410,8 +432,8 @@ change keeps the decoded bytes, and what it accepts or refuses, exactly as befor
   424 MB, these segments cost no ratio (102,265,009 bytes against 102,867,009 for one frame, level 6). `kolmo -d` and
   `-t` read a stream from a pipe segment by segment; before, they read the whole pipe into memory first.
 - **xz and gzip spellings** (`docs/XZ-COMPAT.md`): `-0` and `--fast` are level 1, `--best` is level 9, `-e` and
-  `--extreme` are accepted without effect (`-9e` = `-9`), `--uncompress`, `--to-stdout`, `--memory` (= `--memlimit`)
-  and `--no-name` (no effect: frames store no name) are accepted. `-dcf` copies input that is not Kolmo's through
+  `--extreme` are the rebuild switch (`-9e` is level 9 plus rebuilds; see "`e`" under Added), `--uncompress`,
+  `--to-stdout`, `--memory` (= `--memlimit`) and `--no-name` (no effect: frames store no name) are accepted. `-dcf` copies input that is not Kolmo's through
   unchanged, as `xz -dcf` and `zcat -f` do. Levels stay 1-9; `--level 0` and `-00` are still usage errors.
 - **SIGINT, SIGTERM and SIGHUP remove the staging file.** An interrupted `kolmo FILE` left a hidden `.kolmo-XXXXXX`
   file next to the output; it is now removed, as xz and gzip remove their partial output. A signal ignored at start

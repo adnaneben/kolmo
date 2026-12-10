@@ -18,26 +18,33 @@ use std::os::raw::{c_int, c_char};
 /// line and as the Python binding. Every coder is Kolmo's own; blobs are container version 12, and blobs of earlier
 /// Kolmo versions fail with code -13 (`KOLMO_ERR_LEGACY`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Level(i32);
+pub struct Level(i32, bool);   // the level, and rebuilds ([`Level::rebuild`])
 impl Level {
     /// Level 1: the fastest Kolmo compresses.
-    pub const FASTEST: Level = Level(1);
+    pub const FASTEST: Level = Level(1, false);
     /// Level 3, the default: zstd -3 class speed, smaller output.
-    pub const LIGHT: Level = Level(3);
+    pub const LIGHT: Level = Level(3, false);
     /// Level 5: markedly smaller than light at about half its compress speed.
-    pub const BALANCED: Level = Level(5);
+    pub const BALANCED: Level = Level(5, false);
     /// Level 7: small output, still fast to decompress.
-    pub const COMPACT: Level = Level(7);
+    pub const COMPACT: Level = Level(7, false);
     /// Level 9: the smallest output that still decompresses at practical speed.
-    pub const MAX: Level = Level(9);
+    pub const MAX: Level = Level(9, false);
     /// The extreme tier, outside the scale: decompresses about as slowly as it compresses, ~1 GB+ of memory.
-    pub const ULTRA: Level = Level(10);
+    pub const ULTRA: Level = Level(10, false);
     /// A level on the scale, 1..=9; `None` otherwise (use [`Level::ULTRA`] for the extreme tier).
     pub fn new(n: u32) -> Option<Level> {
-        if (1..=9).contains(&n) { Some(Level(n as i32)) } else { None }
+        if (1..=9).contains(&n) { Some(Level(n as i32, false)) } else { None }
     }
     /// 1..=9, or 10 for ultra.
     pub fn get(self) -> u32 { self.0 as u32 }
+    /// This level with rebuilds: the command line's `e` suffix (`kolmo -9e` is `Level::MAX.rebuild()`, `kolmo -Ue`
+    /// `Level::ULTRA.rebuild()`). Compressed data found inside the input is also rebuilt where a rebuild route takes
+    /// it. The output is never larger than the level's alone; rebuilt parts may decode more slowly and need a decoder
+    /// that has the route. An input that no route takes gives the level's own bytes.
+    pub const fn rebuild(self) -> Level { Level(self.0, true) }
+    /// Whether rebuilds are on ([`Level::rebuild`]).
+    pub fn rebuilds(self) -> bool { self.1 }
 }
 impl Default for Level {
     fn default() -> Level { Level::LIGHT }
@@ -64,6 +71,7 @@ struct Params {
     transforms: c_int,
     mem_limit: u64, // 0 = auto (docs/MEMORY-MODEL.md); mirrors kolmo_params
 }
+const KOLMO_T_REBUILD: c_int = 512; // kolmo.h: the opt-in bit of Params.transforms set by Level::rebuild
 
 #[repr(C)]
 struct Limits {
@@ -120,6 +128,7 @@ pub fn compress_limited(data: &[u8], level: Level, threads: i32, mem_limit: u64)
     let mut p = Params { mode: 0, level: 0, threads: threads as c_int, block: 0, transforms: 0, mem_limit };
     let r = unsafe { kolmo_params_for_level(level.0 as c_int, &mut p) };
     if r < 0 { return Err(err(r as i64)); }
+    if level.1 { p.transforms |= KOLMO_T_REBUILD; }
     let cap = unsafe { kolmo_bound(data.len(), &p) };
     let mut out = vec![0u8; cap.max(1)];
     let n = unsafe { kolmo_compress(data.as_ptr(), data.len(), out.as_mut_ptr(), out.len(), &p) };
@@ -310,6 +319,8 @@ mod tests {
             assert_eq!(original_size(&blob).unwrap(), data.len(), "{:?} size", level);
             assert_eq!(decompress(&blob, 1).expect("decompress"), data, "{:?} round trip", level);
             assert_eq!(compress(&data, level, 4).unwrap(), blob, "{:?}: threads change the output", level);
+            // rebuild (the CLI's -Ne): no embedded compressed data here, so the level's own bytes
+            assert_eq!(compress(&data, level.rebuild(), 1).unwrap(), blob, "{:?}: rebuild changed the output", level);
         }
     }
 
@@ -324,6 +335,9 @@ mod tests {
         assert_eq!("ultra".parse::<Level>().unwrap(), Level::ULTRA);
         assert_eq!("5".parse::<Level>().unwrap(), Level::BALANCED);
         assert!("speed".parse::<Level>().is_err() && "0".parse::<Level>().is_err());
+        assert!(Level::MAX.rebuild().rebuilds() && !Level::MAX.rebuilds() && !"9".parse::<Level>().unwrap().rebuilds());
+        assert_eq!(Level::MAX.rebuild().get(), 9);
+        assert_ne!(Level::MAX.rebuild(), Level::MAX);
         let data = sample();
         assert_eq!(compress(&data, Level::default(), 1).unwrap(), compress(&data, Level::new(3).unwrap(), 1).unwrap());
     }

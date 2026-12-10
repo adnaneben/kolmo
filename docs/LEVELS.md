@@ -89,6 +89,7 @@ Behaviour follows gzip/xz/zstd conventions:
 | `-1`…`-9` | `--level N`         | level on the scale                                                      |
 | `-F -L -B -C -X` | `--fastest --light --balanced --compact --max` | named anchors 1, 3, 5, 7, 9           |
 | `-U`  | `--ultra`               | extreme tier                                                            |
+| `e` (`-9e`, `-Ue`, `-e`) | `--rebuild`, `--extreme` | 0.0.3: rebuilds on any level (`docs/XZ-COMPAT.md`, `docs/ACCEPTANCE.md` 3c); env `KOLMO_REBUILD=1` |
 | `-d`  | `--decompress`          | decompress (`unkolmo` / `kolmocat` aliases are out of scope for 0.0.2)  |
 | `-z`  | `--compress`            | compress (the default)                                                  |
 | `-c`  | `--stdout`              | write to standard output, keep inputs                                   |

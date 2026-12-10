@@ -118,6 +118,8 @@ def main():
             blob = kolmo.compress(data, level=lv, threads=1)
             if kolmo.decompress(blob) != data: fail(f"level {lv} len {len(data)}: round trip")
             if blob != kolmo.compress(data, level=lv, threads=4): fail(f"level {lv}: threads change the output")
+            # rebuild (the CLI's -Ne): no embedded compressed data here, so the level's own bytes
+            if blob != kolmo.compress(data, level=lv, threads=1, rebuild=True): fail(f"level {lv}: rebuild=True changed the output")
         if data:
             r = kolmo.compress(data)
             if kolmo.original_size(r) != len(data): fail("original_size")
@@ -184,7 +186,9 @@ def main():
                 flag = "-U" if lv == "ultra" else f"-{lv}"
                 cli = subprocess.run([CLI, flag, "-c", src], capture_output=True, check=True).stdout
                 if cli != kolmo.compress(data, level=lv): fail(f"CLI {flag} and Python level={lv!r} differ")
-        print("CLI and Python give the same bytes at every level")
+                cli = subprocess.run([CLI, flag + "e", "-c", src], capture_output=True, check=True).stdout
+                if cli != kolmo.compress(data, level=lv, rebuild=True): fail(f"CLI {flag}e and Python level={lv!r}, rebuild=True differ")
+        print("CLI and Python give the same bytes at every level, with and without rebuild")
         # a `kolmo archive` file is refused (its frame is the internal chunk store, not a file), never returned
         with tempfile.TemporaryDirectory() as t:
             for nm in ("a", "b"):

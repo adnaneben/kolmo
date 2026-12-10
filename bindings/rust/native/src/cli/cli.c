@@ -271,8 +271,11 @@ static void help(void) {
 "  -9  -X  --max        the smallest output that still decompresses at practical speed\n"
 "  -U      --ultra      extreme: decompresses about as slowly as it compresses, ~1 GB+ of memory\n"
 "          --level N    N = 1..9, or ultra\n"
-"  xz and gzip spellings: -0 and --fast = -1, --best = -9, -e/--extreme accepted (no effect:\n"
-"  -9e = -9), --memory = --memlimit, --no-name accepted (frames store no name); docs/XZ-COMPAT.md\n"
+"  -9e -Ue --rebuild    e after any level (or -e): also rebuild compressed data found inside the input, where a\n"
+"                       rebuild route takes it; never larger than the level alone, rebuilt parts may decode more\n"
+"                       slowly, and only 0.0.3 or later reads them. Environment: KOLMO_REBUILD=1\n"
+"  xz and gzip spellings: -0 and --fast = -1, --best = -9, --extreme = -e, --memory = --memlimit,\n"
+"  --no-name accepted (frames store no name); docs/XZ-COMPAT.md\n"
 "\n"
 "Operation:\n"
 "  -z, --compress       compress (the default)\n"
@@ -329,6 +332,7 @@ static void help(void) {
 enum { OP_COMPRESS, OP_DECOMPRESS, OP_TEST, OP_LIST };
 typedef struct {
     int op, level, to_stdout, force, rm, stream, seg, threads, analysis, codec_level, native_leaf, typed_huf;
+    int rebuild;                 /* the `e` level suffix, -e, --rebuild, --extreme or KOLMO_REBUILD=1: KOLMO_T_REBUILD */
     double block_mib;
     const char *outpath, *range, *target, *calib, *memspec;
     int mem_from_env;
@@ -370,7 +374,7 @@ static int long_option(opts_t *o, int argc, char **argv, int *a) {
     const char *val = eq ? eq + 1 : NULL;
     static const char *const flag[] = {"fastest", "light", "balanced", "compact", "max", "ultra", "compress", "decompress",
         "stdout", "keep", "rm", "force", "test", "list", "quiet", "verbose", "help", "version", "native-leaf", "typed-huf",
-        "gpu", "stream", "fast", "best", "extreme", "uncompress", "to-stdout", "no-name", NULL};
+        "gpu", "stream", "fast", "best", "extreme", "uncompress", "to-stdout", "no-name", "rebuild", NULL};
     static const char *const valued[] = {"level", "output", "threads", "memlimit", "block-size", "analysis", "range",
         "codec-level", "target", "calib", "x-tables", "memory", NULL};
     int f = -1, v = -1;
@@ -396,10 +400,11 @@ static int long_option(opts_t *o, int argc, char **argv, int *a) {
             /* xz and gzip spellings (docs/XZ-COMPAT.md) */
             case 22: o->level = 1; break;                       /* gzip --fast */
             case 23: o->level = 9; break;                       /* gzip --best */
-            case 24: break;                                     /* xz --extreme: no Kolmo equivalent, accepted */
+            case 24: o->rebuild = 1; break;                     /* xz --extreme: = -e, the `e` suffix (rebuilds) */
             case 25: o->op = OP_DECOMPRESS; break;              /* gzip --uncompress */
             case 26: o->to_stdout = 1; break;                   /* gzip --to-stdout */
             case 27: break;                                     /* gzip --no-name: frames store no name or time */
+            case 28: o->rebuild = 1; break;                     /* --rebuild: the `e` suffix */
         }
         return 0;
     }
@@ -465,7 +470,7 @@ static int short_options(opts_t *o, int argc, char **argv, int *a) {
                     if (L > 5 && !strcmp(argv[*a + 1] + L - 5, ".dict")) return removed("-t DICT", "-t now tests; dictionaries are not available (Kolmo-native codecs only)"); }
                 o->op = OP_TEST; break;
             case 'z': o->op = OP_COMPRESS; break;
-            case 'e': break;                                /* xz -e (extreme): no Kolmo equivalent, accepted (-9e = -9) */
+            case 'e': o->rebuild = 1; break;                /* the `e` level suffix (-9e, -Ue; as xz -e, any position) */
             case 'd': o->op = OP_DECOMPRESS; break;
             case 'c': o->to_stdout = 1; break;
             case 'k': o->rm = 0; break;
@@ -1148,6 +1153,10 @@ int main(int argc, char **argv) {
     if (o.native_leaf && o.typed_huf) { usage_error("choose --native-leaf or --typed-huf, not both%s", ""); goto done; }
     if (o.native_leaf && o.P.transforms) o.P.transforms |= KOLMO_T_NATIVE_LEAF;   /* applied by the library at level 3 only */
     if (o.typed_huf && o.P.transforms) o.P.transforms |= KOLMO_T_TYPED_HUF;       /* library: level 3, default codec level, one thread */
+    /* rebuilds (KOLMO_T_REBUILD, kolmo.h): the `e` level suffix (-9e, -Ue, -e), --rebuild and --extreme, every level;
+     * KOLMO_REBUILD=1 in the environment sets the bit as well (scripts, measurements) */
+    if (o.rebuild) o.P.transforms |= KOLMO_T_REBUILD;
+    { const char *rb = getenv("KOLMO_REBUILD"); if (rb && !strcmp(rb, "1")) o.P.transforms |= KOLMO_T_REBUILD; }
     if (o.memspec && kolmo_mem_parse(o.memspec, &o.memlimit)) {
         fprintf(stderr, "kolmo: %s '%s': a size (512M, 8G), a share of RAM (50%%), auto or max\n", o.mem_from_env ? "KOLMO_MEMLIMIT" : "--memlimit", o.memspec);
         goto done;

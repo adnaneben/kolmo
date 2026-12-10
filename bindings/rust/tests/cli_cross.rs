@@ -1,4 +1,5 @@
-//! The same bytes as the command line: `kolmo -N -c FILE` equals `kolmo::compress(FILE, Level N)` at every level.
+//! The same bytes as the command line: `kolmo -N -c FILE` equals `kolmo::compress(FILE, Level N)` at every level, and
+//! `kolmo -Ne` equals `Level N.rebuild()`.
 //! Uses ../../build/kolmo (or $KOLMO_CLI); skipped when the CLI is not built.
 use std::path::PathBuf;
 use std::process::Command;
@@ -25,6 +26,10 @@ fn cli_and_rust_give_the_same_bytes() {
         let out = Command::new(&cli).arg(&flag).arg("-c").arg(&src).output().expect("run kolmo");
         assert!(out.status.success(), "kolmo {} failed", flag);
         assert_eq!(out.stdout, kolmo::compress(&data, level, 0).unwrap(), "CLI {} and Rust {:?} differ", flag, level);
+        let flag_e = format!("{}e", flag);   // the `e` suffix: -9e is Level::MAX.rebuild()
+        let out = Command::new(&cli).arg(&flag_e).arg("-c").arg(&src).output().expect("run kolmo");
+        assert!(out.status.success(), "kolmo {} failed", flag_e);
+        assert_eq!(out.stdout, kolmo::compress(&data, level.rebuild(), 0).unwrap(), "CLI {} and Rust {:?} differ", flag_e, level.rebuild());
     }
     std::fs::remove_dir_all(&dir).ok();
 }
