@@ -320,8 +320,9 @@ class Frame:
         return self.mcux * self.mcuy
 
 
-def walk(meta, limit, maxscan):
-    """The marker segments of the metadata: yields (position after the segment, frame) at each scan header."""
+def walk(meta, limit, maxscan, left=None):
+    """The marker segments of the metadata: yields (position after the segment, frame) at each scan header.
+    left: a one-item list, the scan work left to the stream; what the scans take is taken off it."""
     F = Frame(limit); n = len(meta); p = 2; nscan = 0; work = 0
     need(n >= 4 and meta[0] == 0xFF and meta[1] == 0xD8, "metadata does not start a JPEG file")
     while nscan < maxscan:
@@ -337,6 +338,8 @@ def walk(meta, limit, maxscan):
         if F.mq is None: F.mq = [list(t) for t in F.q]
         work += F.scan_mcus()
         need(work <= 64 * limit + (1 << 20), "more scan work than the part allows")
+        if left is not None:
+            left[0] -= F.scan_mcus(); need(left[0] >= 0, "more scan work than the stream allows")
         nscan += 1
         yield p, F
     need(nscan == maxscan, "fewer scans in the metadata than the header says")
@@ -617,6 +620,7 @@ def varint(p, pos):
 def kjpg(p, n):
     """The n bytes of file a kjpg stream p stands for."""
     out = bytearray()
+    parts = 16 + n // 4096; blocks = 2 * n + 65536; work = [64 * n + (1 << 20)]   # what the parts may come to together
     while True:
         need(len(p) >= 2 and p[0] == 1 and not p[1] & ~7, "version or flags")
         pad = p[1] & 1; more = p[1] >> 2 & 1; stop = ALL; pos = 2
@@ -627,7 +631,8 @@ def kjpg(p, n):
         if more:
             raw, pos = varint(p, pos); coded, pos = varint(p, pos)
             need(raw < n - len(out) and coded < len(p) - pos, "part lengths")
-        need(0 < nscan < ALL and 4 <= nmeta <= raw and nblocks <= 2 * raw + 65536 and nblocks <= 1 << 24, "header counts")
+        need(0 < nscan < ALL and 4 <= nmeta <= raw and 0 < nblocks <= 2 * raw + 65536 and nblocks <= 1 << 24, "header counts")
+        need(parts > 0 and nblocks <= blocks, "more parts or blocks than the stream allows"); parts -= 1; blocks -= nblocks
         M = Model(p[pos:pos + coded])
         hist = 0
         for b in PRIME:
@@ -640,7 +645,7 @@ def kjpg(p, n):
         need(F is not None and F.nblocks == nblocks, "block count")
         coef = decode_coefficients(M, F)
         part = bytearray(); start = 0; k = 0
-        for end, F in walk(meta, raw, nscan):
+        for end, F in walk(meta, raw, nscan, work):
             part += meta[start:end]; start = end; k += 1
             write_scan(part, F, coef, pad, stop if k == nscan else ALL)
         part += meta[start:]

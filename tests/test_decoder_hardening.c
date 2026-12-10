@@ -9,6 +9,7 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #define KOLMO_TESTING
+#define KJPG_TRACK                     /* kjpg's allocations are counted (kjpg_declared_memory, below) */
 #include "../src/kolmo.c"
 #include "../src/algo/qlfc.h"
 #include "../src/algo/khuf.h"
@@ -537,6 +538,136 @@ static void kjpg_memory_limit(void) {
     free(f); free(o);
 }
 
+/* kjpg (codec 52) takes no more memory than the figure declared for the call, on both sides. Every allocation of the
+ * codec is counted here (KJPG_TRACK, codecs/kjpg.c).
+ * Decoder (safety review of #129): the figure of a frame header comes from the block count in the part's header
+ * (kjpg_need), while the arrays follow the frame in the part's metadata. A part that declared 0 or 1 blocks over the
+ * metadata of a 4096x4096 picture (fuzz/regressions/fuzz_kjpg, 93-byte streams) made the decoder take 42.7 MB against
+ * 11.97 MB declared before it refused the part, and 2.2 GiB against 20 MB with a 32768x32768 frame. The count is now
+ * checked against the frame before any array that follows the frame is allocated, and a header with no blocks is not
+ * a stream.
+ * Encoder: the planner counts 24 n + 32 MiB for a kjpg block (core/memneed.c), and the codec's arrays follow the
+ * picture's blocks (up to 2 n + 65536 a picture). The codec is given the figure and refuses a picture that needs
+ * more, from its headers and before anything is allocated; a picture that follows another in the block is read
+ * while the first is held, and is counted beside it.
+ * Parts: a stream of n bytes of file has at most 16 + n / 4096, since each is decoded with tables of its own. */
+static size_t kj_flat_jpeg(uint8_t *b, int X, int Y, size_t pad) {   /* a grey baseline picture whose blocks are two bits each */
+    size_t n = 0; const size_t nb = (size_t)((X + 7) / 8) * (size_t)((Y + 7) / 8);
+    b[n++] = 0xFF; b[n++] = 0xD8;
+    while (pad) { const size_t l = pad > 60000 ? 60000 : pad; b[n++] = 0xFF; b[n++] = 0xFE; b[n++] = (uint8_t)((l + 2) >> 8); b[n++] = (uint8_t)(l + 2); memset(b + n, 0, l); n += l; pad -= l; }
+    b[n++] = 0xFF; b[n++] = 0xDB; b[n++] = 0; b[n++] = 67; b[n++] = 0; memset(b + n, 16, 64); n += 64;
+    const uint8_t sof[] = { 0xFF, 0xC0, 0, 11, 8, (uint8_t)(Y >> 8), (uint8_t)Y, (uint8_t)(X >> 8), (uint8_t)X, 1, 1, 0x11, 0 };
+    memcpy(b + n, sof, sizeof sof); n += sizeof sof;
+    for (int t = 0; t < 2; t++) {                                  /* DC and AC table 0: one code, of one bit, for symbol 0 */
+        b[n++] = 0xFF; b[n++] = 0xC4; b[n++] = 0; b[n++] = 20; b[n++] = (uint8_t)(t << 4); b[n++] = 1; memset(b + n, 0, 15); n += 15; b[n++] = 0;
+    }
+    const uint8_t sos[] = { 0xFF, 0xDA, 0, 8, 1, 1, 0x00, 0, 63, 0 };
+    memcpy(b + n, sos, sizeof sos); n += sizeof sos;
+    memset(b + n, 0, nb / 4); n += nb / 4;                         /* nb a multiple of 4: whole bytes */
+    b[n++] = 0xFF; b[n++] = 0xD9;
+    return n;
+}
+static int kj_parts_of(const uint8_t *z, size_t zl, uint64_t n, uint64_t *blocks) {
+    int parts = 0;
+    for (;;) {
+        kj_head h; if (kj_read_head(z, zl, n, &h)) return -1;
+        if (blocks && parts < 2) blocks[parts] = h.nblocks;
+        parts++; if (!h.more) return parts;
+        z += h.hdr + h.coded; zl -= h.hdr + (size_t)h.coded; n -= h.raw;
+    }
+}
+static void kjpg_declared_memory(void) {
+    /* the decoder: the two regression inputs (0 | n, 24 bits | stream) */
+    static const char *const reg[2] = { "fuzz/regressions/fuzz_kjpg/oom-kjpg-blocks-declared-0", "fuzz/regressions/fuzz_kjpg/oom-kjpg-blocks-declared-1" };
+    for (int t = 0; t < 2; t++) {
+        size_t fn; uint8_t *f = slurp(reg[t], &fn); assert(fn > 8 && !f[0]);
+        const size_t n = (size_t)f[1] | (size_t)f[2] << 8 | (size_t)(f[3] & 15) << 16; uint8_t *o = malloc(n + 1); assert(o);
+        const uint64_t need = kjpg_need(f + 4, fn - 4, n);
+        const size_t base = kj_t_live; kj_t_peak = base;
+        const int r = kjpg_decompress(f + 4, fn - 4, o, n);
+        printf("kjpg part that declares %d blocks over a 4096x4096 frame: figure %llu, decoder peak %zu, ret %d\n", t, (unsigned long long)need, kj_t_peak - base, r);
+        assert(r == -1 && kj_t_live == base && kj_t_peak - base <= need);
+        assert(t ? need > 11 * KMEM_MIB && need < 12 * KMEM_MIB : need == 0);   /* no blocks: refused from the header, nothing allocated */
+        free(f); free(o);
+    }
+    /* valid streams: the encoder within the planner's figure, the decoder within the stream's */
+    static const char *const ok[] = { "tests/v12/codecs/kjpg/in/rst_rows.jpg", "tests/jpeg/two_images.jpg", "tests/jpeg/cmyk_adobe.jpg", "tests/jpeg/tiny_1x1.jpg", NULL };
+    for (int t = 0; ok[t]; t++) {
+        size_t n; uint8_t *b = slurp(ok[t], &n), *z = malloc(n + 1024), *o = malloc(n); assert(z && o);
+        size_t base = kj_t_live; kj_t_peak = base;
+        const size_t zl = kjpg_compress(b, n, z, n + 1024, KJPG_ENC_NEED(n));
+        const size_t epeak = kj_t_peak - base; assert(zl && kj_t_live == base && epeak <= KJPG_ENC_NEED(n));
+        const uint64_t need = kjpg_need(z, zl, n); assert(need);
+        base = kj_t_live; kj_t_peak = base;
+        assert(!kjpg_decompress(z, zl, o, n) && !memcmp(o, b, n) && kj_t_live == base && kj_t_peak - base <= need);
+        printf("%s: encoder peak %zu of %llu, decoder peak %zu of %llu\n", ok[t], epeak, (unsigned long long)KJPG_ENC_NEED(n), kj_t_peak - base, (unsigned long long)need);
+        if (t == 1) {
+            /* two pictures in one file: with memory for the first and not for both, the second gets no part of its own */
+            uint64_t nb[2] = { 0, 0 }; assert(kj_parts_of(z, zl, n, nb) == 2);
+            const uint64_t both = 3 * (uint64_t)n + KJ_NEED_FIXED + 132 * (nb[0] + nb[1]);
+            uint8_t *z2 = malloc(n + 1024); assert(z2);
+            base = kj_t_live; kj_t_peak = base;
+            size_t z2l = kjpg_compress(b, n, z2, n + 1024, both);
+            assert(z2l == zl && !memcmp(z, z2, zl) && kj_t_peak - base <= both);
+            base = kj_t_live; kj_t_peak = base;
+            z2l = kjpg_compress(b, n, z2, n + 1024, both - 1);
+            assert(z2l && kj_parts_of(z2, z2l, n, NULL) == 1 && kj_t_peak - base <= both - 1 && !kjpg_decompress(z2, z2l, o, n) && !memcmp(o, b, n));
+            base = kj_t_live; kj_t_peak = base;                      /* not for the first either: nothing coded, nothing allocated */
+            assert(!kjpg_compress(b, n, z2, n + 1024, 3 * (uint64_t)n + KJ_NEED_FIXED + 132 * nb[0] - 1) && kj_t_peak == base);
+            free(z2);
+        }
+        free(b); free(z); free(o);
+    }
+    /* a picture of 400,000 blocks in 168 KB: 65 MB of working memory against the 37.6 MB the planner counts */
+    {
+        uint8_t *b = malloc(1 << 20), *z = malloc(1 << 20), *o = malloc(1 << 20); assert(b && z && o);
+        const size_t n = kj_flat_jpeg(b, 5120, 5000, 68000);
+        const uint64_t fig = 3 * (uint64_t)n + KJ_NEED_FIXED + 132 * (uint64_t)400000;
+        size_t base = kj_t_live; kj_t_peak = base;
+        assert(fig > KJPG_ENC_NEED(n) && !kjpg_compress(b, n, z, 1 << 20, KJPG_ENC_NEED(n)) && kj_t_peak == base);
+        const size_t zl = kjpg_compress(b, n, z, 1 << 20, fig);     /* with the memory it needs it is coded, within it */
+        const size_t epeak = kj_t_peak - base;
+        assert(zl && epeak <= fig && epeak > KJPG_ENC_NEED(n) && !kjpg_compress(b, n, z + zl, (1 << 20) - zl, fig - 1));
+        const uint64_t need = kjpg_need(z, zl, n);
+        base = kj_t_live; kj_t_peak = base;
+        assert(need > 132 * (uint64_t)400000 && !kjpg_decompress(z, zl, o, n) && !memcmp(o, b, n) && kj_t_peak - base <= need);
+        printf("flat 5120x5000 picture of %zu bytes: refused with %llu bytes, coded in %zu with %llu allowed (stream %zu bytes)\n", n, (unsigned long long)KJPG_ENC_NEED(n), epeak, (unsigned long long)fig, zl);
+        /* the block coder hands the codec the planner's figure, or what an explicit limit leaves beside the block's buffers */
+        assert(kjpg_cap_mem(n, 0) == KJPG_ENC_NEED(n) && kmem_enc_codec(C_KJPG, 0, n) == KJPG_ENC_NEED(n));
+        assert(kjpg_cap_mem(n, kmem_buffers(n)) == 0 && kjpg_cap_mem(n, kmem_buffers(n) + 4096) == 4096 && kjpg_cap_mem(n, (uint64_t)1 << 40) == KJPG_ENC_NEED(n));
+        free(b); free(z); free(o);
+    }
+    /* the parts of a stream together (kj_lim): N copies of a picture in a row, as the encoder cuts them and as N
+     * one-part streams joined by hand. A 650-byte picture: 18 parts are within 16 + n / 4096 and decode, 20 are not a
+     * stream, and the encoder stops cutting at 19. A flat 2048x2048 picture (65536 blocks in 16.5 KB): two are within
+     * 2 n + 65536 blocks, three are not, and the encoder gives the third no part. */
+    {
+        uint8_t *b1 = malloc(1 << 16), *z1 = malloc(1 << 16); assert(b1 && z1);
+        for (int c = 0; c < 4; c++) {
+            const int N = c == 0 ? 18 : c == 1 ? 20 : c, flat = c >= 2, good = c == 0 || c == 2; size_t n1 = 0;
+            if (flat) n1 = kj_flat_jpeg(b1, 2048, 2048, 0); else { uint8_t *t = slurp("tests/jpeg/tiny_1x1.jpg", &n1); assert(n1 < 1000); memcpy(b1, t, n1); free(t); }
+            const size_t z1l = kjpg_compress(b1, n1, z1, 1 << 16, KJPG_ENC_NEED(n1)); kj_head h; assert(z1l && !kj_read_head(z1, z1l, n1, &h) && !h.more && h.stop == KJ_ALL);
+            const size_t n = n1 * (size_t)N; uint8_t *b = malloc(n), *z = malloc((z1l + 8) * (size_t)N), *o = malloc(n); size_t zl = 0; assert(b && z && o);
+            for (int i = 0; i < N; i++) {
+                memcpy(b + (size_t)i * n1, b1, n1);
+                if (i == N - 1) { memcpy(z + zl, z1, z1l); zl += z1l; break; }
+                memcpy(z + zl, z1, h.hdr); z[zl + 1] |= 4; zl += h.hdr;        /* another part follows: its bytes of file and of coded data */
+                zl += kj_putv(z + zl, n1); zl += kj_putv(z + zl, h.coded);
+                memcpy(z + zl, z1 + h.hdr, (size_t)h.coded); zl += (size_t)h.coded;
+            }
+            const kj_lim lim = kj_lim_of(n); const uint64_t need = kjpg_need(z, zl, n); const int r = kjpg_decompress(z, zl, o, n), same = !r && !memcmp(o, b, n);
+            const size_t el = kjpg_compress(b, n, o, n, KJPG_ENC_NEED(n)); const int ep = el ? kj_parts_of(o, el, n, NULL) : 0;
+            printf("%d parts of %llu blocks for %zu bytes of file (at most %llu parts, %llu blocks): figure %llu, ret %d; the encoder writes %d\n", N, (unsigned long long)h.nblocks, n,
+                   (unsigned long long)lim.parts, (unsigned long long)lim.blocks, (unsigned long long)need, r, ep);
+            if (good) assert(need && same && ep == N); else assert(!need && r == -1 && ep == N - 1);
+            assert(good == (N <= (int)lim.parts && N * h.nblocks <= lim.blocks));
+            if (el) { uint8_t *o2 = malloc(n); assert(o2 && kjpg_need(o, el, n) && !kjpg_decompress(o, el, o2, n) && !memcmp(o2, b, n)); free(o2); }
+            free(b); free(z); free(o);
+        }
+        free(b1); free(z1);
+    }
+}
+
 int main(void) {
     log_encoder_memory();
     formula_discovery_cap();
@@ -554,6 +685,7 @@ int main(void) {
     kimg_error_rows();
     graph_leaf_kjpg();
     kjpg_memory_limit();
+    kjpg_declared_memory();
     printf("test_decoder_hardening: ALL PASSED\n");
     return 0;
 }

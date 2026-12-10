@@ -2471,10 +2471,23 @@ holds several images one after the other is one part per image. Each part is dec
 below starts afresh.
 
 A decoder must refuse a part when: `version` is not 1; `nscan` is 0, or `nscan` or `stop` is 2^32 − 1 or more; `nmeta` is less than 4 or more than the part's
-file bytes; `nblocks` is more than `2 × file bytes + 65536` or more than 2^24; `raw` or `coded` reach the end of the
+file bytes; `nblocks` is 0, more than `2 × file bytes + 65536` or more than 2^24; `raw` or `coded` reach the end of the
 block or of the stream or pass it (a part that is followed by another is strictly smaller than what is left); the
 frame the metadata describes has a block count other than `nblocks`; a value that cannot occur is decoded; or the bytes
 produced are not exactly the part's file bytes.
+
+The frame's block count is known once the metadata is decoded, as far as its first scan header (26.3). A decoder
+must compare it with `nblocks` then, before it allocates anything whose size follows the frame: the working set a
+frame header declares (above) is computed from `nblocks`, and a part whose metadata describes a larger picture than
+its header says must not get the memory of that picture.
+
+The parts of one stream together are bounded as one part is. With `n` the file bytes of the whole stream (the block),
+a decoder must refuse the stream when it has more than `16 + n / 4096` parts (integer division), when the `nblocks`
+of its parts sum to more than `2 × n + 65536`, or when the MCU counts of the scans of its parts (26.3) sum to more than
+`64 × n + 2^20`. Each part is decoded with tables of its own and may be a few bytes long, and the per-part bounds
+allow each a fixed 65536 blocks and 2^20 MCUs, so without these a stream of many small parts could cost a decoder far
+more time than its size suggests. An encoder that reaches one of them stops cutting: the bytes after the picture of
+its last part are carried in that part as they are.
 
 ### 26.2 What the coded bytes hold
 
@@ -2831,6 +2844,9 @@ variants of one generated picture and one picture of flat tiles (`tests/jpeg`, m
 with 1 and 4 threads, and decode cut and damaged streams. Five files with a restart interval that fail the encoder's
 tests (the flat tiles, the CMYK file and a progressive file, which a fast LZ pass shortens; a damaged file, whose
 stream is above the bar; a file with optimised tables, which is stored) must not come out as kjpg frames, nor larger
-than they did before the codec existed. `tests/test_decoder_hardening.c` checks that a graph leaf naming codec 52 is refused.
+than they did before the codec existed. `tests/test_decoder_hardening.c` checks that a graph leaf naming codec 52 is refused, counts
+every allocation of the codec against the declared figures (a part whose header declares fewer blocks than its frame
+has, `fuzz/regressions/fuzz_kjpg`, must be refused before the frame's memory is taken), and decodes streams at and
+past the bounds on the parts of a stream (26.1).
 `fuzz/fuzz_kjpg.c` runs the decoder on arbitrary streams and the round trip on arbitrary files.
 `benchmark/determinism` pins two kjpg frames.

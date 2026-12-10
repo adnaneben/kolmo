@@ -214,7 +214,21 @@
   within the limit, a block whose picture needs more than the limit is not given to the codec (asked from the JPEG
   headers before the codec runs, and again for the stream written): before this a generated 16.8 MB JPEG of 20000x17440
   compressed with `-U -M 256M` gave a frame that needed 724 MiB and did not decode with `-M 256M`. Frames written
-  without a limit are the same bytes as before. Entry points for a
+  without a limit are the same bytes as before. A safety review of the codec before it merged found three more
+  things, fixed here with no frame changed. The decoder took its arrays from the frame in a part's metadata before
+  it compared that frame with the block count in the part's header, the count the declared figure is computed from:
+  a 93-byte stream that declared one block over the metadata of a 4096x4096 picture made it take 42.7 MB against
+  11.97 MB declared before it refused the part (2.2 GiB against 20 MB with a larger frame). The count is now compared
+  first, a part of no blocks is not a stream, and `tests/test_decoder_hardening.c` counts every allocation of the
+  codec against the declared figure (`fuzz/regressions/fuzz_kjpg`). The encoder's arrays follow the picture's blocks
+  too, while the block coder's planner counts 24 n + 32 MiB for the codec: a flat 8.4 MB JPEG of 2^24 blocks would
+  have taken 2.2 GiB. The codec is now given that figure (or what `-M` leaves) and leaves a picture that needs more
+  to the general coder, from its headers and before it allocates; a second picture in the same block is counted
+  beside the first, which is still held while it is read. The photographs routed to the codec take up to 0.84 of the
+  figure. And the parts of one stream (one per picture of the file) are bounded together as one part is: at most
+  `16 + n / 4096` parts, `2 n + 65536` blocks and `64 n + 2^20` MCUs of scans for n bytes of file (FORMAT.md 26.1).
+  Each part is decoded with 11.8 MB of tables of its own and could be 30 bytes long and still declare 65536 blocks,
+  20 ms and more of decoding. Entry points for a
   container route (PDF `DCTDecode`): `kjpg_compress`, `kjpg_decompress`, `kjpg_need` in `src/codecs/kjpg.c`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes

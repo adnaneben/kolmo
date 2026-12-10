@@ -32,7 +32,7 @@ static uint64_t kmem_enc_codec(int codec, int level, uint64_t n) {
         case C_FQ: return 5 * n + 32 * KMEM_MIB;
         case C_GR6: return 8 * n + 64 * KMEM_MIB;
         case C_KIMG: return 6 * n + 4 * KMEM_MIB;              /* samples (int16), the trial output, model */
-        case C_KJPG: return 24 * n + 32 * KMEM_MIB;            /* coefficients (photographs: about 16 n), two copies of the input, model */
+        case C_KJPG: return KJPG_ENC_NEED(n);                  /* 24 n + 32 MiB: coefficients (photographs: about 16 n), copies of the input, model; the codec holds itself to it (kjpg_compress) */
         case C_MP3: return 12 * n + 48 * KMEM_MIB;             /* reservoir, raw, frames, the check decode, model */
         case C_AUD: return 4 * n + 16 * KMEM_MIB;
         case C_GRAPH: return 6 * n + 8 * KMEM_MIB;

@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
         if (!o || !r) return 1;
         const char *nm = strrchr(argv[a], '/'); nm = nm ? nm + 1 : argv[a];
         int expect = 1; for (int i = 0; not_coded[i]; i++) if (!strcmp(nm, not_coded[i])) expect = 0;
-        const size_t z = kjpg_compress(b, n, o, cap);
+        const size_t z = kjpg_compress(b, n, o, cap, KJPG_ENC_NEED(n));
         for (size_t k = 0; k <= n && k < 700; k++) { (void)kjpg_has_restart(b, k); (void)kjpg_q_ones(b, k); (void)kjpg_frame_need(b, k); }   /* the gates and the frame's figure on every short prefix */
         if (kjpg_q_ones(b, n) != !strncmp(nm, "q100", 4)) { printf("FAIL %s: all-ones quantisation gate\n", nm); return 1; }   /* q100.jpg, q100_rst.jpg and no other */
         if (kjpg_has_restart(b, n) != (strstr(nm, "rst") || !strcmp(nm, "no_eoi.jpg") || !strcmp(nm, "cmyk_adobe.jpg") || !strcmp(nm, "sips_q70.jpg"))) { printf("FAIL %s: restart gate\n", nm); return 1; }
@@ -51,14 +51,14 @@ int main(int argc, char **argv) {
             }
             /* same input, same bytes */
             uint8_t *o2 = malloc(cap); if (!o2) return 1;
-            if (kjpg_compress(b, n, o2, cap) != z || memcmp(o, o2, z)) { printf("FAIL %s: two runs differ\n", nm); return 1; }
+            if (kjpg_compress(b, n, o2, cap, KJPG_ENC_NEED(n)) != z || memcmp(o, o2, z)) { printf("FAIL %s: two runs differ\n", nm); return 1; }
             free(o2);
             /* a capacity too small must be refused, not overrun (the route gives the codec the room of its bar and no
              * more, and the stream is given up where it passes it); exactly enough is enough */
-            if (kjpg_compress(b, n, r, z - 1) || kjpg_compress(b, n, r, z / 2) || kjpg_compress(b, n, r, z / 8) || kjpg_compress(b, n, r, 0)) {
+            if (kjpg_compress(b, n, r, z - 1, KJPG_ENC_NEED(n)) || kjpg_compress(b, n, r, z / 2, KJPG_ENC_NEED(n)) || kjpg_compress(b, n, r, z / 8, KJPG_ENC_NEED(n)) || kjpg_compress(b, n, r, 0, KJPG_ENC_NEED(n))) {
                 printf("FAIL %s: coded into less than its size\n", nm); return 1;
             }
-            if (!(o2 = malloc(z)) || kjpg_compress(b, n, o2, z) != z || memcmp(o, o2, z)) { printf("FAIL %s: not coded into exactly its size\n", nm); return 1; }
+            if (!(o2 = malloc(z)) || kjpg_compress(b, n, o2, z, KJPG_ENC_NEED(n)) != z || memcmp(o, o2, z)) { printf("FAIL %s: not coded into exactly its size\n", nm); return 1; }
             free(o2);
             /* hostile streams: cut short, damaged, wrong size */
             uint32_t s = 0x9E3779B9u ^ (uint32_t)n;

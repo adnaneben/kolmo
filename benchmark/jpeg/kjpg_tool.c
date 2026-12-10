@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "usage: kjpg_tool c in out | d in out size | t file...\n"); return 1; }
     if (argv[1][0] == 'c' && argc == 4) {
         size_t n; uint8_t *b = readf(argv[2], &n), *o = malloc(n + 1024);
-        size_t z = kjpg_compress(b, n, o, n + 1024);
+        size_t z = kjpg_compress(b, n, o, n + 1024, KJPG_ENC_NEED(n));
         if (!z) return 2;
         writef(argv[3], o, z); return 0;
     }
@@ -36,7 +36,7 @@ int main(int argc, char **argv) {
 #ifdef KJPG_RESEARCH
         memset(kj_cost, 0, sizeof kj_cost);
 #endif
-        size_t z = kjpg_compress(b, n, o, n + 1024);
+        size_t z = kjpg_compress(b, n, o, n + 1024, KJPG_ENC_NEED(n));
         int ok = 1; uint32_t flags = 0;
         if (z) { ok = !kjpg_decompress(o, z, r, n) && !memcmp(r, b, n); flags = o[1]; }
         if (!ok) bad++;

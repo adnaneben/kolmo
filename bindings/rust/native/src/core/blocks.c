@@ -194,7 +194,11 @@ static int64_t claim_block(job_t *J, int own) {
  * - before the codec runs, the figure for the picture its headers describe must fit (kjpg_frame_need: the decoder's
  *   figure and the encoder's two copies of the block), or the codec is not run;
  * - a stream is kept only when the figure the decoder will compute from it fits (the block's buffers and
- *   kjpg_need, as in blk_dec_need; it differs from the first only for a file of several pictures).
+ *   kjpg_need, as in blk_dec_need; it differs from the first only for a file of several pictures);
+ * - the codec is told what is left of the limit beside the block's buffers (kjpg_cap_mem), and holds every picture
+ *   of the block to it: a second picture in the block is read while the first is still held.
+ * With or without a limit the codec takes no more than the planner counts for it (KJPG_ENC_NEED, core/memneed.c): a
+ * picture whose blocks need more is left to the general coder, before anything is allocated for it.
  * A figure fits when the step the frame header rounds it up to (kmem_code, 9% apart) is within the limit: that is
  * the figure a decoder holds against its own limit.
  * Both read the block and the limit, the one memory figure a format decision may read, so the bytes are the same
@@ -204,6 +208,10 @@ static int kjpg_cap_before(const uint8_t *raw, size_t len, uint64_t xcap) {
     if (!xcap) return 1;
     const uint64_t u = kjpg_frame_need(raw, len);
     return u && kjpg_cap_fits(kmem_buffers(len) + u, xcap);
+}
+static uint64_t kjpg_cap_mem(size_t len, uint64_t xcap) {
+    const uint64_t e = KJPG_ENC_NEED(len), b = kmem_buffers(len);
+    return !xcap ? e : xcap <= b ? 0 : xcap - b < e ? xcap - b : e;
 }
 static int kjpg_cap_after(const uint8_t *z, size_t kz, size_t len, uint64_t xcap) {
     if (!xcap) return 1;
@@ -396,7 +404,7 @@ static void *compress_worker(void *arg) {
             size_t ref = alt && !lost ? codec_compress(xp, KJPG_REF_CODEC, KJPG_REF_LEVEL, raw, len, alt, J->slot) : 0;
             if (!ref || ref > len) ref = len;
             if (!KOLMO_KJPG_BOTH && kjpg_direct_room(ref) < kcap) kcap = kjpg_direct_room(ref);   /* no room above the bar */
-            size_t kz = alt && !lost && (KOLMO_KJPG_BOTH || kjpg_try(ref, len)) ? kjpg_compress(raw, len, alt, kcap) : 0;
+            size_t kz = alt && !lost && (KOLMO_KJPG_BOTH || kjpg_try(ref, len)) ? kjpg_compress(raw, len, alt, kcap, kjpg_cap_mem(len, J->xcap)) : 0;
             if (kz && !kjpg_cap_after(alt, kz, len, J->xcap)) kz = 0;            /* more memory to decode than the call's limit */
             if (kz && kjpg_direct(kz, ref, len)) {
 #ifdef KOLMO_KJPG_LOG

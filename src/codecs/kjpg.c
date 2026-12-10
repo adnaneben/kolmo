@@ -42,6 +42,23 @@
 #ifndef KJPG_VERIFY
 #define KJPG_VERIFY 1
 #endif
+#ifdef KJPG_TRACK
+/* Tests (tests/test_decoder_hardening.c): every allocation of the codec is counted, so that a test can hold the
+ * memory a call takes against the figure declared for it. All of them are made and freed in this file, between here
+ * and the #undef at its end; the large arrays are not mapped (KJPG_NO_MAP), so that they are counted too. */
+#define KJPG_NO_MAP 1
+static size_t kj_t_live, kj_t_peak;
+static void *kj_t_alloc(size_t n, int zero) {
+    size_t *p = n > SIZE_MAX - 16 ? NULL : zero ? calloc(1, n + 16) : malloc(n + 16);
+    if (!p) return NULL;
+    p[0] = n; kj_t_live += n; if (kj_t_live > kj_t_peak) kj_t_peak = kj_t_live;
+    return p + 2;
+}
+static void kj_t_free(void *q) { if (q) { size_t *p = (size_t *)q - 2; kj_t_live -= p[0]; free(p); } }
+#define malloc(n) kj_t_alloc((n), 0)
+#define calloc(a, b) kj_t_alloc((size_t)(a) * (b), 1)
+#define free(p) kj_t_free(p)
+#endif
 #define KJ_VERSION 1
 #define KJPG_MIN 128                    /* bytes below which a block is not tried */
 #define KJPG_MAX_BLOCKS (1u << 24)      /* 8x8 blocks of a frame, all components (about 2.1 GiB of working memory) */
@@ -441,8 +458,12 @@ typedef struct {
     uint32_t lim_scan, lim_mcu;                                   /* ingest: read lim_mcu MCUs of scan lim_scan and stop (0: stop before it) */
     const uint8_t *ref; uint32_t bad_scan, bad_mcu;               /* emit: the input, to compare with; where the first difference shows */
     uint64_t work;
+    uint64_t maxblocks;                                           /* ingest: a picture of more blocks is not read (the encoder's memory, the stream's bound) */
+    uint64_t maxwork;                                             /* ingest, emit: the scan work left to the stream (kj_lim) */
 } kj_walk;
 static void kj_free_coef(kj_walk *W) { for (int i = 0; i < 4; i++) { kj_big_free(W->coef[i], W->csz[i]); W->coef[i] = NULL; W->csz[i] = 0; } }
+/* 128 bytes per block; a frame has at most KJPG_MAX_BLOCKS blocks (kj_segment), so the sizes are at most 2^31 and
+ * fit a 32-bit size_t: where the address space cannot hold them the allocation fails and the caller gives up */
 static int kj_alloc_coef(kj_walk *W) {
     for (int i = 0; i < W->F.nc; i++) {
         const size_t nb = (size_t)W->F.cp[i].bw * W->F.cp[i].bh;
@@ -471,13 +492,16 @@ static int kj_walk_run(kj_walk *W) {
         const int r = kj_segment(F, m, s + p + 4, L - 2);
         if (r < 0) break;
         p += 2 + L;
-        if (!had_sof && F->sof >= 0 && W->mode == KJ_INGEST && kj_alloc_coef(W)) return -2;
+        if (!had_sof && F->sof >= 0 && W->mode == KJ_INGEST) {
+            if (F->nblocks > W->maxblocks) return -1;            /* more memory than the caller has for it: before any of it is taken */
+            if (kj_alloc_coef(W)) return -2;
+        }
         if (r != 1) continue;
         if (W->mode == KJ_INGEST && W->nscan == W->lim_scan && !W->lim_mcu) break;
         if (!F->have_mq) { memcpy(F->mq, F->q, sizeof F->mq); F->have_mq = 1; }
         if (W->mode == KJ_PROBE) return 0;
         work += kj_scan_mcus(F);
-        if (work > 64 * F->limit + (1u << 20)) { if (W->mode == KJ_INGEST) break; return -1; }   /* bounds the decoder's time */
+        if (work > 64 * F->limit + (1u << 20) || work > W->maxwork) { if (W->mode == KJ_INGEST) break; return -1; }   /* bounds the decoder's time */
         W->work = work;
         kj_scan S; memset(&S, 0, offsetof(kj_scan, corr)); S.F = F; S.coef = W->coef; S.pad = W->pad;
         if (W->mode == KJ_INGEST) {
@@ -860,8 +884,24 @@ static int kj_read_head(const uint8_t *in, size_t cn, uint64_t n, kj_head *h) {
     if ((in[1] & 2) && (kj_getv(in, cn, &p, &h->stop) || h->stop >= KJ_ALL)) return -1;
     h->raw = n; h->coded = cn - p;
     if (h->more && (kj_getv(in, cn, &p, &h->raw) || kj_getv(in, cn, &p, &h->coded) || h->raw >= n || h->coded >= cn - p)) return -1;
-    if (!h->nscan || h->nscan >= KJ_ALL || h->nmeta > h->raw || h->nmeta < 4 || h->nblocks > 2 * h->raw + 65536 || h->nblocks > KJPG_MAX_BLOCKS) return -1;
+    if (!h->nscan || h->nscan >= KJ_ALL || h->nmeta > h->raw || h->nmeta < 4 || !h->nblocks || h->nblocks > 2 * h->raw + 65536 || h->nblocks > KJPG_MAX_BLOCKS) return -1;
     h->hdr = p; return 0;
+}
+/* What the parts of a stream of n bytes of file may come to together, so that a stream of many parts costs a decoder
+ * no more than one part of the same n bytes could, and a bounded time more:
+ * - parts: 16, and one more for every 4096 bytes. Each part is decoded with tables of its own (11.8 MB, set up in 0.2
+ *   to 0.4 ms) and may be a few bytes long: without a bound, that time for every 30 bytes of a stream;
+ * - blocks: 2 n + 65536, and scan work (MCUs of all scans): 64 n + 2^20, the bounds of one part. Each allows a part
+ *   of a few bytes a fixed 65536 blocks and 2^20 MCUs (20 ms and more of decoding), which the parts must not each
+ *   have.
+ * The encoder keeps to them: once one is reached, what follows the last part's picture is carried in that part as
+ * it is. */
+typedef struct { uint64_t parts, blocks, work; } kj_lim;
+static kj_lim kj_lim_of(uint64_t n) { const kj_lim l = { 16 + n / 4096, 2 * n + 65536, 64 * n + (1u << 20) }; return l; }
+/* the header of the next part against what is left: 0, or -1 when the stream passes a bound */
+static int kj_lim_part(kj_lim *l, const kj_head *h) {
+    if (!l->parts || h->nblocks > l->blocks) return -1;
+    l->parts--; l->blocks -= h->nblocks; return 0;
 }
 /* Working memory of decoding one part: 132 bytes per block of the picture (the coefficients and the per-block state),
  * the metadata, and a fixed part for the model's tables, the walk and small buffers. The fixed part is a number, not
@@ -875,17 +915,22 @@ static uint64_t kj_need_of(uint64_t nblocks, uint64_t nmeta) { return nblocks * 
 /* working memory of kjpg_decompress for this stream of n bytes of file (0: not a valid stream): that of its largest
  * part */
 static uint64_t kjpg_need(const uint8_t *in, size_t cn, uint64_t n) {
-    uint64_t need = 0;
+    uint64_t need = 0; kj_lim lim = kj_lim_of(n);
     for (;;) {
-        kj_head h; if (kj_read_head(in, cn, n, &h)) return 0;
+        kj_head h; if (kj_read_head(in, cn, n, &h) || kj_lim_part(&lim, &h)) return 0;
         const uint64_t u = kj_need_of(h.nblocks, h.nmeta);
         if (u > need) need = u;
         if (!h.more) return need;
         in += h.hdr + h.coded; cn -= h.hdr + (size_t)h.coded; n -= h.raw;
     }
 }
-/* the metadata, then the coefficients of every component: coded (enc) or decoded */
-static int kj_code_all(kj_model *M, kj_walk *W, uint8_t *meta, size_t nmeta, int probe) {
+/* the metadata, then the coefficients of every component: coded (enc) or decoded. probe (the decoder): the frame is
+ * read from the metadata just decoded and must have nblocks blocks, the count of the part's header: kjpg_need
+ * answered from that count, and every allocation below that follows the picture (the coefficients, nz, dcr: 131
+ * bytes per block) is made after the two are known to agree. The other allocations of a decoder are the model and
+ * the metadata tables (their sizes are fixed), the walk and the coder (fixed), and the metadata (nmeta, from the
+ * header): all in the figure. */
+static int kj_code_all(kj_model *M, kj_walk *W, uint8_t *meta, size_t nmeta, int probe, uint64_t nblocks) {
     kj_coder *K = calloc(1, sizeof *K); int ret = -2;
     if (!K) return -2;
     K->M = M; K->F = &W->F; K->coef = W->coef; kj_coder_init(K);
@@ -898,7 +943,7 @@ static int kj_code_all(kj_model *M, kj_walk *W, uint8_t *meta, size_t nmeta, int
     kj_big_free(M->H, sizeof *M->H); M->H = NULL;                 /* the metadata is done: its tables go before the coefficients' are touched */
     if (probe) {                                                  /* decoder: the frame from the metadata just decoded */
         W->mode = KJ_PROBE; W->s = meta; W->n = nmeta;
-        if (kj_walk_run(W)) { ret = -1; goto done; }
+        if (kj_walk_run(W) || W->F.nblocks != nblocks) { ret = -1; goto done; }
         if (kj_alloc_coef(W)) goto done;
     }
     kj_frame *F = &W->F;
@@ -923,17 +968,18 @@ done:
 
 /* 0, or -1 when the stream is not valid (or memory ran out); out receives exactly n bytes */
 static int kjpg_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n) {
+    kj_lim lim = kj_lim_of(n);
     for (;;) {
-        kj_head h; if (kj_read_head(in, cn, n, &h)) return -1;
+        kj_head h; if (kj_read_head(in, cn, n, &h) || kj_lim_part(&lim, &h)) return -1;
         kj_model *M = kj_big(sizeof *M); uint8_t *meta = malloc((size_t)h.nmeta);
         kj_walk *W = calloc(1, sizeof *W); int ret = -1;
         if (M && meta && W) {
             kj_model_init(M); kj_code_start(M, 0, in + h.hdr, (size_t)h.coded, NULL, 0);
-            W->F.limit = h.raw; W->pad = h.pad; W->maxscan = (uint32_t)h.nscan;
-            if (!kj_code_all(M, W, meta, (size_t)h.nmeta, 1) && W->F.nblocks == h.nblocks) {
+            W->F.limit = h.raw; W->pad = h.pad; W->maxscan = (uint32_t)h.nscan; W->maxwork = lim.work;
+            if (!kj_code_all(M, W, meta, (size_t)h.nmeta, 1, h.nblocks)) {
                 W->mode = KJ_EMIT; W->s = meta; W->n = (size_t)h.nmeta; W->out = out; W->ocap = (size_t)h.raw;
                 W->maxscan = (uint32_t)h.nscan; W->stop = (uint32_t)h.stop; W->pad = h.pad;
-                if (!kj_walk_run(W) && W->no == h.raw) ret = 0;
+                if (!kj_walk_run(W) && W->no == h.raw) { ret = 0; lim.work -= W->work; }
             }
         }
         if (W) kj_free_coef(W);
@@ -946,10 +992,10 @@ static int kjpg_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n)
 /* Reads the image at in (n bytes to the end of the file) and checks that the emitter reproduces it. On success the
  * walk holds the coefficients, meta the bytes outside the scans up to the last scan header (W->nmeta), and W->no is
  * the number of bytes of the input that the coefficients and those bytes stand for. NULL: not coded. */
-static kj_walk *kj_plan(const uint8_t *in, size_t n, uint8_t *meta, uint8_t *chk) {
+static kj_walk *kj_plan(const uint8_t *in, size_t n, uint8_t *meta, uint8_t *chk, uint64_t maxblocks, uint64_t maxwork) {
     if (n < 16 || in[0] != 0xFF || in[1] != 0xD8) return NULL;
     kj_walk *W = calloc(1, sizeof *W); if (!W) return NULL;
-    W->lim_scan = KJ_ALL;
+    W->lim_scan = KJ_ALL; W->maxblocks = maxblocks; W->maxwork = maxwork;
     for (int attempt = 0; attempt < 2; attempt++) {
         W->mode = KJ_INGEST; W->s = in; W->n = n; W->meta = meta; W->F.limit = n; W->pad = -1; W->ref = NULL;
         if (kj_walk_run(W)) break;
@@ -980,7 +1026,7 @@ static size_t kj_part(kj_walk *W, const uint8_t *in, size_t plen, int more, uint
     if (more) { hp += kj_putv(out + hp, plen); hp += 5; }         /* the coded length: five bytes, written below */
     W->F.limit = plen;
     kj_model_init(M); kj_code_start(M, 1, NULL, 0, out + hp, cap - hp);
-    if (!kj_code_all(M, W, meta, nmeta, 0)) {
+    if (!kj_code_all(M, W, meta, nmeta, 0, 0)) {
         kj_code_end(M);
         if (!M->err) {
             ret = (size_t)(M->out - out);
@@ -990,21 +1036,42 @@ static size_t kj_part(kj_walk *W, const uint8_t *in, size_t plen, int more, uint
     kj_big_free(M, sizeof *M);
     return ret;
 }
-/* 0: not coded (not a JPEG this codec reproduces, no memory, or no room in out: the stream is given up at the block
- * row where it passes cap); else the bytes written to out. The caller decides whether to keep them (kjpg_direct). */
-static size_t kjpg_compress(const uint8_t *in, size_t n, uint8_t *out, size_t cap) {
+static int kj_probe_first(kj_walk *W, const uint8_t *in, size_t n);
+/* The working memory of coding n bytes of JPEG that a caller plans with (core/memneed.c), and the default for mem
+ * below. The codec's memory follows the pictures' 8x8 blocks, which the bytes bound only loosely (2 n + 65536 blocks
+ * a picture, FORMAT.md 26.1). What it takes: three copies of the file (the bytes outside the scans of the picture
+ * being coded and of the one read after it, and the emitter's output for the check), 132 bytes per block of the
+ * picture being coded, 128 per block of a picture that follows it in the file, which is read while the first is still
+ * held, and the fixed part (kj_need_of). A picture is read only when that stays within mem (kj_enc_blocks). Of the
+ * files measured, the photographs the block coder routes here take up to 0.84 of the figure. */
+#define KJPG_ENC_NEED(n) (24 * (uint64_t)(n) + ((uint64_t)32 << 20))
+static uint64_t kj_enc_blocks(uint64_t mem, uint64_t n) {          /* the blocks that may be held at once */
+    const uint64_t fixed = 3 * n + KJ_NEED_FIXED;
+    return mem > fixed ? (mem - fixed) / 132 : 0;
+}
+/* 0: not coded (not a JPEG this codec reproduces, more working memory than mem, no memory, or no room in out: the
+ * stream is given up at the block row where it passes cap); else the bytes written to out. The caller decides
+ * whether to keep them (kjpg_direct). mem: the working memory the call may take, beyond in and out (KJPG_ENC_NEED(n)
+ * is what the block coder's planner counts). A first picture that needs more is refused from its headers, before
+ * anything is allocated; a later picture that does not fit beside the one before it is not given a part of its own
+ * and is carried as bytes of that part. */
+static size_t kjpg_compress(const uint8_t *in, size_t n, uint8_t *out, size_t cap, uint64_t mem) {
     if (n < 16 || n > UINT32_MAX || in[0] != 0xFF || in[1] != 0xD8) return 0;
-    uint8_t *meta = malloc(n), *chk = malloc(n); size_t pos = 0, op = 0;
-    kj_walk *W = meta && chk ? kj_plan(in, n, meta, chk) : NULL;
+    const uint64_t room = kj_enc_blocks(mem, n);
+    { kj_walk P; if (kj_probe_first(&P, in, n) || P.F.nblocks > room) return 0; }
+    uint8_t *meta = malloc(n), *chk = malloc(n); size_t pos = 0, op = 0; kj_lim lim = kj_lim_of(n);
+    kj_walk *W = meta && chk ? kj_plan(in, n, meta, chk, room, lim.work) : NULL;
     while (W) {
+        lim.parts--; lim.blocks -= W->F.nblocks; lim.work -= W->work;   /* this part's share (a picture has at most 2 n + 65536 blocks, kj_segment) */
         const size_t rem = n - pos; kj_walk *W2 = NULL; uint8_t *m2 = NULL; size_t t = 0; int tries = 0;
         /* another image after this one (a preview, a gain map, a second frame): its own part */
-        for (size_t q = W->no; q + 256 <= rem && tries < 16; q++) {
+        for (size_t q = W->no; q + 256 <= rem && tries < 16 && lim.parts; q++) {
             if (in[pos + q] != 0xFF || in[pos + q + 1] != 0xD8 || in[pos + q + 2] != 0xFF) continue;
             if (W->F.nblocks > 2 * (uint64_t)q + 65536 || W->work > 64 * (uint64_t)q + (1u << 20)) break;   /* the bounds, for a part of q bytes */
             if (!m2 && !(m2 = malloc(rem))) break;
             tries++;
-            if ((W2 = kj_plan(in + pos + q, rem - q, m2, chk))) { t = q; break; }
+            const uint64_t mb = room - W->F.nblocks;                /* beside the picture held, and within the stream's bound */
+            if ((W2 = kj_plan(in + pos + q, rem - q, m2, chk, mb < lim.blocks ? mb : lim.blocks, lim.work))) { t = q; break; }
         }
         const size_t plen = W2 ? t : rem;
         const size_t z = kj_part(W, in + pos, plen, W2 != NULL, meta, out + op, cap - op);
@@ -1113,6 +1180,12 @@ static inline size_t kjpg_direct_room(size_t ref) { return (size_t)((uint64_t)re
 static inline int kjpg_direct(size_t kz, size_t ref, size_t n) {
     return kjpg_try(ref, n) && (uint64_t)kz * 100 <= (uint64_t)ref * KJPG_DIRECT_BAR_PCT;
 }
+
+#ifdef KJPG_TRACK
+#undef malloc
+#undef calloc
+#undef free
+#endif
 
 #ifdef KOLMO_CODEC_REGISTRY
 /* the codec table carries the name only, as for GR6+: a graph leaf may name any codec that has a decompress function
