@@ -5,7 +5,7 @@ Kolmo 0.0.1 and 0.0.2.
 Compatibility promise: [COMPATIBILITY.md](COMPATIBILITY.md). Detailed history of versions 1 to 11 and design notes:
 [SPEC.md](SPEC.md).
 
-This document has four parts.
+This document has these parts.
 
 - **Container layer** (sections 1 to 12): complete. A decoder can be written from this text alone up to the point
   where it hands a block payload to a coder. It covers the header, the block index, the checksums, the plan prefix,
@@ -21,6 +21,8 @@ This document has four parts.
   every block and graph leaf of the frozen corpus that uses them.
 - **Block sorting, kimg and context mixing** (sections 22 to 24): codecs 18, 31, 7, 17 and 25, each with its own
   independent Python decoder (`tests/bwt_reference.py`, `tests/kimg_reference.py`, `tests/cm_reference.py`).
+- **Columnar frames** (section 26): codec 57, written from 0.0.3 on and only with the rebuild switch at ultra
+  (`-Ue`). `tests/kcol_reference.py` is its independent Python decoder.
 
 Throughout, *must* and *must not* are requirements on a conforming decoder or encoder.
 
@@ -242,8 +244,8 @@ The nested frame decodes to the kvid layout, which the kvid inverse turns back i
 *Video frames*). The outer block's checksum covers the original. Codec 20 anywhere else is corrupt.
 
 A frame whose single block has codec 57 (columnar) follows the same rules, with the columnar layout in place of the
-kvid layout (SPEC.md, *Columnar frames*); its nested frame is neither a video nor a columnar frame. Codec 57
-anywhere else is corrupt.
+kvid layout (section 26); its nested frame is neither a video nor a columnar frame, and the frame must declare its
+working set (section 26.4). Codec 57 anywhere else is corrupt.
 
 ### 7.4 Graph block (codec 12)
 
@@ -288,7 +290,7 @@ refused (corrupt).
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
 | 56 | KMP3 (MPEG audio Layer III recoding) | block | written (ultra) | **§25**; `src/codecs/mp3.c` |
-| 57 | KCOL (columnar layout + nested frame) | block | written | §7.3; SPEC.md *Columnar frames*; `src/codecs/kcol.c`, `src/algo/snappy.c` |
+| 57 | KCOL (Parquet and Arrow IPC files: a column layout in a nested frame) | the only block of a frame | written (ultra with the rebuild switch, `-Ue`) | **§26**; `src/codecs/kcol.c`, `src/algo/snappy.c` |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;
@@ -382,7 +384,8 @@ This gives about 2^(memd/8) MiB.
 - **Codec working set.** A decoder may also refuse a block whose codec working set exceeds the declaration (SPEC.md,
   *Decode working set*), and should refuse before allocating it.
 - **Mode byte.** The declaration covers the context-mixing graph leaves only in frames whose mode byte is 5 (ultra).
-- **Declared memory is never needed for correctness.** A decoder that ignores `memd` decodes correctly.
+- **Declared memory is never needed for correctness.** A decoder that ignores `memd` decodes every valid frame
+  correctly. (A columnar frame must declare it and a decoder refuses one that does not: section 26.4.)
 - **Encoders.** The encoder writes the smallest `memd` whose declared bytes are at least the largest per-block figure.
 
 ## 12. Conformance
@@ -406,11 +409,12 @@ Errors fall into five classes:
 
 | File | Contents |
 |---|---|
-| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and codec folders `codecs/<name>/` (frames of a new codec frozen before the release that ships it: `codecs/kmp3/`, 3 kmp3 frames, section 25.7), each with its original. `r*/frames.json` and `codecs/*/frames.json` give each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks; `MANIFEST` and `codecs/*/MANIFEST` list the frame and original pairs |
+| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and codec folders `codecs/<name>/` (frames of a new codec frozen before the release that ships it: `codecs/kmp3/`, 3 kmp3 frames, section 25.7; `codecs/kcol/`, 4 columnar frames, section 26.5), each with its original. `r*/frames.json` and `codecs/*/frames.json` give each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks; `MANIFEST` and `codecs/*/MANIFEST` list the frame and original pairs |
 | `tests/khash64_vectors.txt` | the khash64 vectors |
 | `tests/format_reference.py` | the container layer in Python, checked against both of the above |
 | `tests/coder_reference.py` | the coders and transforms of sections 14 to 21 in Python, decoding every corpus block and leaf that uses them |
 | `tests/bwt_reference.py`, `tests/kimg_reference.py`, `tests/cm_reference.py` | the coders of sections 22, 23 and 24 in Python; `tests/vectors/` holds encoder-written streams for variants the corpus lacks |
+| `tests/kcol_reference.py` | the columnar layout and its Snappy compressor (section 26) in Python, rebuilding every codec-57 frame of the corpus from its layout |
 
 ## 13. What is not yet written out
 
@@ -2435,3 +2439,175 @@ kmp3 block under ultra's block size in the header. The frames stay valid and are
   opaque. Junk sits between frames, and APEv2 and ID3v1 tags follow the last frame.
 
 The corpus does not cover mixed blocks or intensity stereo, because no encoder at hand writes them.
+
+## 26. Columnar frames (codec 57): Parquet and Arrow IPC files
+
+A frame whose single block has codec 57 holds a whole Parquet file or Arrow IPC file as a **layout**: the file's bytes
+sorted into streams (page headers, levels, each column's values), with the Snappy-compressed pages of a Parquet file
+replaced by their uncompressed content. The decoder rebuilds the file byte for byte, compressing those pages again
+with the compressor of section 26.3 (`src/codecs/kcol.c`, `src/algo/snappy.c`). The decoder needs no knowledge of
+Parquet, Thrift or Arrow: the layout says where every byte goes. The encoder decodes every layout it writes and
+compares it with the input; a file that does not come back is coded normally. Written at ultra with the rebuild
+switch only (`-Ue`). `tests/kcol_reference.py` is the independent decoder of this section; it decodes the frames
+`tests/v12/codecs/kcol/` (section 26.5). All integers are unsigned; varints are as in section 14.1 (7 bits per byte,
+low first, at most 10 bytes).
+
+### 26.1 Frame
+
+The rules of a video frame (section 7.3) apply:
+- `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0;
+- the plan is `0,0,0,0`;
+- the rest of the payload is a complete nested version-12 frame, which is neither a video frame nor a columnar frame;
+- the outer block's checksum (section 5.1) covers the original file.
+
+The nested frame decodes to the layout. With `tn` its original size (its header's `orig`), refuse the frame when
+`tn = 0` or `tn > 10·raw + 2^20`, before decoding the nested frame. Refuse it when `memd` is 0 or below the figure of
+section 26.4. Codec 57 anywhere else is corrupt: as one of several blocks, inside a nested frame, or as a graph leaf
+(section 7.4) in any mode.
+
+### 26.2 Layout
+
+```
+layout  := "KCL1" | varint ncol | ns x varint length | the ns streams, in order, each of its length
+streams := CTRL | HDR | LEV | GAP | FOOT | KEEP | then for each column c < ncol: VAL c | LEN c | BYT c | OTH c
+```
+
+`ns = 6 + 4·ncol`. Refuse when the layout is shorter than 5 bytes, the magic differs, `ncol > 4096`, a length exceeds
+`tn`, or the lengths do not add up to exactly the bytes after them. Every stream is read from its start, each read
+taking the next bytes; a read past a stream's end is refused.
+
+The file is written from its first byte by the ops of CTRL, each a varint and its arguments (varints), until op 2.
+`n` is the file's size (`raw`) and `pos` the bytes written so far; an op that would write past `n` is refused.
+
+| op | arguments | writes |
+|---|---|---|
+| 0 | `len` | `len` bytes of GAP |
+| 1 | `hlen`, `form`, ... | `hlen` bytes of HDR (a page header), then the page body by `form` (below) |
+| 2 | | ends the ops: the whole FOOT stream follows, and must end the file exactly (`pos + |FOOT| = n`) |
+| 3 | `col`, `len` | `len` bytes of VAL `col` (`col < ncol`) |
+
+Any other op is refused. The page body of op 1:
+
+| form | arguments | writes |
+|---|---|---|
+| 0 | `len` | `len` bytes of KEEP |
+| 1 | `col`, `pre`, `lev`, `kind`, `cnt` | `pre` bytes of LEV, then the page content `U` |
+| 2 | `var`, `col`, `pre`, `lev`, `kind`, `cnt` | `pre` bytes of LEV, then `snappy(var, U)` (section 26.3) |
+
+Refuse `form > 2`, `var ≥ 8`, `col ≥ ncol` and `kind > 2`. The page content `U` is `lev` bytes of LEV followed by the
+values:
+- `kind` 0: `cnt` bytes of OTH `col`;
+- `kind` 1: `cnt` bytes of VAL `col`;
+- `kind` 2: `cnt` values; each is 4 bytes of LEN `col`, written as they are, then as many bytes of BYT `col` as those
+  4 bytes say (a little-endian 32-bit number). Refuse when LEN `col` holds fewer than `4·cnt` bytes or BYT `col` fewer
+  than the sum of the lengths.
+
+With `ulen` the length of `U`, refuse `ulen > tn`. For form 2, refuse a page whose scratch (section 26.4) exceeds
+what the frame declares, before any buffer for it is allocated.
+
+After op 2 and FOOT, every stream must be used up exactly and `pos = n`; otherwise the frame is refused. The block
+checksum is then checked over the file.
+
+### 26.3 The Snappy compressor
+
+`snappy(var, U)` must give exactly these bytes; it is the block compressor of google/snappy (`CompressFragment`), whose
+output differs between releases and builds, so `var` names one of 8 variants. `ld32(i)` is the little-endian 32-bit
+number at byte `i` of the fragment; all products are modulo 2^32.
+
+The output is the length of `U` as a varint (7 bits per byte, low first), then each **fragment** of `U` in turn: 65536
+bytes, the last one shorter. A fragment of `f` bytes is coded on its own with a table of `ts = 2^tb` entries, all 0,
+where `tb` is the least number with `2^tb ≥ f`, at least 8 and at most `maxb`: 14 when `var & 3 ≥ 2`, else 15.
+Positions are relative to the fragment's start. The table index of a 32-bit number `w`:
+
+| `var & 3` | index |
+|---|---|
+| 0 | `(((w × 0x1e35a7bd) >> 16) & (2·(ts − 1))) >> 1` |
+| 1 | `(crc(w xor 2·(ts − 1)) & (2·(ts − 1))) >> 1` |
+| 2 | `((w × 0x1e35a7bd) >> 18) & (ts − 1)` |
+| 3 | `(w × 0x1e35a7bd) >> (32 − tb)` |
+
+`crc(c)` is four steps of `c = T[c & 255] xor (c >> 8)`, with `T` the CRC-32C table (reflected polynomial 0x82F63B78:
+`T[i]` is `i` after 8 steps of `x = (x >> 1) xor 0x82F63B78` when `x` is odd, else `x >> 1`); no inversion before or
+after.
+
+```
+ip = 0; end = f
+if f >= 15:
+    limit = end - 15
+    loop:
+        next_emit = ip; ip = ip + 1; skip = 32
+        loop:                                         # find a position whose 4 bytes were seen
+            w = ld32(ip); h = index(w)
+            if var & 4: step = skip >> 5; skip = skip + 1
+            else:       step = skip >> 5; skip = skip + step
+            next = ip + step
+            if next > limit: ip = next_emit; go to rest
+            cand = table[h]; table[h] = ip
+            if ld32(cand) = w: leave this loop
+            ip = next
+        literal(next_emit, ip)
+        loop:                                         # copies, while the next position matches too
+            b = ip; q = the first position >= ip + 4 with q = end or byte[cand + (q - ip)] != byte[q]
+            ip = q; copy(b - cand, q - b)
+            if ip >= limit: go to rest
+            table[index(ld32(ip - 1))] = ip - 1
+            h = index(ld32(ip)); cand = table[h]; table[h] = ip
+            if ld32(ip) != ld32(cand): leave this loop
+rest:
+if ip < end: literal(ip, end)
+```
+
+- `literal(a, b)` writes the bytes `[a, b)`. With `m = b − a − 1`: one byte `m << 2` when `m < 60`; otherwise one byte
+  `(59 + c) << 2` and `m` in `c` bytes, low first, where `c` is 1 for `m < 2^8`, 2 for `m < 2^16`, 3 for `m < 2^24`,
+  else 4. The bytes follow.
+- `copy(off, len)` (`len ≥ 4`): when `len ≥ 12`, first `copy1(off, 64)` while `len ≥ 68` (each takes 64 off `len`),
+  then `copy1(off, 60)` once if `len > 64` (taking 60 off); then `copy1(off, len)`.
+- `copy1(off, len)` (`4 ≤ len ≤ 64`): two bytes `1 | (len − 4) << 2 | (off >> 8) << 5`, `off & 255` when `len < 12`
+  and `off < 2048`; otherwise three bytes `2 | (len − 1) << 2`, `off & 255`, `off >> 8`.
+
+The output is at most `32 + ulen + ⌊ulen / 6⌋` bytes. Every variant is a function of `U` alone.
+
+### 26.4 Declared working set
+
+A columnar frame must declare its working set (`memd ≠ 0`, section 11). The declared bytes must be at least
+
+```
+nested + 2·raw + tn + scratch
+```
+
+where `nested` is the bytes the nested frame declares (0 if it declares none) and `scratch` is the largest, over the
+form-2 pages, of `ulen + 1 + 32 + ulen + ⌊ulen / 6⌋` (0 with no such page): the page and its compressed form, the two
+buffers a decoder needs beside the layout and the output. A decoder refuses a frame whose declared bytes are below
+`nested + 2·raw + tn` before it allocates the layout, and a page whose scratch exceeds what is left. A decoder that
+holds these sizes to the declared figure therefore never allocates more than the frame's header says, whatever the
+layout claims. The encoder writes the smallest `memd` that covers the sum.
+
+### 26.5 What the encoder does (not needed to decode), and test coverage
+
+The reference encoder takes this route for a whole file of at most 2^32 − 1 bytes that starts and ends with `PAR1`
+and whose footer lists at least one Snappy column chunk, or that starts and ends with `ARROW1` and whose first record
+batch is not compressed. From a Parquet file it writes each page header to HDR, the levels to LEV, PLAIN values of
+fixed width and dictionary pages to VAL, PLAIN BYTE_ARRAY values to LEN and BYT, other encodings to OTH, bytes
+outside the column chunks to GAP, the footer to FOOT, and pages it cannot split (other codecs, or a Snappy page that
+no variant re-creates) to KEEP. From an Arrow IPC file it writes each uncompressed body buffer to the VAL stream of
+its position in the record batch (op 3) and the rest to GAP. It keeps the frame only when it is smaller than the frame
+the level writes without the route, so `-Ue` is never larger than `-U`. Under an explicit memory limit it keeps the
+frame only when the figure of section 26.4, rounded as `memd` rounds it, is within the limit. None of this binds a
+decoder: any layout that passes section 26.2 is valid.
+
+`tests/v12/codecs/kcol/` holds four frames, written before 0.0.3 by the branch build that added the codec
+(`frames.json` names it), from the small files of `tests/kcol/` (made by `tests/kcol/make_seeds.py` with pyarrow 20):
+- `seed_snappy.parquet`: data page V1, Snappy, with dictionary pages, nullable and nested columns: 51 pages of form
+  2, kinds 0, 1 and 2, levels inside the compressed part (`lev`);
+- `seed_v2.parquet`: data page V2 without dictionaries: 23 pages of form 2 and 4 of form 1 (pages V2 leaves
+  uncompressed), levels before the compressed part (`pre`);
+- `seed_mixed.parquet`: Snappy, gzip and uncompressed column chunks in one file: 24 pages of form 2, 15 of form 1
+  and 12 of form 0 (the gzip pages, in KEEP);
+- `seed_arrow.feather`: an uncompressed Arrow IPC file: 56 buffers (op 3) between gaps (op 0).
+
+`tests/kcol_reference.py` rebuilds each from its layout and checks the declared figure, then damages each layout and
+checks refusals of section 26.2. The frames' 98 Snappy pages all use variant 2 (the Snappy bundled with pyarrow 20),
+so that is the variant the reference's compressor is checked on byte for byte; for the other seven it is checked only
+to write valid Snappy streams.
+`tests/test_decoder_hardening.c` checks the declared-figure rules and that a graph leaf naming codec 57 is refused;
+`fuzz/fuzz_kcol.c` runs the layout decoder, the encoder's transform and the Snappy coder on arbitrary bytes.

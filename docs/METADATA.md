@@ -48,7 +48,7 @@ element width the sampler already finds.**
 | safetensors | JSON header (dtype, offsets) | the header and each run of one dtype planned apart | one dtype: unchanged (a short header joins the first tensors); fp16 + uint8: −0.02%, `hc` 11.2 s → 1.0 s |
 | GGUF v2/v3 | key/values, tensor infos, alignment | the same per run of a ggml type | q4_0: −0.04%, `hc` 3.5 s → 1.9 s; a one-type 1.2 MB file unchanged |
 | WAV, Y4M | `fmt `, stream header | already exact before this lane (codecs 19, 20) | — |
-| columnar layout (`KCL1`, the nested input of codec 57) | its stream lengths | each stream (page headers, levels, footer, each column's values, lengths, bytes) planned apart; kept compressed pages are packed parts | see the columnar lane's results (codec 57) |
+| columnar layout (`KCL1`, only as the nested input of codec 57, `-Ue`) | its stream lengths | each stream (page headers, levels, footer, each column's values, lengths, bytes) planned apart; kept compressed pages are packed parts | see the columnar lane's results (codec 57) |
 | CSV / TSV, JSON | header row, keys | already read by the table and JSON transforms | — |
 | Parquet, Arrow, Avro, HDF5 | — | not parsed: their pages are mostly compressed (Parquet: snappy/zstd) and Kolmo's output is the input + 52 to 272 B; the packed path is not taken for them because some pages are plain (a text Parquet compresses 13% at `balanced`, 18% at `hc`) | none larger by more than the container's bytes |
 

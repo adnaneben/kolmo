@@ -156,4 +156,9 @@ jobs:
             fuzz/fuzz_mp3.c fuzz/run_local.c build/libkolmoarch-asan.a -lpthread -lm -o fuzz_mp3
           mkdir -p mp3seeds; for f in tests/v12/r*/in/*.mp3 tests/v12/codecs/*/in/*.mp3; do if [ -f "$f" ]; then { printf '\001'; cat "$f"; } > mp3seeds/$(basename "$f"); fi; done
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./fuzz_mp3 -120 mp3seeds/*
+          # columnar frames (codec 57): the layout decoder with its page-scratch limit, the encoder's transform (which
+          # decodes its own layout and compares) and the Snappy coder, on the Parquet and Arrow files of tests/kcol
+          gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -ffp-contract=off -DKOLMO_FUZZ_NO_CM -Isrc -Ifuzz \
+            fuzz/fuzz_kcol.c fuzz/run_local.c build/libkolmoarch-asan.a -lpthread -lm -o fuzz_kcol
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ./fuzz_kcol -120 tests/kcol/seed_*
         timeout-minutes: 60

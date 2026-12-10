@@ -41,14 +41,14 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     return (int64_t)tot;
 }
 #ifndef KOLMO_KCOL_MODES
-#define KOLMO_KCOL_MODES 0x3C   /* modes (bit = kolmo_mode) in which a Parquet or Arrow file takes the columnar route (codec 57): eco, hc, max and ultra (levels 4-10); not rt and fast (levels 1-3), whose speed it does not meet */
+#define KOLMO_KCOL_MODES 0x20   /* modes (bit = kolmo_mode) in which a Parquet or Arrow file takes the columnar route (codec 57) when KOLMO_T_REBUILD is set: ultra (-Ue) */
 #endif
 #if defined(__APPLE__)
 #include <malloc/malloc.h>
 #elif defined(__GLIBC__)
 #include <malloc.h>
 #endif
-static _Thread_local int kc_off;   /* set while the normal path of a columnar input is coded, for the comparison */
+static _Thread_local int kc_off;   /* set while the route runs: the frames it codes inside (the layout's, and the normal path's for the comparison) never take it again */
 /* between the route's passes: the codec contexts and the allocator's free memory go back to the system where it allows (glibc: all of it; macOS keeps freed large blocks in its cache, so there the passes still add up in part) */
 static void kc_relief(void) {
     kolmo_release_buffers();                                    /* each pass's codec contexts (core/pool.c), on every thread */
@@ -58,21 +58,45 @@ static void kc_relief(void) {
     malloc_trim(0);
 #endif
 }
-/* the layout coded with q, cut at its streams (cut 0, plan/meta.c) or by content (cut 1); kept in *best when smaller */
-static void kc_code_layout(const uint8_t *t, size_t tn, const kolmo_params *q, int cut, uint8_t **best, int64_t *bz) {
+/* an explicit cap as a frame can declare it: the largest step of header byte 11 that is not above the cap */
+static uint64_t kc_cap_step(uint64_t cap) {
+    uint8_t v = kmem_code(cap);
+    return kmem_declared(v) <= cap ? kmem_declared(v) : v > 1 ? kmem_declared((uint8_t)(v - 1)) : 0;
+}
+/* The layout coded with q, cut at its streams (cut 0, plan/meta.c) or by content (cut 1); kept in *best when it is
+ * smaller than the best so far and than the file (n). Under an explicit cap (xcap) a frame is kept only when the
+ * figure the route's frame would declare with it (its own figure, rounded as the header rounds it, plus `own`) is
+ * within the cap: a frame written under -M decodes under the same -M. */
+static void kc_code_layout(const uint8_t *t, size_t tn, const kolmo_params *q, int cut, size_t n, uint64_t own, uint64_t xcap, uint8_t **best, int64_t *bz) {
     size_t ic = kolmo_bound(tn, q); uint8_t *o = malloc(ic); if (!o) return;
-    mt_kcol_off = cut; int64_t z = compress_impl(t, -1, tn, o, -1, ic, q); mt_kcol_off = 0;
-    if (z > 0 && (*bz <= 0 || z < *bz)) { free(*best); *best = o; *bz = z; } else free(o);
+    mt_kcol_on = !cut; int64_t z = compress_impl(t, -1, tn, o, -1, ic, q); mt_kcol_on = 0;
+    int keep = z > 0 && HDR + IDX + 4 + (uint64_t)z < n && (*bz <= 0 || z < *bz);
+    if (keep && xcap && kmem_declared(kmem_code(kmem_declared(o[11]) + own)) > xcap) keep = 0;
+    if (keep) { uint8_t *sh = realloc(o, (size_t)z); free(*best); *best = sh ? sh : o; *bz = z; } else free(o);
     kc_relief();
 }
-/* Format 2, columnar (codec 57): a whole Parquet or Arrow IPC file becomes one block whose payload is a Kolmo frame of the
- * column layout (codecs/kcol.c). Only a file kc_probe accepts from its footer is read further, so a file the route
- * declines costs no memory. The layout is coded with the caller's parameters, cut at its streams and by content; at max
- * also with level 5's parameters and at ultra with levels 5 and 9's, so a higher level never gives a larger route
- * frame than a lower one. The smallest is kept only when it is smaller than the frame the normal path writes for the
- * same input, coded last, once every buffer of the route is freed.
- * Returns the frame length written to dst (or output_fd), or 0 when the route does not apply or does not win. */
+/* Format 2, columnar (codec 57), a rebuild route (KOLMO_T_REBUILD, the `e` suffix; docs/ACCEPTANCE.md section 3c): a
+ * whole Parquet or Arrow IPC file becomes one block whose payload is a Kolmo frame of the column layout
+ * (codecs/kcol.c). Only a file kc_probe accepts from its footer is read further, so a file the route declines costs
+ * two short reads. The layout is coded with the caller's parameters, cut at its streams and by content, and at ultra
+ * also with levels 5 and 9's; the smallest is kept only when it is smaller than the frame the normal path writes for
+ * the same input, coded last, once the route's buffers are freed: the output is never larger than without the bit.
+ *
+ * Memory (docs/MEMORY-MODEL.md). The frame declares the nested frame's figure, the layout, twice the file and the
+ * scratch of its largest Snappy page: what the decoder holds (core/decode.c). Under an explicit cap (-M) the route
+ * stays within it or is not taken: the transform's streams are limited so that its buffers fit (2 n + 3 lim), the
+ * layout's frames are coded under what the route's own buffers leave of the cap, and a frame whose declaration would
+ * pass the cap is dropped. While the normal path's frame is coded (under the caller's cap, as without the bit) the
+ * route holds only its candidate frame, which is smaller than the file. Without a cap nothing here reads the
+ * machine's memory: the bytes follow from the input, the parameters and the cap alone.
+ * Returns the frame length written to dst (or output_fd), or 0 when the route does not apply (the caller then codes
+ * the input). */
 static int64_t kc_compress_frame(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+    const uint64_t xcap = p->mem_limit && p->mem_limit != KOLMO_MEM_MAX ? p->mem_limit : 0;
+    uint64_t lim = 0;
+    if (xcap) {                                                 /* a cap under the mode's floor: the normal path refuses the call */
+        if (xcap < kmem_floor(p->mode) || xcap <= 2 * (uint64_t)n || !(lim = (xcap - 2 * (uint64_t)n) / 3)) return 0;
+    }
     const uint8_t *s = src; void *cm = MAP_FAILED;
     if (input_fd >= 0) {                                        /* the file is mapped only when it starts and ends like one */
         uint8_t a[6], b[6];
@@ -80,22 +104,33 @@ static int64_t kc_compress_frame(const uint8_t *src, int input_fd, size_t n, uin
         cm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); if (cm == MAP_FAILED) return 0;
         s = cm;
     } else if (!s || !kc_magic(s, s + n - 6)) return 0;
-    uint8_t *t = NULL; size_t tn = 0; uint32_t sum = 0;
-    if (kc_probe(s, n) && (t = kc_transform(s, n, &tn, NULL))) sum = blk_sum(s, n);   /* the footer decides first */
+    uint8_t *t = NULL; size_t tn = 0; uint32_t sum = 0; uint64_t scratch = 0;
+    if (kc_probe(s, n) && (t = kc_transform(s, n, &tn, NULL, lim, &scratch))) sum = blk_sum(s, n);   /* the footer decides first */
     if (cm != MAP_FAILED) munmap(cm, n);                        /* the layout holds everything the route needs */
     if (!t) return 0;
     kc_relief();
-    if (tn > (uint64_t)(KC_GROW + 2) * n + (1u << 20)) { kc_free_layout(t, tn); return 0; }   /* the decoder's bound */
-    kolmo_params q[3]; int nq = 0; q[nq++] = *p;
+    /* the route's own buffers: beside the nested frame's working set the decoder holds the layout, the file twice
+     * over (the output and, until the layout is decoded, the payload) and a page's scratch; the encoder holds the
+     * layout, one coding's output buffer and the best frame so far (smaller than the file) */
+    kolmo_params q[3]; int nq = 0; q[nq] = *p; q[nq++].transforms &= ~KOLMO_T_REBUILD;   /* no rebuild route inside the layout */
+    const uint64_t own = 2 * (uint64_t)n + tn + scratch, enc = (uint64_t)tn + kolmo_bound(tn, &q[0]) + n;
+    if (xcap) {
+        const uint64_t xs = kc_cap_step(xcap), o = own > enc ? own : enc;
+        if (o >= xs) { kc_free_layout(t, tn); return 0; }
+        q[0].mem_limit = xs - o;                                /* under the nested mode's floor: that coding refuses, and is skipped */
+    }
     static const int lower[2] = {5, 9}; int nl = p->mode == KOLMO_ULTRA ? 2 : p->mode == KOLMO_MAX ? 1 : 0;
     for (int k = 0; k < nl; k++) {
-        kolmo_params r = *p; if (kolmo_params_for_level(lower[k], &r)) continue;
+        kolmo_params r = q[0]; if (kolmo_params_for_level(lower[k], &r)) continue;
         r.transforms |= p->transforms & (KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS); q[nq++] = r;
     }
     uint8_t *in = NULL, *nf, *f; int64_t z = -1; size_t tot;
-    for (int k = 0; k < nq; k++) for (int cut = 0; cut < 2; cut++) kc_code_layout(t, tn, &q[k], cut, &in, &z);
+    kc_off = 1;
+    for (int k = 0; k < nq; k++) for (int cut = 0; cut < 2; cut++) kc_code_layout(t, tn, &q[k], cut, n, own, xcap, &in, &z);
+    kc_off = 0;
     kc_free_layout(t, tn); kc_relief();
-    if (z <= 0 || (tot = HDR + IDX + 4 + (size_t)z) >= n) { free(in); return 0; }
+    if (z <= 0) { free(in); return 0; }
+    tot = HDR + IDX + 4 + (size_t)z;
     /* the normal path's frame for the same input and parameters (into dst when it is the caller's buffer) */
     size_t nc = output_fd >= 0 ? kolmo_bound(n, p) : cap; nf = output_fd >= 0 ? malloc(nc) : dst;
     int64_t zn = KOLMO_ERR_ALLOC;
@@ -110,7 +145,7 @@ static int64_t kc_compress_frame(const uint8_t *src, int input_fd, size_t n, uin
     f = output_fd >= 0 ? malloc(tot) : dst;
     if (!f) { free(in); return KOLMO_ERR_ALLOC; }
     memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)p->mode;
-    f[11] = kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn);   /* the nested frame's figure, the layout and the output */
+    f[11] = kmem_code(kmem_declared(in[11]) + own);            /* the nested frame's figure and the route's own buffers */
     put64(f + 12, n); put32(f + 20, 1); put32(f + 24, (uint32_t)n);
     uint8_t *e = f + HDR; put32(e, (uint32_t)n); put32(e + 4, (uint32_t)(4 + z)); put32(e + 8, sum); e[12] = C_KCOL;
     f[HDR + IDX] = T_NONE; memcpy(f + HDR + IDX + 4, in, (size_t)z); free(in);
@@ -131,16 +166,17 @@ static int kolmo_params_valid(const kolmo_params *p) {
 static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
     kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1}; if (!p) p = &d;
     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
-    if (!kc_off && n >= 64 && n <= UINT32_MAX && cap >= HDR + IDX && ((KOLMO_KCOL_MODES >> p->mode) & 1)) {   /* format 2: columnar route (codec 57) */
+    /* Rebuild routes read KOLMO_T_REBUILD here, before it is cleared below. The columnar route (codec 57): -Ue, a
+     * whole Parquet or Arrow IPC file. Without the bit this is one test and the frame is the plain level's. */
+    if ((p->transforms & KOLMO_T_REBUILD) && !kc_off && n >= 64 && n <= UINT32_MAX && cap >= HDR + IDX && ((KOLMO_KCOL_MODES >> p->mode) & 1)) {
         int64_t cr = kc_compress_frame(src, input_fd, n, dst, output_fd, cap, p);
         if (cr) return cr;
     }
     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
      * other use of transforms sees the analysis level alone. The native leaf applies to balanced (KOLMO_FAST) with
-     * analysis on; elsewhere it is ignored. KOLMO_T_REBUILD (the `e` level suffix, kolmo.h) is cleared with them: no
-     * rebuild route reads it yet, so a frame with it is the plain level's (tests/test_levels.c and
-     * tests/test_rebuild_switch.py check this). A route reads the bit here, before it is cleared, so that the frames it
-     * codes inside never route again. */
+     * analysis on; elsewhere it is ignored. KOLMO_T_REBUILD (the `e` level suffix, kolmo.h) is cleared with them: the
+     * rebuild routes (above) have read it, and nothing below does, so a frame no route takes is the plain level's
+     * (tests/test_levels.c and tests/test_rebuild_switch.py check this). */
     kolmo_params q = *p;
 #ifdef KOLMO_IMPACT
     impact_params(&q);                                   /* research build only (core/impact.c) */

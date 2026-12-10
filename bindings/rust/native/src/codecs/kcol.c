@@ -1,10 +1,10 @@
-/* Codec 57: columnar files (route R16 of the file-type map), Parquet.
+/* Codec 57: columnar files (route R16 of the file-type map), Parquet and Arrow IPC.
  *
  * A Parquet file is "PAR1", column chunks of pages, the footer (Thrift compact FileMetaData) and "PAR1" again. Each
  * page is a Thrift PageHeader and a body; the body is compressed by the chunk's codec. kc_transform reads the footer,
  * walks every chunk page by page and writes a layout of separate streams (below); kc_inverse rebuilds the file from
  * it byte for byte. Like video (codec 20) the whole file is one block whose payload is a Kolmo frame of the layout
- * (core/compress.c: kc_compress_frame; core/decode.c: whole_decode_frame), and plan/meta.c cuts that nested input at
+ * (core/compress.c: kc_compress_frame; core/decode.c: vid_decode_frame), and plan/meta.c cuts that nested input at
  * its stream boundaries, so each column's values get their own plan (integer, float, text) from the planner.
  *
  * Pages:
@@ -208,9 +208,13 @@ static uint8_t *kc_map(size_t n) {
 static void kc_unmap(uint8_t *p, size_t n) { if (!p) return; if (n < KC_MAPMIN) free(p); else munmap(p, n); }
 /* a layout from kc_transform (tn: its length) */
 static void kc_free_layout(uint8_t *t, size_t tn) { kc_unmap(t, tn); }
-typedef struct { uint8_t *p; size_t n, cap; } kc_buf;
+/* What the streams of one transform hold together (tot) and may hold (lim): a put past lim fails, and the file takes
+ * the normal path. lim is the decoder's bound on a layout, or less under an explicit memory cap (core/compress.c). */
+typedef struct { uint64_t tot, lim; } kc_acct;
+typedef struct { uint8_t *p; size_t n, cap; kc_acct *a; } kc_buf;
 static int kc_put(kc_buf *b, const void *s, size_t n) {
     if (!n) return 0;
+    if (b->a) { if (n > b->a->lim - b->a->tot) return -1; b->a->tot += n; }
     if (n > b->cap - b->n) {
         size_t c = b->cap ? b->cap : 256; while (c - b->n < n) { if (c > SIZE_MAX / 2) return -1; c *= 2; }
         uint8_t *r = kc_map(c); if (!r) return -1;
@@ -225,10 +229,15 @@ typedef struct { uint64_t pages, plain, snappy, snappy_exact, keep, other_codec,
 
 typedef struct {
     kc_buf *S; uint32_t ncol; uint64_t unwrapped, budget;
+    kc_acct acct; uint64_t page_max;                            /* the streams' bytes; the largest page scratch allowed */
     uint8_t *u, *z; size_t ucap, zcap;                          /* page scratch: decoded body, re-compressed body */
     int var, var_fail; kc_stats st;
 } kc_enc;
 
+/* The scratch a Snappy page of ul uncompressed bytes takes on both sides: the page and its compressed form. The
+ * encoder adds the largest to the figure the frame declares; the decoder checks each page against what the frame
+ * declares before it allocates (core/decode.c). */
+static uint64_t kc_scratch(uint64_t ul) { return ul + 1 + snp_bound((size_t)ul); }
 static int kc_grow(uint8_t **p, size_t *cap, size_t need) {
     if (need <= *cap) return 0;
     uint8_t *r = realloc(*p, need); if (!r) return -1; *p = r; *cap = need; return 0;
@@ -273,7 +282,7 @@ static int kc_page(kc_enc *E, const uint8_t *p, size_t hl, const kc_ph *h, const
     if (comp) {
         size_t want = (size_t)h->usize - pre;
         E->st.snappy++; E->st.snappy_bytes += bl;
-        if (E->var_fail >= 8 || E->unwrapped + want > E->budget) return kc_keep(E, b, bl);   /* a writer no variant matches: stop trying */
+        if (E->var_fail >= 8 || E->unwrapped + want > E->budget || kc_scratch(want) > E->page_max) return kc_keep(E, b, bl);   /* a writer no variant matches: stop trying */
         if (kc_grow(&E->u, &E->ucap, want + 1) || kc_grow(&E->z, &E->zcap, snp_bound(want))) return -1;
         if (snp_decompress(u, ul, E->u, want) != (int64_t)want) return kc_keep(E, b, bl);
         for (int k = 0; k < SNP_NVAR && var < 0; k++) {
@@ -305,14 +314,14 @@ static int kc_page(kc_enc *E, const uint8_t *p, size_t hl, const kc_ph *h, const
 
 static size_t kc_vlen(uint64_t v) { size_t k = 1; while (v >= 128) { v >>= 7; k++; } return k; }
 
-static int kc_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n);
+static int kc_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n, uint64_t scratch_max, uint64_t *scratch);
 
 static int kc_gap(kc_enc *E, const uint8_t *s, uint64_t a, uint64_t b) {
     return b <= a ? 0 : kc_putv(&E->S[KC_CTRL], 0) || kc_putv(&E->S[KC_CTRL], b - a) || kc_put(&E->S[KC_GAP], s + a, (size_t)(b - a));
 }
 
 /* The end op, FOOT = s[fo, n), the layout written out, decoded and compared with s. NULL when it does not rebuild s. */
-static uint8_t *kc_finish(kc_enc *E, const uint8_t *s, size_t n, uint64_t fo, size_t *tn_out) {
+static uint8_t *kc_finish(kc_enc *E, const uint8_t *s, size_t n, uint64_t fo, size_t *tn_out, uint64_t *scratch) {
     const size_t ns = KC_NFIX + (size_t)KC_PERCOL * E->ncol;
     if (kc_putv(&E->S[KC_CTRL], 2) || kc_put(&E->S[KC_FOOT], s + fo, (size_t)(n - fo))) return NULL;
     size_t tot = 4 + kc_vlen(E->ncol);
@@ -327,7 +336,7 @@ static uint8_t *kc_finish(kc_enc *E, const uint8_t *s, size_t n, uint64_t fo, si
     }
     free(E->u); free(E->z); E->u = E->z = NULL; E->ucap = E->zcap = 0;
     uint8_t *chk = kc_map(n);                                   /* the layout is used only when it rebuilds the file */
-    if (!chk || kc_inverse(o, tot, chk, n) || memcmp(chk, s, n)) { kc_unmap(o, tot); o = NULL; }
+    if (!chk || kc_inverse(o, tot, chk, n, E->page_max, scratch) || memcmp(chk, s, n)) { kc_unmap(o, tot); o = NULL; }
     kc_unmap(chk, n);
     if (o) *tn_out = tot;
     return o;
@@ -341,6 +350,7 @@ static int kc_parquet(kc_enc *E, const uint8_t *s, size_t n, uint64_t *fo_out) {
     kc_meta m; if (kc_footer(s + fo, (size_t)fl, fo, &m)) return -1;
     E->ncol = m.ncol; E->S = calloc(KC_NFIX + (size_t)KC_PERCOL * m.ncol, sizeof *E->S);
     int err = !E->S; uint64_t pos = 0;
+    if (E->S) for (size_t k = 0; k < KC_NFIX + (size_t)KC_PERCOL * m.ncol; k++) E->S[k].a = &E->acct;
     for (size_t i = 0; i < m.nch && !err; i++) {
         const kc_chunk *c = &m.ch[i];
         err |= kc_gap(E, s, pos, c->a);
@@ -437,6 +447,7 @@ static int kc_arrow(kc_enc *E, const uint8_t *s, size_t n, uint64_t *fo_out) {
     }
     free(B);
     if (!err) { E->ncol = maxbuf; E->S = calloc(KC_NFIX + (size_t)KC_PERCOL * maxbuf, sizeof *E->S); err = !E->S || !nx; }
+    if (E->S) for (size_t k = 0; k < KC_NFIX + (size_t)KC_PERCOL * maxbuf; k++) E->S[k].a = &E->acct;
     uint64_t pos = 0;
     for (size_t i = 0; i < nx && !err; i++) {
         err |= kc_gap(E, s, pos, X[i].a);
@@ -449,15 +460,25 @@ static int kc_arrow(kc_enc *E, const uint8_t *s, size_t n, uint64_t *fo_out) {
     return err ? -1 : 0;
 }
 
-/* The layout of a Parquet or Arrow IPC file, or NULL (another format, encrypted, unreadable, or nothing to split).
- * st: optional page statistics (Arrow: plain counts buffers). */
-static uint8_t *kc_transform(const uint8_t *s, size_t n, size_t *tn_out, kc_stats *st) {
+/* the largest layout a decoder accepts for a file of n bytes (core/decode.c), and so the most the streams may hold */
+static uint64_t kc_layout_max(uint64_t n) { return (uint64_t)(KC_GROW + 2) * n + (1u << 20); }
+
+/* The layout of a Parquet or Arrow IPC file, or NULL (another format, encrypted, unreadable, nothing to split, or
+ * streams past lim bytes). lim 0: the decoder's bound alone. While it runs the transform holds at most the streams
+ * (lim, and as much again while one grows), one page's scratch (at most lim / 4), then the layout and the check copy
+ * (n): within 2 n + 3 lim beside the caller's input. *scratch: the page scratch the decoder needs (kc_scratch of the
+ * largest Snappy page). st: optional page statistics (Arrow: plain counts buffers). */
+static uint8_t *kc_transform(const uint8_t *s, size_t n, size_t *tn_out, kc_stats *st, uint64_t lim, uint64_t *scratch) {
     if (n < 32 || n > ((uint64_t)1 << 40)) return NULL;
     pthread_once(&snp_once, snp_crc_init);
     kc_enc E = {0}; E.budget = (uint64_t)KC_GROW * n; E.var = 2;   /* 2: the snappy bundled with pyarrow 20 */
-    uint64_t fo = 0; uint8_t *o = NULL;
+    const uint64_t hl = 4 + 10 + 10 * (uint64_t)(KC_NFIX + KC_PERCOL * KC_MAXCOL);   /* the most the layout's own header takes */
+    E.acct.lim = kc_layout_max(n) - hl; if (lim && lim < E.acct.lim) E.acct.lim = lim > hl ? lim - hl : 0;
+    E.page_max = lim ? lim / 4 : UINT64_MAX;
+    uint64_t fo = 0, sc = 0; uint8_t *o = NULL;
     int r = !memcmp(s, "PAR1", 4) ? kc_parquet(&E, s, n, &fo) : !memcmp(s, "ARROW1", 6) ? kc_arrow(&E, s, n, &fo) : -1;
-    if (!r && E.st.plain + E.st.snappy_exact > 0) o = kc_finish(&E, s, n, fo, tn_out);
+    if (!r && E.st.plain + E.st.snappy_exact > 0) o = kc_finish(&E, s, n, fo, tn_out, &sc);
+    if (o && scratch) *scratch = sc;
     if (st) *st = E.st;
     if (E.S) for (size_t k = 0; k < KC_NFIX + (size_t)KC_PERCOL * E.ncol; k++) kc_unmap(E.S[k].p, E.S[k].cap);
     free(E.S); free(E.u); free(E.z);
@@ -507,14 +528,17 @@ static int kc_take(kc_rd *r, uint8_t *dst, uint64_t len) {
     memcpy(dst, r->p + r->i, (size_t)len); r->i += (size_t)len; return 0;
 }
 
-/* Rebuilds the file (n bytes) from the layout. 0, or -1 when the layout is malformed or does not give n bytes. */
-static int kc_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
+/* Rebuilds the file (n bytes) from the layout. 0, or -1 when the layout is malformed, does not give n bytes, or holds
+ * a Snappy page whose scratch (kc_scratch) is above scratch_max: the two buffers it allocates beside the stream table
+ * (ncol is at most KC_MAXCOL) are sized by a page's length, read from the layout, and each is checked against
+ * scratch_max first. *scratch (optional): the scratch of the largest Snappy page. */
+static int kc_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n, uint64_t scratch_max, uint64_t *scratch) {
     if (tn < 5 || memcmp(t, "KCL1", 4)) return -1;
     kc_rd H = {t, tn, 4}; uint64_t ncol;
     if (kc_rv(&H, &ncol) || ncol > KC_MAXCOL) return -1;
     const size_t ns = KC_NFIX + (size_t)KC_PERCOL * ncol;
     kc_rd *S = calloc(ns, sizeof *S); if (!S) return -1;
-    uint8_t *u = NULL, *z = NULL; size_t ucap = 0, zcap = 0; int bad = 0;
+    uint8_t *u = NULL, *z = NULL; size_t ucap = 0, zcap = 0; int bad = 0; uint64_t smax = 0;
     { uint64_t at = 0, len;                                    /* the streams' bounds: lengths first, then the bytes */
       for (size_t k = 0; k < ns && !bad; k++) { if (kc_rv(&H, &len) || len > tn) bad = 1; else { S[k].n = (size_t)len; at += len; } }
       if (!bad && at != tn - H.i) bad = 1;
@@ -551,7 +575,11 @@ static int kc_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
         if (ulen > tn) { bad = 1; break; }
         uint8_t *d;
         if (form == 1) { if (ulen > n - o) { bad = 1; break; } d = out + o; }
-        else { if (kc_grow(&u, &ucap, (size_t)ulen + 1)) { bad = 1; break; } d = u; }
+        else {
+            if (kc_scratch(ulen) > scratch_max) { bad = 1; break; }   /* before either buffer grows */
+            if (kc_scratch(ulen) > smax) smax = kc_scratch(ulen);
+            if (kc_grow(&u, &ucap, (size_t)ulen + 1)) { bad = 1; break; } d = u;
+        }
         size_t w = 0;
         if (kc_take(&S[KC_LEV], d, lev)) { bad = 1; break; }
         w = (size_t)lev;
@@ -573,6 +601,7 @@ static int kc_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
     if (!bad) { size_t fl = S[KC_FOOT].n; if (fl != n - o) bad = 1; else { memcpy(out + o, S[KC_FOOT].p, fl); S[KC_FOOT].i = fl; o += fl; } }
     for (size_t k = 0; k < ns && !bad; k++) if (S[k].i != S[k].n) bad = 1;   /* every stream used up exactly */
     free(S); free(u); free(z);
+    if (scratch) *scratch = smax;
     return bad || o != n ? -1 : 0;
 }
 

@@ -491,11 +491,13 @@ static int mt_gguf(const uint8_t *s, size_t n, mt_segs *g) {
 
 /* The columnar layout (codecs/kcol.c, the nested input of codec 57): "KCL1", varint ncol, 6 + 4 * ncol varint stream
  * lengths, the streams. Each stream is a part (a column's values get their own plan); the kept compressed pages
- * (stream 5) are packed content. The encoder also codes the layout cut by content alone (mt_kcol_off) and keeps the
- * smaller frame: neither wins everywhere (many short columns: one LZ window over them is smaller; 4% to 13% at -9). */
-static _Thread_local int mt_kcol_off;   /* core/compress.c: the second coding of a layout, cut by content instead */
+ * (stream 5) are packed content. Only the columnar route's own nested input is cut this way (mt_kcol_on, set by
+ * core/compress.c around that call): any other input that starts with "KCL1" is planned as it always was. The
+ * encoder also codes the layout cut by content alone (mt_kcol_on clear) and keeps the smaller frame: neither wins
+ * everywhere (many short columns: one LZ window over them is smaller; 4% to 13% at -9). */
+static _Thread_local int mt_kcol_on;   /* core/compress.c: this call's input is a columnar layout, to be cut at its streams */
 static int mt_kcol(const uint8_t *s, size_t n, mt_segs *g) {
-    if (mt_kcol_off || n < 16 || memcmp(s, "KCL1", 4)) return 0;
+    if (!mt_kcol_on || n < 16 || memcmp(s, "KCL1", 4)) return 0;
     size_t i = 4; uint64_t v[2]; uint64_t ncol = 0, at = 0;
     for (int sh = 0; ; sh += 7) { if (i >= n || sh > 56) return 0; ncol |= (uint64_t)(s[i] & 127) << sh; if (!(s[i++] & 128)) break; }
     if (ncol > 4096) return 0;
@@ -539,8 +541,8 @@ static uint32_t meta_segments_x(const uint8_t *s, size_t n, uint64_t *ss, uint64
     uint32_t kk[1]; mt_segs g = {ss, se, kind, 0, maxs, exemin};
     if (!kind) { g.kind = kk; g.maxs = 1; }
     if (s && n && kind && maxs >= 4) {
-        if (mt_kcol(s, n, &g)) return g.k;
-        g.k = 0; if (mt_tar(s, n, &g)) return g.k;
+        if (mt_kcol_on) { if (mt_kcol(s, n, &g)) return g.k; g.k = 0; }
+        if (mt_tar(s, n, &g)) return g.k;
         g.k = 0; if (mt_zip(s, n, &g)) return g.k;
         g.k = 0; if (mt_elf(s, n, &g)) return g.k;
         g.k = 0; if (mt_macho(s, n, &g)) return g.k;

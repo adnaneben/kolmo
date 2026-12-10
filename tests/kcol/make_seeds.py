@@ -21,6 +21,10 @@ for tag, kw in [('snappy', dict(compression='snappy')), ('none', dict(compressio
                 ('nodict', dict(compression='none', use_dictionary=False, data_page_size=4096)),
                 ('gzip', dict(compression='gzip'))]:
     pq.write_table(t, os.path.join(D, f'seed_{tag}.parquet'), row_group_size=300, **kw)
+# Snappy chunks beside gzip and uncompressed ones in one file: the route keeps the gzip pages as they are (form 0)
+pq.write_table(t, os.path.join(D, 'seed_mixed.parquet'), row_group_size=300,
+               compression={'id': 'snappy', 'small': 'gzip', 'f': 'snappy', 'g': 'none', 's': 'gzip', 'txt': 'snappy',
+                            'b': 'none', 'fl': 'snappy', 'lst': 'gzip'})
 import pyarrow.feather as pf
 pf.write_feather(t.drop_columns(['fl']), os.path.join(D, 'seed_arrow.feather'), compression='uncompressed', chunksize=250)
 pf.write_feather(t.drop_columns(['fl']), os.path.join(D, 'seed_arrow_lz4.feather'), compression='lz4', chunksize=250)

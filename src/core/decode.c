@@ -361,11 +361,20 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
     const int col = e[12] == C_KCOL;
     if (get32(pay + 4 + 20) == 1 && (pay[4 + HDR + 12] == C_VID || pay[4 + HDR + 12] == C_KCOL)) goto out;
     int64_t tn = kolmo_original_size(pay + 4, cl - 4);
-    if (tn <= 0 || (uint64_t)tn > (col ? (uint64_t)(KC_GROW + 2) * raw + (1u << 20) : 2 * (uint64_t)raw + 4096)) goto out;
-    /* Memory (docs/MEMORY-MODEL.md): the layout (tn), the output and the inverse's copy (2 raw) are this frame's own
+    if (tn <= 0 || (uint64_t)tn > (col ? kc_layout_max(raw) : 2 * (uint64_t)raw + 4096)) goto out;
+    /* Memory (docs/MEMORY-MODEL.md): the layout (tn), the output and the inverse's copy (2 raw; a columnar frame has no
+     * copy, and its compressed payload is freed before the output is allocated) are this frame's own
      * buffers, as the encoder counts them in the figure it declares (core/compress.c); the nested frame decodes under
      * what is left of the limit. The governor is not used here: the nested blocks reserve with it themselves. */
-    uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), own = 2 * (uint64_t)raw + (uint64_t)tn;
+    uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), own = 2 * (uint64_t)raw + (uint64_t)tn, scratch = 0;
+    if (col) {
+        /* A columnar frame always declares its figure: the nested frame's, these buffers and the scratch of its largest
+         * Snappy page (kc_scratch). The layout's size and, in kc_inverse, every page's are read from the stream, so
+         * each is checked against the declared figure before it is allocated: a frame that needs more is corrupt. */
+        const uint64_t inner = kmem_declared(pay[4 + 11]);
+        if (!P->memd || inner > P->memd || own > P->memd - inner) goto out;
+        scratch = P->memd - inner - own;
+    }
     if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
     t = malloc((size_t)tn);
     if (!t) { ret = KOLMO_ERR_ALLOC; goto out; }
@@ -378,7 +387,7 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
     free(pb); pb = NULL;                                        /* the payload is decoded: only the layout and the output remain */
     full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
     if (!full) { ret = KOLMO_ERR_ALLOC; goto out; }
-    if (col ? kc_inverse(t, (size_t)tn, full, raw) : kv_inverse(t, (size_t)tn, full, raw, threads > 0 ? threads : default_threads())) goto out;
+    if (col ? kc_inverse(t, (size_t)tn, full, raw, scratch, NULL) : kv_inverse(t, (size_t)tn, full, raw, threads > 0 ? threads : default_threads())) goto out;
     if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
     if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
     else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }

@@ -60,7 +60,8 @@ it covers is specified in [FORMAT.md](FORMAT.md).
   - Codec folders `codecs/<name>/`, each with its own `in/`, `MANIFEST` and `frames.json`: frames of a new codec,
     frozen before the release that ships it (folded into that release's directory when its frames are written).
     `codecs/kmp3/` holds 3 frames of codec 56 (kmp3, FORMAT.md section 25), written by the branch build that added the
-    codec, from small synthetic MP3s.
+    codec, from small synthetic MP3s. `codecs/kcol/` holds 4 frames of codec 57 (columnar frames, FORMAT.md
+    section 26), written the same way from small Parquet (V1, V2, mixed codecs) and Arrow IPC files made with pyarrow.
   - **Not in the corpus:** table v1 (tflag 3), which no release writes (FORMAT.md 20.9 has test vectors instead),
     and the read-only codecs 5 and 29. The promise covers them all the same.
 - **Four tests run in CI on Linux x86-64, Linux ARM64 and macOS, on every push and pull request** (all part of `make check`):
@@ -71,7 +72,7 @@ it covers is specified in [FORMAT.md](FORMAT.md).
     the container layer;
   - `tests/coder_reference.py` decodes every block and graph leaf that uses Kolmo's own LZ and Huffman coders (KLZ,
     KLZH2, KLZMA, khuf, with krans), and the transforms of FORMAT.md section 20 over them, with an independent Python decoder written from
-    FORMAT.md sections 14 to 21, `tests/bwt_reference.py` the block-sorting coder of section 22, `tests/kimg_reference.py` kimg (section 23), `tests/kmp3_reference.py` kmp3 (section 25), and
+    FORMAT.md sections 14 to 21, `tests/bwt_reference.py` the block-sorting coder of section 22, `tests/kimg_reference.py` kimg (section 23), `tests/kmp3_reference.py` kmp3 (section 25), `tests/kcol_reference.py` the columnar layout and its Snappy compressor (section 26), and
     `tests/cm_reference.py` context mixing (section 24, the first 1024 bytes of each corpus stream; `make
     check-cm-reference` decodes them whole).
 - **Fuzzing and hardening tests** (`test-decoder-hardening`, `test-harden`) check that damaged input is refused.
