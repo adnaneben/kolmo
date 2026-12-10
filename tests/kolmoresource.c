@@ -183,6 +183,14 @@ static void columnar_route_failures(void) {
         int64_t za = kolmo_compress(in, n, a, cap, &p), zb = kolmo_compress(in, n, b, cap, &e);
         assert(za > 0 && zb > 0 && zb < za && a[HDR + 12] != C_KCOL && b[HDR + 12] == C_KCOL);   /* routed, and smaller */
         assert(kolmo_decompress(b, (size_t)zb, o, n, 1) == (int64_t)n && !memcmp(o, in, n));
+        /* a buffer of exactly the routed frame's length is enough, though the normal frame (coded for the comparison)
+         * is larger; one byte less is too small for either frame */
+        {
+            const int64_t zr = zb; uint8_t *x = malloc((size_t)zr); assert(x);
+            assert(kolmo_compress(in, n, x, (size_t)zr, &e) == zr && !memcmp(x, b, (size_t)zr));
+            assert(kolmo_compress(in, n, x, (size_t)zr - 1, &e) == KOLMO_ERR_DSTSIZE);
+            free(x);
+        }
         for (int k = 1; k <= 3; k++) {                          /* the transform, every coding, one coding of several */
             kc_test_fail = k; kc_test_codings = 0; memset(b, 0xA5, cap);
             zb = kolmo_compress(in, n, b, cap, &e); kc_test_fail = 0;

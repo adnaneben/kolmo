@@ -144,14 +144,22 @@ static int64_t kc_compress_frame(const uint8_t *src, int input_fd, size_t n, uin
     kc_free_layout(t, tn); kc_relief();
     if (failed || z <= 0) { free(in); return 0; }             /* a failed coding: the caller codes the input as without the bit */
     tot = HDR + IDX + 4 + (size_t)z;
-    /* the normal path's frame for the same input and parameters (into dst when it is the caller's buffer) */
-    size_t nc = output_fd >= 0 ? kolmo_bound(n, p) : cap; nf = output_fd >= 0 ? malloc(nc) : dst;
+    /* The normal path's frame for the same input and parameters. It is coded into the caller's buffer only when
+     * that has room for any frame of this input (kolmo_bound); otherwise into a buffer of its own, so that a
+     * caller's buffer the route's frame fits is enough even when the larger normal frame would not fit it: the
+     * comparison never fails for lack of room in dst. */
+    const size_t nb = kolmo_bound(n, p); const int ownbuf = output_fd >= 0 || cap < nb;
+    size_t nc = ownbuf ? nb : cap; nf = ownbuf ? malloc(nc) : dst;
     int64_t zn = KOLMO_ERR_ALLOC;
     if (nf && kc_test_fail != 4) { kc_off = 1; zn = compress_impl(src, input_fd, n, nf, -1, nc, p); kc_off = 0; }
     if (zn < 0 || (size_t)zn <= tot || tot > cap) {             /* the normal frame wins (or the route's is too large) */
         free(in);
         if (zn < 0) { if (nf != dst) free(nf); return zn; }
         if (output_fd >= 0) { int r = write_block(output_fd, nf, (size_t)zn, 0); free(nf); return r ? r : zn; }
+        if (nf != dst) {                                        /* the normal frame, as without the bit: it fits dst or the call fails */
+            if ((size_t)zn > cap) { free(nf); return KOLMO_ERR_DSTSIZE; }
+            memcpy(dst, nf, (size_t)zn); free(nf);
+        }
         return zn;
     }
     if (nf != dst) free(nf);
