@@ -84,6 +84,13 @@ int main(int argc, char **argv) {
         || kjpg_direct(100, 949, 1000) || kjpg_direct(316, 394, 1680)) { printf("FAIL: kjpg_direct\n"); return 1; }
     if (!kjpg_try(950, 1000) || kjpg_try(949, 1000) || !kjpg_try(1000, 1000) || kjpg_try(394, 1680) || kjpg_try(7301, 7793)
         || !kjpg_try(5710, 5854)) { printf("FAIL: kjpg_try\n"); return 1; }
+    /* the test lost on the first quarter (kjpg_lost): that quarter coded and the rest as it is under 92% of the
+     * block; never when the reference coder failed or gained nothing, and never where kjpg_try could still pass */
+    if (!kjpg_lost(16999, 25000, 100000) || kjpg_lost(17000, 25000, 100000) || kjpg_lost(0, 25000, 100000) || kjpg_lost(25000, 25000, 100000)
+        || kjpg_lost(1, 100000, 100000) || !kjpg_lost(1, 25000, 100000) || kjpg_lost(27036, 27036, 108146)) { printf("FAIL: kjpg_lost\n"); return 1; }
+    for (size_t n = KJPG_QUICK_MIN; n < (KJPG_QUICK_MIN << 4); n += n / 7 + 13)
+        for (size_t q = n / 4, rq = 0; rq <= q; rq += q / 97 + 1)
+            if (kjpg_lost(rq, q, n) && kjpg_try(rq + (n - q), n)) { printf("FAIL: kjpg_lost where kjpg_try passes (%zu %zu %zu)\n", rq, q, n); return 1; }
     printf("kjpg: %d files coded, %zu -> %zu bytes (%.1f%%)\n", coded, tin, tout, tin ? 100.0 * (double)tout / (double)tin : 0.0);
     return 0;
 }

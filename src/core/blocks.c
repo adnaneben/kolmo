@@ -365,7 +365,10 @@ static void *compress_worker(void *arg) {
              *   without a restart interval are left out for the same reason: most are stored at once;
              * - a quick reference, the block through the fast LZ coder, must find almost nothing in it
              *   (kjpg_try, codecs/kjpg.c). A block that LZ shortens (a flat or synthetic image, whose Huffman data
-             *   repeats; a very small file) is one the general model may code better, so the codec is not run;
+             *   repeats; a very small file) is one the general model may code better, so the codec is not run.
+             *   That pass is the route's whole cost on such a block: 0.45% of the general coder's time (0.3 ms on
+             *   a 90 KB logo). On a block of 64 KiB or more its first quarter goes through the reference alone
+             *   first, and when that already settles the test (kjpg_lost) the whole pass is not run;
              * - the kjpg stream must be well below the reference (kjpg_direct, with the numbers): then it is
              *   smaller than what the general attempt below (context mixing and its trials) would have written,
              *   and that attempt is not run. The codec gets no more room than that, so a stream that would be
@@ -387,10 +390,13 @@ static void *compress_worker(void *arg) {
              * the codec on stored JPEG files, is for a mode beyond ultra. */
             uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);   /* (sl may hold a transform's lengths) */
             size_t kcap = len - 1 < J->slot ? len - 1 : J->slot;
-            size_t ref = alt ? codec_compress(xp, KJPG_REF_CODEC, KJPG_REF_LEVEL, raw, len, alt, J->slot) : 0;
+            /* a large block whose first quarter already shows that the reference test is lost: no whole pass */
+            const int lost = alt && !KOLMO_KJPG_BOTH && len >= KJPG_QUICK_MIN
+                             && kjpg_lost(codec_compress(xp, KJPG_REF_CODEC, KJPG_REF_LEVEL, raw, len / 4, alt, J->slot), len / 4, len);
+            size_t ref = alt && !lost ? codec_compress(xp, KJPG_REF_CODEC, KJPG_REF_LEVEL, raw, len, alt, J->slot) : 0;
             if (!ref || ref > len) ref = len;
             if (!KOLMO_KJPG_BOTH && kjpg_direct_room(ref) < kcap) kcap = kjpg_direct_room(ref);   /* no room above the bar */
-            size_t kz = alt && (KOLMO_KJPG_BOTH || kjpg_try(ref, len)) ? kjpg_compress(raw, len, alt, kcap) : 0;
+            size_t kz = alt && !lost && (KOLMO_KJPG_BOTH || kjpg_try(ref, len)) ? kjpg_compress(raw, len, alt, kcap) : 0;
             if (kz && !kjpg_cap_after(alt, kz, len, J->xcap)) kz = 0;            /* more memory to decode than the call's limit */
             if (kz && kjpg_direct(kz, ref, len)) {
 #ifdef KOLMO_KJPG_LOG
@@ -403,7 +409,7 @@ static void *compress_worker(void *arg) {
 #if KOLMO_KJPG_BOTH
             if (kz && (jpgz = malloc(kz))) { memcpy(jpgz, alt, kz); jpgn = kz; jpgref = ref; }
 #elif defined(KOLMO_KJPG_LOG)
-            fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu general%s\n", i, len, kz, ref, kjpg_try(ref, len) ? " (codec run)" : "");
+            fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu general%s\n", i, len, kz, lost ? 0 : ref, lost ? " (lost on the first quarter)" : kjpg_try(ref, len) ? " (codec run)" : "");
 #endif
         }
 #if KOLMO_KJPG_BOTH

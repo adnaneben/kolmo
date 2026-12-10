@@ -54,6 +54,17 @@ for e in smooth_steps_rst:307 cmyk_adobe:45796 prog_rst5b:6511 damaged_rst_numbe
 done
 "$K" -l a.kolmo | grep -q store || fail "rst_opt_stored: not a stored frame at -U"
 echo "ok   restart-interval files that fail the route's tests are coded as on main at -U (no kjpg, not larger)"
+# A block of 64 KiB or more whose first quarter already settles the LZ test (kjpg_lost: the whole reference pass is
+# not run): cmyk_adobe with a comment segment of 30000 zero bytes after SOI, 108146 bytes, of which the first quarter
+# through the LZ coder and the rest as it is come to 75.0%. Main (01248fb2) writes 45847 bytes at -U.
+{ printf '\377\330\377\376\165\062'; dd if=/dev/zero bs=1000 count=30 2>/dev/null; tail -c +3 "$J/cmyk_adobe.jpg"; } > pad.jpg
+[ "$(wc -c < pad.jpg | tr -d ' ')" = 108146 ] || fail "padded file: $(wc -c < pad.jpg | tr -d ' ') bytes, not 108146"
+"$K" -U -T1 -c pad.jpg > a.kolmo; "$K" -U -T4 -c pad.jpg > b.kolmo
+cmp -s a.kolmo b.kolmo || fail "padded file: 1 and 4 threads give different bytes"
+[ "$(wc -c < a.kolmo)" -le 45847 ] || fail "padded file: -U frame of $(wc -c < a.kolmo | tr -d ' ') bytes is larger than main's 45847"
+if "$K" -l a.kolmo | grep -q kjpg; then fail "padded file: a kjpg frame, although LZ shortens it"; fi
+"$K" -d -c a.kolmo | cmp -s - pad.jpg || fail "padded file: round trip differs"
+echo "ok   a large restart-interval file that LZ shortens in its first quarter is coded as on main at -U"
 (cd "$J" && tar -cf "$T/all.tar" *.jpg)
 "$K" -U -c all.tar > all.kolmo || fail "tar compress"
 "$K" -d -c all.kolmo | cmp -s - all.tar || fail "tar round trip"

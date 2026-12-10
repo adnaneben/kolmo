@@ -173,7 +173,11 @@
   the bar and 16 above it. A damaged file can still pay for the codec's pass
   (`tests/jpeg/damaged_rst_number.jpg`, 5.9 KB: 0.87 to 0.89 times main's encode speed in jpeg-kjpg5). Of the 48 corpus
   files with a restart interval, 34 (17.3 of 18.1 MB) are coded by kjpg; 12 that the LZ pass shortens (logos, icons,
-  near-empty pages; 0.7 MB) and 2 that were stored keep their old bytes. Coding those 14 with kjpg as well would
+  near-empty pages; 0.7 MB) and 2 that were stored keep their old bytes. The 12 pay for the LZ pass on the way to
+  their old bytes: 0.4 to 0.5% of their encode time, timed inside the encoder. On a block of 64 KiB or more the
+  first quarter goes through the LZ coder alone first, and where that already settles the test the whole pass is
+  not run: on the six logos (85 to 115 KB) the route's extra work falls from 0.35-0.41% to 0.09-0.11% of the
+  instructions main spends on the file. Coding those 14 with kjpg as well would
   take 22% and 26% off them, for twice the encode time and more memory than the general model, or several times
   the time of storing: that is left for a mode beyond ultra.
   **Why only restart markers, and only ultra:** timed on 16 files, the codec is about 26% smaller than main but codes

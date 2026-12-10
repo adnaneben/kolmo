@@ -1080,7 +1080,8 @@ static int kjpg_has_restart(const uint8_t *in, size_t n) {
  *     points to spare. The 36 corpus files with a restart interval that meet the first condition are at 59% to 76%.
  * When the answer is no, the caller codes the bytes the general way alone, as if the codec did not exist. The first
  * condition does not need the stream, so the caller asks it (kjpg_try) before it runs the codec: a block that fails
- * it costs the reference pass and nothing more. (Coding such a block both ways and keeping the smaller saved 22 to
+ * it costs the reference pass and nothing more (0.45% of the general coder's time on such a block; a quarter of
+ * that where kjpg_lost, below, settles it). (Coding such a block both ways and keeping the smaller saved 22 to
  * 25% on 12 corpus files and doubled their encode time, with more memory than the general coder alone: not at
  * ultra.) A block that passes the first condition and fails the second has cost the codec's coding pass for nothing:
  * none of the 48 corpus files with a restart interval; tests/jpeg/damaged_rst_number.jpg, where the codec stops at
@@ -1092,6 +1093,20 @@ static int kjpg_has_restart(const uint8_t *in, size_t n) {
 #define KJPG_REF_CODEC R_LZH
 #define KJPG_REF_LEVEL 3
 static inline int kjpg_try(size_t ref, size_t n) { return (uint64_t)ref * 100 >= (uint64_t)n * KJPG_DIRECT_REF_PCT; }
+/* The first condition, lost before the whole reference is known. The caller, on a block of KJPG_QUICK_MIN bytes or
+ * more, first runs the reference coder over the block's first quarter alone (q bytes, giving refq). When that
+ * quarter coded and the other three taken as they are come to less than 92% of n, the reference of the whole block
+ * would be under 95% of n, and the whole pass is not run: the block goes the general way, as it would have. On the
+ * six corpus files this applies to (logos of 85 to 115 KB that the reference brings to 64 to 77%) the count is 89.0
+ * to 90.1%, and the pass over them is a quarter as long. The 3 points between 92 and 95 are for the reference coder,
+ * which over the whole block need not code the first quarter as it does alone (the two differed by up to 1.3% of n
+ * on these files). In every other case the whole pass runs as before: ref and all that is decided from it are the
+ * same, for a quarter more of the reference pass (under 0.1% of the work on a file that goes on to the codec). */
+#define KJPG_QUICK_MIN (64u << 10)
+#define KJPG_QUICK_PCT 92
+static inline int kjpg_lost(size_t refq, size_t q, size_t n) {
+    return refq && refq < q && q < n && (uint64_t)(refq + (n - q)) * 100 < (uint64_t)n * KJPG_QUICK_PCT;
+}
 /* the largest stream that meets the second condition: given to the codec as its room, a stream above the bar is
  * given up at the block row where it gets there and is not decoded for the check (it would be dropped anyway) */
 static inline size_t kjpg_direct_room(size_t ref) { return (size_t)((uint64_t)ref * KJPG_DIRECT_BAR_PCT / 100); }
