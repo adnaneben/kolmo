@@ -103,7 +103,8 @@ static void kfn_model_free(kfn_model *M) {
 static uint64_t kfn_ttc_hdr_len(const kfn_model *M) { return 12 + 4 * (uint64_t)M->nfonts + (M->ttc_ver >= 0x00020000u ? 12 : 0); }
 
 /* ================================================================== decoder */
-typedef struct { kfn_rd s[KFN_NS]; uint8_t *out; size_t n; } kfn_dec;
+typedef struct { kfn_rd s[KFN_NS]; uint8_t *out; size_t n; uint64_t budget; } kfn_dec;   /* budget: kfn_read_model's
+                                                                                          * allocations, bytes (0: none) */
 
 /* glyph points: bounding box from the flag and coordinate bytes (as a renderer reads them) */
 static int kfn_pts_bbox(const uint8_t *fl, size_t fn, const uint8_t *xs, const uint8_t *ys, uint32_t npts, int32_t bb[4]) {
@@ -338,11 +339,21 @@ static int kfn_dec_cff(kfn_dec *D, uint8_t *o, uint64_t L) {
     return S->err || R->err ? -1 : 0;
 }
 
-/* the structure stream into the model; positions of every item */
-static int kfn_read_model(kfn_rd *S, kfn_model *M, size_t n) {
+/* the structure stream into the model; positions of every item. Every count is checked against what is left of the
+ * structure stream before its array is allocated (an extent takes at least 2 bytes there, a font 5, a table record 5,
+ * an item 2), and the model's arrays together against the budget (0: none; core/decode.c passes what the frame's
+ * declared memory figure leaves beside the layout and the output), so a layout's counts cannot allocate more than its
+ * own bytes and the declared figure pay for. */
+static int kfn_model_take(uint64_t *used, uint64_t budget, uint64_t count, size_t size) {
+    if (count > UINT64_MAX / 2 / size) return -1;
+    *used += count * size; return budget && *used > budget ? -1 : 0;
+}
+static int kfn_read_model(kfn_rd *S, kfn_model *M, size_t n, uint64_t budget) {
+    uint64_t used = 0;
     M->kind = (int)kfn_g8(S);
     if (M->kind > KFN_BARECFF) return -1;
-    uint64_t ne = kfn_guv(S); if (S->err || !ne || ne > KFN_MAXEXT || ne > n + 1) return -1;
+    uint64_t ne = kfn_guv(S); if (S->err || !ne || ne > KFN_MAXEXT || ne > n + 1 || ne > (S->n - S->i) / 2) return -1;
+    if (kfn_model_take(&used, budget, ne, sizeof *M->e)) return -1;
     M->next = (uint32_t)ne; M->e = calloc(ne, sizeof *M->e); if (!M->e) return -1;
     for (uint32_t j = 0; j < M->next; j++) {
         kfn_ext *E = &M->e[j]; E->len = kfn_guv(S); E->xf = (int)kfn_g8(S);
@@ -371,13 +382,15 @@ static int kfn_read_model(kfn_rd *S, kfn_model *M, size_t n) {
     }
     if (M->kind == KFN_TTC) {
         const uint8_t *v = kfn_get(S, 4); if (!v) return -1; M->ttc_ver = kfn_be32(v);
-        uint64_t nf = kfn_guv(S); if (!nf || nf > KFN_MAXFONTS || nf * 12 > n) return -1; M->nfonts = (uint32_t)nf;
+        uint64_t nf = kfn_guv(S); if (!nf || nf > KFN_MAXFONTS || nf * 12 > n || nf > (S->n - S->i) / 5) return -1; M->nfonts = (uint32_t)nf;
         if (M->ttc_ver >= 0x00020000u) { const uint8_t *d = kfn_get(S, 12); if (!d) return -1; memcpy(M->dsig, d, 12); }
     } else M->nfonts = 1;
+    if (kfn_model_take(&used, budget, M->nfonts, sizeof *M->f + 1)) return -1;   /* + seen, below */
     M->f = calloc(M->nfonts, sizeof *M->f); if (!M->f) return -1;
     for (uint32_t k = 0; k < M->nfonts; k++) {
         kfn_font *F = &M->f[k]; const uint8_t *v = kfn_get(S, 4); if (!v) return -1; F->ver = kfn_be32(v);
-        uint64_t nt = kfn_guv(S); if (nt > 0xFFFF || 12 + 16 * nt > n) return -1; F->ntab = (uint32_t)nt;
+        uint64_t nt = kfn_guv(S); if (S->err || nt > 0xFFFF || 12 + 16 * nt > n || nt > (S->n - S->i) / 5) return -1; F->ntab = (uint32_t)nt;
+        if (kfn_model_take(&used, budget, nt ? nt : 1, sizeof *F->rec)) return -1;
         F->rec = calloc(nt ? nt : 1, sizeof *F->rec); if (!F->rec) return -1;
         for (uint32_t t = 0; t < F->ntab; t++) {
             const uint8_t *tg = kfn_get(S, 4); uint64_t x = kfn_guv(S);
@@ -386,7 +399,8 @@ static int kfn_read_model(kfn_rd *S, kfn_model *M, size_t n) {
         }
     }
     uint32_t nz = 0; for (uint32_t j = 0; j < M->next; j++) nz += M->e[j].len != 0;
-    uint64_t ni = kfn_guv(S); if (S->err || ni != (uint64_t)nz + M->nfonts + (M->kind == KFN_TTC)) return -1;
+    uint64_t ni = kfn_guv(S); if (S->err || ni != (uint64_t)nz + M->nfonts + (M->kind == KFN_TTC) || ni > (S->n - S->i) / 2) return -1;
+    if (kfn_model_take(&used, budget, ni, sizeof *M->item + sizeof *M->gap + sizeof *M->gpos)) return -1;
     M->nitems = (uint32_t)ni; M->item = calloc(ni, sizeof *M->item); M->gap = calloc(ni, sizeof *M->gap); M->gpos = calloc(ni, sizeof *M->gpos);
     if (!M->item || !M->gap || !M->gpos) return -1;
     uint64_t pos = 0; uint32_t ext = 0, hdr = 0; uint8_t *seen = calloc(M->nfonts, 1); if (!seen) return -1;
@@ -421,7 +435,7 @@ static int kfn_read_model(kfn_rd *S, kfn_model *M, size_t n) {
 
 static int kfn_rebuild(kfn_dec *D, kfn_model *M, int patch) {
     uint8_t *o = D->out; const size_t n = D->n;
-    if (kfn_read_model(&D->s[KFN_STRUCT], M, n)) return -1;
+    if (kfn_read_model(&D->s[KFN_STRUCT], M, n, D->budget)) return -1;
     for (uint32_t i = 0; i < M->nitems; i++) {                  /* gaps before the items: predicted zero padding or stored */
         uint64_t p = M->gpos[i], g = M->gap[i] ? M->gap[i] - 1 : 0;
         if (!g) continue;
@@ -477,12 +491,13 @@ static int kfn_rebuild(kfn_dec *D, kfn_model *M, int patch) {
     return 0;
 }
 
-/* Rebuilds the n original bytes from a layout of tn bytes. Returns 0, or -1 when the layout is not valid. */
-static int kfont_inv(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
+/* Rebuilds the n original bytes from a layout of tn bytes. Returns 0, or -1 when the layout is not valid or its model
+ * would take more than budget bytes (0: no budget beyond the layout's own size; kfont_inv). */
+static int kfont_inv_budget(const uint8_t *t, size_t tn, uint8_t *out, size_t n, uint64_t budget) {
     kfn_rd H = {t, tn, 0, 0};
     const uint8_t *m = kfn_get(&H, 4);
     if (!m || memcmp(m, "KFT1", 4) || kfn_guv(&H) != n || kfn_guv(&H) != KFN_NS) return -1;
-    kfn_dec D; memset(&D, 0, sizeof D); D.out = out; D.n = n;
+    kfn_dec D; memset(&D, 0, sizeof D); D.out = out; D.n = n; D.budget = budget;
     uint64_t len[KFN_NS], tot = 0;
     for (int k = 0; k < KFN_NS; k++) { len[k] = kfn_guv(&H); if (H.err || len[k] > tn) return -1; tot += len[k]; }
     if (tot != tn - H.i) return -1;
@@ -494,6 +509,7 @@ static int kfont_inv(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
     kfn_model_free(&M);
     return r;
 }
+static int kfont_inv(const uint8_t *t, size_t tn, uint8_t *out, size_t n) { return kfont_inv_budget(t, tn, out, n, 0); }
 
 /* ================================================================== encoder */
 typedef struct { kfn_buf s[KFN_NS]; } kfn_enc;

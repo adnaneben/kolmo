@@ -71,6 +71,21 @@ static __thread int font_cm_only;      /* set around the parts only: the block j
 static int font_route_on(const kolmo_params *q, size_t n) {
     return q->mode == KOLMO_ULTRA && !font_route_busy && n >= 64 && n <= KOLMO_FONT_MAX;
 }
+/* Memory (ACCEPTANCE.md 3c: within the level's cap and mem_limit). The two codings run one after the other, each
+ * under the caller's parameters, so each is admitted by the governor as without the route, and the normal coding
+ * inside is byte for byte the plain level's (same parameters, limit included). Beside a coding the route holds its
+ * own buffers: both frames (2 bounds), the layout (at most 2n + 4096) and the input mapped while the transform reads
+ * it. The route runs only when the limit holds the governor's estimate for one context-mixing coding of the largest
+ * input either coding sees (the layout bound; memneed.c, with its trials and buffers) plus those buffers; under a
+ * tighter limit the file takes the normal path, with the plain level's bytes and memory. */
+static uint64_t font_route_need(const kolmo_params *q, size_t n) {
+    const uint64_t L = 2 * (uint64_t)n + 4096, pc = kolmo_bound(n, q);
+    return kmem_enc_block(C_CM, 2, L, L + L / 8) + 2 * pc + L + n;
+}
+static int font_route_fits(const kolmo_params *q, size_t n) {
+    const uint64_t cap = kmem_limit_of(q->mem_limit);
+    return cap == KMEM_UNLIMITED || font_route_need(q, n) <= cap;
+}
 /* The first bytes of a file say whether the route takes it (kfont_route_sniff): the header, and for a collection the
  * first font's version, read with pread (nothing is mapped for a file the route does not take). */
 static int font_sniff_fd(int fd, size_t n) {
@@ -132,7 +147,8 @@ static int64_t font_parts_coded(const uint8_t *t, size_t tn, const kolmo_params 
  * The normal coding makes the same calls and bytes as without the route. The smaller frame is kept: never larger than
  * the normal coding. */
 static int64_t font_compress_frame(const uint8_t *s, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *q) {
-    if (!font_route_on(q, n) || (s ? !kfont_route_sniff(s, n) : input_fd < 0 || !font_sniff_fd(input_fd, n))) return 0;
+    if (!font_route_on(q, n) || !font_route_fits(q, n)
+        || (s ? !kfont_route_sniff(s, n) : input_fd < 0 || !font_sniff_fd(input_fd, n))) return 0;
     int64_t ret = 0, z = -1, zp; size_t tot = 0, tn = 0, pc = kolmo_bound(n, q); uint64_t mem = 0; uint32_t sum = 0;
     uint8_t *in = NULL, *plain = NULL, *f, *t;
     const uint8_t *src = s ? s : (const uint8_t *)""; const int fd = s ? -1 : input_fd;

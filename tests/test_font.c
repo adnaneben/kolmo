@@ -216,6 +216,65 @@ static int graph_leaf_54(void) {
     return fails;
 }
 
+/* Memory limits (ACCEPTANCE.md 3c; the CLI's -M): at ultra's floor and at 1 GiB, with and without the bit, at 1 and 4
+ * threads: the frame with the bit is never larger than without it under the same limit, the same at both thread
+ * counts, and decodes within that limit. The route declines below its own figure (font_route_fits): then the bytes are
+ * the plain level's. */
+static int memlimit(const char *name, const uint8_t *s, size_t n, int *used) {
+    int fails = 0;
+    const uint64_t lims[2] = {kolmo_mem_floor(KOLMO_ULTRA), (uint64_t)1 << 30};
+    for (int l = 0; l < 2; l++) {
+        kolmo_params p = {KOLMO_ULTRA, 0, 1, 0, 1}; p.mem_limit = lims[l];
+        kolmo_params e = p; e.transforms |= KOLMO_T_REBUILD;
+        size_t cap = kolmo_bound(n, &p);
+        uint8_t *a = malloc(cap), *b = malloc(cap), *b4 = malloc(cap), *o = malloc(n ? n : 1);
+        int64_t na = kolmo_compress(s, n, a, cap, &p), nb = kolmo_compress(s, n, b, cap, &e);
+        e.threads = 4; int64_t nb4 = kolmo_compress(s, n, b4, cap, &e);
+        const int fits = font_route_fits(&p, n);
+        if (na <= 0 || nb <= 0 || nb > na) { printf("FAIL -M %llu MiB: %s: %lld with the bit, %lld without\n", (unsigned long long)(lims[l] >> 20), name, (long long)nb, (long long)na); fails++; }
+        else {
+            if (nb4 != nb || memcmp(b, b4, (size_t)nb)) { printf("FAIL -M %llu MiB: %s: 1 and 4 threads differ\n", (unsigned long long)(lims[l] >> 20), name); fails++; }
+            if (!fits && (na != nb || memcmp(a, b, (size_t)na))) { printf("FAIL -M %llu MiB: %s: the route ran above its figure\n", (unsigned long long)(lims[l] >> 20), name); fails++; }
+            if (get32(b + 20) == 1 && b[HDR + 12] == C_FONT) (*used)++;
+            kolmo_decode_limits dl = {0}; dl.max_memory = lims[l];
+            const int64_t need = kolmo_decode_memory(b, (size_t)nb);
+            if (need < 0 || (uint64_t)need > lims[l]) { printf("FAIL -M %llu MiB: %s: declares %llu bytes to decode\n", (unsigned long long)(lims[l] >> 20), name, (unsigned long long)need); fails++; }
+            if (kolmo_decompress_limited(b, (size_t)nb, o, n, 2, &dl) != (int64_t)n || memcmp(o, s, n)) { printf("FAIL -M %llu MiB: %s: round trip within the limit\n", (unsigned long long)(lims[l] >> 20), name); fails++; }
+        }
+        free(a); free(b); free(b4); free(o);
+    }
+    /* the gate itself: the route's figure fits a limit of exactly that figure, and not one byte less */
+    kolmo_params p = {KOLMO_ULTRA, 0, 1, 0, 1}; p.mem_limit = font_route_need(&p, n);
+    if (!font_route_fits(&p, n)) { printf("FAIL %s: the route's figure does not fit itself\n", name); fails++; }
+    p.mem_limit--; if (font_route_fits(&p, n)) { printf("FAIL %s: the route fits below its figure\n", name); fails++; }
+    return fails;
+}
+
+/* Decoder memory (the review of decoders that allocate from stream metadata): the layout's model arrays are allocated
+ * only within the budget core/decode.c derives from the frame's declared figure, and a font frame whose own buffers
+ * exceed its declared figure is refused before they are allocated. */
+static int decoder_budget(const uint8_t *s, size_t n) {
+    int fails = 0; size_t tn; uint8_t *t = kfont_fwd(s, n, &tn), *o = malloc(n);
+    if (!t || !o) { free(t); free(o); printf("FAIL decoder budget: no layout\n"); return 1; }
+    if (kfont_inv_budget(t, tn, o, n, 0) || memcmp(o, s, n)) { printf("FAIL decoder budget: no budget\n"); fails++; }
+    if (kfont_inv_budget(t, tn, o, n, (uint64_t)1 << 20) || memcmp(o, s, n)) { printf("FAIL decoder budget: 1 MiB\n"); fails++; }
+    if (!kfont_inv_budget(t, tn, o, n, 16)) { printf("FAIL decoder budget: a 16-byte budget was enough for the model\n"); fails++; }
+    free(t);
+    kolmo_params p = {KOLMO_ULTRA, 0, 1, 0, 1 | KOLMO_T_REBUILD}; size_t cap = kolmo_bound(n, &p); uint8_t *z = malloc(cap);
+    int64_t zn = z ? kolmo_compress(s, n, z, cap, &p) : -1;
+    if (zn > 0 && get32(z + 20) == 1 && z[HDR + 12] == C_FONT) {
+        for (int c = 1; c < z[11]; c++) {                    /* every smaller declared figure: refused, never decoded */
+            uint8_t k = z[11]; z[11] = (uint8_t)c;
+            uint32_t hc = kolmo_crc32c(0, z, 28); hc = kolmo_crc32c(hc, z + HDR, IDX); uint32_t h0 = get32(z + 28); put32(z + 28, hc);
+            if (kolmo_decompress(z, (size_t)zn, o, n, 1) >= 0) { printf("FAIL decoder budget: declared figure code %d (of %d) decoded\n", c, k); fails++; }
+            z[11] = k; put32(z + 28, h0);
+        }
+        if (kolmo_decompress(z, (size_t)zn, o, n, 1) != (int64_t)n || memcmp(o, s, n)) { printf("FAIL decoder budget: control round trip\n"); fails++; }
+    } else { printf("FAIL decoder budget: no font frame\n"); fails++; }
+    free(z); free(o);
+    return fails;
+}
+
 int main(int argc, char **argv) {
     int verbose = 0, fails = 0, files = 0; const char *odir = NULL; uint64_t tin = 0, tout = 0;
     for (int i = 1; i < argc; i++) {
@@ -246,6 +305,9 @@ int main(int argc, char **argv) {
         if (!t) { printf("FAIL synthetic 400-glyph TrueType not transformed\n"); fails++; } free(t);
         fails += one("synthetic400.ttf", s, n, verbose, NULL, &tin, &tout);
         fails += frames("synthetic400.ttf", s, n, &used);
+        int mused = 0; fails += memlimit("synthetic400.ttf", s, n, &mused);
+        if (!mused) { printf("FAIL -M: the route never wrote a font frame under a limit\n"); fails++; }
+        fails += decoder_budget(s, n);
         fails += back_to_back(s, n); free(s);
         fails += graph_leaf_54();
         if (!used) { printf("FAIL the route never wrote a font frame\n"); fails++; }
