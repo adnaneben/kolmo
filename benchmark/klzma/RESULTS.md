@@ -60,10 +60,24 @@ ledger moves two `-9` rows against main: r0.0.2/code.x86 334,679 → 334,439 (-0
 Frames are identical at T1, T4 and T10. The head keeps about two thirds of round 2's gain for about 40% of its
 instructions, and stays above the 0.5% per-type floor on the whole x86 files.
 
-**Timing:** queued as `R19-93c`. Cells are the ooffice files and the byte-identical controls; arms are main, main
-again (A/A) and head, at T1/T4/T10 over 5 rounds. Round 2 measured 0.83x at T4/T10 with +17% instructions. Whether
-head's +6.5% reaches 0.90x is what R19-93c decides. If it does not, the alternatives are the `e` switch
-(`KOLMO_T_REBUILD = 512`, PR #138) or `-U`.
+**Timing: R19-93c, verdict s33 (2026-12-10, 12:44-13:48Z): PASS at the high tier.** Arms were main 3a28ff70 twice
+(A/A) and e6e37fc1, with 5 rounds; load1 was 1.3-7.5 and the slice A/A p90 1.7-2.7%. Every gain is under 2%, so every
+changed file needs encode >= 0.90 at every T, decode >= 0.95 and RSS <= 1.10:
+
+| file | B/A bytes | encode T1 / T4 / T10 | decode | encode RSS |
+|---|---:|---|---|---|
+| exe ooffice-x86 | 0.9944 | 1.17 / 1.25 / 1.27 | 1.00 | 0.95-0.96 |
+| ooffice | 0.9948 | 0.959 / 0.907 / 0.909 | 1.00 | 1.00 |
+| ooffice@786432 | 0.9944 | 0.975 / 0.973 / 0.974 | 1.00 | 1.00 |
+| ooffice@200000 | 0.9952 | 0.960 / 0.970 / 0.972 | 0.99-1.00 | 1.00 |
+| ooffice@65536 / @49152 / @16384 | 0.9949-0.9956 | 0.95-0.98 (7-21 ms runs) | 1.00 | <= 1.045 |
+| silesia.tar | 0.9997 | 0.998 / 0.997 / 1.001 | 0.99-1.01 | 0.96-1.00 |
+
+ooffice at T4/T10 clears the 0.90 bar by less than the run's A/A spread, so it is a pass at the edge (s26: 0.83).
+The 8 byte-identical controls cost nothing: encode 0.998-1.003 and decode 0.998-1.001 per T, and B is slowest
+only at chance level. Nothing is called, no file is larger, and the bytes are the same at every T. Rebased onto
+main d9d9ebc3 afterwards: frames on all 16 cells (T1, T4), the two ledger rows, and instructions on ooffice and
+wasmtime-arm64 (within 0.05%) are unchanged.
 
 ## Round 2 (2026-12-05/09): the gated version (head 5d744c25; superseded by round 3)
 
