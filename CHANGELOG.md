@@ -136,8 +136,8 @@
     does not depend on the thread count; rebuilt parts may decode more slowly;
   - ultra+ always includes `e`.
 
-  The switch itself changes no frame and needs no format change: no route reads the bit yet, so `-Ne` writes exactly
-  what `-N` writes. `tests/test_rebuild_switch.py` (in `make check`) checks this for every level on 25 inputs (the
+  The switch itself needs no format change, and on inputs no route takes `-Ne` writes exactly what `-N` writes.
+  `tests/test_rebuild_switch.py` (in `make check`) checks this for every level on 25 inputs (the
   tests/v12 originals, three MP3 files, a tar, and gzip, bzip2, zlib, PDF, tar, zip and SQLite files made for the
   routes) and 25 spellings; its `ROUTED` table is where each route declares the inputs it may change. Because the
   frames are the same either way, it also reads the parameters the command line parsed (`-vvv` prints them; `-v` and
@@ -149,6 +149,37 @@
 
   **Intentional change:** `-e` and `--extreme` were first accepted with no effect (`-9e` was `-9`, for scripts written
   for xz). They now turn on rebuilds. No release shipped the old meaning: 0.0.2 refused `-e`.
+- **Stream rebuilds of bzip2 and LZW (codec 58, FORMAT.md §7.6; `-8e`, `-9e`, `-Ue`).** The first route behind the
+  `e` switch (`KOLMO_T_REBUILD`): without `e` every level writes the bytes it wrote before. With it, a file that
+  holds bzip2 streams (`.bz2`, and inside tar or zip), GIF images or TIFF strips and tiles coded with LZW is coded as its decoded data plus the few parameters that rebuild every stream
+  byte for byte (`src/algo/srb.c`, `kbz2.c`, `klzw.c`).
+  bzip2 streams are rebuilt when libbzip2 wrote them (block sizes 1-9, `bzip2`, Python's `bz2`); LZW in its GIF,
+  TIFF and PDF (EarlyChange 0 and 1) forms from any encoder, by listing the codes where it differs from a greedy one.
+  A stream that cannot be rebuilt stays as it is, and the frame is written only when it is smaller than the normal
+  one. A bzip2 stream whose first block bzip2 already codes to more than 65% of its length (60% for a stream that
+  does not start the file, such as a tar or zip member; ultra: 80% for every stream) is left as it is after a count of
+  that block's symbols (`kbz2_probe`: no buffers, no move-to-front), before any analysis, and no layout is made when
+  the streams kept hold less than an eighth of the file: a file the route declines costs the normal frame and that
+  count. The route's memory is bounded: its buffers and the nested frame stay within the mode's floor (levels 8-9:
+  1 GiB, also the nested frame's explicit cap; ultra: the nested frame under a 256 MiB cap, the buffers within 64 MiB),
+  the layout is limited to what fits (about 35 MiB at levels 8-9, 24 MiB at ultra) and streams past it stay as they
+  are (the limit counts the layout itself: the file with each kept stream's decoded bytes and recipe in its place).
+  The phases run one after another, the normal frame first, and freed memory is handed back between them where the
+  allocator allows it (glibc; macOS 27 keeps freed large blocks, which the nested frames' smaller tables then reuse).
+  Under an explicit `-M` the route's budget is what the cap leaves beside the normal frame's encode estimate (one
+  block's, as the governor reserves it; the whole cap when the input spans several blocks), so the phases fit the cap
+  together even where the allocator keeps one phase's memory during the next; when nothing is left the route declines
+  and the file gets the plain level's frame; the cap is read rounded down to a step, as the normal path reads it
+  (#139), and a frame whose declaration (rounded up) would pass the cap is not written: the normal frame is. With
+  `KOLMO_T_COLUMNS` the route steps aside and the file gets the columns frame. At ultra the level-9 nested frame is also made, on one thread, when its
+  estimate fits beside the buffers (layouts up to 16 MiB), and kept when smaller.
+  Decoding is bounded by the frame's declared figure (byte 11: the nested frame's, twice the original, the layout and
+  32 MiB for the re-encoders, `SRB_DEC_WORK`): a frame that needs more than it declares is corrupt, and the checks
+  against the declaration and the caller's limit come before any allocation sized by the stream; the rebuilt output
+  never grows past the original size, and each stream's re-encoding stops at what is left of it.
+  PackBits and PSD RLE rebuilds (`kpackbits.c`, kinds 4 and 5) are decoded but not written by default
+  (`KOLMO_SRB_KINDS`): they gained 0-2%. Levels 1-7 ignore the bit (`KOLMO_SRB_MODES`). Codec-58 frames are read
+  with or without the bit; 0.0.2 cannot read them. New fuzz target `fuzz_srb`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded
