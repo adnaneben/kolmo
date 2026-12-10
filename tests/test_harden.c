@@ -124,7 +124,7 @@ static void params(void) {
     uint8_t *z = malloc(1 << 16);
     struct { int mode, level, transforms; int ok; } T[] = {
         {0, 0, 1, 1}, {1, 0, 1, 1}, {2, 0, 1, 1}, {3, 19, 1, 1}, {4, 10, 1, 1}, {5, 2, 1, 1}, {1, 22, 0, 1}, {0, 0, 3, 1},
-        {1, 0, 2 | KOLMO_T_NATIVE_LEAF, 1}, {1, 0, 1 | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS, 1}, {4, 308, 1, 1},
+        {1, 0, 2 | KOLMO_T_NATIVE_LEAF, 1}, {1, 0, 1 | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS, 1}, {4, 308, 1, 1}, {4, 0, 1 | KOLMO_T_REBUILD, 1}, {1, 0, 1 | KOLMO_T_REBUILD, 1},
         {-1, 0, 1, 0}, {6, 0, 1, 0}, {1000, 0, 1, 0}, {1, -1, 1, 1}, {1, -2, 1, 0}, {0, -1, 1, 0}, {1, 23, 1, 0}, {1, 99, 1, 0}, {3, 308, 1, 0},
         {1, 0, -1, 0}, {1, 0, 4, 0}, {1, 0, 7, 0}, {1, 0, 255, 0}, {1, 0, 8, 0}};
     for (size_t i = 0; i < sizeof T / sizeof *T; i++) {
@@ -238,6 +238,36 @@ static void stream_members(void) {
     free(a); free(c); free(zf); free(zs); free(f);
 }
 
+/* the opt-in bit KOLMO_T_REBUILD (kolmo.h) opens the segment merge at level 9:
+ * a tar of two 1.5 MiB binary members that repeat each other is two blocks without it and one with it; both frames decode to
+ * the input, and without the bit the frame is what kolmo_params_for_level(9) alone writes */
+static size_t mini_tar_hdr(uint8_t *h, const char *name, size_t size) {
+    memset(h, 0, 512); snprintf((char *)h, 100, "%s", name); memcpy(h + 100, "0000644", 7);
+    snprintf((char *)h + 124, 12, "%011zo", size); h[156] = '0'; memcpy(h + 257, "ustar\0" "00", 8);
+    memset(h + 148, ' ', 8); unsigned sum = 0; for (int i = 0; i < 512; i++) sum += h[i];
+    snprintf((char *)h + 148, 8, "%06o", sum); h[155] = ' ';
+    return 512 + (size + 511) / 512 * 512;
+}
+static void xseg_merge_bit(void) {
+    const size_t m = 3u << 19; size_t n = 0; uint8_t *t = calloc(2 * (m + 1024) + 1024, 1), *txt = malloc(m);
+    uint64_t x = 88172645463325252ull;                   /* binary members (5-bit symbols): plain plans, like mozilla's */
+    for (size_t i = 0; i < m; i++) { x ^= x << 13; x ^= x >> 7; x ^= x << 17; txt[i] = (uint8_t)(x >> 59); }
+    for (int i = 0; i < 2; i++) { char nm[16]; snprintf(nm, sizeof nm, "m%d", i); size_t at = n + 512; n += mini_tar_hdr(t + n, nm, m); memcpy(t + at, txt, m); }
+    n += 1024;
+    uint32_t nb[2]; int64_t zn[2]; uint8_t *z[2];
+    for (int on = 0; on < 2; on++) {
+        kolmo_params p; memset(&p, 0, sizeof p); assert(!kolmo_params_for_level(9, &p)); p.threads = 2;
+        if (on) p.transforms |= KOLMO_T_REBUILD;
+        size_t cap = kolmo_bound(n, &p); z[on] = malloc(cap);
+        zn[on] = kolmo_compress(t, n, z[on], cap, &p); assert(zn[on] > 0);
+        nb[on] = g32(z[on] + 20);
+        uint8_t *o = malloc(n); assert(kolmo_decompress(z[on], (size_t)zn[on], o, n, 2) == (int64_t)n && !memcmp(o, t, n)); free(o);
+    }
+    if (!(nb[0] >= 2 && nb[1] < nb[0])) fprintf(stderr, "xseg: blocks %u -> %u, bytes %lld -> %lld\n", nb[0], nb[1], (long long)zn[0], (long long)zn[1]);
+    assert(nb[0] >= 2 && nb[1] < nb[0]);
+    free(z[0]); free(z[1]); free(t); free(txt);
+}
+
 int main(void) {
     forged_headers();
     trailing_and_concatenation();
@@ -245,6 +275,7 @@ int main(void) {
     cm_amplification();
     release();
     stream_members();
-    puts("HARDENING TESTS PASSED (forged headers, trailing bytes, frame walking, parameters, CM amplification, buffer release, stream members)");
+    xseg_merge_bit();
+    puts("HARDENING TESTS PASSED (forged headers, trailing bytes, frame walking, parameters, CM amplification, buffer release, stream members, rebuild bit merge)");
     return 0;
 }

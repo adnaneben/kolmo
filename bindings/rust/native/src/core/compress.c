@@ -4,6 +4,7 @@
 #endif
 static uint64_t kolmo_reorder_window;            /* tests: a fixed window in bytes (0: the default) */
 static size_t kolmo_reorder_held_max;            /* tests: the last call's reorder-buffer high-water mark, in bytes */
+static int kolmo_test_sizing_fail;               /* tests: the e tier's sizing pass fails to allocate its index */
 static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
 #ifndef KOLMO_VID_MODES
 #define KOLMO_VID_MODES 0x3E   /* modes (bit = kolmo_mode) in which a Y4M file takes the video route (codec 20): all but rt */
@@ -40,6 +41,60 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     if (output_fd >= 0) { int r = write_block(output_fd, f, tot, 0); free(f); return r ? r : (int64_t)tot; }
     return (int64_t)tot;
 }
+/* Levels 8-9: the repeat probe that guards the segment merge. The share, in parts per thousand, of b's content-defined
+ * anchors (a gear hash picks about one position in 256; the anchor is the 32 bytes there) that also occur in the last
+ * KOLMO_MERGE_WIN bytes of a. Neighbouring members of a source tarball repeat each other (mozilla, samba); unrelated
+ * members (Silesia's) share almost nothing, and merging those sends text and binary to one block coder (silesia.tar
+ * +1.25% at -9 with the merge unguarded). Deterministic: it reads the bytes only. */
+#ifndef KOLMO_MERGE_WIN
+#define KOLMO_MERGE_WIN ((size_t)16 << 20)     /* bytes of each neighbour the probe reads: the end of a, the start of b */
+#endif
+#ifndef KOLMO_MERGE_SHARE
+#define KOLMO_MERGE_SHARE 4u                   /* per mille: mozilla's members 5-20, samba's runs 23, Silesia's members 0 */
+#endif
+#ifndef KOLMO_MERGE_L8
+#define KOLMO_MERGE_L8 ((uint64_t)2 << 20)     /* level 8: a merged unit stays within what it codes both ways whole */
+#endif
+#ifndef KOLMO_MERGE_MIN
+#define KOLMO_MERGE_MIN ((uint64_t)1 << 10)   /* levels 8-9: a merge counts only if it joins two parts of at least this;
+                                                 joins of smaller parts alone (runs of tar headers) are undone, so such a
+                                                 file is not taken: silesia.tar's gained 75 B and cost the sizing pass
+                                                 (the e tier: no gain, plain speed) */
+#endif
+#ifndef KOLMO_MERGE_SMALL
+#define KOLMO_MERGE_SMALL ((uint64_t)8 << 20)  /* R03's interim rule: two neighbours of at most 8 MiB always merge */
+#endif
+static uint64_t mg_fp(const uint8_t *p) {   /* 0: a periodic anchor (zero fill, padding), which says nothing */
+    uint64_t a, b, c, d; memcpy(&a, p, 8); memcpy(&b, p + 8, 8); memcpy(&c, p + 16, 8); memcpy(&d, p + 24, 8);
+    if (a == b && b == c && c == d) return 0;
+    uint64_t h = (a * 0x9E3779B97F4A7C15ull) ^ (b * 0xC2B2AE3D27D4EB4Full);
+    h = (h ^ (h >> 29)) * 0x165667B19E3779F9ull; h ^= (c * 0xFF51AFD7ED558CCDull) ^ (d * 0xC4CEB9FE1A85EC53ull);
+    return (h ^ (h >> 31)) | 1;                          /* never 0: 0 marks an empty slot */
+}
+static unsigned seg_repeat_permille(const uint8_t *a, size_t an, const uint8_t *b, size_t bn) {
+    enum { TB = 20, MASK = 0xFF };                       /* 2^20 slots (8 MiB) for at most 64 Ki anchors of a */
+    uint64_t gear[256], z = 0x2545F4914F6CDD1Dull;
+    for (int i = 0; i < 256; i++) { z += 0x9E3779B97F4A7C15ull; uint64_t x = z; x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull; x = (x ^ (x >> 27)) * 0x94D049BB133111EBull; gear[i] = x ^ (x >> 31); }
+    if (an > KOLMO_MERGE_WIN) { a += an - KOLMO_MERGE_WIN; an = KOLMO_MERGE_WIN; }
+    if (bn > KOLMO_MERGE_WIN) bn = KOLMO_MERGE_WIN;
+    if (an < 64 || bn < 64) return 0;
+    uint64_t *tab = calloc((size_t)1 << TB, sizeof(uint64_t)); if (!tab) return 0;
+    uint64_t h = 0;
+    for (size_t i = 0; i + 32 <= an; i++) {
+        h = (h << 1) + gear[a[i]];
+        if ((h >> 40 & MASK) == 0) { uint64_t f = mg_fp(a + i); if (!f) continue; size_t s = (size_t)(f >> (64 - TB));
+            for (unsigned k = 0; k < 8 && tab[s] && tab[s] != f; k++) s = (s + 1) & (((size_t)1 << TB) - 1);
+            if (!tab[s]) tab[s] = f; }
+    }
+    uint64_t seen = 0, hit = 0; h = 0;
+    for (size_t i = 0; i + 32 <= bn; i++) {
+        h = (h << 1) + gear[b[i]];
+        if ((h >> 40 & MASK) == 0) { uint64_t f = mg_fp(b + i); if (!f) continue; size_t s = (size_t)(f >> (64 - TB)); seen++;
+            for (unsigned k = 0; k < 8 && tab[s]; k++) { if (tab[s] == f) { hit++; break; } s = (s + 1) & (((size_t)1 << TB) - 1); } }
+    }
+    free(tab);
+    return seen ? (unsigned)(hit * 1000 / seen) : 0;
+}
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
  * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF, KOLMO_T_COLUMNS and
  * KOLMO_T_REBUILD. */
@@ -50,7 +105,10 @@ static int kolmo_params_valid(const kolmo_params *p) {
     return t >= 0 && t <= 3;
 }
 /* Every frame written is version 12 (KOLMO_MAX_VERSION): Kolmo's own coders only, no dictionary, no profile. */
-static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+/* merge: run the segment merge at mode max (compress_impl decides, from KOLMO_T_REBUILD); *merged (may be NULL) is set
+ * when it changed the segments. output_fd KOLMO_FD_COUNT: write nothing, return the frame's size (dst is not used). */
+static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p,
+                             int merge, int *merged) {
     kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1}; if (!p) p = &d;
     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
@@ -80,7 +138,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (tr) return tr;
         if (plain) q.transforms = 0;
     }
-    if (q.mode != KOLMO_RT && n >= 4096 && n <= UINT32_MAX) {   /* format 2: video route (codec 20) */
+    if (q.mode != KOLMO_RT && output_fd != KOLMO_FD_COUNT && n >= 4096 && n <= UINT32_MAX) {   /* format 2: video route (codec 20) */
         const uint8_t *vs = src; void *vm = MAP_FAILED;
         if (input_fd >= 0) {                                    /* map the file only when it starts like a Y4M file */
             char m[10];
@@ -167,18 +225,49 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     atomic_init(&planning.next, 0);
     run_pool(plan_worker, &planning, p->transforms ? threads : 1, nseg);
     /* balanced, eco, hc: neighbouring segments (tar members, content runs) that got the same plain or word-dictionary
-     * plan are coded as one, so an LZ window spans them (a source tarball repeats across members: samba -4.6% at hc) */
-    if (!p->block && !columns && p->mode >= KOLMO_FAST && p->mode <= KOLMO_HC && nseg > 1) {
+     * plan are coded as one, so an LZ window spans them (a source tarball repeats across members: samba -4.6% at hc).
+     * ratio (levels 8 and 9) codes each block with the block-sorting or the LZMA-class coder, whichever is smaller, so
+     * there a merge also mixes data the two coders would take apart: it joins two neighbours only when both are at most
+     * KOLMO_MERGE_SMALL or when the later one repeats the earlier (seg_repeat_permille at least KOLMO_MERGE_SHARE).
+     * Measured at -9: mozilla -3.85%, samba -1.48%, silesia.tar unchanged (+1.25% when every equal plan merges).
+     * Level 8 picks its coder for a block larger than 2 MiB from a slice of its middle, which misjudges a block made
+     * of two different runs (samba -8: +4.6% with the merge), so there a merged unit stays at most KOLMO_MERGE_L8.
+     * Levels 8-9 merge only with the opt-in bit KOLMO_T_REBUILD (kolmo.h; a rebuild / Ultra+ ingredient). Without it
+     * they code every segment alone, as before: at -9 the merge slowed mozilla's encode +149% and decode +344% at -T 10,
+     * and at -8 its gain was under 0.5%. */
+    if (!p->block && !columns && p->mode >= KOLMO_FAST && (p->mode <= KOLMO_HC || (merge && p->mode == KOLMO_MAX)) && nseg > 1) {
         uint32_t w = 1;
+        uint64_t prevlen = se[0] - ss[0];                 /* the previous segment as planned, before any merge */
+        /* mode max: the layout before the merge, kept until a join of two parts of at least KOLMO_MERGE_MIN shows the
+         * merge is substantive; joins of small parts alone (tar headers) are undone, so the file is not taken */
+        int substantive = 0; plan_t *keep_plans = NULL; uint64_t *keep_ss = NULL, *keep_se = NULL; uint32_t *keep_kind = NULL;
+        if (p->mode == KOLMO_MAX) {
+            keep_plans = malloc(sizeof *plans * nseg); keep_ss = malloc(sizeof *ss * nseg); keep_se = malloc(sizeof *se * nseg); keep_kind = malloc(sizeof *skind * nseg);
+            if (!keep_plans || !keep_ss || !keep_se || !keep_kind) { free(keep_plans); free(keep_ss); free(keep_se); free(keep_kind); ret = KOLMO_ERR_ALLOC; goto cleanup; }
+            memcpy(keep_plans, plans, sizeof *plans * nseg); memcpy(keep_ss, ss, sizeof *ss * nseg); memcpy(keep_se, se, sizeof *se * nseg); memcpy(keep_kind, skind, sizeof *skind * nseg);
+        }
         for (uint32_t g = 1; g < nseg; g++) {
             plan_t *a = &plans[w - 1], *b = &plans[g];
-            if (a->t == b->t && (a->t == T_NONE || a->t == T_WORD) && !a->fs && !b->fs && !a->rec && !b->rec && !a->cmpz && !b->cmpz
+            const uint64_t glen = se[g] - ss[g];
+            int join = a->t == b->t && (a->t == T_NONE || a->t == T_WORD) && !a->fs && !b->fs && !a->rec && !b->rec && !a->cmpz && !b->cmpz
                 && a->verify == b->verify && a->packed == b->packed && a->lines == b->lines && !a->wide && !b->wide
                 && !a->experimental_dna && !b->experimental_dna && !a->experimental_table && !b->experimental_table
-                && !a->experimental_pcm && !b->experimental_pcm && skind[w - 1] == skind[g] && se[w - 1] == ss[g]) { se[w - 1] = se[g]; continue; }
+                && !a->experimental_pcm && !b->experimental_pcm && skind[w - 1] == skind[g] && se[w - 1] == ss[g];
+            if (join && p->mode == KOLMO_MAX && p->level == 1) join = se[g] - ss[w - 1] <= KOLMO_MERGE_L8;
+            if (join && p->mode == KOLMO_MAX && !(glen <= KOLMO_MERGE_SMALL && prevlen <= KOLMO_MERGE_SMALL))
+                join = seg_repeat_permille(src + ss[w - 1], (size_t)(se[w - 1] - ss[w - 1]), src + ss[g], (size_t)glen) >= KOLMO_MERGE_SHARE;
+            prevlen = glen;
+            if (join && glen >= KOLMO_MERGE_MIN && se[w - 1] - ss[w - 1] >= KOLMO_MERGE_MIN) substantive = 1;
+            if (join) { se[w - 1] = se[g]; continue; }
             if (w != g) { plans[w] = plans[g]; memset(&plans[g], 0, sizeof plans[g]); ss[w] = ss[g]; se[w] = se[g]; skind[w] = skind[g]; }
             w++;
         }
+        if (keep_plans && !substantive && w < nseg) {   /* only small parts joined: the plain layout, as without the merge */
+            memcpy(plans, keep_plans, sizeof *plans * nseg); memcpy(ss, keep_ss, sizeof *ss * nseg); memcpy(se, keep_se, sizeof *se * nseg); memcpy(skind, keep_kind, sizeof *skind * nseg);
+            w = nseg;
+        }
+        free(keep_plans); free(keep_ss); free(keep_se); free(keep_kind);
+        if (merged && p->mode == KOLMO_MAX && w < nseg) *merged = 1;
         nseg = w;
     }
     if (columns) for (uint32_t g = 0; g < nseg; g++) plans[g].lines = 1;   /* queryable archives: line-aligned blocks */
@@ -259,9 +348,9 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         munmap(planning_map, n); planning_map = MAP_FAILED; src = NULL;
     }
     J.input_fd = input_fd; J.src = src; J.starts = starts; J.nb = nb; J.slot = slot_size((uint32_t)maxb, codec);
-    if (output_fd >= 0) {
+    if (output_fd >= 0 || output_fd == KOLMO_FD_COUNT) {
         if ((uint64_t)HDR + (uint64_t)nb * IDX > SIZE_MAX) goto cleanup;
-        file_index = malloc(HDR + (size_t)nb * IDX);
+        file_index = output_fd == KOLMO_FD_COUNT && kolmo_test_sizing_fail ? NULL : malloc(HDR + (size_t)nb * IDX);
         if (!file_index) goto cleanup;
         dst = file_index;
     }
@@ -328,4 +417,45 @@ cleanup:
     if (output_fd >= 0) ret = write_block(output_fd, file_index, HDR + (size_t)nb * IDX, 0);
     if (file_index) { free(file_index); zs_trim(); }
     return ret ? ret : (int64_t)w;
+}
+
+/* The `e` tier (KOLMO_T_REBUILD, docs/ACCEPTANCE.md 3c) at levels 8-9: the segment merge. Without the bit, or at any
+ * other mode, the frame is the plain level's, unchanged. With it, the frame is first coded with the merge allowed; when
+ * the merge changed nothing, that frame is the plain level's (same bytes; the cost is the repeat probe). When it
+ * merged, the plain layout is also sized (KOLMO_FD_COUNT: nothing written, no output buffer) and coded again in place
+ * only if it is smaller, so a frame with the bit is never larger than without it. Every choice depends on the input
+ * bytes alone, so the frame is the same at every thread count. Memory: the merge keeps the level's block size (and
+ * mem_limit's), so each block's working set is the level's. */
+/* between the passes below: the workers' buffers are freed (kolmo_release_buffers), and the allocator gives the freed
+ * pages back to the system where it can, so that the next pass's peak does not stack on the last one's */
+#if defined(__APPLE__)
+#include <malloc/malloc.h>
+#elif defined(__GLIBC__)
+#include <malloc.h>
+#endif
+static void pass_release(void) {
+    kolmo_release_buffers();
+#if defined(__APPLE__)
+    malloc_zone_pressure_relief(NULL, 0);
+#elif defined(__GLIBC__)
+    malloc_trim(0);
+#endif
+}
+static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+    if (!p || !(p->transforms & KOLMO_T_REBUILD) || p->mode != KOLMO_MAX || !kolmo_params_valid(p))
+        return compress_core(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);
+    int merged = 0;
+    int64_t zm = compress_core(src, input_fd, n, dst, output_fd, cap, p, 1, &merged);
+    if (zm <= 0 || !merged) return zm;
+    /* the passes run one after another and release what they held in between (pass_release), so the peak is the
+     * larger pass's rather than their sum (mozilla -9e -M 1G -T 4: 1,144 MiB with buffer release alone) */
+    pass_release();
+    int64_t z0 = compress_core(src, input_fd, n, NULL, KOLMO_FD_COUNT, SIZE_MAX, p, 0, NULL);
+    pass_release();
+    if (z0 > 0 && zm < z0) return zm;                    /* the merged frame, verified smaller than the plain one */
+    /* the plain layout is not larger, or its size is unknown (the sizing pass failed): the plain frame is coded in place,
+     * and an error of that pass is the call's, so a success never returns a frame unchecked against the plain level */
+    int64_t z = compress_core(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);
+    if (z > 0 && output_fd >= 0 && ftruncate(output_fd, (off_t)z)) return KOLMO_ERR_IO;
+    return z;
 }

@@ -103,6 +103,7 @@ typedef struct {
     kolmo_budget *bud;      /* the call's elastic thread budget: threads a worker gives back when it runs out of blocks */
     int threads;            /* the call's thread count */
 } job_t;
+#define KOLMO_FD_COUNT (-2)   /* output_fd of a sizing pass (compress.c, the `e` tier): count the frame's bytes, write nothing */
 static void job_note_need(job_t *j, uint64_t v) {
     uint64_t cur = atomic_load_explicit(&j->dneed, memory_order_relaxed);
     while (v > cur && !atomic_compare_exchange_weak_explicit(&j->dneed, &cur, v, memory_order_relaxed, memory_order_relaxed)) {}
@@ -111,7 +112,7 @@ static void append_bytes(job_t *j, const uint8_t *bytes, size_t size) {
     if (j->werr) return;
     if (size > j->cap - j->wpos) { j->werr = KOLMO_ERR_DSTSIZE; return; }
     if (j->output_fd >= 0) j->werr = write_block(j->output_fd, bytes, size, j->wpos);
-    else memcpy(j->dst + j->wpos, bytes, size);
+    else if (j->output_fd != KOLMO_FD_COUNT) memcpy(j->dst + j->wpos, bytes, size);   /* KOLMO_FD_COUNT: size only */
     j->wpos += size;
 }
 

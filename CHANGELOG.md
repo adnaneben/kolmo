@@ -155,6 +155,23 @@
   bytes as fast (LZ, Huffman, rANS, store), sort (BWT, KLZMA, audio profile 0) and model (context mixing, FASTQ
   family, GR6+, kimg, audio profile 1). A service bounds work by refusing frames over its model-byte budget.
 
+### `-8e` and `-9e`: neighbouring segments that share content are merged (rebuild tier)
+
+Without `e` nothing changes: levels 1-9 and ultra write the same bytes as before at every thread count (1,400 frames
+checked by SHA-256 on the review corpora and six real tars, `benchmark/segments/RESULTS.md`).
+
+- With `e` (`KOLMO_T_REBUILD`, docs/ACCEPTANCE.md 3c), levels 8 and 9 merge neighbouring segments with equal plans,
+  as levels 3-7 already do: two neighbours merge when both are at most 8 MiB, or when a sampled 32-byte repeat probe
+  finds at least 0.4% of the later one in the earlier one; at level 8 a merged unit stays at most 2 MiB. -9e against
+  -9: mozilla -3.85%, samba -1.48%, mix2g.tar -1.71%, silesia.tar -75 B; files the merge does not take give the -9
+  bytes (R03 #10/#34).
+- Never larger than the plain level: when the merge changes the layout, the plain layout is also sized (a count-only
+  pass, nothing written) and kept if it is smaller. Frames do not depend on the thread count.
+- Cost where it merges: more encode time and memory, slower decode of the merged blocks (mozilla -9e: encode +31% at
+  `-T 1`, +149% at `-T 10`; decode +344% at `-T 10`; peak memory 583 MiB against 285 at `-T 1`, 678 against 659 at
+  `-T 10`), always within the level's cap and `-M`: a frame written under `-M X` decodes under `-M X` (accepted by the
+  owner, 2026-12-10; docs/ACCEPTANCE.md 3c). If the sizing pass fails, the plain frame is written.
+
 ### Encoder routing: nine planner and coder fixes from the 40-reviewer review (and two more)
 
 Encoder-only changes: every frame is still container version 12, and the 0.0.1 and 0.0.2 decoders read every frame
@@ -443,8 +460,11 @@ change keeps the decoded bytes, and what it accepts or refuses, exactly as befor
   read), pipes, exit statuses, SIGPIPE and SIGTERM. README section "Use with tar".
 - **Bounded memory for large pipes.** Standard input that is not a file is read up to 256 MiB. A pipe that ends within
   that is one frame (the same bytes as before and as the same data in a file). A longer pipe is now compressed as a
-  stream of 256 MiB segments, so `tar -I kolmo` of a large tree no longer holds the whole archive in memory. On
-  424 MB, these segments cost no ratio (102,265,009 bytes against 102,867,009 for one frame, level 6). `kolmo -d` and
+  stream of 256 MiB segments, so `tar -I kolmo` of a large tree no longer holds the whole archive in memory. The
+  segments are not free in general: on that change's 424 MB input they cost nothing (102,265,009 bytes against
+  102,867,009 for one frame, level 6), but on a tar of mixed members the fixed cuts cost 3.9-6.3% (two copies of
+  Silesia, -3: 121,988,744 against 115,175,630 B), because a later segment starts inside a member and is not planned
+  as a tar (review 40, R08 #36). `kolmo -d` and
   `-t` read a stream from a pipe segment by segment; before, they read the whole pipe into memory first.
 - **xz and gzip spellings** (`docs/XZ-COMPAT.md`): `-0` and `--fast` are level 1, `--best` is level 9, `-e` and
   `--extreme` are the rebuild switch (`-9e` is level 9 plus rebuilds; see "`e`" under Added), `--uncompress`,

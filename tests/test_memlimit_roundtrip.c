@@ -36,6 +36,20 @@ static uint8_t *y4m_input(size_t *n) {
 }
 
 /* the cap the format decisions read: the largest declarable figure within the limit */
+/* a tar of two 1.5 MiB binary members that repeat each other: -9e merges them into one block (KOLMO_T_REBUILD) */
+static size_t tar_hdr(uint8_t *h, const char *name, size_t size) {
+    memset(h, 0, 512); snprintf((char *)h, 100, "%s", name); memcpy(h + 100, "0000644", 7);
+    snprintf((char *)h + 124, 12, "%011zo", size); h[156] = '0'; memcpy(h + 257, "ustar\0" "00", 8);
+    memset(h + 148, ' ', 8); unsigned sum = 0; for (int i = 0; i < 512; i++) sum += h[i];
+    snprintf((char *)h + 148, 8, "%06o", sum); h[155] = ' ';
+    return 512 + (size + 511) / 512 * 512;
+}
+static uint8_t *tar_input(size_t *n) {
+    const size_t m = 3u << 19; uint8_t *t = calloc(2 * (m + 1024) + 1024, 1), *mem = malloc(m); uint64_t x = 88172645463325252ull;
+    for (size_t i = 0; i < m; i++) { x ^= x << 13; x ^= x >> 7; x ^= x << 17; mem[i] = (uint8_t)(x >> 59); }
+    size_t o = 0; for (int i = 0; i < 2; i++) { char nm[16]; snprintf(nm, sizeof nm, "m%d", i); size_t at = o + 512; o += tar_hdr(t + o, nm, m); memcpy(t + at, mem, m); }
+    free(mem); *n = o + 1024; return t;
+}
 static void cap_step(void) {
     for (int v = 1; v < 255; v++) {
         uint64_t d = kmem_declared((uint8_t)v), up = kmem_declared((uint8_t)(v + 1));
@@ -145,7 +159,18 @@ int main(void) {
         level_sweep(lv == 8 ? "level 8" : "level 9", in, MiB, p, 0, big, -1);
         if (lv == 9) level_sweep("level 9, Y4M", vid, vn, p, 0, big, C_VID);
     }
-    free(in); free(vid);
+    /* -8e and -9e (KOLMO_T_REBUILD): the segment merge and its sizing pass under a limit; -9e takes this input */
+    size_t tn; uint8_t *tar = tar_input(&tn);
+    for (int lv = 8; lv <= 9; lv++) {
+        kolmo_params p = {0}; CHECK(!kolmo_params_for_level(lv, &p)); p.threads = 4; p.transforms |= KOLMO_T_REBUILD;
+        if (lv == 9) {
+            kolmo_params q = p; q.transforms &= ~KOLMO_T_REBUILD; size_t cap = kolmo_bound(tn, &p); uint8_t *a = malloc(cap), *b = malloc(cap);
+            CHECK(a && b && kolmo_compress(tar, tn, a, cap, &p) < kolmo_compress(tar, tn, b, cap, &q));   /* the merge applies */
+            free(a); free(b);
+        }
+        level_sweep(lv == 8 ? "level 8e" : "level 9e (merged)", tar, tn, p, 0, big, -1);
+    }
+    free(in); free(vid); free(tar);
     puts("memlimit round trip: all ok");
     return 0;
 }
