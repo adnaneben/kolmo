@@ -47,6 +47,9 @@ element width the sampler already finds.**
 | gzip, xz, zstd, bzip2, LZ4, 7z, RAR, PNG, JPEG, WebP, JPEG XL, ISO media, FLAC, Ogg, MP3, Matroska; compressed zip members | magic numbers | no analysis; a block is stored without running its coder when a collision-entropy and LZ4 probe finds it incompressible | `hc` 16-46× and `max` 50-140× faster to compress on such files (`hc` 1.92 s → 0.04 s on an 11 MB NPZ of deflated members); size equal (+65 B on a 6 KB JPEG zstd squeezed 13 B from) |
 | safetensors | JSON header (dtype, offsets) | the header and each run of one dtype planned apart | one dtype: unchanged (a short header joins the first tensors); fp16 + uint8: −0.02%, `hc` 11.2 s → 1.0 s |
 | GGUF v2/v3 | key/values, tensor infos, alignment | the same per run of a ggml type | q4_0: −0.04%, `hc` 3.5 s → 1.9 s; a one-type 1.2 MB file unchanged |
+| PyTorch zip (`.pt`, `.pth`, `.ckpt`, weights lane) | `data.pkl`: the pickle's opcodes are read (protocols 0-5), never executed; each persistent id `('storage', <torch.XStorage>, key, ...)` gives a storage's element type | level 2: each stored float member `data/<key>` gets its storage's type and takes the tensor route; other storages stay plain members. Other levels: main's | level 2: bf16 −14.3% to −14.6%, f16 −13.8%, f32 −8.3% to −10.5%; int8 as main |
+| TFLite (weights lane) | flatbuffer: `buffers`, the subgraphs' tensors (type, buffer index), buffer data inline or by offset/size | level 2: float buffers are parts; float16 parts take the tensor route. A file without them, and every other level: main's | level 2: f16 −12.3% to −13.8%; f32 and int8 as main |
+| safetensors, GGUF, the above: tensor route (weights lane) | the element type of each part (GGUF: the ggml type) | level 2 only: float16 and bfloat16 parts (and PyTorch float32) take the FLOAT graph node (exponent plane apart) with Huffman or stored leaves (`kg_encode_fast`), NEON split and merge on arm64, each block also checked against plain coding. Float32 safetensors/GGUF parts, 8-bit and quantised parts, and levels 1 and 3-9 and ultra: main's | level 2 −7.8% to −14.8% on the routed files vs main, never larger; every other cell main's frame byte for byte |
 | WAV, Y4M | `fmt `, stream header | already exact before this lane (codecs 19, 20) | — |
 | CSV / TSV, JSON | header row, keys | already read by the table and JSON transforms | — |
 | Parquet, Arrow, Avro, HDF5 | — | not parsed: their pages are mostly compressed (Parquet: snappy/zstd) and Kolmo's output is the input + 52 to 272 B; the packed path is not taken for them because some pages are plain (a text Parquet compresses 13% at `balanced`, 18% at `hc`) | none larger by more than the container's bytes |
@@ -90,6 +93,7 @@ On x86 nothing new was needed: the call/jump transform exists, and the gain come
   segment start. Routing per member there needs the archive to pass member boundaries to the compressor (an API
   change), left to the features-b owner.
 - **WAV inside tar** gets its own plan (the int16 graph) but not codec 19, which is chosen for a whole WAV file only.
-- **ONNX** (protobuf, tensors in `raw_data` fields) is not parsed; its tensors are found by sampling as before.
+- **ONNX** (protobuf, tensors in `raw_data` fields) is not parsed; its tensors are found by sampling as before. The
+  weights lane parsed it for a level-2 route, removed because main's level 3 (one part) was then larger than level 2.
 - **16-bit PGM/PNG-like samples**: the IMG16 detector already searches widths 16 to its maximum on every input; no
   case was found where it missed.

@@ -307,6 +307,33 @@ Each type: what it is in the corpus, the detection signal and route, the measure
 
 **Against the leaders:** −7% to −13% against the general tools. Mac: `balanced` −0.8% vs ZipNN (10 threads) at 2.1× its compress and 4.8× its decode speed. `-x` on bf16 runs CM for 208 s for −0.7% (plan item 11).
 
+#### Weights lane (R12, 2026-12): declared element types, the level-2 tensor route
+
+**Corpus:** 31 public or generated tensor files, 451 MB, split by a hash of the name. The dev split is 16 files (158 MB) and the holdout split 15 files (294 MB). They cover safetensors, GGUF (F16, BF16, Q8_0, Q4_0, and a real Q4_K/Q6_K model), PyTorch zip, ONNX (raw_data, float_data, fp16, int8, qint8) and TFLite (f32, f16, int8). The sources are SmolLM2-135M, GPT-2, Qwen2.5-0.5B, MiniLM-L6, magika and Devstral blocks. Formats are read in `plan/meta.c` (docs/METADATA.md). Sizes only, one thread per tool, every frame round-tripped.
+
+**Routes** (#133, round 10: only the cells that passed the weights-r12b timing route):
+- **Level 2 alone:** a float16 or bfloat16 part of safetensors, GGUF, TFLite or PyTorch, and a float32 part of PyTorch, takes the FLOAT graph with Huffman or stored leaves (`plan/meta.c` `MK_L2R`, `kg_encode_fast`). Each block is also checked against the plain block (in full under 256 KiB, in a part where a repeat probe finds long repeats at any distance and offset, cut into main's blocks, or when three plain slices come close; `kw_route_block`, `kw_part_repeats`). Other parts of such a file take main's analysis; a file with no such part is cut as main cuts it (`core/compress.c`).
+- **Everything else is main's coding, byte for byte:** level 1 (the route decoded at 2.1-6.3 GB/s where main's level 1 decodes at 12.7-19.9 GB/s), levels 3-9 and ultra on every file, ONNX at every level, float32 safetensors/GGUF/TFLite, int8 and quantised files.
+- **And main's code** (round 11, verdict s36): every level but 2 cuts the file with main's cut (no typed cut); a level-2 file the route turns away is not parsed twice (safetensors and GGUF drop the type bits; a TFLite or PyTorch cut is made again as main's); the route's block coding is out of line in `compress_worker`. Encode instructions against main at T1: −0.10% to +0.04% on the level-3 controls (f32 PyTorch, bf16 and f32 safetensors, fp16 ONNX) and on Q4_K GGUF at level 2, which was +2.0% before.
+- **Removed in round 10:** ONNX parsing (main's level 3 codes ONNX whole and was 0.5-14% larger than the route at level 2 on 16-bit ONNX: an inversion), the level-3 route, the level 4-9 candidates (level 3's frame, and level 2's coding per block): they raised peak RSS over the 4 MiB slack (weights-r12b; `results/rss-r12c8.txt`), and the level-2 route on float32 safetensors (peak RSS at level 2, weights-r12b).
+- Removed earlier (#133 rounds 3-7): the level ladder, the GGUF RECORDS cut with its graph op 8, the float-graph override, the int8 cuts and the level-1 route.
+
+Ratio is output/input. "Build" is this lane against main 1efd7097.
+
+| level | dev main | dev build | build/main | holdout main | holdout build | build/main |
+|---|---:|---:|---:|---:|---:|---:|
+| -1 | 0.8409 | 0.8409 | 1.000 | 0.9373 | 0.9373 | 1.000 |
+| -2 | 0.7034 | 0.6674 | 0.949 | 0.8216 | 0.7694 | 0.936 |
+| -3 to -9 | | | 1.000 | | | 1.000 |
+
+Level 2 per file (13 files): bfloat16 safetensors, GGUF and PyTorch −14.3% to −14.8%, float16 PyTorch and TFLite −12.3% to −13.8%, float16 GGUF −7.8%, PyTorch float32 −8.3% to −10.5%, Devstral GGUF blocks −10.1% to −10.8%. The other 266 (file, level) cells at levels 1-9 are main's frame byte for byte (frame hashes, `results/sha-r10.tsv` against `results/sha-main1efd.tsv`).
+
+**Larger than main:** no file at any level 1-9. **Level order:** no inversion that main does not have (over 0.5% and over 16 bytes); level 3 (main's) is at most 0.25% over the routed level 2 (TFLite f16) and otherwise at or under it.
+
+**Bytes at -T1, -T4 and -T10:** identical (tests/test_weights.c at 1 and 4 threads; the timing job checks T1/T4/T10 on every cell).
+
+Rows: `$V/formats/weights/results/{sha-r10,sha-main1efd}.tsv`; earlier rounds in `weights12-r8.tsv`, `weights12-r9.tsv`. The quiet-window job is weights-r12c (`tools/timing_r12c.py`).
+
 ### Images, 8-bit
 
 **Corpus:** Kodak photographs as PPM (RGB) and PGM (grey). **Route:** IMG8 graph (median predictor per channel, row length from the header or a lag search); `ratio`: + block-sorted leaves; `-x`: CM image model (codec 17).
@@ -526,6 +553,9 @@ held-out split, and explained. Bytes never depend on the thread count.
 | ... and not on a block that starts with a tar header | same | `ustar` at offset 257 | A tar block's first 256 KiB is headers and member starts. No tar block won (Canterbury 1.003-1.010, mozilla 0.996-1.008, against 0.67-0.98 for the winners). | same |
 | relaxed float-trial widths (#64) skipped on small inputs where a typed graph already saves a fifth | `plan/planner.c` `make_plan`, inputs under 256 KiB (`kg_float_trial_w`, relax) | input size, the chosen plan and its score | Integer series pass the float trial's exponent test but are coded by the integer graph; the large path keeps the relaxed widths, which win on fp16 weights and on raw video (holdout video__foreman). | PR #121; R15 float class and video__foreman byte-identical; population-i64 -3..-7 back to +1-5% over v0.0.2 |
 | small-input x86 trial (#82) skipped where a typed graph already saves a fifth | `plan/planner.c` `make_plan`, inputs under 256 KiB | the chosen plan and its score | Integer series reach the E8/E9 opcode density. Executables are never in that state. | PR #121; R18's 150 tools byte-identical |
+| level-2 tensor route: the whole plain block is coded too, the smaller kept, under 256 KiB, in a part where any 1 MiB window has over 1/64 of its bytes in repeats of 48+ bytes (any distance and offset; the part then takes main's blocks), or when three 64 KiB plain slices come within 2% of the route's rate | `core/blocks.c` `kw_route_block`, `kw_part_repeats`, `kw_long_repeats` (`plan/parallel.c`: fastf 2) | the repeat probe (content-defined anchors: a two-byte hash, one position in 32, so equal data has equal anchors at any offset) and three slice sizes against the route's block rate | The route loses where the plain coder finds repeats (zero padding, repeated rows, widened types). The slices alone missed repeats placed between them: a generated float16 tensor with varied slices and one 4 KiB block repeated between them was 3.7-7.5x main's level 2 (#133 review). A probe at 32-byte steps (round 12) saw only distances that are multiples of 32. Round 13: repeats at distances 1, 2, 7, 33, 48, 63, 100, 255, 4097, 65537 and 1 MiB + 7, copies of 48-byte to 64 KiB units from anywhere earlier, zeros and one-value runs, at the default block and 1 MiB: none over main by more than 22 bytes (incompressible data, the block grid's tail), 23 of 88 smaller. The probe adds 3-10% to level 2's encode instructions over round 12 (about one instruction per byte, NEON on arm64; below main's on 6 of 8 routed files, f16 PyTorch and TFLite +15% and +21%). Not a bound: a repeat shorter than about 80 bytes, or whose source is over ~1 MiB of varied data back, is not seen, and a window under the 1/64 bar keeps the route without the full comparison. | weights lane: 31 corpus files no larger than main, level-2 frames unchanged; review files equal to main |
+| tensor route at level 2 only, and only on float16/bfloat16 parts (safetensors, GGUF, TFLite, PyTorch) and PyTorch float32 parts | `plan/meta.c` `meta_tensor_route`, `mt_l2r` (`MK_L2R`); `core/compress.c` (main's cut when no part is marked) | the level, the container, the element type | The cells that passed weights-r12b. Level 1 decoded 2-6x slower with the route; float32 safetensors raised peak RSS at level 2; ONNX at level 2 left main's level 3 0.5-14% larger than level 2 (#133, rounds 6 and 10). | weights lane: 266 of 279 cells byte-identical to main, 13 level-2 cells 7.8-14.8% smaller (results/sha-r10.tsv) |
+| PyTorch type split and TFLite cut at level 2 only, float parts only | `plan/meta.c` `mt_torch`, `mt_part_kept`; `rt == 1` in `meta_segments_x` | the level, the element type | At 3 and up the cut made main's planner miss repeats across tensors (an f32 ONNX 3.8% larger than main at levels 4-7; the PyTorch member cut 0.1-0.7%). | weights lane: no file larger than main |
 
 ## Evidence index
 

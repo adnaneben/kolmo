@@ -10,14 +10,15 @@ static uint32_t make_blocks(const uint8_t *s, size_t n, uint32_t B, plan_t pl, u
     if (pl.t == T_A64) B = B >= 4096 ? B & ~4095u : 4;             /* ARM64 code: instruction words stay aligned in every block */
     if (pl.t == T_REC) { B = B / pl.rec->P * pl.rec->P; if (!B) B = pl.rec->P; }
     int kgnum = pl.t == T_KG && pl.a == 0;                     /* integer graph: width-aligned blocks after the head */
-    if (kgnum) {
+    const int kgal = kgnum && pl.fastf != 2;                   /* (level 2, a routed part with long repeats: main's blocks) */
+    if (kgal) {
         uint32_t kw = pl.b & 96 ? pl.kgw : (uint32_t)(pl.b & 15);     /* IMG8, DEC64: whole rows; INT/FLOAT: whole words */
         B = B / kw * kw; if (!B) B = kw;
     }
     while (pos < n) {
         size_t end = B < n - pos ? pos + B : n;
         if (pl.t == T_REC && pos == 0) end = (size_t)pl.rec->h + B < n ? (size_t)pl.rec->h + B : n;
-        if (kgnum && pos == 0) end = (size_t)pl.c + B < n ? (size_t)pl.c + B : n;
+        if (kgal && pos == 0) end = (size_t)pl.c + B < n ? (size_t)pl.c + B : n;
         if ((pl.t == T_TP || pl.t == T_TBL || pl.t == T_LOG || pl.t == T_LINES || (pl.t == T_KG && !kgnum) || pl.experimental_table || (pl.lines && !kgnum)) && end < n) {
             size_t lo = pos + B / 2, e = end;
             if (fd >= 0 && (pl.wide || pl.experimental_table)) {
@@ -179,7 +180,101 @@ static int64_t claim_block(job_t *J, int own) {
     return got;
 }
 
-
+static inline uint64_t kw_rd64(const uint8_t *q) { uint64_t v; memcpy(&v, q, 8); return v; }
+/* The bytes of p[0, n) inside repeats of earlier bytes in p[0, n), at any distance and offset, found greedily at
+ * content-defined anchors (kw_anchors64: a hash of two bytes, one position in 32 on varied data), so that equal data has
+ * equal anchors wherever it lies. A 64-byte chunk with no anchor (runs, low-entropy periodic data) takes its first
+ * position instead: such content then repeats at a whole number of chunks back. The 16 bytes at each anchor are looked
+ * up in a table of earlier anchors (2^15 entries) and added to it; a hit is checked and extended forward, and one of 48
+ * bytes or more counts (anchors inside it are skipped). Plain LZ codes these bytes almost for free where the route's
+ * planes (Huffman or stored) cannot. A repeat is missed when it is shorter than about 80 bytes (no anchor with 48 bytes
+ * of it after), or when its source's anchors have left the table (overwritten by later anchors with the same hash:
+ * about half are gone after 2^15 anchors, ~1 MiB of varied data). Deterministic; about 1 instruction per byte. */
+/* Bit k: whether p + k is an anchor of kw_long_repeats, for k < 64 (reads p[0, 65)): a hash of p[k] and p[k + 1] is
+ * under 8 (one position in 32 on varied data). The NEON kernel gives the same bits as the C loop. */
+#if KOLMO_NEON
+#include <arm_neon.h>
+#endif
+static inline uint64_t kw_anchors64(const uint8_t *p) {
+    if (KOLMO_NEON && !kolmo_force_c) {
+#if KOLMO_NEON
+        const uint8x16_t ka = vdupq_n_u8(0x9D), kb = vdupq_n_u8(0x3B), ko = vdupq_n_u8(0x5A), k8 = vdupq_n_u8(8);
+        static const uint8_t bw[16] = {1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128};
+        const uint8x16_t bits = vld1q_u8(bw);
+        uint8x16_t v[4];
+        for (int j = 0; j < 4; j++)
+            v[j] = vandq_u8(vcltq_u8(vaddq_u8(veorq_u8(vmulq_u8(vld1q_u8(p + 16 * j), ka), vmulq_u8(vld1q_u8(p + 16 * j + 1), kb)), ko), k8), bits);
+        const uint8x16_t s = vpaddq_u8(vpaddq_u8(v[0], v[1]), vpaddq_u8(v[2], v[3]));
+        return vgetq_lane_u64(vreinterpretq_u64_u8(vpaddq_u8(s, s)), 0);
+#endif
+    }
+    uint8_t a[64]; uint64_t m = 0;
+    for (int k = 0; k < 64; k++) a[k] = (uint8_t)((uint8_t)(((uint8_t)(p[k] * 0x9Du) ^ (uint8_t)(p[k + 1] * 0x3Bu)) + 0x5Au) >> 3 == 0);
+    for (int k = 0; k < 64; k += 8) m |= ((kw_rd64(a + k) * 0x0102040810204080ULL) >> 56) << k;
+    return m;
+}
+static size_t kw_long_repeats(const uint8_t *p, size_t n) {
+    enum { HB = 15 }; uint32_t *T = calloc((size_t)1 << HB, sizeof *T); size_t cov = 0, skip = 0;
+    if (!T || n < 128 || n > UINT32_MAX - 1) { free(T); return 0; }
+#define KW_H(q) ((uint32_t)(((kw_rd64(q) * 0x9E3779B97F4A7C15ULL) ^ (kw_rd64((q) + 8) * 0xC2B2AE3D27D4EB4FULL)) >> (64 - HB)))
+    for (size_t c = 0; c + 64 + 16 <= n; c += 64) {
+        if (c + 64 <= skip) continue;
+        uint64_t m = kw_anchors64(p + c);
+        if (!m) m = 1;
+        for (; m; m &= m - 1) {
+            const size_t i = c + (size_t)__builtin_ctzll(m);
+            if (i < skip) continue;
+            const uint32_t h = KW_H(p + i), j = T[h];
+            T[h] = (uint32_t)i + 1;
+            if (j && kw_rd64(p + j - 1) == kw_rd64(p + i) && kw_rd64(p + j + 7) == kw_rd64(p + i + 8)) {
+                size_t L = 16; const size_t s = j - 1;
+                while (i + L + 8 <= n && kw_rd64(p + s + L) == kw_rd64(p + i + L)) L += 8;
+                while (i + L < n && p[s + L] == p[i + L]) L++;
+                if (L >= 48) { cov += L; skip = i + L; }
+            }
+        }
+    }
+#undef KW_H
+    free(T); return cov;
+}
+/* Level 2, a part for the tensor route: 1 when any 1 MiB window of it has over 1/64 of its bytes in long repeats
+ * (kw_long_repeats). Such a part (fastf 2, plan/parallel.c) is cut into main's blocks, and each block is coded both
+ * ways, the smaller kept: plain, it is main's block. */
+static int kw_part_repeats(const uint8_t *p, size_t n) {
+    for (size_t o = 0; o < n; o += 1u << 20) { const size_t l = n - o < (1u << 20) ? n - o : 1u << 20; if (kw_long_repeats(p + o, l) * 64 > l) return 1; }
+    return 0;
+}
+/* Level 2, a part for the tensor route (plan/parallel.c, fastf 1 or 2): the block as FLOAT planes with Huffman or
+ * stored leaves (kg_encode_fast), into sl. 0 when it does not apply or the plain block of the level's coder is smaller:
+ * level 2's plain coder may still win (repeats: zero padding, weights widened from a shorter type). The whole plain
+ * block is coded, and the smaller kept, when the block is under 256 KiB, when the part has long repeats (fastf 2,
+ * kw_part_repeats: any distance and offset, found when the plan is made; the part then has main's blocks), or when three
+ * 64 KiB slices (start, middle, end) coded plainly come within 2% of the route's rate. Otherwise the route is kept
+ * without the plain coding: a corpus result, not a bound (what the probe misses, kw_long_repeats). A generated float16
+ * tensor with varied slices and one 4 KiB block repeated between them was 7.5x main's level 2 when the slices alone
+ * decided (#133 review, round 12); with the probe, generated repeats at distances 1 to 1 MiB + 7, of units of 48 bytes
+ * to 64 KiB, zeros and runs, came within 22 bytes of main (round 13).
+ * Out of line: compress_worker, every other level's hot path, keeps main's code but for one branch. */
+static __attribute__((noinline)) size_t kw_route_block(codec_ctx *xp, const plan_t *pl, const uint8_t *raw, size_t len, uint64_t rs,
+                                                       uint8_t *sl, size_t cap, int codec, int level, tls_t *S) {
+    const size_t w = (size_t)(pl->b & 15) > 1 ? (size_t)(pl->b & 15) : 0, hd = w ? ((size_t)pl->c + w - (size_t)(rs % w)) % w : 0;   /* this block's first element */
+    uint8_t *scr = S->rbuf = grow(S->rbuf, &S->rbcap, cap + 4);
+    size_t cl = kg_encode_fast(xp, raw, len, (int)w, hd, sl, cap, scr, scr ? cap : 0);
+    if (cl) {
+        uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, cap + 4); int full = len < (256u << 10) || pl->fastf == 2;
+        if (alt && !full) {
+            const size_t sn = 64u << 10; size_t cs = 0;
+            for (int k = 0; k < 3; k++) {
+                size_t z = codec_compress(xp, codec, level, raw + (k == 0 ? 0 : k == 1 ? ((len - sn) / 2) & ~(size_t)63 : len - sn), sn, alt, cap);
+                cs += z && z < sn ? z : sn;
+            }
+            full = (double)cs / (double)(3 * sn) < 1.02 * (double)cl / (double)len;
+        }
+        size_t pc = alt && full ? codec_compress(xp, codec, level, raw, len, alt, cap) : 0;
+        if (pc && pc < cl) cl = 0;
+    }
+    return cl;
+}
 static void *compress_worker(void *arg) {
     job_t *J = arg; tls_t *S = tls_begin();
     if (!S) { atomic_store(&J->err, KOLMO_ERR_ALLOC); return NULL; }
@@ -329,6 +424,11 @@ static void *compress_worker(void *arg) {
             }
             free(fq);
         }
+        if (pl.fastf && pl.t == T_KG && len) {                            /* level 2, a part for the tensor route */
+            cl = kw_route_block(xp, &pl, raw, len, rs, sl, J->slot, codec, level, S);
+            if (cl) { codec = C_GRAPH; tflag = 0; meta = 0; modes |= 8; goto coded; }
+            slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;               /* did not apply: plain block */
+        } else
         if (pl.t == T_KG && len) {                                          /* kolmo graph: the block is a program + leaves */
             /* max, wide table: the column leaves are text, so they take BWT like any text block at max (LZMA2 on the
              * leaves was 3% smaller and ten times slower to encode). Float and decimal arrays too: on float planes
