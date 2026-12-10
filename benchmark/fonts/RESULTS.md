@@ -15,6 +15,36 @@ replace the normal coding (see R19c below). So the route runs only at ultra with
 or KOLMO_REBUILD=1, which the scripts here export. Without the bit every level, -U included, writes main's frames;
 -9e and below write the plain level's frames on fonts too. With it, the -U frames are the R19c frames below.
 
+## R19e (2026-12-10): behind the e switch, on main d9d9ebc3
+
+One thread per tool for sizes; every frame compared byte for byte.
+
+- **Bit off is main.** Main 1efd7097 against this branch at levels 1-9 and U (T4), on the 517 dev and holdout fonts and
+  the 59 tests/v12 inputs: 5,760 cells, all identical. `-Ne` gives `-N`'s bytes at levels 1-9 everywhere. Again
+  against main d9d9ebc3 (#139) on the test set and the 14 timing fonts: 730 cells, identical.
+- **Bit on, files the route does not take:** `-Ue` gives `-U`'s bytes on the 59 test inputs and on every OpenType/CFF
+  font. Instructions retired at -U -T1 over the 59 inputs (3.63e11): head -U / main 1.0003, head -Ue / head -U 1.0002
+  (per file -1.0e8 to +9.5e4 instructions; the sniff reads one header).
+- **Bit on, fonts** (-Ue against -U; never larger; every frame round-trips, T1 = T4):
+
+| corpus | kind | files | routed | -U | -Ue | |
+|---|---|---:|---:|---:|---:|---:|
+| dev | system TTF | 156 | 156 | 18,355,343 | 16,857,857 | -8.16% |
+| dev | system TTC | 106 | 87 | 55,278,894 | 52,772,358 | -4.53% |
+| dev | PDF TrueType | 111 | 92 | 3,509,641 | 3,056,474 | -12.91% |
+| dev | OTF and PDF CFF | 46 | 0 | 1,236,441 | 1,236,441 | 0 |
+| dev | all | 419 | 335 | 78,380,319 | 73,923,130 | -5.69% |
+| holdout | system TTF | 45 | 44 | 3,858,518 | 3,610,665 | -6.42% |
+| holdout | system TTC | 13 | 12 | 2,943,433 | 2,545,732 | -13.51% |
+| holdout | PDF TrueType | 34 | 28 | 813,427 | 714,886 | -12.11% |
+| holdout | OTF and PDF CFF | 6 | 0 | 108,053 | 108,053 | 0 |
+| holdout | all | 98 | 84 | 7,723,431 | 6,979,336 | -9.63% |
+
+- **-M.** The route runs only when the limit holds one context-mixing coding of the layout bound plus its buffers, and
+  its parts are sized so the frame declares at most the cap (#139). At ultra's floor (256 MiB) a font takes the plain
+  path; at 300 MiB, 1 GiB and 1100 MiB the frames decode under the same limit (test_font, test_rebuild_switch).
+- **Timing** of bit off against main (A/A) and bit on against bit off: queue line `fonts-e`.
+
 ## R19c (2026-12-06): memory after the fonts-r19b verdict
 
 The route is the same as in R19b (ultra, TrueType only). Two things changed, both for memory:
