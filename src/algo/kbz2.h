@@ -21,6 +21,7 @@ typedef struct {
     unsigned flags;     /* KBZ2_F_* */
     uint32_t nexc;      /* blocks whose original pointer is not the one kbz2_encode computes */
     kbz2_exc *exc;      /* in block order; malloc'd (kbz2_params_free) */
+    size_t max_out;     /* kbz2_encode: fail (-1) past this many output bytes; 0 = no limit (not stored) */
 } kbz2_params;
 
 /* Decode the bzip2 stream at in[0..n) (it may be followed by other bytes). *used: the stream's length in bytes; ptrs:

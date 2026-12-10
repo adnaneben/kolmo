@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Stream-rebuild route (codec 58, FORMAT.md 7.6) through the command line.
 
-The route is opt-in (KOLMO_T_REBUILD; the CLI sets it when KOLMO_REBUILD=1 is in the environment): without it -9
-and -U never write codec 58. Inputs are made here: bzip2 streams from Python's bz2 (levels 1 and 9, several streams,
-inside a tar), a GIF and a TIFF whose LZW is written by a plain greedy encoder (GIF form, and TIFF form with early
+The route is behind the `e` switch (KOLMO_T_REBUILD: -9e, -Ue, --rebuild; here KOLMO_REBUILD=1, the same bit):
+without it -9 and -U never write codec 58. Inputs are made here: bzip2 streams from Python's bz2 (levels 1 and 9,
+several streams, inside a tar), a GIF and a TIFF whose LZW is written by a plain greedy encoder (GIF form, and TIFF form with early
 change). With the switch, every input must round-trip at -5, -9 and -U; at -9 and -U the frame must be a rebuild frame
 (`kolmo -l` names the engine `rebuild`) smaller than at -5; -U is never larger than -9; output must not depend on the
 thread count; levels 1-7 never write codec 58; damaged rebuild frames fail with an error, never a crash; under -U -M
-256M the route has no room and the file gets the normal frame. Two inputs must not be routed: a TIFF with PackBits
+256M and 300M the route has no room and the file gets the normal frame; peak memory stays under -M; a frame decodes
+under -M at its declared figure and fails cleanly one MiB below. Two inputs must not be routed: a TIFF with PackBits
 strips (not looked for by default) and a bzip2 stream of random bytes (left as it is by the first-block probe).
 usage: test_srb.py build/kolmo"""
 import bz2, io, os, random, struct, subprocess, sys, tarfile, tempfile
@@ -204,16 +205,50 @@ for name, (data, routed) in inputs.items():
     f5d = os.path.join(tmp, 'f5.kolmo'); open(f5d, 'wb').write(f5)
     if run(['-d', '-c', f5d]).stdout != data:
         print('FAIL %s -5: round trip' % name); fail += 1
-# memory: under an explicit cap equal to ultra's floor the route's buffers have no room beside its nested frame, so
-# the file gets the normal frame; with 300 MiB at ultra and ratio's floor at -9 it runs as without a cap
+# memory (docs/ACCEPTANCE.md section 3c): with e, peak memory stays within -M (or the route declines and the file gets
+# the plain level's frame). Under an explicit cap the route's budget is what the cap leaves beside the normal frame's
+# encode estimate: at ultra with 256 MiB (ultra's floor) or 300 MiB that is less than its nested frame's 256 MiB, so
+# it declines; with 512 MiB, and at -9 with ratio's floor (1 GiB), it runs. Every run's peak resident memory is read from wait4 and must be under
+# its cap. Decoding: a codec-58 frame declares its figure in byte 11; -M at the figure decodes, one MiB below is a
+# clean memory error (exit 1, nothing written).
+STEPS = (1048576, 1143481, 1246975, 1359835, 1482911, 1617126, 1763488, 1923097)   # core/memory.c kmem_steps
+
+
+def declared(frame):
+    v = frame[11]
+    return STEPS[v & 7] << (v >> 3) if v else 0
+
+
+def run_peak(args, on=True):
+    """(exit status, stdout, peak resident bytes of the child)"""
+    out = os.path.join(tmp, 'peak.out')
+    with open(out, 'wb') as fo:
+        pr = subprocess.Popen([K] + args, stdout=fo, stderr=subprocess.DEVNULL, env=ENV_ON if on else ENV_OFF)
+        _, st, ru = os.wait4(pr.pid, 0)
+    peak = ru.ru_maxrss if sys.platform == 'darwin' else ru.ru_maxrss * 1024
+    return os.waitstatus_to_exitcode(st), open(out, 'rb').read(), peak
+
+
 src = os.path.join(tmp, 'l9.bz2'); data = inputs['l9.bz2'][0]
-for args, routed in ((['-U', '-M', '256M'], False), (['-U', '-M', '300M'], True), (['-9', '-M', '1G'], True)):
-    fr = run(args + ['-T1', '-c', src]).stdout
-    if ('rebuild' in engine(fr)) != routed:
-        print('FAIL l9.bz2 %s: %s' % (' '.join(args), 'not a rebuild frame' if routed else 'a rebuild frame')); fail += 1
+for args, cap, routed in ((['-U', '-M', '256M'], 256 << 20, False), (['-U', '-M', '300M'], 300 << 20, False),
+                          (['-U', '-M', '512M'], 512 << 20, True), (['-9', '-M', '1G'], 1 << 30, True)):
+    for t in (1, 4):
+        rc, fr, peak = run_peak(args + ['-T%d' % t, '-c', src])
+        if rc or ('rebuild' in engine(fr)) != routed:
+            print('FAIL l9.bz2 %s -T%d: rc %d, %s' % (' '.join(args), t, rc, 'not a rebuild frame' if routed else 'a rebuild frame')); fail += 1
+        if peak > cap:
+            print('FAIL l9.bz2 %s -T%d: peak %d MiB over the cap' % (' '.join(args), t, peak >> 20)); fail += 1
+        if fr != run(args + ['-T1', '-c', src]).stdout:
+            print('FAIL l9.bz2 %s: -T%d differs from -T1' % (' '.join(args), t)); fail += 1
     p = os.path.join(tmp, 'm.kolmo'); open(p, 'wb').write(fr)
     if run(['-d', '-c', p]).stdout != data:
         print('FAIL l9.bz2 %s: round trip' % ' '.join(args)); fail += 1
+    if routed:
+        fig = declared(fr)
+        for m, ok in ((fig, True), (fig - (1 << 20), False)):
+            rc, out, peak = run_peak(['-d', '-c', '-M', str(m), p])
+            if (rc == 0) != ok or (ok and out != data) or (not ok and (rc != 1 or out)):
+                print('FAIL l9.bz2 %s: decode under -M %d (figure %d): rc %d' % (' '.join(args), m, fig, rc)); fail += 1
 if fail:
     sys.exit('test_srb: %d failures' % fail)
 print('stream rebuilds: ok (%d inputs: bzip2, GIF and TIFF LZW; PackBits and random bzip2 not routed; none without the switch)' % len(inputs))

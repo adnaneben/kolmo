@@ -259,7 +259,9 @@ not written by 0.0.2.* A frame whose single block has codec 58
 follows the rules of a video frame (§7.3): `nblocks = 1`, `raw = orig`, flag bit 0 clear, tflag 0, plan `0,0,0,0`, and
 the rest of the payload is a complete nested version-12 frame, which must not itself have a single block of codec 20 or
 58. The nested frame decodes to an *SRB1 layout* of at most `64 · raw + 2 MiB` bytes (a larger one is corrupt); the
-outer block's checksum covers the original.
+outer block's checksum covers the original. The outer header's memory figure (byte 11) is at least the nested frame's
+figure + `2 · raw` + the layout's length + 32 MiB (the rebuilding coders); a frame declaring less is corrupt, and a
+decoder checks this sum against the figure and its own limit before allocating the layout.
 
 ```
 layout  := "SRB1" uvarint(recipe_length) recipe body

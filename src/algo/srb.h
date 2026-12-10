@@ -28,6 +28,12 @@ enum { SRB_K_BZ2 = 1, SRB_K_GIF = 2, SRB_K_LZW = 3, SRB_K_PB = 4, SRB_K_PSD = 5 
 #define SRB_LAYOUT_FACTOR 64u         /* the layout is at most 64 x input + 1 MiB (or max_layout) */
 #define SRB_LAYOUT_SLACK (1u << 20)
 #define SRB_MIN_STREAM 32u            /* smallest stream considered, in bytes */
+/* srb_inverse's working memory besides the layout and its output buffer (at most cap bytes): one stream's re-encoding
+ * (at most what is left of cap) and the coders' tables, the largest being bzip2's at block size 9 (the block, its
+ * pointers and MTF values, about 6 MiB, and the suffix sort of the doubled block, about 18 MiB). A codec-58 frame
+ * declares (byte 11) the nested frame's figure + 2 x original + layout + SRB_DEC_WORK, and the decoder checks the
+ * same sum against it before allocating (core/decode.c). */
+#define SRB_DEC_WORK (32u << 20)
 
 typedef struct {
     unsigned kinds;          /* SRB_KINDS_ALL when 0 */

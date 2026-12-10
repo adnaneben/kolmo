@@ -54,10 +54,12 @@ static inline uint32_t get_bits(const uint8_t *in, size_t n, uint64_t pos, int w
     if (lsb) return ((b0 | b1 << 8 | b2 << 16) >> r) & ((1u << w) - 1);
     return ((b0 << 16 | b1 << 8 | b2) >> (24 - r - w)) & ((1u << w) - 1);
 }
-typedef struct { uint8_t *p; size_t n, cap; uint32_t bb; int bl, lsb, oom; } lzw_w;
+typedef struct { uint8_t *p; size_t n, cap, max; uint32_t bb; int bl, lsb, oom, over; } lzw_w;   /* max: 0 or the most bytes */
 static void lw_byte(lzw_w *w, uint8_t b) {
     if (w->n == w->cap) {
-        size_t c = w->cap ? 2 * w->cap : 4096; uint8_t *q = realloc(w->p, c);
+        if (w->max && w->n >= w->max) { w->over = w->oom = 1; return; }
+        size_t c = w->cap ? 2 * w->cap : 4096; if (w->max && c > w->max) c = w->max;
+        uint8_t *q = realloc(w->p, c);
         if (!q) { w->oom = 1; return; }
         w->p = q; w->cap = c;
     }
@@ -136,10 +138,10 @@ int klzw_encode(const uint8_t *raw, size_t n, const klzw_params *p, uint8_t **ou
     *out = NULL; *outn = 0;
     if (p->variant > KLZW_MSB || p->mcs < 2 || p->mcs > 8 || (p->flags & ~3u)) return -1;
     lzw_dict *d = malloc(sizeof *d); if (!d) return -2;
-    lzw_w w = {0}; w.lsb = p->variant == KLZW_GIF;
+    lzw_w w = {0}; w.lsb = p->variant == KLZW_GIF; w.max = p->max_out;
     int r = lzw_run(d, raw, n, p, NULL, 0, NULL, NULL, &w);
     free(d);
-    if (r) { free(w.p); return r; }
+    if (r) { free(w.p); return w.over ? -1 : r; }
     if (!w.p) { w.p = malloc(1); if (!w.p) return -2; }
     *out = w.p; *outn = w.n; return 0;
 }

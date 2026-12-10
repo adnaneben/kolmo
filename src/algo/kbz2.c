@@ -35,13 +35,15 @@ static void bz_crc_init(void) {
 
 /* ---- bit writer (most significant bit first) ---- */
 typedef struct {
-    uint8_t *p; size_t n, cap; uint64_t bb; int bl; int oom;
+    uint8_t *p; size_t n, cap, max; uint64_t bb; int bl; int oom, over;   /* max: 0 or the most bytes (then over, with oom) */
     const uint8_t *ref; size_t refn; int diff;   /* when ref is set: stop as soon as the output departs from ref */
 } bzw;
 static int bw_grow(bzw *w, size_t need) {
     if (w->n + need <= w->cap) return 0;
+    if (w->max && w->n + need > w->max) { w->over = w->oom = 1; return -1; }
     size_t c = w->cap ? w->cap : 4096;
     while (c < w->n + need) c *= 2;
+    if (w->max && c > w->max) c = w->max;
     uint8_t *q = realloc(w->p, c); if (!q) { w->oom = 1; return -1; }
     w->p = q; w->cap = c; return 0;
 }
@@ -392,9 +394,10 @@ int kbz2_encode(const uint8_t *raw, size_t n, const kbz2_params *p, uint8_t **ou
     if (!p || p->level < 1 || p->level > 9 || (p->flags & ~3u)) return -1;
     bzenc s; memset(&s, 0, sizeof s);
     s.level = p->level; s.maxLen = p->flags & KBZ2_F_MAXLEN20 ? 20 : 17; s.finish = (p->flags & KBZ2_F_FINISH) != 0; s.p = p;
+    s.w.max = p->max_out;
     int r = bz_encode_run(&s, raw, n);
     bzenc_free(&s);
-    if (r) { free(s.w.p); return r; }
+    if (r) { free(s.w.p); return s.w.over ? -1 : r; }
     *out = s.w.p; *outn = s.w.n;
     return 0;
 }

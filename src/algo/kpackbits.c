@@ -55,22 +55,24 @@ void kpb_finish(kpb_params *p) {
     if (p->mode != KPB_EXPLICIT) { free(p->hdr); p->hdr = NULL; p->nhdr = p->cap = 0; }
 }
 
-static int out_put(uint8_t **out, size_t *outn, size_t *cap, const uint8_t *s, size_t k, int fill, uint8_t v) {
+static int out_put(size_t max, uint8_t **out, size_t *outn, size_t *cap, const uint8_t *s, size_t k, int fill, uint8_t v) {
+    if (max && k > max - (*outn < max ? *outn : max)) return -1;   /* past the caller's limit (kpb_params.max_out) */
     if (*outn + k > *cap) {
         size_t c = *cap ? *cap : 4096; while (c < *outn + k) c *= 2;
+        if (max && c > max) c = max;
         uint8_t *q = realloc(*out, c); if (!q) return -2; *out = q; *cap = c;
     }
     if (fill) memset(*out + *outn, v, k); else memcpy(*out + *outn, s, k);
     *outn += k; return 0;
 }
 int kpb_encode_seg(const uint8_t *raw, size_t n, const kpb_params *p, size_t *hpos, uint8_t **out, size_t *outn, size_t *cap) {
-    size_t i = 0;
+    size_t i = 0; int e;
     if (p->mode == KPB_RUN2 || p->mode == KPB_RUN3) {
         while (i < n) {
             size_t adv; uint8_t h = ref_next(raw, i, n, p->mode, &adv);
-            if (out_put(out, outn, cap, &h, 1, 0, 0)) return -2;
-            if (h < 128) { if (out_put(out, outn, cap, raw + i, adv, 0, 0)) return -2; }
-            else if (out_put(out, outn, cap, raw + i, 1, 0, 0)) return -2;
+            if ((e = out_put(p->max_out, out, outn, cap, &h, 1, 0, 0))) return e;
+            if (h < 128) { if ((e = out_put(p->max_out, out, outn, cap, raw + i, adv, 0, 0))) return e; }
+            else if ((e = out_put(p->max_out, out, outn, cap, raw + i, 1, 0, 0))) return e;
             i += adv;
         }
         return 0;
@@ -80,14 +82,14 @@ int kpb_encode_seg(const uint8_t *raw, size_t n, const kpb_params *p, size_t *hp
     while (i < n) {
         if (*hpos >= p->nhdr) return -1;
         uint8_t h = p->hdr[(*hpos)++];
-        if (out_put(out, outn, cap, &h, 1, 0, 0)) return -2;
+        if ((e = out_put(p->max_out, out, outn, cap, &h, 1, 0, 0))) return e;
         if (h < 128) {
             size_t k = (size_t)h + 1; if (k > n - i) return -1;
-            if (out_put(out, outn, cap, raw + i, k, 0, 0)) return -2; i += k;
+            if ((e = out_put(p->max_out, out, outn, cap, raw + i, k, 0, 0))) return e; i += k;
         } else if (h > 128) {
             size_t k = 257 - (size_t)h; if (k > n - i) return -1;
             for (size_t q = 1; q < k; q++) if (raw[i + q] != raw[i]) return -1;
-            if (out_put(out, outn, cap, raw + i, 1, 0, 0)) return -2; i += k;
+            if ((e = out_put(p->max_out, out, outn, cap, raw + i, 1, 0, 0))) return e; i += k;
         }
     }
     return 0;
