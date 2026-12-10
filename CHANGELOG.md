@@ -2,6 +2,68 @@
 
 ## Unreleased
 
+### Added
+
+- **PDF frames with `-Ue`: a PDF's compressed streams held in a form the coder can model and re-created byte for
+  byte on decode.** The first route behind the rebuild switch `e` (`KOLMO_T_REBUILD`, docs/ACCEPTANCE.md 3c), at
+  ultra: `kolmo -Ue file.pdf`. Without `e` every level, ultra included, writes the bytes it wrote before; with it,
+  levels 1-9 and every input that is not such a PDF do too. Why behind the switch and not in `-U` itself: timed at
+  ultra, 12 of the route's 13 routed development PDFs failed ultra's speed and memory rules (decode at 0.14 to
+  0.72 of the ordinary frame's speed, encode at 0.13 to 0.48, peak memory up to 2.8 times), and an earlier state
+  that also routed levels 4-9 failed every level. What the route does: a PDF's
+  content streams are already deflated, so a compressor sees noise. For a PDF of 64 KiB and more whose bytes are
+  mostly in Flate streams (or JPEG streams the JPEG coder takes), the encoder codes the file with its streams
+  (1 KiB and more) rewritten, as a nested frame (the PDX1 layout, `src/algo/pdfflate.c`):
+  - *FlateDecode, written by zlib*: the inflated bytes plus the zlib setting (level, strategy, memLevel, window; or
+    stored blocks) that reproduces the stream exactly with a transcription of zlib 1.2.12's deflate.
+  - *FlateDecode, any other encoder*: the inflated bytes plus a diff against a reference encoder (kreflate,
+    `src/algo/kreflate.c`), tried after the zlib setting and kept when the diff is small.
+  - *Type 1 font programs*: the eexec section and the charstrings decrypted, when re-encryption gives the same bytes.
+  - *TrueType, OpenType and CFF font programs*: the font transform's layout (`src/transforms/font.c`).
+  - *DCTDecode (JPEG)*, only a stream whose headers define a restart interval (the JPEG coder's own gate): the
+    JPEG coder's stream (`src/codecs/kjpg.c`), kept only under that coder's own direct-path test (`kjpg_direct`):
+    the fast LZ coder leaves the stream at 95% of its size or more, and the JPEG coder's output is at most 78% of
+    what the LZ coder made. On such streams the general model was never under 85% of the LZ size, so the kept
+    stream is the smaller one; a smooth synthetic JPEG, which the general model codes far better, fails the test
+    and stays as it is.
+  - *LZWDecode*: the decoded bytes plus the LZW variant (`src/algo/klzw.c`).
+  Anything else stays verbatim. Which PDFs the route works on is decided before any coding: a census of the
+  stream dictionaries, then the share of the file the rewritten streams held. **Never larger than `-U`**: a PDF
+  frame is compared with the frame ultra writes without the switch, and the smaller is written, so a routed PDF
+  costs ultra's own coding time once more; when the comparison cannot be made (no memory for it, or an error), the
+  ordinary frame is written. Under an explicit memory limit (`-M`) a PDF frame that would declare
+  more than the limit is not written. With `e`, 29 development PDFs at ultra: 30,439,381 to
+  21,930,406 bytes (-28.0%; 13 files routed, each 21% to 70% smaller, the others unchanged); 7 held-out PDFs:
+  11,966,278 to 8,925,341 (-25.4%; 4 routed). The nested frame is coded in 2 MiB blocks under a 256 MiB limit,
+  which shapes the frame; how many blocks are in work at once is left to the caller's threads and memory limit.
+  **Both directions use the threads they are given**: the encoder codes the nested frame's blocks side by side,
+  the decoder decodes them side by side and then rebuilds the streams (deflate, the JPEG coder, fonts) on the same
+  workers, a batch at a time, written in order. The frame and the output are the same at any thread count.
+  **What a routed PDF costs** (timed against `-U`: 13 routed development PDFs, five rounds, 1, 4 and 10 threads;
+  the 16 PDFs the route does not take, and every level without `e`, gave the plain bytes at the plain speed and
+  memory):
+  - *Size*: 0.30 to 0.79 of `-U` per file, 0.685 in total (27.0 MB to 18.5 MB). No file larger.
+  - *Encode*: 2.4 to 4.0 times slower in total (per file 0.13 to 0.56 of `-U`'s speed): the forward pass, the
+    nested coding, and `-U`'s own coding once more for the comparison.
+  - *Decode*: slower on 12 of the 13 files. With one thread 0.14 to 0.62 of `-U`'s speed: the worst, a 4.5 MB
+    PDF, takes 29 s where its `-U` frame takes 4 s; small PDFs take two to three times as long. More threads help
+    the PDFs whose layout is several blocks (the same file: 0.45 with four threads, 0.71 with ten). One 16 MB PDF
+    of JPEG pages decodes 2.7 to 14 times faster than its `-U` frame.
+  - *Memory*: encode 1.1 to 2.0 times `-U`'s peak with one thread and up to 3.8 times with ten (1.05 GiB on the
+    4.5 MB PDF); decode up to 5.8 times with ten threads (927 MiB on the same file, where its `-U` frame takes
+    160 MiB at any count). Decode memory grows with the thread count because the nested frame's blocks decode side
+    by side, each with its own model tables; with one thread it is near or under `-U`'s. A memory limit (`-M`,
+    `max_memory`) bounds it: the decoder then runs fewer blocks at once.
+  Format: plan type 12 and tflag 15 on a codec-20 block (FORMAT.md 7.5); 0.0.1 and 0.0.2 refuse such a frame, and
+  every earlier frame decodes as before. The route's output does not depend on the thread count.
+  `tests/test_pdfroute.c` pins five frames (the committed frames of `fuzz/corpus/pdf` must be the bytes the
+  encoder writes, and decode to their fixtures) and checks that no level takes the route without the switch;
+  `tests/test_rebuild_switch.py` lists the route's input in its `ROUTED` table; the
+  fuzz target (`fuzz_pdfflate`) covers the frames and the threaded rebuild. `tests/format_reference.py` reads the
+  five layouts from FORMAT.md 7.5 alone and writes the zlib-setting and stored-block streams again with Python's
+  zlib; the frame's declared working set is checked before the decoder allocates from the nested header. The
+  determinism set and the size ledger hold the PDF fixtures as ordinary frames.
+
 ### Fixed
 
 - **A frame written under `--memlimit X` now always decodes under `--memlimit X`.** 37 MB of text compressed with
