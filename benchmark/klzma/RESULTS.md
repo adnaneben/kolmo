@@ -1,6 +1,71 @@
-# KLZMA parse: composite paths and nice 273 (review40 #93, R19)
+# KLZMA parse: composite path (review40 #93, R19)
 
-## Round 2 (2026-12-05/09): the gated version this PR now carries (head 5d744c25)
+## Round 3 (2026-12-10): after verdict s26 on R19-93b (base main 3a28ff70)
+
+s26 failed round 2 on two counts: ooffice encoded at 0.83x at T4/T10 for a 0.58-0.84% gain (a gain under 2% needs
+0.90x), and byte-identical controls encoded at 0.95-0.98x. Both are encoder-only fixes; the payload format is unchanged.
+
+**1. Files that do not take the strong parse run main's code.** In round 2 the plain and strong parses were one
+function, so every file paid for the strong code (a larger node, the composite tests, other inlining). Now
+`kolmo_klzma_compress_el` is main's function, with one test at entry. With `KOLMO_KLZMA_STRONG` at level 6 or more,
+it returns `km_compress_el_s`, a separate copy holding the strong parse, its node array and its own copies of every
+helper that main calls from one place only. Nothing of the strong parse is allocated or filled otherwise.
+Instructions retired (`kolmo -9 -T 1`, macOS `/usr/bin/time -l`, 6 interleaved runs each, median; main = 3a28ff70):
+
+| file (bytes identical to main) | main | head | change | main's own min-max spread |
+|---|---:|---:|---:|---:|
+| exe wasmtime-arm64 (holdout) | 9,001,021,949 | 8,999,653,540 | -0.015% | 0.059% |
+| dickens (text) | 5,324,484,656 | 5,322,406,801 | -0.039% | 0.157% |
+| canterbury.tar | 5,626,920,988 | 5,627,449,835 | +0.009% | 0.061% |
+| log bgl-1m | 577,692,984 | 578,088,873 | +0.069% | 0.150% |
+| x-ray | 16,022,450,739 | 16,019,861,343 | -0.016% | 0.039% |
+
+The first attempts at this split kept one compress function with a branch between the two parses. That cost
++0.1% to +0.6% because the compiler inlined differently (helpers called from two places stopped being inlined, and
+registers were allocated differently). Only the separate copy brought every control within 0.1%.
+
+**2. The serial cost is cut, not parallelised.** The parse is serial by construction (each window starts from the
+last one's state). Running it in parallel would make the bytes depend on the thread count, so the strong parse is
+made cheaper instead:
+- the composite path is priced after the longest match only;
+- the "rep k, literal, rep 0" path is dropped;
+- level 8 keeps main's nice length 192.
+
+Same ooffice, `-9`, size and instructions retired at T1 (single runs):
+
+| variant | ooffice bytes | change | instructions | change |
+|---|---:|---:|---:|---:|
+| main 3a28ff70 | 2,105,453 | | 9,649,090,363 | |
+| round 2 (all composites, nice 273) | 2,088,957 | -0.783% | 11,314,917,690 | +17.3% |
+| all composites, nice 192 | 2,089,022 | -0.780% | 11,167,828,769 | +15.7% |
+| no rep-k composite, nice 273 | 2,090,201 | -0.724% | 10,983,459,811 | +13.8% |
+| longest match only, nice 273 | 2,093,237 | -0.580% | 10,873,506,536 | +12.7% |
+| longest match only, nice 192 | 2,093,351 | -0.575% | 10,752,397,818 | +11.4% |
+| **head: longest match only, no rep-k, nice 192** | 2,094,598 | **-0.516%** | 10,276,909,203 | **+6.5%** |
+
+On the files the strong parse changes (`-9 -T 4`; every frame decoded by main's binary and compared, 0 failures),
+head versus main 3a28ff70:
+
+| file | round 2 | head |
+|---|---:|---:|
+| exe ooffice-x86 (4 MiB) | -0.842% | -0.561% |
+| ooffice | -0.783% | -0.516% |
+| ooffice@786432 / @200000 / @65536 / @49152 / @16384 | -0.786% / -0.655% / -0.645% / -0.709% / -0.582% | -0.558% / -0.484% / -0.455% / -0.506% / -0.442% |
+| silesia.tar | -0.041% | -0.027% |
+
+Checks: make check, determinism (152 frames, hashes equal main's), and ASan/UBSan `test-native` all pass. The size
+ledger moves two `-9` rows against main: r0.0.2/code.x86 334,679 → 334,439 (-0.072%) and v12/exe.bin 7,796 → 7,760
+(-0.46%).
+
+Frames are identical at T1, T4 and T10. The head keeps about two thirds of round 2's gain for about 40% of its
+instructions, and stays above the 0.5% per-type floor on the whole x86 files.
+
+**Timing:** queued as `R19-93c`. Cells are the ooffice files and the byte-identical controls; arms are main, main
+again (A/A) and head, at T1/T4/T10 over 5 rounds. Round 2 measured 0.83x at T4/T10 with +17% instructions. Whether
+head's +6.5% reaches 0.90x is what R19-93c decides. If it does not, the alternatives are the `e` switch
+(`KOLMO_T_REBUILD = 512`, PR #138) or `-U`.
+
+## Round 2 (2026-12-05/09): the gated version (head 5d744c25; superseded by round 3)
 
 After the fleet review (C03, A02) the change is gated. Encoder only; the payload format is unchanged.
 - **Gate C03-1.** KLZMA has the strong parse ("match, literal, rep 0" and "rep k, literal, rep 0" composite paths,

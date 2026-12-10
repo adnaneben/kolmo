@@ -271,17 +271,19 @@ static uint32_t km_find(km_mf *M, uint32_t p, km_m *out) {
 }
 
 /* ---------------- encoder ---------------- */
-/* kind: 0 literal, 1 short rep, 2-5 rep 0-3, 6 match, 7 literal then rep 0 (len); the composite paths of the
- * strong levels (review40 #93): 8 match (len, dist), literal, rep 0 (len2); 9 rep `dist` (len), literal, rep 0 (len2) */
-typedef struct { uint32_t price, prev, dist; uint16_t len, len2; uint8_t kind, state; uint32_t reps[4]; } km_node;
+typedef struct { uint32_t price, prev, dist; uint16_t len; uint8_t kind, state; uint32_t reps[4]; } km_node;   /* kind: 0 literal, 1 short rep, 2-5 rep 0-3, 6 match, 7 literal then rep 0 (len) */
+/* the strong parse's node: kinds 0-7 as above, 8 match (len, dist), literal, rep 0 (len2) */
+typedef struct { uint32_t price, prev, dist; uint16_t len, len2; uint8_t kind, state; uint32_t reps[4]; } km_node_s;
+#define KM_OPTS_N (KM_OPT + 2 * KM_MAXLEN + 4)   /* a composite path reaches up to 2 * KM_MAXLEN + 1 past the window */
 typedef struct { uint8_t kind; uint32_t len, dist; } km_dec;
 typedef struct {
     km_model m; km_rce rc; km_mf mf; const uint8_t *in; uint32_t n;
     uint16_t ptab[KM_ONE >> 4];
     uint32_t lenp[16][KM_MAXLEN + 1], rlenp[16][KM_MAXLEN + 1], slotp[4][64], distp[4][128], alignp[16];
-    int len_cnt, dist_cnt, state, combo; uint32_t reps[4];   /* combo: the strong parse (kinds 8 and 9) */
-    km_node opt[KM_OPT + 2 * KM_MAXLEN + 4];   /* a composite path reaches up to 2 * KM_MAXLEN + 1 past the window */ km_m M[KM_MAXLEN + 8], cache[KM_MAXLEN + 8]; uint32_t cache_pos, cache_nm;
+    int len_cnt, dist_cnt, state; uint32_t reps[4];
+    km_node opt[KM_OPT + KM_MAXLEN + 2]; km_m M[KM_MAXLEN + 8], cache[KM_MAXLEN + 8]; uint32_t cache_pos, cache_nm;
     km_dec D[2 * KM_OPT + 4];
+    km_node_s *opts;   /* the strong parse's nodes (KOLMO_KLZMA_STRONG only; NULL: the plain parse) */
 } km_enc;
 #define P0(p) E->ptab[(p) >> 4]
 #define P1(p) E->ptab[(KM_ONE - (p)) >> 4]
@@ -355,8 +357,6 @@ static uint32_t km_optimal(km_enc *E, uint32_t pos) {
                 case 1: st = st_short(st); break;
                 case 6: st = st_match(st); r[3] = r[2]; r[2] = r[1]; r[1] = r[0]; r[0] = c->dist; break;
                 case 7: st = st_rep(st_lit(st)); break;
-                case 8: st = st_rep(st_lit(st_match(st))); r[3] = r[2]; r[2] = r[1]; r[1] = r[0]; r[0] = c->dist; break;
-                case 9: { uint32_t k = c->dist, d = r[k]; for (; k > 0; k--) r[k] = r[k - 1]; r[0] = d; st = st_rep(st_lit(st_rep(st))); break; }
                 default: { uint32_t k = c->kind - 2u, d = r[k]; for (; k > 0; k--) r[k] = r[k - 1]; r[0] = d; st = st_rep(st); }
             }
             c->state = (uint8_t)st; memcpy(c->reps, r, sizeof r);
@@ -382,20 +382,9 @@ static uint32_t km_optimal(km_enc *E, uint32_t pos) {
             E->cache_pos = abs; E->cache_nm = nm; memcpy(E->cache, E->M, nm * sizeof(km_m));
             break;
         }
-#define KM_RELAX(J, PR, KIND, LEN, DIST) KM_RELAX2(J, PR, KIND, LEN, DIST, 0)
-#define KM_RELAX2(J, PR, KIND, LEN, DIST, L2) do { uint32_t j_ = (J), p_ = (PR); \
+#define KM_RELAX(J, PR, KIND, LEN, DIST) do { uint32_t j_ = (J), p_ = (PR); \
             if (j_ > reach) { for (uint32_t k_ = reach + 1; k_ <= j_; k_++) o[k_].price = KM_INF; reach = j_; } \
-            if (p_ < o[j_].price) { o[j_].price = p_; o[j_].prev = i; o[j_].kind = (KIND); o[j_].len = (uint16_t)(LEN); o[j_].dist = (DIST); o[j_].len2 = (uint16_t)(L2); } } while (0)
-/* after a match or rep of its full length L at distance D: a literal that differs from the byte D back, then rep 0 of
- * D again for the following 2+ bytes (only the longest such rep is priced), as LZMA-class optimisers do */
-#define KM_COMBO(L, D, S1, BASE, KIND, DF) do { const uint32_t L_ = (L), q_ = abs + L_, dd_ = (D) + 1; \
-            if (E->combo && q_ + 3 <= n && in[q_] != in[q_ - dd_] && in[q_ + 1] == in[q_ + 1 - dd_] && in[q_ + 2] == in[q_ + 2 - dd_]) { \
-                uint32_t lim_ = n - q_ - 1; if (lim_ > nice) lim_ = nice; if (lim_ > KM_MAXLEN) lim_ = KM_MAXLEN; \
-                const uint32_t l2_ = km_count(in + q_ + 1, in + q_ + 1 - dd_, lim_); \
-                const int s1_ = (S1), s2_ = st_lit(s1_); const uint32_t pq_ = q_ & pbm, pq1_ = (q_ + 1) & pbm; \
-                const uint32_t pr_ = (BASE) + P0(P->is_match[s1_][pq_]) + km_mlit_price(E, q_, in[q_ - dd_]) \
-                    + P1(P->is_match[s2_][pq1_]) + P1(P->is_rep[s2_]) + km_rep_price(E, 0, s2_, pq1_) + E->rlenp[pq1_][l2_]; \
-                KM_RELAX2(i + L_ + 1 + l2_, pr_, KIND, L_, DF, l2_); } } while (0)
+            if (p_ < o[j_].price) { o[j_].price = p_; o[j_].prev = i; o[j_].kind = (KIND); o[j_].len = (uint16_t)(LEN); o[j_].dist = (DIST); } } while (0)
         const uint32_t m0 = P0(P->is_match[st][ps]), m1 = P1(P->is_match[st][ps]);
         /* literal */
         { uint32_t lp = st >= 7 ? km_mlit_price(E, abs, in[abs - c->reps[0] - 1]) : km_lit_price(E, abs);
@@ -418,7 +407,6 @@ static uint32_t km_optimal(km_enc *E, uint32_t pos) {
         for (uint32_t k = 0; k < 4; k++) if (rl[k] >= 2) {
             uint32_t b = rep1p + km_rep_price(E, k, st, ps);
             for (uint32_t l = 2; l <= rl[k]; l++) KM_RELAX(i + l, b + E->rlenp[ps][l], 2 + k, l, 0);
-            KM_COMBO(rl[k], c->reps[k], st_rep(st), b + E->rlenp[ps][rl[k]], 9, k);
         }
         /* matches */
         if (nm) {
@@ -426,8 +414,208 @@ static uint32_t km_optimal(km_enc *E, uint32_t pos) {
             for (uint32_t k = 0; k < nm; k++) {
                 uint32_t d = E->M[k].dist - 1;
                 for (; l <= E->M[k].len; l++) KM_RELAX(i + l, b + E->lenp[ps][l] + km_dist_price(E, d, l), 6, l, d);
-                { const uint32_t L = E->M[k].len < maxl ? E->M[k].len : maxl; KM_COMBO(L, d, st_match(st), b + E->lenp[ps][L] + km_dist_price(E, d, L), 8, d); }
             }
+        }
+#undef KM_RELAX
+    }
+    /* back from node i to node 0 */
+    uint32_t nd = 0;
+    for (uint32_t j = i; j > 0; j = o[j].prev) nd += o[j].kind == 7 ? 2 : 1;
+    uint32_t k = nd;
+    for (uint32_t j = i; j > 0; j = o[j].prev) {
+        if (o[j].kind == 7) { k--; E->D[k].kind = 2; E->D[k].len = o[j].len; E->D[k].dist = 0; k--; E->D[k].kind = 0; E->D[k].len = 1; E->D[k].dist = 0; }
+        else { k--; E->D[k].kind = o[j].kind; E->D[k].len = o[j].len; E->D[k].dist = o[j].dist; }
+    }
+    return nd;
+}
+
+/* ---------------- the strong parse (KOLMO_KLZMA_STRONG; review40 #93) ----------------
+ * km_optimal plus the composite path "longest match, literal, rep 0" (kind 8), with its own
+ * node type and array, and its own copies (suffix _s) of the encode loop and of every helper that main calls from one
+ * place only (the coder's rce_lit and rce_direct too). The plain parse thus keeps main's code, call graph and inlining: on inputs that do not ask for the strong
+ * parse it runs main's instructions (within 0.1%, benchmark/klzma/RESULTS.md). Keep the copies in step with the
+ * originals above (only the composite path and the names differ). */
+static uint32_t km_ins_s(km_mf *M, uint32_t p, km_m *out) {
+    const uint8_t *s = M->in + p; uint32_t maxl = M->n - p; if (maxl > KM_MAXLEN) maxl = KM_MAXLEN;
+    const uint32_t lim = maxl < M->nice ? maxl : M->nice;
+    if (M->bt) return km_bt(M, p, lim, 0, out, 0, 1);
+    uint32_t h = KM_H4(M, s), c = M->h4[h], best = 1, nm = 0; M->chain[p] = c; M->h4[h] = p;
+    for (int d = 0; d < M->depth && c != KM_NONE && best < lim; d++) {   /* km_find's chain walk from best = 1 */
+        const uint8_t *q = M->in + c;
+        if (q[best] == s[best]) {
+            uint32_t l = km_count(s, q, maxl);
+            if (l > best) { best = l; out[nm].len = l; out[nm].dist = p - c; nm++; }
+        }
+        c = M->chain[c];
+    }
+    return nm;
+}
+static void km_skip_s(km_mf *M, uint32_t p) {
+    const uint8_t *s = M->in + p;
+    if (p + 4 <= M->n) {
+        M->h2[KM_H2(s)] = p; M->h3[KM_H3(s)] = p;
+        if (M->mt) return;   /* the workers insert p */
+        if (M->bt) { uint32_t lim = M->n - p; if (lim > M->nice) lim = M->nice; km_bt(M, p, lim, 0, NULL, 0, 0); }
+        else { uint32_t h = KM_H4(M, s); M->chain[p] = M->h4[h]; M->h4[h] = p; }
+    }
+    else if (p + 2 <= M->n) M->h2[KM_H2(s)] = p;
+}
+static uint32_t km_find_s(km_mf *M, uint32_t p, km_m *out) {
+    const uint8_t *s = M->in + p; uint32_t maxl = M->n - p, best = 1, nm = 0;
+    if (maxl > KM_MAXLEN) maxl = KM_MAXLEN;
+    if (maxl < 2) return 0;
+    if (p + 4 > M->n) {   /* the last bytes: 2-byte head only */
+        uint32_t c = M->h2[KM_H2(s)]; M->h2[KM_H2(s)] = p;
+        if (c != KM_NONE) { uint32_t l = km_count(s, M->in + c, maxl); if (l >= 2) { out[nm].len = l; out[nm].dist = p - c; nm++; } }
+        return nm;
+    }
+    uint32_t c2 = M->h2[KM_H2(s)], c3 = M->h3[KM_H3(s)];
+    M->h2[KM_H2(s)] = p; M->h3[KM_H3(s)] = p;
+    if (c2 != KM_NONE && p - c2 < (1u << 16)) { uint32_t l = km_count(s, M->in + c2, maxl); if (l > best) { best = l; out[nm].len = l; out[nm].dist = p - c2; nm++; } }
+    if (best < maxl && c3 != KM_NONE && c3 != c2) { uint32_t l = km_count(s, M->in + c3, maxl); if (l > best) { best = l; out[nm].len = l; out[nm].dist = p - c3; nm++; } }
+    if (M->bt) {
+        uint32_t lim = maxl < M->nice ? maxl : M->nice;
+        nm = M->mt ? km_mt_take(M, p, out, nm, best) : km_bt(M, p, lim, best, out, nm, 1);
+        if (nm && out[nm - 1].len == lim && lim < maxl) {   /* at the nice length: the full length of that match */
+            km_m *t = &out[nm - 1]; t->len = lim + km_count(s + lim, s + lim - t->dist, maxl - lim);
+        }
+        return nm;
+    }
+    if (M->mt) return best < maxl && best < M->nice ? km_mt_take(M, p, out, nm, best) : nm;   /* the chain walk below runs only then */
+    uint32_t h = KM_H4(M, s), c = M->h4[h]; M->chain[p] = c; M->h4[h] = p;
+    for (int d = 0; d < M->depth && c != KM_NONE && best < maxl && best < M->nice; d++) {
+        const uint8_t *q = M->in + c;
+        if (q[best] == s[best]) {
+            uint32_t l = km_count(s, q, maxl);
+            if (l > best) { best = l; out[nm].len = l; out[nm].dist = p - c; nm++; }
+        }
+        c = M->chain[c];
+    }
+    return nm;
+}
+static void km_dist_prices_s(km_enc *E) {
+    for (int ls = 0; ls < 4; ls++) {
+        for (uint32_t s = 0; s < 64; s++) E->slotp[ls][s] = km_tree_price(E, E->m.p.slot[ls], 6, s);
+        for (uint32_t d = 0; d < 128; d++) {
+            uint32_t s = km_slot(d), pr = E->slotp[ls][s];
+            if (s >= 4) { int nb = (int)(s >> 1) - 1; uint32_t base = (2u | (s & 1)) << nb; pr += km_rtree_price(E, E->m.p.spec[s], nb, d - base); }
+            E->distp[ls][d] = pr;
+        }
+    }
+    for (uint32_t a = 0; a < 16; a++) E->alignp[a] = km_rtree_price(E, E->m.p.align, 4, a);
+}
+static inline uint32_t km_dist_price_s(const km_enc *E, uint32_t d, uint32_t len) {
+    uint32_t ls = len - 2 < 3 ? len - 2 : 3;
+    if (d < 128) return E->distp[ls][d];
+    uint32_t s = km_slot(d); int nb = (int)(s >> 1) - 1;
+    return E->slotp[ls][s] + ((uint32_t)(nb - 4) << 4) + E->alignp[d & 15];
+}
+static uint32_t km_lit_price_s(const km_enc *E, uint32_t pos) {
+    const uint8_t *in = E->in; unsigned b = in[pos], prev = pos ? in[pos - 1] : 0, sym = 1; uint32_t s = 0;
+    const kp *pr = km_litp(&E->m, pos, prev);
+    for (int i = 7; i >= 0; i--) { unsigned bit = (b >> i) & 1; s += PB(pr[sym], bit); sym = sym << 1 | bit; }
+    return s;
+}
+static uint32_t km_mlit_price_s(const km_enc *E, uint32_t pos, unsigned mb) {
+    const uint8_t *in = E->in; unsigned b = in[pos], prev = pos ? in[pos - 1] : 0, sym = 1; uint32_t s = 0;
+    const kp *pr = km_litp(&E->m, pos, prev);
+    for (int i = 7; i >= 0; i--) {
+        unsigned bit = (b >> i) & 1, mbit = (mb >> i) & 1;
+        s += PB(pr[0x100 + (mbit << 8) + sym], bit); sym = sym << 1 | bit;
+        if (bit != mbit) { for (i--; i >= 0; i--) { bit = (b >> i) & 1; s += PB(pr[sym], bit); sym = sym << 1 | bit; } break; }
+    }
+    return s;
+}
+static uint32_t km_optimal_s(km_enc *E, uint32_t pos) {
+    km_node_s *o = E->opts; const uint8_t *in = E->in; const uint32_t n = E->n, nice = E->mf.nice, pbm = (1u << E->m.pb) - 1;
+    const km_probs *P = &E->m.p;
+    o[0].price = 0; o[0].state = (uint8_t)E->state; memcpy(o[0].reps, E->reps, sizeof E->reps);
+    uint32_t reach = 0, i;
+    for (i = 0;; i++) {
+        const uint32_t abs = pos + i;
+        if (i > 0 && (i >= reach || abs >= n)) break;
+        if (i >= KM_OPT) break;
+        if (i > 0) {   /* the node's state and repeat distances, from its best predecessor */
+            km_node_s *q = &o[o[i].prev], *c = &o[i]; int st = q->state; uint32_t r[4]; memcpy(r, q->reps, sizeof r);
+            switch (c->kind) {
+                case 0: st = st_lit(st); break;
+                case 1: st = st_short(st); break;
+                case 6: st = st_match(st); r[3] = r[2]; r[2] = r[1]; r[1] = r[0]; r[0] = c->dist; break;
+                case 7: st = st_rep(st_lit(st)); break;
+                case 8: st = st_rep(st_lit(st_match(st))); r[3] = r[2]; r[2] = r[1]; r[1] = r[0]; r[0] = c->dist; break;
+                default: { uint32_t k = c->kind - 2u, d = r[k]; for (; k > 0; k--) r[k] = r[k - 1]; r[0] = d; st = st_rep(st); }
+            }
+            c->state = (uint8_t)st; memcpy(c->reps, r, sizeof r);
+        }
+        uint32_t nm;
+        if (E->cache_pos == abs) { nm = E->cache_nm; memcpy(E->M, E->cache, nm * sizeof(km_m)); }
+        else nm = km_find_s(&E->mf, abs, E->M);
+        E->cache_pos = KM_NONE;
+        const km_node_s *c = &o[i]; const int st = c->state; const uint32_t ps = abs & pbm, maxl = n - abs < KM_MAXLEN ? n - abs : KM_MAXLEN;
+        uint32_t rl[4] = {0, 0, 0, 0}, rbest = 0, rk = 0;
+        for (uint32_t k = 0; k < 4; k++) {
+            uint32_t d = c->reps[k] + 1;
+            if (d <= abs && maxl >= 2 && in[abs] == in[abs - d] && in[abs + 1] == in[abs + 1 - d]) { rl[k] = km_count(in + abs, in + abs - d, maxl); if (rl[k] > rbest) { rbest = rl[k]; rk = k; } }
+        }
+        const uint32_t longest = nm ? E->M[nm - 1].len : 0;
+        if (rbest >= nice || longest >= nice) {
+            if (i == 0) {
+                if (rbest >= nice && rbest + 1 >= longest) { E->D[0].kind = (uint8_t)(2 + rk); E->D[0].len = rbest; E->D[0].dist = 0; }
+                else { E->D[0].kind = 6; E->D[0].len = longest; E->D[0].dist = E->M[nm - 1].dist - 1; }
+                for (uint32_t k = 1; k < E->D[0].len; k++) km_skip_s(&E->mf, abs + k);
+                return 1;
+            }
+            E->cache_pos = abs; E->cache_nm = nm; memcpy(E->cache, E->M, nm * sizeof(km_m));
+            break;
+        }
+#define KM_RELAX(J, PR, KIND, LEN, DIST) KM_RELAX2(J, PR, KIND, LEN, DIST, 0)
+#define KM_RELAX2(J, PR, KIND, LEN, DIST, L2) do { uint32_t j_ = (J), p_ = (PR); \
+            if (j_ > reach) { for (uint32_t k_ = reach + 1; k_ <= j_; k_++) o[k_].price = KM_INF; reach = j_; } \
+            if (p_ < o[j_].price) { o[j_].price = p_; o[j_].prev = i; o[j_].kind = (KIND); o[j_].len = (uint16_t)(LEN); o[j_].dist = (DIST); o[j_].len2 = (uint16_t)(L2); } } while (0)
+/* after a match of its full length L at distance D: a literal that differs from the byte D back, then rep 0 of
+ * D again for the following 2+ bytes (only the longest such rep is priced), as LZMA-class optimisers do */
+#define KM_COMBO(L, D, S1, BASE) do { const uint32_t L_ = (L), q_ = abs + L_, dd_ = (D) + 1; \
+            if (q_ + 3 <= n && in[q_] != in[q_ - dd_] && in[q_ + 1] == in[q_ + 1 - dd_] && in[q_ + 2] == in[q_ + 2 - dd_]) { \
+                uint32_t lim_ = n - q_ - 1; if (lim_ > nice) lim_ = nice; if (lim_ > KM_MAXLEN) lim_ = KM_MAXLEN; \
+                const uint32_t l2_ = km_count(in + q_ + 1, in + q_ + 1 - dd_, lim_); \
+                const int s1_ = (S1), s2_ = st_lit(s1_); const uint32_t pq_ = q_ & pbm, pq1_ = (q_ + 1) & pbm; \
+                const uint32_t pr_ = (BASE) + P0(P->is_match[s1_][pq_]) + km_mlit_price_s(E, q_, in[q_ - dd_]) \
+                    + P1(P->is_match[s2_][pq1_]) + P1(P->is_rep[s2_]) + km_rep_price(E, 0, s2_, pq1_) + E->rlenp[pq1_][l2_]; \
+                KM_RELAX2(i + L_ + 1 + l2_, pr_, 8, L_, (D), l2_); } } while (0)
+        const uint32_t m0 = P0(P->is_match[st][ps]), m1 = P1(P->is_match[st][ps]);
+        /* literal */
+        { uint32_t lp = st >= 7 ? km_mlit_price_s(E, abs, in[abs - c->reps[0] - 1]) : km_lit_price_s(E, abs);
+          KM_RELAX(i + 1, c->price + m0 + lp, 0, 1, 0);
+          /* a literal, then a repeat of the last distance from the next byte (only the full length is priced) */
+          const uint32_t d0 = c->reps[0] + 1;
+          if (maxl >= 3 && abs + 1 >= d0 && (d0 > abs || in[abs] != in[abs - d0]) && in[abs + 1] == in[abs + 1 - d0] && in[abs + 2] == in[abs + 2 - d0]) {
+              uint32_t l2 = km_count(in + abs + 1, in + abs + 1 - d0, (maxl - 1 < nice ? maxl - 1 : nice));
+              if (l2 >= 2) {
+                  const int s2 = st_lit(st); const uint32_t p2 = (abs + 1) & pbm;
+                  KM_RELAX(i + 1 + l2, c->price + m0 + lp + P1(P->is_match[s2][p2]) + P1(P->is_rep[s2]) + km_rep_price(E, 0, s2, p2) + E->rlenp[p2][l2], 7, l2, 0);
+              }
+          } }
+        if (maxl == 0) continue;
+        const uint32_t rep1p = c->price + m1 + P1(P->is_rep[st]);
+        /* short rep: one byte at the last distance */
+        if (c->reps[0] + 1 <= abs && in[abs] == in[abs - c->reps[0] - 1])
+            KM_RELAX(i + 1, rep1p + P0(P->is_rep0[st]) + P0(P->is_rep0_long[st][ps]), 1, 1, 0);
+        /* repeat matches */
+        for (uint32_t k = 0; k < 4; k++) if (rl[k] >= 2) {
+            uint32_t b = rep1p + km_rep_price(E, k, st, ps);
+            for (uint32_t l = 2; l <= rl[k]; l++) KM_RELAX(i + l, b + E->rlenp[ps][l], 2 + k, l, 0);
+        }
+        /* matches */
+        if (nm) {
+            uint32_t b = c->price + m1 + P0(P->is_rep[st]), l = 2;
+            for (uint32_t k = 0; k < nm; k++) {
+                uint32_t d = E->M[k].dist - 1;
+                for (; l <= E->M[k].len; l++) KM_RELAX(i + l, b + E->lenp[ps][l] + km_dist_price_s(E, d, l), 6, l, d);
+            }
+            /* the composite path after the longest match only (after every match, and after rep k, gained ~0.25% more on
+             * x86 code for ~9% more parse instructions: review40 #93 round 3) */
+            { const uint32_t d = E->M[nm - 1].dist - 1, L = E->M[nm - 1].len < maxl ? E->M[nm - 1].len : maxl;
+              KM_COMBO(L, d, st_match(st), b + E->lenp[ps][L] + km_dist_price_s(E, d, L)); }
         }
 #undef KM_RELAX
 #undef KM_RELAX2
@@ -435,30 +623,85 @@ static uint32_t km_optimal(km_enc *E, uint32_t pos) {
     }
     /* back from node i to node 0 */
     uint32_t nd = 0;
-    for (uint32_t j = i; j > 0; j = o[j].prev) nd += o[j].kind == 7 ? 2 : o[j].kind >= 8 ? 3 : 1;
+    for (uint32_t j = i; j > 0; j = o[j].prev) nd += o[j].kind == 7 ? 2 : o[j].kind == 8 ? 3 : 1;
     uint32_t k = nd;
     for (uint32_t j = i; j > 0; j = o[j].prev) {
-        if (o[j].kind >= 8) { k--; E->D[k].kind = 2; E->D[k].len = o[j].len2; E->D[k].dist = 0; k--; E->D[k].kind = 0; E->D[k].len = 1; E->D[k].dist = 0;
-            k--; if (o[j].kind == 8) { E->D[k].kind = 6; E->D[k].dist = o[j].dist; } else { E->D[k].kind = (uint8_t)(2 + o[j].dist); E->D[k].dist = 0; } E->D[k].len = o[j].len; }
+        if (o[j].kind == 8) { k--; E->D[k].kind = 2; E->D[k].len = o[j].len2; E->D[k].dist = 0; k--; E->D[k].kind = 0; E->D[k].len = 1; E->D[k].dist = 0;
+            k--; E->D[k].kind = 6; E->D[k].dist = o[j].dist; E->D[k].len = o[j].len; }
         else if (o[j].kind == 7) { k--; E->D[k].kind = 2; E->D[k].len = o[j].len; E->D[k].dist = 0; k--; E->D[k].kind = 0; E->D[k].len = 1; E->D[k].dist = 0; }
         else { k--; E->D[k].kind = o[j].kind; E->D[k].len = o[j].len; E->D[k].dist = o[j].dist; }
     }
     return nd;
 }
+static inline void rce_direct_s(km_rce *r, uint32_t v, int nb) {
+    while (nb--) { r->range >>= 1; if ((v >> nb) & 1) r->low += r->range; while (r->range < KM_TOP) { r->range <<= 8; rce_shift(r); } }
+}
+static void rce_lit_s(km_rce *r, kp *pr, unsigned b, int matched, unsigned mb) {
+    unsigned sym = 1;
+    if (matched) {
+        for (int i = 7; i >= 0; i--) {
+            unsigned bit = (b >> i) & 1, mbit = (mb >> i) & 1;
+            rce_bit(r, &pr[0x100 + (mbit << 8) + sym], bit); sym = sym << 1 | bit;
+            if (bit != mbit) { for (i--; i >= 0; i--) { bit = (b >> i) & 1; rce_bit(r, &pr[sym], bit); sym = sym << 1 | bit; } break; }
+        }
+    } else for (int i = 7; i >= 0; i--) { unsigned bit = (b >> i) & 1; rce_bit(r, &pr[sym], bit); sym = sym << 1 | bit; }
+}
+static __attribute__((noinline)) int km_encode_s(km_enc *E, const uint8_t *in, uint32_t n) {
+    km_probs *P = &E->m.p; km_rce *R = &E->rc; km_mf *M = &E->mf; const uint32_t pbm = (1u << E->m.pb) - 1;
+    uint32_t pos = 0;
+    while (pos < n) {
+        if (E->len_cnt >= 128) { km_len_prices(E, &P->len, E->lenp); km_len_prices(E, &P->rlen, E->rlenp); E->len_cnt = 0; }
+        if (E->dist_cnt >= 128) { km_dist_prices_s(E); E->dist_cnt = 0; }
+        uint32_t nd = km_optimal_s(E, pos);
+        for (uint32_t k = 0; k < nd; k++) {
+            const km_dec *d = &E->D[k]; const int st = E->state; const uint32_t ps = pos & pbm;
+            if (d->kind == 0) {
+                rce_bit(R, &P->is_match[st][ps], 0);
+                rce_lit_s(R, km_litp(&E->m, pos, pos ? in[pos - 1] : 0), in[pos], st >= 7, st >= 7 ? in[pos - E->reps[0] - 1] : 0);
+                E->state = st_lit(st); pos++; continue;
+            }
+            rce_bit(R, &P->is_match[st][ps], 1);
+            if (d->kind == 6) {
+                rce_bit(R, &P->is_rep[st], 0); rce_len(R, &P->len, d->len - 2, ps);
+                uint32_t dd = d->dist, s = km_slot(dd), ls = d->len - 2 < 3 ? d->len - 2 : 3;
+                rce_tree(R, P->slot[ls], 6, s);
+                if (s >= 4) {
+                    int nb = (int)(s >> 1) - 1; uint32_t x = dd - ((2u | (s & 1)) << nb);
+                    if (s < 14) rce_rtree(R, P->spec[s], nb, x);
+                    else { rce_direct_s(R, x >> 4, nb - 4); rce_rtree(R, P->align, 4, x & 15); }
+                }
+                E->reps[3] = E->reps[2]; E->reps[2] = E->reps[1]; E->reps[1] = E->reps[0]; E->reps[0] = dd;
+                E->state = st_match(st); E->len_cnt++; E->dist_cnt++;
+            } else {
+                rce_bit(R, &P->is_rep[st], 1);
+                if (d->kind == 1) { rce_bit(R, &P->is_rep0[st], 0); rce_bit(R, &P->is_rep0_long[st][ps], 0); E->state = st_short(st); pos++; continue; }
+                uint32_t rk = d->kind - 2u;
+                if (rk == 0) { rce_bit(R, &P->is_rep0[st], 0); rce_bit(R, &P->is_rep0_long[st][ps], 1); }
+                else {
+                    rce_bit(R, &P->is_rep0[st], 1);
+                    if (rk == 1) rce_bit(R, &P->is_rep1[st], 0); else { rce_bit(R, &P->is_rep1[st], 1); rce_bit(R, &P->is_rep2[st], rk == 3); }
+                    uint32_t dd = E->reps[rk]; for (; rk > 0; rk--) E->reps[rk] = E->reps[rk - 1]; E->reps[0] = dd;
+                }
+                rce_len(R, &P->rlen, d->len - 2, ps); E->state = st_rep(st); E->len_cnt++;
+            }
+            pos += d->len;
+        }
+        if (R->err || M->mterr) return -1;
+    }
+    return 0;
+}
 
-/* per level: finder depth, nice length, binary tree; snice: from level 6, the nice length when the caller asks for the
- * strong parse (KOLMO_KLZMA_STRONG), which also prices the composite paths (kinds 8, 9). Without it every level codes
- * as before (review40 #93: `-9` asks for it only in the coding a block keeps, not in its trials and probes). */
-static const struct { int depth, nice, bt, snice; } KM_LV[10] = {{0, 0, 0, 0}, {4, 16, 0, 0}, {8, 32, 0, 0}, {16, 48, 1, 0}, {24, 64, 1, 0},
-    {32, 64, 1, 0}, {48, 96, 1, 96}, {64, 128, 1, 128}, {96, 192, 1, 273}, {152, 273, 1, 273}};
+static const struct { int depth, nice, bt; } KM_LV[10] = {{0, 0, 0}, {4, 16, 0}, {8, 32, 0}, {16, 48, 1}, {24, 64, 1}, {32, 64, 1},
+    {48, 96, 1}, {64, 128, 1}, {96, 192, 1}, {152, 273, 1}};
 size_t kolmo_klzma_bound(size_t n) { return n + n / 64 + 1024; }
 size_t kolmo_klzma_compress(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int level) { return kolmo_klzma_compress_mt(in, n, out, cap, level, 1); }
 size_t kolmo_klzma_compress_mt(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int level, int threads) {
     return kolmo_klzma_compress_el(in, n, out, cap, level, threads, threads - 1, NULL);
 }
-size_t kolmo_klzma_compress_el(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int level, int threads, int passes, kolmo_budget *budget) {
-    int lc = 3, lp = 0, pb = 2, strong = (level & KOLMO_KLZMA_STRONG) != 0;
-    level &= ~KOLMO_KLZMA_STRONG;
+/* the strong parse's compress: kolmo_klzma_compress_el with E->opts and km_encode_s (kept apart so that the plain
+ * function below is main's code as it was: review40 #93) */
+static __attribute__((noinline)) size_t km_compress_el_s(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int level, int threads, int passes, kolmo_budget *budget) {
+    int lc = 3, lp = 0, pb = 2;
     if (level >= 1000) { int q = level / 10; lc = (q / 100) % 10 - 1; lp = (q / 10) % 10; pb = q % 10; level %= 10; }
     if (level < 1) level = 1;
     if (level > 9) level = 9;
@@ -467,8 +710,43 @@ size_t kolmo_klzma_compress_el(const uint8_t *in, size_t n, uint8_t *out, size_t
     if (!E) return 0;
     E->in = in; E->n = (uint32_t)n;
     int hlog = 16; while (hlog < 24 && ((size_t)1 << hlog) < n) hlog++;
-    km_mf *M = &E->mf; M->in = in; M->n = (uint32_t)n; M->hlog = hlog; M->depth = KM_LV[level].depth; M->bt = KM_LV[level].bt;
-    E->combo = strong && KM_LV[level].snice; M->nice = (uint32_t)(E->combo ? KM_LV[level].snice : KM_LV[level].nice);
+    km_mf *M = &E->mf; M->in = in; M->n = (uint32_t)n; M->hlog = hlog; M->depth = KM_LV[level].depth; M->nice = (uint32_t)KM_LV[level].nice; M->bt = KM_LV[level].bt;
+    if (!(E->opts = malloc(sizeof(km_node_s) * KM_OPTS_N))) { free(E); return 0; }
+    M->h4 = malloc(sizeof(uint32_t) << hlog); M->h3 = malloc(sizeof(uint32_t) << 16); M->h2 = malloc(sizeof(uint32_t) << 16); if (M->bt) M->son = malloc(sizeof(uint32_t) * 2 * (n + 1)); else M->chain = malloc(sizeof(uint32_t) * (n + 1));
+    if (!M->h4 || !M->h3 || !M->h2 || !(M->bt ? (void *)M->son : (void *)M->chain) || km_model_init(&E->m, lc, lp, pb)) goto out;
+    memset(M->h4, 0xFF, sizeof(uint32_t) << hlog); memset(M->h3, 0xFF, sizeof(uint32_t) << 16); memset(M->h2, 0xFF, sizeof(uint32_t) << 16);
+    {   /* K workers beside the parse (not with two threads: one worker beside the parse gained nothing in KLZH2) */
+        int K = threads >= 3 ? threads - 1 : 0; if (K > KM_MTMAXK) K = KM_MTMAXK;
+        if (K > 0 && n >= KM_MT_MIN) M->mt = km_mt_start(M, K, passes, budget);
+    }
+    for (uint32_t i = 0; i < (KM_ONE >> 4); i++) E->ptab[i] = (uint16_t)km_price_of((i << 4) + 8);
+    out[0] = (uint8_t)(lc + 9 * (lp + 5 * pb));
+    km_rce *R = &E->rc; R->low = 0; R->range = 0xFFFFFFFFu; R->cache = 0; R->csize = 1; R->p = out + 1; R->e = out + cap;
+    E->cache_pos = KM_NONE; E->len_cnt = E->dist_cnt = 1 << 30;
+    km_probs *P = &E->m.p; const uint32_t pbm = (1u << pb) - 1;
+    if (km_encode_s(E, in, (uint32_t)n)) goto out;
+    for (int k = 0; k < 5; k++) rce_shift(R);
+    if (!R->err && (size_t)(R->p - out) < n + 16) r = (size_t)(R->p - out);
+out:
+    km_mt_end(M->mt);
+    free(M->h4); free(M->h3); free(M->h2); free(M->chain); free(M->son); free(E->m.lit); free(E->opts); free(E);
+    return r;
+}
+size_t kolmo_klzma_compress_el(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int level, int threads, int passes, kolmo_budget *budget) {
+    if (level & KOLMO_KLZMA_STRONG) {   /* the strong parse from level 6 (km_compress_el_s); below, the plain parse */
+        level &= ~KOLMO_KLZMA_STRONG;
+        if ((level >= 1000 ? level % 10 : level) >= 6) return km_compress_el_s(in, n, out, cap, level, threads, passes, budget);
+    }
+    int lc = 3, lp = 0, pb = 2;
+    if (level >= 1000) { int q = level / 10; lc = (q / 100) % 10 - 1; lp = (q / 10) % 10; pb = q % 10; level %= 10; }
+    if (level < 1) level = 1;
+    if (level > 9) level = 9;
+    if (lc < 0 || lc > 8 || lp > 4 || pb > 4 || lc + lp > 4 || n >= 0xFFFFFF00u || cap < 16) return 0;
+    km_enc *E = calloc(1, sizeof *E); size_t r = 0;
+    if (!E) return 0;
+    E->in = in; E->n = (uint32_t)n;
+    int hlog = 16; while (hlog < 24 && ((size_t)1 << hlog) < n) hlog++;
+    km_mf *M = &E->mf; M->in = in; M->n = (uint32_t)n; M->hlog = hlog; M->depth = KM_LV[level].depth; M->nice = (uint32_t)KM_LV[level].nice; M->bt = KM_LV[level].bt;
     M->h4 = malloc(sizeof(uint32_t) << hlog); M->h3 = malloc(sizeof(uint32_t) << 16); M->h2 = malloc(sizeof(uint32_t) << 16); if (M->bt) M->son = malloc(sizeof(uint32_t) * 2 * (n + 1)); else M->chain = malloc(sizeof(uint32_t) * (n + 1));
     if (!M->h4 || !M->h3 || !M->h2 || !(M->bt ? (void *)M->son : (void *)M->chain) || km_model_init(&E->m, lc, lp, pb)) goto out;
     memset(M->h4, 0xFF, sizeof(uint32_t) << hlog); memset(M->h3, 0xFF, sizeof(uint32_t) << 16); memset(M->h2, 0xFF, sizeof(uint32_t) << 16);

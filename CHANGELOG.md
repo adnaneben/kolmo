@@ -155,14 +155,14 @@
   bytes as fast (LZ, Huffman, rANS, store), sort (BWT, KLZMA, audio profile 0) and model (context mixing, FASTQ
   family, GR6+, kimg, audio profile 1). A service bounds work by refusing frames over its model-byte budget.
 
-### KLZMA parse: composite paths and nice 273 (review40 #93)
+### KLZMA parse: composite path (review40 #93)
 
-- **`-9` is smaller on x86 code** (ooffice -0.78%). KLZMA has a strong parse, an encoder-only opt-in
-  (`KOLMO_KLZMA_STRONG`) for levels 6-9. It prices "match, literal, rep 0" and "rep, literal, rep 0", as LZMA-class
-  optimisers do, and level 8 uses nice length 273. `-9` uses it only in the coding a block keeps, never in trials and
-  probes, and only on x86 code streams: the one type where it gained at least 0.5% and never made a file larger.
-  Without a strong request every level codes exactly as before. The payload format is unchanged, and 0.0.1 and 0.0.2
-  decode the new frames. Results are in `benchmark/klzma/RESULTS.md`; the timing is queued (`R19-93b`).
+- **`-9` is smaller on x86 code** (ooffice -0.52%). KLZMA has a strong parse, an encoder-only opt-in
+  (`KOLMO_KLZMA_STRONG`) for levels 6-9. After the longest match it also prices "match, literal, rep 0", as
+  LZMA-class optimisers do. `-9` uses it only in the coding a block keeps, never in trials and probes, and only on x86
+  code streams, the one type where it gained at least 0.5% and never made a file larger. Every other input runs the
+  same code as before, both bytes and instructions. The payload format is unchanged, and 0.0.1 and 0.0.2 decode the
+  new frames. Results are in `benchmark/klzma/RESULTS.md`; the timing is queued (`R19-93c`).
 
 ### Encoder routing: nine planner and coder fixes from the 40-reviewer review (and two more)
 

@@ -18,8 +18,8 @@
    Payload: properties u8 (lc + 9 lp + 45 pb, lc + lp <= 4, pb <= 4) | range-coded stream (5 flush bytes).
    Levels 1-9 set the match finder (hash chains at 1-2, binary trees from 3), its depth and the nice length
    (6: depth 48, nice 96; 8: depth 96, nice 192; 9: depth 152, nice 273). With KOLMO_KLZMA_STRONG or'ed into the level,
-   levels 6-9 also price the composite paths "match, literal, rep 0" and "rep, literal, rep 0", and level 8 uses
-   nice 273 (review40 #93); the product asks for it only in the coding a `-9` block keeps (codec_ctx.final_coding).
+   levels 6-9 also price the composite path "longest match, literal, rep 0" (review40 #93); the product asks for it
+   only in the coding a `-9` block of x86 code keeps (codec_ctx.final_coding).
    The product uses levels 1, 4 and 8 (codecs/native.c native_level: `-9` is level 8); level 9 is reachable only
    through this API. The encoder settings never change the payload format. */
 #ifndef KOLMO_ALGO_KLZMA_H
