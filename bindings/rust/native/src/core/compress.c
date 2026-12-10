@@ -55,6 +55,11 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
 #ifndef KOLMO_MERGE_L8
 #define KOLMO_MERGE_L8 ((uint64_t)2 << 20)     /* level 8: a merged unit stays within what it codes both ways whole */
 #endif
+#ifndef KOLMO_MERGE_MIN
+#define KOLMO_MERGE_MIN ((uint64_t)1 << 10)   /* levels 8-9: a part under 1 KiB (a run of tar headers) is not merged:
+                                                 such joins gained silesia.tar 75 B and cost it the sizing pass (the e
+                                                 tier: no gain, plain speed); mozilla keeps -3.74% of its -3.85% */
+#endif
 #ifndef KOLMO_MERGE_SMALL
 #define KOLMO_MERGE_SMALL ((uint64_t)8 << 20)  /* R03's interim rule: two neighbours of at most 8 MiB always merge */
 #endif
@@ -240,6 +245,7 @@ static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t
                 && !a->experimental_dna && !b->experimental_dna && !a->experimental_table && !b->experimental_table
                 && !a->experimental_pcm && !b->experimental_pcm && skind[w - 1] == skind[g] && se[w - 1] == ss[g];
             if (join && p->mode == KOLMO_MAX && p->level == 1) join = se[g] - ss[w - 1] <= KOLMO_MERGE_L8;
+            if (join && p->mode == KOLMO_MAX && (glen < KOLMO_MERGE_MIN || se[w - 1] - ss[w - 1] < KOLMO_MERGE_MIN)) join = 0;
             if (join && p->mode == KOLMO_MAX && !(glen <= KOLMO_MERGE_SMALL && prevlen <= KOLMO_MERGE_SMALL))
                 join = seg_repeat_permille(src + ss[w - 1], (size_t)(se[w - 1] - ss[w - 1]), src + ss[g], (size_t)glen) >= KOLMO_MERGE_SHARE;
             prevlen = glen;

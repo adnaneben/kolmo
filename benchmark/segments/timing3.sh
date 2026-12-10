@@ -7,11 +7,13 @@
 # Columns: job, file, binary, setting, op, threads, round, wall s, peak RSS bytes, frame bytes, load before, load after.
 # Load guard: each row waits for a 1-minute load <= 12 and is retried (up to 6 times) when the load before or after it
 # is above 12; rows already within the limit in the output are skipped (resumable).
-# Binaries (bin/): kolmo-main = main 3a28ff70 (= 1efd7097's tree), kolmo-main-aa = a copy of it, kolmo-e = this branch
-# at 28de541a. nobit2 / biton2: the same jobs with kolmo-e2, this branch after the memory fix (large buffers mapped).
+# Binaries (bin/): kolmo-main = main (3a28ff70 for nobit/nobit2, d9d9ebc3 from nobit3 on), kolmo-main-aa = a copy, kolmo-e = this branch
+# at 28de541a. nobit2 / biton2: the same jobs with kolmo-e2 (7f0c2cbd). nobit3 / biton3: kolmo-e3, the head with the
+# minimum-gain rule on #140's final bigmem. Every frame is decoded by the binary that wrote it (before nobit3, all
+# decodes used kolmo-main, so the decode rows of nobit2 and biton2 do not count). bin/REVS records each binary's commit.
 V=$HOME/Kolmo-Reviews/review-20261119T083610Z.J62kQD; D=$V/review40b/work/item5; B=$D/bin; tmp=$D/tmp; mkdir -p $tmp
 job=$1; out=$D/timing3-$job.tsv
-E=kolmo-e; case $job in *2) E=kolmo-e2; job=${job%2}; out=$D/timing3-${job}2.tsv;; esac
+E=kolmo-e; case $job in *2) E=kolmo-e2; job=${job%2}; out=$D/timing3-${job}2.tsv;; *3) E=kolmo-e3; job=${job%3}; out=$D/timing3-${job}3.tsv;; esac
 load() { sysctl -n vm.loadavg | awk '{print $2}'; }
 waitload() { local i=0; while awk "BEGIN{exit !($(load) > 12)}" && [ $i -lt 240 ]; do sleep 15; i=$((i+1)); done; }
 have() { [ -f $out ] && awk -F'\t' -v k="$1" '($2"|"$3"|"$4"|"$5"|"$6"|"$7)==k && $11<=12 && $12<=12' $out | wc -l | tr -d ' ' || echo 0; }
@@ -27,7 +29,7 @@ one() {   # file bin setting threads round: encode then decode, each within the 
       $B/$b $s -T $t -f -c $V/$f > $fr 2>/dev/null                      # the frame (untimed; frames do not depend on -T)
       waitload; local l0=$(load)
       if [ $op = enc ]; then /usr/bin/time -l $B/$b $s -T $t -f -c $V/$f > /dev/null 2> $tmp/t3.err
-      else /usr/bin/time -l $B/kolmo-main -d -T $t -c $fr > /dev/null 2> $tmp/t3.err; fi
+      else /usr/bin/time -l $B/$b -d -T $t -c $fr > /dev/null 2> $tmp/t3.err; fi   # decoded by the binary that wrote it
       row "$(basename $f)" $b "$s" $op $t $r $(stat -f%z $fr) $l0
       tail -1 $out | awk -F'\t' '{exit !($11<=12 && $12<=12)}' && break
     done
@@ -47,5 +49,5 @@ case $job in
         for r in 1 2; do one $f $E -$L $t $r; one $f $E -${L}e $t $r; done
       done; done
     done;;
-  *) echo "usage: $0 nobit|biton|nobit2|biton2" >&2; exit 2;;
+  *) echo "usage: $0 nobit|biton|nobit2|biton2|nobit3|biton3" >&2; exit 2;;
 esac
