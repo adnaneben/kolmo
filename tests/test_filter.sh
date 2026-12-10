@@ -67,7 +67,8 @@ for f in -0 -1 -6 -9 -9e -6e -e --fast --best --extreme -T0 "-T 1" -T1 --threads
     kolmo -dc f.kolmo | cmp - in.bin || fail "kolmo $f round trip"
 done
 kolmo -0 -c in.bin | cmp - "$(kolmo -1 -c in.bin > l1.kolmo; echo l1.kolmo)" || fail "-0 is level 1"
-kolmo -9e -c in.bin | cmp - "$(kolmo -9 -c in.bin > l9.kolmo; echo l9.kolmo)" || fail "-9e is level 9"
+# -9e is level 9 plus rebuilds (the `e` suffix, tests/test_rebuild_switch.py): in.bin holds no compressed data, so -9's bytes
+kolmo -9e -c in.bin | cmp - "$(kolmo -9 -c in.bin > l9.kolmo; echo l9.kolmo)" || fail "-9e on a file without compressed data is -9"
 kolmo --best -c in.bin | cmp - l9.kolmo || fail "--best is level 9"
 kolmo --fast -c in.bin | cmp - l1.kolmo || fail "--fast is level 1"
 kolmo --uncompress --to-stdout l9.kolmo | cmp - in.bin || fail "--uncompress --to-stdout"

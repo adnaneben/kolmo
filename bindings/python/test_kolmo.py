@@ -1,6 +1,6 @@
 """Tests for the kolmo Python binding. Run after `make lib` (and `make` for the CLI cross-check):
     python3 bindings/python/test_kolmo.py"""
-import ctypes, os, resource, subprocess, sys, tempfile
+import ctypes, os, re, resource, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kolmo
 
@@ -113,11 +113,22 @@ def main():
     def fail(msg):
         nonlocal fails
         fails += 1; print("FAIL", msg)
+    # the parameters compress() passes down: rebuild=True sets bit 512 (KOLMO_T_REBUILD) and nothing else; frames are
+    # the same either way until a route reads the bit, so this is checked on the parameters themselves
+    fields = lambda p: (p.mode, p.level, p.threads, p.block, p.transforms, p.mem_limit)
+    for lv in LEVELS:
+        a, b = fields(kolmo._params(lv)), fields(kolmo._params(lv, rebuild=True))
+        if a[4] & 512: fail(f"level {lv}: bit 512 set without rebuild")
+        if not b[4] & 512: fail(f"level {lv}: rebuild=True does not set bit 512")
+        if a[:4] + (a[4] | 512, a[5]) != b: fail(f"level {lv}: rebuild=True changes more than bit 512: {a} {b}")
+    print("rebuild=True sets bit 512 of the parameters at every level, and only that bit")
     for data in samples:
         for lv in LEVELS:
             blob = kolmo.compress(data, level=lv, threads=1)
             if kolmo.decompress(blob) != data: fail(f"level {lv} len {len(data)}: round trip")
             if blob != kolmo.compress(data, level=lv, threads=4): fail(f"level {lv}: threads change the output")
+            # rebuild (the CLI's -Ne): no embedded compressed data here, so the level's own bytes
+            if blob != kolmo.compress(data, level=lv, threads=1, rebuild=True): fail(f"level {lv}: rebuild=True changed the output")
         if data:
             r = kolmo.compress(data)
             if kolmo.original_size(r) != len(data): fail("original_size")
@@ -184,7 +195,19 @@ def main():
                 flag = "-U" if lv == "ultra" else f"-{lv}"
                 cli = subprocess.run([CLI, flag, "-c", src], capture_output=True, check=True).stdout
                 if cli != kolmo.compress(data, level=lv): fail(f"CLI {flag} and Python level={lv!r} differ")
-        print("CLI and Python give the same bytes at every level")
+                cli = subprocess.run([CLI, flag + "e", "-c", src], capture_output=True, check=True).stdout
+                if cli != kolmo.compress(data, level=lv, rebuild=True): fail(f"CLI {flag}e and Python level={lv!r}, rebuild=True differ")
+            # and the same parameters: the CLI's -vvv line against _params, with and without e
+            env = {k: v for k, v in os.environ.items() if k not in ("KOLMO_MEMLIMIT", "KOLMO_REBUILD")}
+            for lv in LEVELS:
+                flag = "-U" if lv == "ultra" else f"-{lv}"
+                for e in (False, True):
+                    r = subprocess.run([CLI, "-vvv", flag + ("e" if e else ""), "-c", src], capture_output=True, env=env)
+                    m = re.search(rb"parameters: mode (\d+), level (-?\d+), threads (\d+), block (\d+), transforms (\d+)", r.stderr)
+                    p = kolmo._params(lv, rebuild=e)
+                    if not m or tuple(int(x) for x in m.groups()) != (p.mode, p.level, p.threads, p.block, p.transforms):
+                        fail(f"CLI -vvv {flag}{'e' if e else ''} parameters differ from Python's: {r.stderr[:200]!r}")
+        print("CLI and Python give the same bytes and parameters at every level, with and without rebuild")
         # a `kolmo archive` file is refused (its frame is the internal chunk store, not a file), never returned
         with tempfile.TemporaryDirectory() as t:
             for nm in ("a", "b"):

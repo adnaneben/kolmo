@@ -18,6 +18,9 @@ part = kolmo.read_range(blob, 1_000_000, 4096)                   # decode only t
 Levels: one scale from `1` (fastest) to `9` (max), `3` (light) the default, and `"ultra"` (context mixing,
 outside the scale: about as slow to decompress as to compress). Names work too: `"fastest"` (1), `"light"` (3),
 `"balanced"` (5), `"compact"` (7), `"max"` (9). A level gives the same bytes as `kolmo -N` on the command line.
+`rebuild=True` at any level is the command line's `e` suffix (`kolmo -9e`, `kolmo -Ue`): compressed data found inside
+the input is also rebuilt where a rebuild route takes it, never larger than the level alone; an input that no route
+takes gives the level's own bytes.
 `threads=0` (the default) uses all cores; `memlimit` takes bytes or `"512M"`, `"8G"`, `"50%"`, `"max"`.
 `decompress`, `original_size` and `read_range` read everything the command line writes: one frame, frames one after
 another, and `kolmo --stream` output (also what the CLI writes for pipes over 256 MiB). `decompress` checks every

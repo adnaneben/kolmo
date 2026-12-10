@@ -62,12 +62,29 @@ the letter already means something else in Kolmo; the table says what happens.
 | `-1` … `-9` | presets | levels | levels 1 (fastest) … 9 (max) | same scale; Kolmo's own levels (`docs/LEVELS.md`) |
 | default level | `-6` | `-6` | `-3` | differs: for xz's ratio use `-6` (smaller than `xz -9` on Silesia) |
 | `-0` | fastest preset | — | = `-1` | added: the fastest Kolmo level. Kolmo has no level 0, and `--level 0` stays an error |
-| `-e`, `--extreme` | slower variant of the preset | — | accepted, no effect (`-9e` = `-9`) | added. Kolmo has no "same level, more effort" variant; `-U` (ultra) is not one, it decodes about as slowly as it compresses, so `-e` is not mapped to it |
+| `-e`, `--extreme` | slower variant of the preset | — | the `e` suffix: the level plus rebuilds (`-9e` = `-9 --rebuild`) | same idea: the level, with more effort spent. **Changed in 0.0.3** (was accepted with no effect, `-9e` = `-9`, before any release shipped it): see below. `-U` (ultra) is still not mapped to it |
 | `--fast`, `--best` | = `-0`, `-9` | = `-1`, `-9` | = `-1`, `-9` | added |
 | `-T N`, `--threads=N` | threads, 0 = all | — (pigz `-p`) | threads, 0 = all (the default) | same; output identical at every N |
 | `-M SIZE`, `--memlimit=SIZE` | memory limit | — | memory limit (`512M`, `8G`, `50%`, `max`) | same |
 | `--memory=SIZE` | = `--memlimit` | — | = `--memlimit` | added |
 | `--block-size=SIZE` | bytes (`16MiB` accepted) | — | MiB, a number (`--block-size 16`) | conflict in units: `--block-size 16MiB` is refused (exit 2), a bare number means MiB |
+
+#### `-e`: rebuilds (0.0.3)
+
+`e` after any level (`-1e` … `-9e`, `-Ue`), `-e` on its own (the default level, 3), `--rebuild` and xz's `--extreme`
+all set one switch: **rebuilds** (`KOLMO_T_REBUILD`, `docs/ACCEPTANCE.md` section 3c). Compressed data found inside
+the input (deflate, bzip2, LZW and the like, in archives, documents and media files) may then be coded as its
+decoded content plus a recipe that rebuilds it byte for byte, where a rebuild route takes it. As with xz, the switch
+stays on when a later option changes the level (`-9e -5` = `-5e`). `KOLMO_REBUILD=1` in the environment sets it too.
+
+- A file without embedded compressed data gives the same bytes as the plain level, at the same speed.
+- Otherwise the output is never larger than the plain level, stays within the level's memory cap and `-M`, and does
+  not depend on the thread count. Rebuilt parts may decode more slowly, and decoding them needs 0.0.3 or later.
+- The routes land one by one (`CHANGELOG.md`). Until a route takes a file, `-Ne` writes exactly what `-N` writes.
+
+This is an intentional change. The development builds after 0.0.2 accepted `-e` and `--extreme` with no effect
+(`-9e` was `-9`). 0.0.2 itself refused `-e`. A script written for xz that passes `-9e` now gets level 9 plus
+rebuilds, which is what xz's `-e` asks for: the same level, smaller output for more effort.
 
 ### Format, names and checks
 

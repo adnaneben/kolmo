@@ -120,14 +120,47 @@ static size_t kz_parse(const uint8_t *in, size_t n, const kz_par *P, kz_seq *S, 
     free(M.head); free(M.chain);
     *anchor_out = anchor; *err = 0; return ns;
 }
+/* Clean per-thread hash tables for small blocks. A parse that fills a 2^lg table for a block much shorter than it
+ * (1-4 MiB filled per call at levels 4-7, 384 KiB in the fast parse and the planner's probe, whatever n) takes one
+ * from here instead: it stays allocated for the thread, every entry at its empty value between calls, and the parse
+ * resets only the entries its block can have written (each position's own hash) before returning it. The table, the
+ * hashes and so the output are exactly those of a fresh table. The memory a thread keeps is what each call used to
+ * allocate and fill (at most 4 MiB for the head of levels 7-9, 1 MiB for level 4, 384 KiB for the fast parse); it is
+ * freed when the thread exits. */
+enum { KZ_CT_KO, KZ_CT_LAZY, KZ_CT_FL, KZ_CT_FS, KZ_CT_N };
+typedef struct { uint32_t *p; size_t cap; } kz_ct;
+static pthread_key_t kz_ct_key; static pthread_once_t kz_ct_once = PTHREAD_ONCE_INIT; static int kz_ct_ok;
+static void kz_ct_free(void *v) { kz_ct *t = v; for (int i = 0; i < KZ_CT_N; i++) free(t[i].p); free(t); }
+static void kz_ct_init(void) { kz_ct_ok = !pthread_key_create(&kz_ct_key, kz_ct_free); }
+/* a clean table of at least 2^lg entries of the slot's empty value (fill: 0 or 0xFF bytes) for a block of n bytes, or
+ * NULL when the block is not small against the table (2^lg < 8n) or memory is short: then the caller allocates and
+ * fills its own, as before */
+static uint32_t *kz_ct_get(int slot, int lg, size_t n, int fill) {
+    const size_t need = (size_t)1 << lg;
+    if (lg > 20 || need < 8 * n) return NULL;
+    pthread_once(&kz_ct_once, kz_ct_init); if (!kz_ct_ok) return NULL;
+    kz_ct *t = pthread_getspecific(kz_ct_key);
+    if (!t) {
+        if (!(t = calloc(KZ_CT_N, sizeof *t))) return NULL;
+        if (pthread_setspecific(kz_ct_key, t)) { free(t); return NULL; }
+    }
+    if (t[slot].cap < need) {
+        free(t[slot].p); t[slot].cap = 0;
+        if (!(t[slot].p = malloc(need * sizeof(uint32_t)))) return NULL;
+        memset(t[slot].p, fill, need * sizeof(uint32_t)); t[slot].cap = need;
+    }
+    return t[slot].p;
+}
 /* the fast parse (KLZH levels 1-3): two hash tables, 8-byte and 5-byte keys, one candidate each, greedy, a repeat
  * check one byte ahead, and a step that grows with the length of the current literal run; only the start and the
  * end of each match are inserted. minm: shortest match taken from the 5-byte table (measured: 6 instead of 4 is
  * 3.2% smaller on the structured set, 0.8% larger on Silesia; 4 is kept, a per-block choice is a tuning item) */
 static inline uint32_t kz_h8(const uint8_t *p, int lg) { return (uint32_t)((kz_r64(p) * 0xCF1BBCDCB7A56463ull) >> (64 - lg)); }
 static size_t kz_parse_dfast(const uint8_t *in, size_t n, int hl, int hs, int skip, int minm, kz_seq *S, size_t *anchor_out, int *err) {
-    uint32_t *tl = calloc((size_t)1 << hl, 4), *ts = calloc((size_t)1 << hs, 4); size_t ns = 0;
-    if (!tl || !ts) { free(tl); free(ts); *err = 1; return 0; }
+    uint32_t *ctl = kz_ct_get(KZ_CT_FL, hl, n, 0), *cts = ctl ? kz_ct_get(KZ_CT_FS, hs, n, 0) : NULL;   /* small blocks: clean tables */
+    if (!cts) ctl = NULL;
+    uint32_t *tl = ctl ? ctl : calloc((size_t)1 << hl, 4), *ts = cts ? cts : calloc((size_t)1 << hs, 4); size_t ns = 0;
+    if (!tl || !ts) { if (!ctl) { free(tl); free(ts); } *err = 1; return 0; }
     const uint8_t *ie = in + n; size_t pos = 1, anchor = 0; uint32_t rep0 = 0;
     while (pos + 9 <= n) {
         size_t ml, start; uint32_t off;
@@ -154,7 +187,10 @@ static size_t kz_parse_dfast(const uint8_t *in, size_t n, int hl, int hs, int sk
             tl[kz_h8(in + pos - 2, hl)] = (uint32_t)(pos - 2); ts[kz_h5(in + pos - 1, hs)] = (uint32_t)(pos - 1);
         }
     }
-    free(tl); free(ts); *anchor_out = anchor; *err = 0; return ns;
+    if (ctl) {   /* every entry written was at the 8-byte hash of a position p with p + 8 <= n */
+        for (size_t p = 0; p + 8 <= n; p++) { tl[kz_h8(in + p, hl)] = 0; ts[kz_h5(in + p, hs)] = 0; }
+    } else { free(tl); free(ts); }
+    *anchor_out = anchor; *err = 0; return ns;
 }
 static inline uint32_t kz_h6(const uint8_t *p, int lg) { return (uint32_t)(((kz_r64(p) << 16) * 0xCF1BBCDCB7A56463ull) >> (64 - lg)); }
 static inline void kz_mtf(uint32_t r[3], uint32_t off) {   /* the KLZH repeat offsets' move to front */
@@ -651,9 +687,14 @@ static size_t kz_best(kz_mf *M, size_t pos, const uint32_t r[3], size_t minm, ui
 }
 static size_t kz_parse_lazy(const uint8_t *in, size_t n, const kz_par *P, size_t minm, kz_seq *S, size_t *anchor_out, int *err) {
     kz_mf M = {in, n, NULL, NULL, 0, 0, *P, minm >= 5}; size_t ns = 0;
-    M.head = malloc(sizeof(uint32_t) << P->hlog); M.chain = malloc(sizeof(uint32_t) << P->clog); M.cmask = (1u << P->clog) - 1;
-    if (!M.head || !M.chain) { free(M.head); free(M.chain); *err = 1; return 0; }
-    memset(M.head, 0xFF, sizeof(uint32_t) << P->hlog);
+    /* The chain needs one slot per position: with 2^clog >= n no slot is reused and every distance stays within cmask,
+     * so a chain sized to the block gives the same matches (it was 16 MiB per call at level 4). The head is the
+     * level's, from a clean per-thread table for small blocks (kz_ct_get). Same output as a fresh full-size table. */
+    while (M.P.clog > 12 && ((size_t)1 << (M.P.clog - 1)) >= n) M.P.clog--;
+    uint32_t *ch = kz_ct_get(KZ_CT_LAZY, P->hlog, n, 0xFF);
+    M.head = ch ? ch : malloc(sizeof(uint32_t) << P->hlog); M.chain = malloc(sizeof(uint32_t) << M.P.clog); M.cmask = (1u << M.P.clog) - 1;
+    if (!M.head || !M.chain) { if (!ch) free(M.head); free(M.chain); *err = 1; return 0; }
+    if (!ch) memset(M.head, 0xFF, sizeof(uint32_t) << P->hlog);
     size_t pos = 0, anchor = 0; uint32_t rep[3] = {1, 4, 8};
     while (pos + 8 <= n) {
         uint32_t off = 0; int g; size_t ml = kz_best(&M, pos, rep, minm, &off, &g);
@@ -667,7 +708,10 @@ static size_t kz_parse_lazy(const uint8_t *in, size_t n, const kz_par *P, size_t
         ko_rep(rep, off); pos += ml; anchor = pos;
         if (pos > M.ins) { uint32_t from = (uint32_t)(pos - ml) + 1; if (from > M.ins) M.ins = from; kz_update(&M, (uint32_t)pos); }
     }
-    free(M.head); free(M.chain);
+    if (ch) {   /* the head entries written were at the hash of positions whose key bytes lie within the block */
+        for (size_t p = 0; p + (M.h5 ? 8 : 4) <= n; p++) M.head[KZ_HASH(&M, in + p)] = KZ_NONE;
+    } else free(M.head);
+    free(M.chain);
     *anchor_out = anchor; *err = 0; return ns;
 }
 /* the minimum length of a new offset for the lazy parse, chosen per block: four 32 KiB slices are parsed with 5, 6 and 7
@@ -814,13 +858,17 @@ static inline __attribute__((always_inline)) size_t ko_parse_pass_t(const uint8_
 static size_t ko_parse_pass(const uint8_t *in, size_t n, const ko_par *P, ko_st *T, kz_seq *S, size_t *anchor_out, int *err, const ko_thr *th) {
     const int threads = th->threads;
     const uint32_t nice = (uint32_t)P->nice; int bw = 4; while (bw < P->bwlog && ((size_t)1 << bw) < n) bw++;
-    ko_mf M = {in, (uint32_t)n, NULL, NULL, (1u << bw) - 1, 0, nice, P->hlog, P->depth, NULL, NULL, 0, 0, 0, NULL, 0};
+    /* small blocks take a clean per-thread head (kz_ct_get): levels 5-7 filled 1-4 MiB per call whatever n (89% of -7
+     * on a 110-byte line, R21). The same table, so the same output */
+    const int hl = P->hlog; int K0 = threads >= 3 ? threads - 1 : 0; if (n < KO_MT_MIN) K0 = 0;
+    uint32_t *chead = K0 ? NULL : kz_ct_get(KZ_CT_KO, hl, n, 0xFF);
+    ko_mf M = {in, (uint32_t)n, NULL, NULL, (1u << bw) - 1, 0, nice, hl, P->depth, NULL, NULL, 0, 0, 0, NULL, 0};
     /* K workers beside the parse; not with two threads (one worker beside the parse measured no faster on the M5) */
     int K = threads >= 3 ? threads - 1 : 0; if (K > KO_MTMAXK) K = KO_MTMAXK;
     if (n < KO_MT_MIN) K = 0;
     size_t nslots = (size_t)1 << bw;
     if (K > 0 && n > nslots) { M.smod = (uint32_t)(nslots + (KO_MTR + 2) * (size_t)KO_MTC); nslots = M.smod; }   /* see ko_mt */
-    M.head = malloc(sizeof(uint32_t) << P->hlog); M.son = malloc(sizeof(uint32_t) * 2 * nslots);
+    M.head = chead ? chead : malloc(sizeof(uint32_t) << hl); M.son = malloc(sizeof(uint32_t) * 2 * nslots);
     const int v2 = T->mmin == 3;
     if (v2 && P->m3) { M.h3 = malloc(sizeof(uint32_t) << 14); if (M.h3) memset(M.h3, 0xFF, sizeof(uint32_t) << 14); }
     if (v2 && P->wlog > bw && n > M.bmask + 1) {   /* a block longer than the tree's window */
@@ -829,9 +877,9 @@ static size_t ko_parse_pass(const uint8_t *in, size_t n, const ko_par *P, ko_st 
     }
     ko_node *o = malloc((KO_OPT + nice + 8) * sizeof *o); ko_m *mm = malloc((nice + 10) * sizeof *mm); uint32_t *path = malloc((KO_OPT + nice + 8) * sizeof *path);
     if (!M.head || !M.son || !o || !mm || !path || (v2 && P->m3 && !M.h3) || (M.wmax && !M.ldm)) {
-        free(M.head); free(M.son); free(o); free(mm); free(path); free(M.h3); free(M.ldm); *err = 1; return 0;
+        if (!chead) free(M.head); free(M.son); free(o); free(mm); free(path); free(M.h3); free(M.ldm); *err = 1; return 0;
     }
-    memset(M.head, 0xFF, sizeof(uint32_t) << P->hlog);
+    if (!chead) memset(M.head, 0xFF, sizeof(uint32_t) << hl);
     if (K > 0) M.mt = ko_mt_start(&M, K, th->passes, th->b);
     if (!M.mt && M.smod) M.smod = 0;   /* one thread after all: the usual slots (the array is larger than they need) */
     const uint8_t *ie = in + n; size_t pos = 0, anchor = 0, ns = 0, next_scale = KO_SPAN; uint32_t rep[3] = {1, 4, 8};
@@ -888,8 +936,10 @@ static size_t ko_parse_pass(const uint8_t *in, size_t n, const ko_par *P, ko_st 
 #undef KO_RELAX
     int mterr = 0;
     if (M.mt) { mterr = M.mterr; ko_mt_end(M.mt); }
-    if (mterr) { free(M.head); free(M.son); free(o); free(mm); free(path); free(M.h3); free(M.ldm); *err = 1; return 0; }
-    free(M.head); free(M.son); free(o); free(mm); free(path); free(M.h3); free(M.ldm);
+    if (chead)   /* the heads written were at KO_H4 of positions p with p + 4 <= n */
+        for (size_t p = 0; p + 4 <= n; p++) M.head[KO_H4(in + p, hl)] = KZ_NONE;
+    if (mterr) { if (!chead) free(M.head); free(M.son); free(o); free(mm); free(path); free(M.h3); free(M.ldm); *err = 1; return 0; }
+    if (!chead) free(M.head); free(M.son); free(o); free(mm); free(path); free(M.h3); free(M.ldm);
     *anchor_out = anchor; *err = 0; return ns;
 }
 static size_t ko_parse_pass_log(const uint8_t *in, size_t n, const ko_par *P, ko_st *T, kz_seq *S, size_t *anchor_out, int *err, ko_log *rec, ko_log *play) {

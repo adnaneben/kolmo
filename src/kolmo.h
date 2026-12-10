@@ -35,8 +35,9 @@ typedef struct {
     int transforms;     /* 1 = analyse and transform (default), 0 = codec only, 2 = quick analysis: only the cheap
                            structure transforms (images, records, executables, tables), for the fastest settings;
                            3 = minimal analysis (level 1). kolmo_params_for_level sets mode, level and transforms.
-                           May be OR-ed with KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF or KOLMO_T_COLUMNS
-                           (below); other values fail with KOLMO_ERR_PARAM, and so does a mode outside rt..ultra. */
+                           May be OR-ed with KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF, KOLMO_T_COLUMNS or
+                           KOLMO_T_REBUILD (below); other values fail with KOLMO_ERR_PARAM, and so does a mode
+                           outside rt..ultra. */
     uint64_t mem_limit; /* memory limit (docs/MEMORY-MODEL.md): 0 = auto (50% of physical memory or of the cgroup's
                            limit; governs only how much runs at once), KOLMO_MEM_MAX = no limit, otherwise bytes: an
                            explicit cap, which also sizes the blocks of ratio and -x and the -x model tables so that
@@ -76,12 +77,17 @@ typedef struct {
  * +10% (wide sparse CSV) at balanced, about 0% at hc and ratio on dense data. */
 #define KOLMO_T_COLUMNS 64
 
-/* Opt-in bit for kolmo_params.transforms (KOLMO_MAX, levels 8-9, and KOLMO_ULTRA; ignored elsewhere): the rebuild /
- * Ultra+ ingredients, which trade encode or decode time for ratio. No level sets it: without it every level writes the
- * frames it wrote before. Which level or option offers it (ultra+) is not decided; until then the CLI sets it when
- * KOLMO_REBUILD=1 is in the environment. Today it opens the segment merge at levels 8-9 (neighbouring tar members and
- * content runs that share content coded as one unit; frames stay container version 12). */
-#define KOLMO_T_REBUILD 512
+/* Opt-in bit for kolmo_params.transforms, every level (0.0.3): rebuilds. It is the command line's `e` level suffix
+ * (`-9e`, `-Ue`; also --rebuild, and KOLMO_REBUILD=1 in the environment) and the bindings' rebuild option; ultra+
+ * always includes it. Compressed data inside the input that a rebuild route can reproduce exactly may be coded as its
+ * decoded content and a recipe that re-encodes it byte for byte (docs/ACCEPTANCE.md section 3c):
+ *   - a file without such data gives the same bytes as without the bit, at the same speed;
+ *   - otherwise the frame is never larger than without the bit, stays within the level's memory cap and mem_limit,
+ *     and never depends on the thread count; parts that were rebuilt may decode more slowly.
+ * Without the bit every level writes the frames it wrote before. The routes land one by one (CHANGELOG.md); until one
+ * takes an input, its frame with the bit is the plain level's. Frames in which a route took part need 0.0.3 or later
+ * to decode; the bit itself is not stored in the frame. */
+#define KOLMO_T_REBUILD 512   /* 128 is #105's wasm check, 256 is #122's; #57, 5 Dec */
 
 #define KOLMO_ERR_CORRUPT   (-1)
 #define KOLMO_ERR_CHECKSUM  (-2)
@@ -198,8 +204,8 @@ int64_t  kolmo_decode_memory(const uint8_t *src, size_t n);
  * whole frame (header, index and payload heads; nothing is decoded) and adds up its decoded bytes by class:
  *   KOLMO_COST_FAST:  stored blocks, KLZ, KLZH2, khuf, rANS and the graph's inverses (hundreds of MB/s per core and up);
  *   KOLMO_COST_SORT:  block sorting (BWT), KLZMA, audio profile 0 (tens to a few hundred MB/s per core);
- *   KOLMO_COST_MODEL: context mixing (codecs 7, 17, 25), FASTQ family, GR6+, kimg, audio profile 1 (about 0.5 to 10
- *                     MB/s per core, whatever the compressed size).
+ *   KOLMO_COST_MODEL: context mixing (codecs 7, 17, 25), FASTQ family, GR6+, kimg, kmp3, audio profile 1 (about 0.5
+ *                     to 10 MB/s per core, whatever the compressed size).
  * Graph blocks are costed leaf by leaf, video frames through their nested frame. slowest: the slowest class present.
  * A caller that decodes untrusted frames bounds the work by refusing, before decoding, a frame whose
  * bytes[KOLMO_COST_MODEL] (or bytes[KOLMO_COST_SORT]) exceed its budget. Returns 0, or a KOLMO_ERR_* code for a frame

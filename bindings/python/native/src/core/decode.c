@@ -140,7 +140,14 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
     }
     if (codec == C_KIMG) {                                      /* kimg image block (version 11) */
         if (pl.t != T_NONE || pl.a || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
-        if (kimg_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
+        int k = kimg_decompress(pay, cl, out, len);
+        if (k) return k == KIMG_EMEM ? KOLMO_ERR_MEMORY : KOLMO_ERR_CORRUPT;   /* error rows above the call's limit */
+        if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
+        return 0;
+    }
+    if (codec == C_MP3) {                                       /* kmp3 MP3 block (codec 56) */
+        if (pl.t != T_NONE || pl.a || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
+        if (kmp3_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
@@ -283,6 +290,7 @@ static void *decompress_worker(void *arg) {
     xp->threads = J->fqthreads;                                            /* threads left over per block (BWT) */
     /* a context-mixing model larger than the frame declares (or, undeclared, than the limit) is refused unallocated */
     kmem_tls_dec_limit = J->P->memd ? J->P->memd : J->memcap == KMEM_UNLIMITED ? 0 : J->memcap;
+    kmem_tls_dec_cap = J->memcap == KMEM_UNLIMITED ? 0 : J->memcap;   /* kimg's error rows (codecs/kimg.c) */
     for (;;) {
         uint32_t k = atomic_fetch_add(&J->next, 1); if (k >= J->hi - J->lo) break;
         uint32_t i = J->order ? J->order[k] : J->lo + k;   /* every block is written at its own offset: any order */
@@ -318,7 +326,7 @@ static void *decompress_worker(void *arg) {
         kmem_tls_job = 0; kmem_release((uint64_t)need);
         if (r) atomic_store(&J->err, r);
     }
-    kmem_tls_dec_limit = 0;
+    kmem_tls_dec_limit = 0; kmem_tls_dec_cap = 0;
     free(packed);
     tls_end(S);
     return NULL;

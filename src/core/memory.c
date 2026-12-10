@@ -302,6 +302,9 @@ static void kmem_stats_reset_peak(void) { pthread_mutex_lock(&kmem_mu); kmem_job
 static _Thread_local int kmem_tls_job;
 static _Thread_local uint64_t kmem_tls_cap;
 static _Thread_local uint64_t kmem_tls_dec_limit;   /* decoding: a model larger than this is refused (0: none) */
+/* decoding: the call's limit (max_memory, auto, 0: none). Working rows a codec sizes from its own stream header and
+ * that the declared figure does not cover (kimg's error rows) are refused above it, with KOLMO_ERR_MEMORY. */
+static _Thread_local uint64_t kmem_tls_dec_cap;
 static _Thread_local size_t kmem_tls_raw;           /* the block being coded (bytes): the cap covers its buffers too */
 /* What a thread hands to the threads it starts for the same call (trials, parts, planner samples). */
 typedef struct { uint64_t cap, dec_limit; size_t raw; } kmem_ctx;

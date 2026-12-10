@@ -87,12 +87,18 @@ static int kolmo_params_valid(const kolmo_params *p) {
     return t >= 0 && t <= 3;
 }
 /* Every frame written is version 12 (KOLMO_MAX_VERSION): Kolmo's own coders only, no dictionary, no profile. */
-static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+/* merge: run the segment merge at mode max (compress_impl decides, from KOLMO_T_REBUILD); *merged (may be NULL) is set
+ * when it changed the segments. output_fd KOLMO_FD_COUNT: write nothing, return the frame's size (dst is not used). */
+static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p,
+                             int merge, int *merged) {
     kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1}; if (!p) p = &d;
     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
      * other use of transforms sees the analysis level alone. The native leaf applies to balanced (KOLMO_FAST) with
-     * analysis on; elsewhere it is ignored. */
+     * analysis on; elsewhere it is ignored. KOLMO_T_REBUILD (the `e` level suffix, kolmo.h) is cleared with them: no
+     * rebuild route reads it yet, so a frame with it is the plain level's (tests/test_levels.c and
+     * tests/test_rebuild_switch.py check this). A route reads the bit here, before it is cleared, so that the frames it
+     * codes inside never route again. */
     kolmo_params q = *p;
 #ifdef KOLMO_IMPACT
     impact_params(&q);                                   /* research build only (core/impact.c) */
@@ -100,11 +106,10 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     int native_leaf = (q.transforms & KOLMO_T_NATIVE_LEAF) != 0;
     int typed_huf = (q.transforms & KOLMO_T_TYPED_HUF) != 0;
     int columns = (q.transforms & KOLMO_T_COLUMNS) != 0;
-    const int xseg_merge = (q.transforms & KOLMO_T_REBUILD) != 0;   /* the levels 8-9 merge: a rebuild / Ultra+ ingredient (kolmo.h) */
     q.transforms &= ~(KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS | KOLMO_T_REBUILD);
     columns = columns && q.transforms && q.mode != KOLMO_RT;
     native_leaf = native_leaf && q.mode == KOLMO_FAST && q.transforms; p = &q;
-    if (cap < HDR + IDX) return KOLMO_ERR_DSTSIZE;
+    if (cap < (n ? HDR + IDX : HDR)) return KOLMO_ERR_DSTSIZE;   /* the empty input is the header alone (below) */
     if (n > INT64_MAX) return KOLMO_ERR_CORRUPT;
     /* The typed route below produces a whole frame on its own (one block, one thread, at most 16 MiB, buffer API, no
      * dictionary, default level) and returns it; when it does not apply the normal planner runs. A declared integer
@@ -115,7 +120,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (tr) return tr;
         if (plain) q.transforms = 0;
     }
-    if (q.mode != KOLMO_RT && n >= 4096 && n <= UINT32_MAX) {   /* format 2: video route (codec 20) */
+    if (q.mode != KOLMO_RT && output_fd != KOLMO_FD_COUNT && n >= 4096 && n <= UINT32_MAX) {   /* format 2: video route (codec 20) */
         const uint8_t *vs = src; void *vm = MAP_FAILED;
         if (input_fd >= 0) {                                    /* map the file only when it starts like a Y4M file */
             char m[10];
@@ -131,6 +136,15 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     uint32_t B = p->block ? p->block : kolmo_default_block(p, n);   /* slow modes: larger blocks; speed modes: ~8 balanced blocks */
     if (B < 4096) B = 4096;
     int codec, level; mode_codec(p, &codec, &level);
+    if (n == 0) {   /* empty input: the header alone, nblocks 0 (FORMAT.md §4); 0.0.1 and 0.0.2 decode it (was 52 bytes:
+                     * one stored empty block) */
+        uint8_t h[HDR] = {'C', 'Z', 'N', '1', KOLMO_MAX_VERSION, (uint8_t)p->mode, 0, 0, 0, 0, (uint8_t)(p->mode == KOLMO_RT)};
+        h[11] = kmem_code(blk_dec_floor(0)); put64(h + 12, 0); put32(h + 20, 0); put32(h + 24, B);
+        put32(h + 28, kolmo_crc32c(0, h, 28));
+        if (output_fd >= 0) { int r = write_block(output_fd, h, HDR, 0); return r ? r : (int64_t)HDR; }
+        if (cap < HDR) return KOLMO_ERR_DSTSIZE;
+        memcpy(dst, h, HDR); return (int64_t)HDR;
+    }
     /* memory (docs/MEMORY-MODEL.md): the governor's limit, and the explicit cap, the only memory figure that may shape
      * the output (blocks of ratio and -x, the -x tables), so that it decodes within the same limit */
     const uint64_t xcap = p->mem_limit && p->mem_limit != KOLMO_MEM_MAX ? p->mem_limit : 0, memcap = kmem_limit_of(p->mem_limit);
@@ -153,6 +167,20 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         madvise(planning_map, n, MADV_RANDOM);
         src = planning_map;
     }
+    /* kmp3 (codec 56, ultra only): MPEG audio Layer III frames in the first 256 KiB. Each block is first coded by the
+     * MP3 recoder (core/blocks.c) unless its own frame headers rule kmp3 out (kmp3_gate, per block below: no bit
+     * reservoir, mono at 22.05 kHz or less, or CRC; such a block is coded as without kmp3, with no trial encode).
+     * Blocks are at most KMP3_BLOCK, so the recoder (one thread per block) runs on every thread and its memory stays
+     * bounded. An input larger than KMP3_BLOCK takes kmp3 only when MP3 frames cover it and kmp3 wins on the start of
+     * its first block the gate passes (kmp3_split); otherwise it is coded as without kmp3 (the mode's blocks, which
+     * smaller ones would make worse for stock ultra, and no kmp3 attempt on them). Levels 1-9 do not route MP3 (at 8-9
+     * its time and memory fail the high tier; an archive mode could take it there). An input of at most KMP3_BLOCK
+     * keeps the mode's block size (one block either way): the header then matches main's, so a block kmp3 does not
+     * take is main's frame */
+    const size_t mp3_sniff = n < (256u << 10) ? n : (256u << 10);
+    int mp3_on = p->mode == KOLMO_ULTRA && src && n >= 4096 && kmp3_detect(src, mp3_sniff);
+    if (mp3_on && n > KMP3_BLOCK && !kmp3_split(src, n)) mp3_on = 0;
+    if (mp3_on && !p->block && n > KMP3_BLOCK && B > KMP3_BLOCK) B = KMP3_BLOCK;
 #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
     double pt0 = prof_now();
 #endif
@@ -186,7 +214,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
      * Levels 8-9 merge only with the opt-in bit KOLMO_T_REBUILD (kolmo.h; a rebuild / Ultra+ ingredient). Without it
      * they code every segment alone, as before: at -9 the merge slowed mozilla's encode +149% and decode +344% at -T 10,
      * and at -8 its gain was under 0.5%. */
-    if (!p->block && !columns && p->mode >= KOLMO_FAST && (p->mode <= KOLMO_HC || (xseg_merge && p->mode == KOLMO_MAX)) && nseg > 1) {
+    if (!p->block && !columns && p->mode >= KOLMO_FAST && (p->mode <= KOLMO_HC || (merge && p->mode == KOLMO_MAX)) && nseg > 1) {
         uint32_t w = 1;
         uint64_t prevlen = se[0] - ss[0];                 /* the previous segment as planned, before any merge */
         for (uint32_t g = 1; g < nseg; g++) {
@@ -204,6 +232,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
             if (w != g) { plans[w] = plans[g]; memset(&plans[g], 0, sizeof plans[g]); ss[w] = ss[g]; se[w] = se[g]; skind[w] = skind[g]; }
             w++;
         }
+        if (merged && p->mode == KOLMO_MAX && w < nseg) *merged = 1;
         nseg = w;
     }
     if (columns) for (uint32_t g = 0; g < nseg; g++) plans[g].lines = 1;   /* queryable archives: line-aligned blocks */
@@ -263,6 +292,14 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
             if (meta_aiff(src, n, &ach, &aoff, &aend)) { J.aud_prof = p->mode >= KOLMO_MAX ? 1 : 0; J.aud_ch = (int)ach; J.aud_off = aoff; J.aud_end = aend; J.aud_be = 1; }
         }
     }
+    J.mp3_on = mp3_on;
+    if (mp3_on) {                                       /* gate R6 per block, from the block's own frame headers */
+        if (!(J.mp3_blk = calloc(nb, 1))) goto cleanup;
+        for (uint32_t i = 0; i < nb; i++) {
+            const size_t bl = starts[i + 1] - starts[i];
+            J.mp3_blk[i] = bl >= 4096 && !kmp3_gate(src + starts[i], bl);
+        }
+    }
     J.img_on = 0;
     if (p->mode >= KOLMO_MAX && src && n >= (128u << 10)) {
         /* kimg (codec 31, ratio and ultra): an 8-bit image header (PNM/PAM, NPY, BMP, TIFF: plan/meta.c). Every block
@@ -276,7 +313,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         munmap(planning_map, n); planning_map = MAP_FAILED; src = NULL;
     }
     J.input_fd = input_fd; J.src = src; J.starts = starts; J.nb = nb; J.slot = slot_size((uint32_t)maxb, codec);
-    if (output_fd >= 0) {
+    if (output_fd >= 0 || output_fd == KOLMO_FD_COUNT) {
         if ((uint64_t)HDR + (uint64_t)nb * IDX > SIZE_MAX) goto cleanup;
         file_index = malloc(HDR + (size_t)nb * IDX);
         if (!file_index) goto cleanup;
@@ -335,7 +372,7 @@ cleanup:
     kolmo_reorder_held_max = J.held_max;   /* (tests: the reorder buffer's high-water mark of the last call) */
     free(J.started); kolmo_budget_destroy(J.bud);
     if (plans) for (uint32_t g = 0; g < nseg; g++) { free(plans[g].fs); free(plans[g].rec); free(plans[g].cmpz); }
-    free(J.out); free(starts); free(bplan); free(rstart); free(plans); free(ss); free(se); free(skind);
+    free(J.out); free(J.mp3_blk); free(starts); free(bplan); free(rstart); free(plans); free(ss); free(se); free(skind);
     zs_trim();
     if (ret) { free(file_index); zs_trim(); return ret; }
     memcpy(dst, "CZN1", 4); dst[4] = KOLMO_MAX_VERSION; dst[5] = (uint8_t)p->mode; dst[6] = dst[7] = dst[8] = dst[9] = 0; dst[10] = (uint8_t)J.psum;
@@ -345,4 +382,43 @@ cleanup:
     if (output_fd >= 0) ret = write_block(output_fd, file_index, HDR + (size_t)nb * IDX, 0);
     if (file_index) { free(file_index); zs_trim(); }
     return ret ? ret : (int64_t)w;
+}
+
+/* The `e` tier (KOLMO_T_REBUILD, docs/ACCEPTANCE.md 3c) at levels 8-9: the segment merge. Without the bit, or at any
+ * other mode, the frame is the plain level's, unchanged. With it, the frame is first coded with the merge allowed; when
+ * the merge changed nothing, that frame is the plain level's (same bytes; the cost is the repeat probe). When it
+ * merged, the plain layout is also sized (KOLMO_FD_COUNT: nothing written, no output buffer) and coded again in place
+ * only if it is smaller, so a frame with the bit is never larger than without it. Every choice depends on the input
+ * bytes alone, so the frame is the same at every thread count. Memory: the merge keeps the level's block size (and
+ * mem_limit's), so each block's working set is the level's. */
+/* between the passes below: the workers' buffers are freed (kolmo_release_buffers), and the allocator gives the freed
+ * pages back to the system where it can, so that the next pass's peak does not stack on the last one's */
+#if defined(__APPLE__)
+#include <malloc/malloc.h>
+#elif defined(__GLIBC__)
+#include <malloc.h>
+#endif
+static void pass_release(void) {
+    kolmo_release_buffers();
+#if defined(__APPLE__)
+    malloc_zone_pressure_relief(NULL, 0);
+#elif defined(__GLIBC__)
+    malloc_trim(0);
+#endif
+}
+static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+    if (!p || !(p->transforms & KOLMO_T_REBUILD) || p->mode != KOLMO_MAX || !kolmo_params_valid(p))
+        return compress_core(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);
+    int merged = 0;
+    int64_t zm = compress_core(src, input_fd, n, dst, output_fd, cap, p, 1, &merged);
+    if (zm <= 0 || !merged) return zm;
+    /* the passes run one after another and release what they held in between (pass_release), so the peak is the
+     * larger pass's rather than their sum (mozilla -9e -M 1G -T 4: 1,144 MiB with buffer release alone) */
+    pass_release();
+    int64_t z0 = compress_core(src, input_fd, n, NULL, KOLMO_FD_COUNT, SIZE_MAX, p, 0, NULL);
+    pass_release();
+    if (z0 <= 0 || zm < z0) return zm;
+    int64_t z = compress_core(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);   /* the plain layout, in place */
+    if (z > 0 && output_fd >= 0 && ftruncate(output_fd, (off_t)z)) return KOLMO_ERR_IO;
+    return z;
 }
