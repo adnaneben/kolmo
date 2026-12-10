@@ -12,7 +12,7 @@ mixed binaries and edge cases. One generated input, concat.bin (the r0.0.2 origi
 compressed with 1 and 4 threads, which must give the same frame. A second, weights-bf16.st (9.4 MB), is a bf16
 safetensors tensor made by bf16_weights() below: the file class of the 0.0.3 level 8-9 regression (a 47 MB bf16 weights
 file +3.9% at -9 after PR #32's KLZH2 probe change flipped a close shuffle/float call), compressed at levels 1-9 (ultra
-takes minutes on it). Eight JPEG files of tests/jpeg (0.1 MB, entries jpeg/*) cover kjpg (codec 52, ultra, files with a restart interval).
+takes minutes on it). Nine JPEG files of tests/jpeg (0.2 MB, entries jpeg/*) cover kjpg (codec 52, ultra, files with a restart interval).
 
 Every corpus file is compressed at levels 1-9 and ultra with one thread. The results are compared with
 benchmark/ledger/sizes.tsv (kind, entry, setting, bytes, sha256):
@@ -73,12 +73,14 @@ KIND = {
     "concat.bin": "multiblock", "weights-bf16.st": "weights",
     "rst_rows.jpg": "jpeg", "rst_1b.jpg": "jpeg", "prog_rst5b.jpg": "jpeg", "cmyk_adobe.jpg": "jpeg",
     "base420.jpg": "jpeg", "arith_fallback.jpg": "jpeg", "smooth_steps_rst.jpg": "jpeg", "rst_opt_stored.jpg": "jpeg",
+    "q100_rst.jpg": "jpeg",
 }
 # JPEG files (tests/jpeg, made by benchmark/jpeg/make_variants.sh). kjpg (codec 52) codes rst_rows and rst_1b at
 # ultra. Levels 1-9 take the normal path, and so do at ultra, with the frames main writes: base420.jpg (no restart
 # interval), arith_fallback.jpg (arithmetic-coded), and four files with a restart interval that fail the route's tests:
 # cmyk_adobe.jpg, smooth_steps_rst.jpg and prog_rst5b.jpg (a fast LZ pass shortens them by 5% or more, so the codec is
-# not run) and rst_opt_stored.jpg (the planner stores it at once).
+# not run) and rst_opt_stored.jpg (the planner stores it at once); and q100_rst.jpg, whose quantisation tables are all
+# ones, which the gate leaves to the normal path.
 JPEG = sorted(k for k, v in KIND.items() if v == "jpeg")
 
 # bf16_weights(): the exponent field's distribution (per 65536 values) and the distance in ulps between the two halves

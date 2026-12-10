@@ -478,7 +478,7 @@ Each type: what it is in the corpus, the detection signal and route, the measure
 **Against the leaders:** Nothing to gain (≤ 1.2% at `-x`), but `ratio` spends 4 MB/s and `-x` 0.2 MB/s on it (plan item 6). Recompression of JPEG (lepton/brunsli class; published gains about 20%) and of deflate streams (precomp class) is not in Kolmo and not measured here.
 
 **JPEG, from the JPEG lane (after the table above was measured):** ultra codes a block that starts a JPEG file with a
-restart interval with kjpg (codec 52), in place of context mixing, when the planner does not store the block at once,
+restart interval (and quantisation tables that are not all ones) with kjpg (codec 52), in place of context mixing, when the planner does not store the block at once,
 a fast LZ pass finds under 5% in it, and the kjpg stream is at most 78% of that pass (and, under an explicit memory
 limit, the picture's working set fits the limit). Any other block is coded as
 before (coding it both ways and keeping the smaller, and the codec on stored JPEG files, cost more than ultra allows).

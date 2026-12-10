@@ -163,9 +163,15 @@
   Every other block is coded exactly as before, so no file is larger. One kind of block pays for two coders: one
   that passes the LZ test and whose kjpg stream then comes out above the bar. The codec's pass is given up where the
   stream passes the bar, but that is near its end (no stream measured was above 85% of the LZ pass), so most of the
-  pass is paid before the block is coded as before. No corpus file with a restart interval is such a block; a
-  generated quality-100 4:4:4 file of 57 KB is (stream at 80.8% of the LZ pass, given up 96.6% of the way through),
-  and its encode ran at 0.72 to 0.76 times main's speed for the same bytes (timing jpeg-kjpg4). Of the 48 corpus
+  pass is paid before the block is coded as before. No corpus file with a restart interval is such a block. A
+  generated quality-100 4:4:4 file of 57 KB was (stream at 80.8% of the LZ pass, given up 96.6% of the way through:
+  main's bytes at 0.72 to 0.75 times main's encode speed, timings jpeg-kjpg4 and jpeg-kjpg5). The bar was not moved
+  for it. Instead **a JPEG whose quantisation tables are all ones (quality 100) is left to the normal path**, read
+  from the headers before anything is run. That is a carve-out for the one kind of file seen on this path, not a
+  rule about quality 100: the 57 corpus files with such tables (none has a restart interval, so none was routed and
+  no corpus frame changes) span 61% to 84% of the LZ pass, and of the 34 that pass the LZ test 18 are at or under
+  the bar and 16 above it. A damaged file can still pay for the codec's pass
+  (`tests/jpeg/damaged_rst_number.jpg`, 5.9 KB: 0.87 to 0.89 times main's encode speed in jpeg-kjpg5). Of the 48 corpus
   files with a restart interval, 34 (17.3 of 18.1 MB) are coded by kjpg; 12 that the LZ pass shortens (logos, icons,
   near-empty pages; 0.7 MB) and 2 that were stored keep their old bytes. Coding those 14 with kjpg as well would
   take 22% and 26% off them, for twice the encode time and more memory than the general model, or several times

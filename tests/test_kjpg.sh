@@ -43,8 +43,10 @@ echo "ok   files without a restart interval, or outside the codec's coverage, ta
 # kjpg alone gives 368), cmyk_adobe (CMYK; kjpg alone gives 52656), prog_rst5b (progressive, a marker every 5 blocks;
 # kjpg alone gives 4328, the price of not coding such files both ways). The kjpg stream is above 78% of that pass:
 # damaged_rst_number (the codec stops at the damage; 4891). The planner stores the file at once: rst_opt_stored
-# (optimised tables; kjpg alone gives 7003).
-for e in smooth_steps_rst:307 cmyk_adobe:45796 prog_rst5b:6511 damaged_rst_number:5571 rst_opt_stored:9091; do
+# (optimised tables; kjpg alone gives 7003). The quantisation tables are all ones, so the gate leaves the file to the
+# normal path: q100_rst (quality 100; kjpg alone gives 45113, 80.8% of the LZ pass and so above the bar: before the
+# gate the codec ran and its pass was thrown away).
+for e in smooth_steps_rst:307 cmyk_adobe:45796 prog_rst5b:6511 damaged_rst_number:5571 q100_rst:54892 rst_opt_stored:9091; do
     b=${e%%:*}; m=${e##*:}
     "$K" -U -c "$J/$b.jpg" > a.kolmo
     [ "$(wc -c < a.kolmo)" -le "$m" ] || fail "$b: -U frame of $(wc -c < a.kolmo | tr -d ' ') bytes is larger than main's $m"

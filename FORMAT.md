@@ -2437,7 +2437,7 @@ The corpus does not cover mixed blocks or intensity stereo, because no encoder a
 
 A kjpg block holds a JPEG file (or the bytes of a PDF `DCTDecode` stream): the decoder gives back the block's `raw_len`
 bytes exactly. The 0.0.3 encoder writes it at ultra for a block that starts with `FF D8 FF` and whose headers define a
-restart interval (`DRI` before the first scan), when the block is covered (26.12), the encoder would not store it at
+restart interval (`DRI` before the first scan) and quantisation tables that are not all ones, when the block is covered (26.12), the encoder would not store it at
 once as compressed content, a fast LZ pass over the block saves less than 5%, and the kjpg stream is at most 78% of
 that pass's output (so smaller than the block coded the general way would be, which is then not tried). Under an
 explicit memory limit the block's working set (below) must also fit the limit. Any other

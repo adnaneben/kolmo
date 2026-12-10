@@ -30,6 +30,8 @@ cjpeg -quality 80 -progressive -restart 5B -sample 2x1 "$P" > "$o/prog_rst5b.jpg
 cjpeg -quality 92 -optimize -restart 8 "$P" > "$o/rst_opt_stored.jpg"
 cjpeg -quality 3 "$P" > "$o/q3_16bit_tables.jpg"
 cjpeg -quality 100 -sample 1x1 "$P" > "$o/q100.jpg"
+# quality 100 with a restart interval: all-ones quantisation tables, which the route's gate leaves to the normal path
+cjpeg -quality 100 -restart 4 -sample 1x1 "$P" > "$o/q100_rst.jpg"
 cjpeg -quality 10 -baseline "$P" > "$o/q10.jpg"
 printf '0: 0-63 0 0;\n1: 0-63 0 0;\n2: 0-63 0 0;\n' > "$o/s_sep.txt"
 cjpeg -quality 80 -scans "$o/s_sep.txt" "$P" > "$o/seq_separate_scans.jpg"

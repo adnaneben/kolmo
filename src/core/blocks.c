@@ -182,7 +182,7 @@ static int64_t claim_block(job_t *J, int own) {
 
 
 #ifndef KOLMO_KJPG_GATE
-#define KOLMO_KJPG_GATE 1   /* 1: kjpg only on JPEG files with a restart interval; 0 (measurement builds): on every JPEG file */
+#define KOLMO_KJPG_GATE 1   /* 1: kjpg only on JPEG files with a restart interval and quantisation tables that are not all ones; 0 (measurement builds): on every JPEG file */
 #endif
 #ifndef KOLMO_KJPG_BOTH
 #define KOLMO_KJPG_BOTH 0   /* 1 (measurement builds, benchmark/jpeg/bar.py): a block off the direct path, a stored one too, is coded both ways and the smaller kept */
@@ -352,7 +352,7 @@ static void *compress_worker(void *arg) {
         if (pl.packed && meta_incompressible(raw, len)) { cl = 0; goto coded; }   /* compressed content: stored */
 #endif
         if (J->jpg_on && J->default_level && len >= KJPG_MIN && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF
-            && (!KOLMO_KJPG_GATE || kjpg_has_restart(raw, len)) && kjpg_cap_before(raw, len, J->xcap)) {
+            && (!KOLMO_KJPG_GATE || (kjpg_has_restart(raw, len) && !kjpg_q_ones(raw, len))) && kjpg_cap_before(raw, len, J->xcap)) {
             /* kjpg (codec 52, ultra): a block that starts a JPEG file with a restart interval is coded as one (the
              * coefficients under a context model) when that is sure to be the smaller frame; any other block is
              * coded exactly as if the codec did not exist. The codec keeps a stream only when it has reproduced
@@ -372,8 +372,15 @@ static void *compress_worker(void *arg) {
              *   larger is given up where it gets there. That is late in the pass (no stream measured was above
              *   85% of the reference, so at 92% of the way or later): a block that passes the second test and
              *   fails this one has paid for most of the codec's pass before the general attempt runs. No corpus
-             *   file is such a block; a quality-100 4:4:4 file is (0.72 to 0.76 times main's encode speed for the
-             *   same bytes, timing jpeg-kjpg4).
+             *   file is such a block. A generated quality-100 4:4:4 file with a restart interval was (stream at
+             *   80.8% of the reference: main's bytes at 0.72 to 0.75 times main's encode speed, timings
+             *   jpeg-kjpg4 and jpeg-kjpg5), and the bar was not moved for it (82% would leave 3 points to the
+             *   lowest general-coder result measured, in place of 7). Instead the gate above leaves a file
+             *   whose quantisation tables are all ones (kjpg_q_ones) to the normal path. That is a carve-out
+             *   for the one kind of file seen on this path, not a law: the 57 corpus files with such tables
+             *   (none has a restart interval, so none was routed and no corpus frame changes) span 61% to 84%
+             *   of the reference, and of the 34 that pass the second test 18 are at or under the bar. A damaged
+             *   file can still pay (tests/jpeg/damaged_rst_number.jpg, 5.9 KB).
              * Under an explicit memory limit the block's working set must fit it as well (kjpg_cap_before, above).
              * Running both and keeping the smaller was measured (jpeg-kjpg3): 22 to 25% smaller on 12 files that
              * LZ shortens, for twice the encode time and more memory than the general coder alone. That, like

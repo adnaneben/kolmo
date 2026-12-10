@@ -1024,13 +1024,26 @@ static size_t kjpg_compress(const uint8_t *in, size_t n, uint8_t *out, size_t ca
  * (0: no frame this codec reads): the decoder's figure for it, and the encoder's two copies of the file. The block
  * coder asks before it starts when the call has a memory limit (core/blocks.c): the figure follows the picture's
  * blocks, which the size of the file bounds only loosely (2 n + 65536 blocks, FORMAT.md 26.1). */
-static uint64_t kjpg_frame_need(const uint8_t *in, size_t n) {
-    kj_walk *W = calloc(1, sizeof *W); uint64_t nb = 0;
-    if (!W) return 0;
+static int kj_probe_first(kj_walk *W, const uint8_t *in, size_t n) {   /* the frame of the first picture, from its headers; 0 or -1 */
+    memset(W, 0, sizeof *W);
     W->mode = KJ_PROBE; W->s = in; W->n = n; W->maxscan = 1; W->F.limit = n;
-    if (!kj_walk_run(W)) nb = W->F.nblocks;
-    free(W);
+    return kj_walk_run(W);
+}
+static uint64_t kjpg_frame_need(const uint8_t *in, size_t n) {
+    kj_walk W;                                                    /* on the stack (11 KB): the answer must not depend on an allocation */
+    const uint64_t nb = kj_probe_first(&W, in, n) ? 0 : W.F.nblocks;
     return nb ? kj_need_of(nb, n) + 2 * (uint64_t)n : 0;
+}
+
+/* 1 when every quantisation table the first picture's components use is all ones (what the IJG encoder writes at
+ * quality 100), from the headers up to the first scan. The block coder's gate at ultra leaves such a file to the
+ * normal path (core/blocks.c, with the reason). Headers only; the same on every thread count. */
+static int kjpg_q_ones(const uint8_t *in, size_t n) {
+    kj_walk W;
+    if (kj_probe_first(&W, in, n) || W.F.nc < 1) return 0;
+    for (int i = 0; i < W.F.nc; i++)
+        for (int k = 0; k < 64; k++) if (W.F.mq[W.F.cp[i].tq & 3][k] != 1) return 0;
+    return 1;
 }
 
 /* 1 when the file's headers, up to its first scan, define a restart interval. The block coder's gate at ultra
