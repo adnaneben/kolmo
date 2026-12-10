@@ -276,6 +276,22 @@ static int decoder_budget(const uint8_t *s, size_t n) {
     return fails;
 }
 
+/* The buffer API: the normal coding the route compares with has its own buffer, so a destination that holds the font
+ * frame, though not the larger normal frame, gets the font frame; one byte less fails with KOLMO_ERR_DSTSIZE. */
+static int exact_cap(const uint8_t *s, size_t n) {
+    int fails = 0; kolmo_params p = {KOLMO_ULTRA, 0, 1, 0, 1 | KOLMO_T_REBUILD}, q = p; q.transforms = 1;
+    size_t cap = kolmo_bound(n, &p); uint8_t *a = malloc(cap), *b = malloc(cap), *c = malloc(cap);
+    int64_t na = kolmo_compress(s, n, a, cap, &p), np = kolmo_compress(s, n, c, cap, &q);
+    if (na <= 0 || np <= na || a[HDR + 12] != C_FONT) { printf("FAIL exact cap: no smaller font frame (%lld, plain %lld)\n", (long long)na, (long long)np); fails++; }
+    else {
+        int64_t nb = kolmo_compress(s, n, b, (size_t)na, &p);
+        if (nb != na || memcmp(a, b, (size_t)na)) { printf("FAIL exact cap: %lld with a %lld-byte destination\n", (long long)nb, (long long)na); fails++; }
+        if (kolmo_compress(s, n, b, (size_t)na - 1, &p) != KOLMO_ERR_DSTSIZE) { printf("FAIL exact cap: one byte short is not KOLMO_ERR_DSTSIZE\n"); fails++; }
+    }
+    free(a); free(b); free(c);
+    return fails;
+}
+
 int main(int argc, char **argv) {
     int verbose = 0, fails = 0, files = 0; const char *odir = NULL; uint64_t tin = 0, tout = 0;
     for (int i = 1; i < argc; i++) {
@@ -309,6 +325,7 @@ int main(int argc, char **argv) {
         int mused = 0; fails += memlimit("synthetic400.ttf", s, n, &mused);
         if (!mused) { printf("FAIL -M: the route never wrote a font frame under a limit\n"); fails++; }
         fails += decoder_budget(s, n);
+        fails += exact_cap(s, n);
         fails += back_to_back(s, n); free(s);
         fails += graph_leaf_54();
         if (!used) { printf("FAIL the route never wrote a font frame\n"); fails++; }
