@@ -245,7 +245,8 @@ static int ob_put(obuf *o, const uint8_t *s, size_t k) {
         if (c > o->lim) c = o->lim;
         uint8_t *q = realloc(o->p, c ? c : 1); if (!q) return -2; o->p = q; o->cap = c;
     }
-    memcpy(o->p + o->n, s, k); o->n += k; return 0;
+    if (k) memcpy(o->p + o->n, s, k);   /* an empty piece: o->p may still be NULL (memcpy(NULL, ., 0) is undefined) */
+    o->n += k; return 0;
 }
 /* append the stream of kind with parameters par[*pos..) and content raw[0..rawn) to o */
 static int rebuild(int kind, const uint8_t *par, size_t pn, size_t *pos, const uint8_t *raw, size_t rawn, obuf *o) {
@@ -377,12 +378,14 @@ int srb_forward(const uint8_t *in, size_t n, const srb_opts *opts, uint8_t **out
     for (size_t k = 0; k < L.n; k++) {
         size_t gap = L.r[k].off - (k ? L.r[k - 1].off + L.r[k - 1].len : 0);
         w += uv_put(o + w, gap); w += uv_put(o + w, L.r[k].rawn); o[w++] = (uint8_t)L.r[k].kind;
-        memcpy(o + w, L.r[k].par, L.r[k].parn); w += L.r[k].parn;
+        if (L.r[k].parn) memcpy(o + w, L.r[k].par, L.r[k].parn);
+        w += L.r[k].parn;
     }
     size_t prev = 0;
     for (size_t k = 0; k < L.n; k++) {
         memcpy(o + w, in + prev, L.r[k].off - prev); w += L.r[k].off - prev;
-        memcpy(o + w, L.r[k].raw, L.r[k].rawn); w += L.r[k].rawn;
+        if (L.r[k].rawn) memcpy(o + w, L.r[k].raw, L.r[k].rawn);
+        w += L.r[k].rawn;
         prev = L.r[k].off + L.r[k].len;
         rec_free(&L.r[k]);
     }

@@ -206,7 +206,7 @@ int klzw_analyse(const uint8_t *in, size_t n, int variant, int mcs, size_t max_o
         uint8_t *re; size_t rn;
         int v = klzw_encode(o, on, p, &re, &rn);
         if (v == -2) { ret = -2; goto out; }
-        if (v || rn != n || memcmp(re, in, n)) { free(re); goto out; }
+        if (v || rn != n || (n && memcmp(re, in, n))) { free(re); goto out; }
         free(re);
         if (work) *work += on;
         ret = 0;
@@ -246,7 +246,8 @@ size_t klzw_params_put(uint8_t *w, const klzw_params *p) {
     k += uv_put(w + k, p->nexc);
     for (uint32_t i = 0; i < p->nexc; i++) { k += uv_put(w + k, p->exc[i].at - prev); k += uv_put(w + k, p->exc[i].code); prev = p->exc[i].at; }
     k += uv_put(w + k, p->ntail);
-    memcpy(w + k, p->tail, p->ntail); k += p->ntail;
+    if (p->ntail) memcpy(w + k, p->tail, p->ntail);   /* no tail: p->tail is NULL */
+    k += p->ntail;
     return k;
 }
 int klzw_params_get(const uint8_t *r, size_t n, size_t *pos, klzw_params *p) {
