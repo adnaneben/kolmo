@@ -38,8 +38,8 @@ V12 = ROOT / "tests/v12"
 LEVELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "U"]
 
 # (level, input name) pairs a rebuild route may take; level is "1".."9" or "U". Route PRs add theirs here, e.g.
-# ("9", "text.txt.bz2"), ("U", "flate.pdf"). Empty: no route is wired yet, so -Ne gives -N's bytes everywhere.
-ROUTED = set()
+# ("9", "text.txt.bz2"), ("U", "flate.pdf"). Every other pair: -Ne gives -N's bytes.
+ROUTED = {("U", "pages.sqlite")}   # the SQLite route (codec 53, #127): -Ue keeps the smaller of the route and -U
 
 ENV = {k: v for k, v in os.environ.items() if k not in ("KOLMO_MEMLIMIT", "KOLMO_REBUILD")}
 fails = []
