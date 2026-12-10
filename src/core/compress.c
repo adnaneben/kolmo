@@ -2,8 +2,6 @@
 #ifndef KOLMO_REORDER_MIN
 #define KOLMO_REORDER_MIN (64u << 20)   /* the dispatch window: at least this many input bytes, and 2 x threads blocks */
 #endif
-static _Thread_local int kw_l2_nest;            /* inside the level-2 keep-smaller of compress_impl (no second one) */
-static _Thread_local int kw_l3r_used;           /* level 3: the last coding gave a part the level-3 route (plan/meta.c MK_L3R) */
 static uint64_t kolmo_reorder_window;            /* tests: a fixed window in bytes (0: the default) */
 static size_t kolmo_reorder_held_max;            /* tests: the last call's reorder-buffer high-water mark, in bytes */
 static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
@@ -50,7 +48,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
      * rebuild route reads it yet, so a frame with it is the plain level's (tests/test_levels.c and
      * tests/test_rebuild_switch.py check this). A route reads the bit here, before it is cleared, so that the frames it
      * codes inside never route again. */
-    kolmo_params q = *p; const kolmo_params *p0 = p;   /* p0: as given (the opt-in bits), for the level-2 keep-smaller */
+    kolmo_params q = *p;
 #ifdef KOLMO_IMPACT
     impact_params(&q);                                   /* research build only (core/impact.c) */
 #endif
@@ -82,59 +80,6 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         int64_t vr = vs && !memcmp(vs, "YUV4MPEG2 ", 10) ? vid_compress_frame(vs, n, dst, output_fd, cap, &q) : 0;
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
-    }
-    /* Level 3 (plan/meta.c meta_l3_route): the float parts of ONNX and TFLite files and the float32/64 parts of
-     * safetensors take the level-3 route, one coding (#133 rounds 7-8). Only when that frame came out more than 16 times smaller than its input (repeated
-     * tensors: the route's parts and planes held 2x main's bytes on a generated float32 ONNX of one 4 KiB block
-     * repeated) is main's level 3 coded too, its bytes counted (KW_FD_COUNT), and kept when smaller. Weights are 1.1-2x
-     * compressible: no corpus file comes near the guard. The frame does not depend on the thread count. */
-    if (meta_l3_route(&q) && !kw_l2_nest && n >= 4096 && output_fd != KW_FD_COUNT) {
-        kw_l2_nest = 1; kw_l3r_used = 0;
-        int64_t zm = compress_impl(src, input_fd, n, dst, output_fd, cap, p0);
-        if (zm > 0 && kw_l3r_used && (uint64_t)zm * 16 < n) {
-            kw_l3_off = 1;   /* main's level 3 */
-            const int64_t z2 = compress_impl(src, input_fd, n, NULL, KW_FD_COUNT, (size_t)zm - 1, p0);
-            if (z2 > 0 && z2 < zm) {
-                int64_t z3 = compress_impl(src, input_fd, n, dst, output_fd, cap, p0);
-                if (z3 == z2 && output_fd >= 0 && ftruncate(output_fd, (off_t)z2)) z3 = KOLMO_ERR_IO;
-                zm = z3 == z2 || z3 < 0 ? z3 : KOLMO_ERR_CORRUPT;   /* the same coding twice: the same length */
-            }
-            kw_l3_off = 0;
-        }
-        kw_l2_nest = 0;
-        return zm;
-    }
-    /* Levels 4-9, an ONNX or TFLite file with float tensors, or a safetensors file with float32/64 parts (plan/meta.c
-     * meta_l2_tensor_file; level 3 codes them its own way, not as main): the level's own frame is main's coding, and
-     * level 3's frame is tried too; the smaller is kept (the level's own on a tie), so that no level is larger than main or than level 3
-     * on it. Levels 8-9 skip it on a file mostly of bfloat16 (it never won there), ultra on every file (never won).
-     * Never two frames in memory: the level's own is written first (to dst or output_fd); level 3's is then coded with
-     * its bytes counted, not kept (KW_FD_COUNT), and only when it is smaller is it coded again, over the first
-     * (output_fd then truncated). Level 3's codings run on the calling thread alone: on the threads the first coding
-     * used they reuse its buffers, where on other threads they added their own on top of the first coding's retained
-     * memory (freeing it did not lower the peak RSS: macOS keeps freed pages resident). No choice here depends on the
-     * thread count. Weights lane, #133 */
-    if (q.transforms && (q.mode == KOLMO_HC || q.mode == KOLMO_ECO || q.mode == KOLMO_MAX) && !kw_l2_nest && n >= 4096 && output_fd != KW_FD_COUNT) {
-        const uint8_t *ws = src; void *wm = MAP_FAILED; uint64_t fb[3] = {0, 0, 0};
-        if (input_fd >= 0) { wm = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); ws = wm == MAP_FAILED ? NULL : wm; }
-        const int kind = ws ? meta_l2_tensor_file(ws, n, fb) : 0;
-        if (wm != MAP_FAILED) munmap(wm, n);
-        const uint64_t fl = fb[0] + fb[1] + fb[2];
-        if (kind && fl && !(q.mode == KOLMO_MAX && fb[2] * 2 > fl)) {
-            kw_l2_nest = 1;
-            int64_t zm = compress_impl(src, input_fd, n, dst, output_fd, cap, p0);   /* the level's own, as main */
-            if (zm > 0) {
-                kolmo_params q2 = q; q2.mode = KOLMO_FAST; q2.level = 0; q2.transforms = 1; q2.threads = 1;   /* level 3 (api.c) */
-                const int64_t z2 = compress_impl(src, input_fd, n, NULL, KW_FD_COUNT, (size_t)zm - 1, &q2);   /* its size alone */
-                if (z2 > 0 && z2 < zm) {
-                    int64_t z3 = compress_impl(src, input_fd, n, dst, output_fd, cap, &q2);
-                    if (z3 == z2 && output_fd >= 0 && ftruncate(output_fd, (off_t)z2)) z3 = KOLMO_ERR_IO;
-                    zm = z3 == z2 || z3 < 0 ? z3 : KOLMO_ERR_CORRUPT;   /* the same coding twice: the same length */
-                }
-            }
-            kw_l2_nest = 0;
-            return zm;
-        }
     }
     int threads = p->threads > 0 ? p->threads : default_threads();
     uint32_t B = p->block ? p->block : kolmo_default_block(p, n);   /* slow modes: larger blocks; speed modes: ~8 balanced blocks */
@@ -188,8 +133,11 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
 #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
     double pt0 = prof_now();
 #endif
-    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN, meta_tensor_route(p) ? 1 : !p->transforms || p->mode == KOLMO_RT ? 0 : p->mode == KOLMO_ULTRA ? 3 : p->mode == KOLMO_MAX ? 4 : meta_l3_route(p) ? 6 : p->mode == KOLMO_FAST ? 5 : 2);   /* members, sections, tensors, packed content (plan/meta.c) */
-    if (meta_l3_route(p)) for (uint32_t g = 0; g < nseg; g++) if ((skind[g] & 0xFF) >= MK_TENSOR && (skind[g] & MK_L3R)) { kw_l3r_used = 1; break; }
+    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN, meta_tensor_route(p) ? 1 : !p->transforms || p->mode == KOLMO_RT ? 0 : p->mode == KOLMO_ULTRA ? 3 : p->mode == KOLMO_MAX ? 4 : p->mode == KOLMO_FAST ? 5 : 2);   /* members, sections, tensors, packed content (plan/meta.c) */
+    if (meta_tensor_route(p)) {   /* level 2: a file with no part for the tensor route (plan/meta.c MK_L2R) is cut as at main's level 2 */
+        uint32_t g = 0; while (g < nseg && !((skind[g] & 0xFF) >= MK_TENSOR && (skind[g] & MK_L2R))) g++;
+        if (g == nseg) { memset(skind, 0, MAXSEG * sizeof *skind); nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, MT_EXE_MIN, 5); }
+    }
     /* no structure in the headers: one segment per homogeneous run (plan/segment.c), for the modes where a plan per
      * kind of data pays (balanced, eco, hc, ratio; speed keeps its minimal analysis and -x's context mixing adapts on
      * its own). Packed (already compressed) inputs stay one segment. */
@@ -301,7 +249,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         munmap(planning_map, n); planning_map = MAP_FAILED; src = NULL;
     }
     J.input_fd = input_fd; J.src = src; J.starts = starts; J.nb = nb; J.slot = slot_size((uint32_t)maxb, codec);
-    if (output_fd >= 0 || output_fd == KW_FD_COUNT) {   /* KW_FD_COUNT: the index in its own buffer, nothing written */
+    if (output_fd >= 0) {
         if ((uint64_t)HDR + (uint64_t)nb * IDX > SIZE_MAX) goto cleanup;
         file_index = malloc(HDR + (size_t)nb * IDX);
         if (!file_index) goto cleanup;
