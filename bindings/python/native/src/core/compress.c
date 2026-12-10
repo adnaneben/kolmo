@@ -112,6 +112,20 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         madvise(planning_map, n, MADV_RANDOM);
         src = planning_map;
     }
+    /* kmp3 (codec 56, ultra only): MPEG audio Layer III frames in the first 256 KiB, unless their headers rule kmp3 out
+     * (kmp3_gate: no bit reservoir, mono at 22.05 kHz or less, or CRC; such input is coded as without kmp3, with no
+     * trial encode). Every block is first coded by the MP3 recoder (core/blocks.c); blocks of at most KMP3_BLOCK, so
+     * the recoder (one thread per block) runs on every thread and its memory stays bounded. An input larger than
+     * KMP3_BLOCK takes kmp3 only when MP3 frames cover it and kmp3 wins on its start (kmp3_split); otherwise it is
+     * coded as without kmp3 (the mode's blocks, which smaller ones would make worse for stock ultra, and no kmp3
+     * attempt on them). Levels 1-9 do not route MP3 (at 8-9 its time and memory fail the high tier; an archive mode
+     * could take it there). An input of at most KMP3_BLOCK keeps the mode's block size (one block either way): the
+     * header then matches main's, so a block kmp3 does not take is main's frame */
+    const size_t mp3_sniff = n < (256u << 10) ? n : (256u << 10);
+    int mp3_on = p->mode == KOLMO_ULTRA && src && n >= 4096 && kmp3_detect(src, mp3_sniff)
+                 && !kmp3_gate(src, mp3_sniff);
+    if (mp3_on && n > KMP3_BLOCK && !kmp3_split(src, n)) mp3_on = 0;
+    if (mp3_on && !p->block && n > KMP3_BLOCK && B > KMP3_BLOCK) B = KMP3_BLOCK;
 #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
     double pt0 = prof_now();
 #endif
@@ -206,6 +220,7 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
             if (meta_aiff(src, n, &ach, &aoff, &aend)) { J.aud_prof = p->mode >= KOLMO_MAX ? 1 : 0; J.aud_ch = (int)ach; J.aud_off = aoff; J.aud_end = aend; J.aud_be = 1; }
         }
     }
+    J.mp3_on = mp3_on;
     J.img_on = 0;
     if (p->mode >= KOLMO_MAX && src && n >= (128u << 10)) {
         /* kimg (codec 31, ratio and ultra): an 8-bit image header (PNM/PAM, NPY, BMP, TIFF: plan/meta.c). Every block

@@ -4,6 +4,17 @@
 
 ### Fixed
 
+- **A forged kimg block no longer makes the decoder ask for tens of gigabytes.** A kimg block (codec 31, level 9
+  and ultra) sized its two error rows by the row width its header claims: 48 bytes per byte of width, however few
+  pixels the block holds. A fuzzed frame claiming rows of 1,145,241,632 bytes and no pixels asked calloc for 55 GB.
+  ASan aborted, and a normal build could fail the allocation or be killed. The rows now cover only the columns the
+  block's pixels reach, at most 48 bytes per pixel byte (plus 24). The decoder reads the same values, so every frame
+  decodes to the same bytes. Rows above the call's memory limit (`max_memory`, `--memlimit`, or auto) fail with
+  `KOLMO_ERR_MEMORY`. The figure a frame declares (header byte 11) does not count these rows, so a valid image with
+  very wide rows is now refused under a limit between the two, where it used to decode above the limit. Decoder
+  only: no frame changes. The fuzzer's input is in `fuzz/regressions/fuzz_ext` (and its frame in `fuzz/corpus/v12`).
+  CI's fuzz-smoke now replays `fuzz/regressions` for fuzz_codecs, fuzz_ext and fuzz_profile.
+  `tests/test_decoder_hardening.c` round-trips 692 run shapes under ASan and checks the limit.
 - **Levels 8 and 9 are no longer larger than 0.0.2 on bf16 weights.** A 47 MB bf16 safetensors file came out at
   27,186,418 bytes at -9 (0.0.2: 26,168,919, +3.9%) and 26,942,578 at -8 (0.0.2: 26,234,980, +2.7%). Cause: the
   KLZH2 chunk spans chosen by estimate (levels 1-4, from the encoder weak-spot changes below) also changed the
@@ -208,6 +219,19 @@ size ledger. Every frame keeps version 12, and 0.0.1 and 0.0.2 decode it.
   ledger is refreshed for the empty file (32 bytes).
 
 ### Format
+
+- **Codec 56, kmp3: lossless MP3 recompression at ultra (FORMAT.md section 25).** A block of MPEG-1/2/2.5 Layer III
+  frames is coded as its quantised lines under a context-mixing model, and the decoder rebuilds the exact Huffman
+  bitstream. The side information, CRCs, reservoir layout and stuffing are kept, and tags, Xing/LAME frames, junk and
+  frames that do not parse stay as raw bytes. On the MP3 lane corpus (generated and public MP3s) ultra output is
+  81.71% of the original on holdout (stock ultra 92.19%, paq8px -8 90.58%, xz -9e 93.73%). Levels 1-9 are unchanged.
+  Ultra does not try kmp3 when the frame headers show a stream it gains little on (no bit reservoir, mono at 22.05 kHz
+  or less, or CRC-protected). Otherwise a block takes kmp3 only when kmp3 is at most 90% of a quick LZ reference, and
+  is coded as before when it is not. An input over 8 MiB takes kmp3 only when MP3 frames cover it and kmp3 wins on its
+  first MiB, and is then coded in 8 MiB blocks (one thread each). Codec 56 is a block codec only: a graph leaf naming it is refused. Earlier releases refuse the codec id. `tests/kmp3_reference.py` is an independent decoder. `tests/v12/codecs/kmp3/` holds
+  three kmp3 frames. Codec folders (`tests/v12/codecs/<name>/`, own `MANIFEST` and `frames.json`) freeze a new codec's
+  frames before its release; the corpus tests read them. `tests/make_v12_frames.py --codec NAME --add FILE:LEVELS`
+  writes them.
 
 - **Files of several members (FORMAT.md 10.1), and the `CZNS` header's reserved bytes (section 10).** A file is
   one or more CZNS streams and CZN1 frames, decoded in order; other bytes after a member are an error. The stream
