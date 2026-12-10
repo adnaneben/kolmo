@@ -831,8 +831,9 @@ static int mt_nested(const uint8_t *s, size_t n, mt_segs *g) {
  * cut alone cost those tools 0.5% there. */
 #define MT_EXE_MIN ((size_t)4 << 10)
 #define MT_EXE_MIN_SPEED ((size_t)1 << 20)
+static _Thread_local int mt_top;   /* the parser that took the input in the last meta_segments_x: 7 safetensors, 8 GGUF */
 static uint32_t meta_segments_x(const uint8_t *s, size_t n, uint64_t *ss, uint64_t *se, uint32_t *kind, uint32_t maxs, size_t exemin, int rt) {
-    uint32_t kk[1]; mt_segs g = {ss, se, kind, 0, maxs, exemin, rt};
+    uint32_t kk[1]; mt_segs g = {ss, se, kind, 0, maxs, exemin, rt}; mt_top = 0;
     if (!kind) { g.kind = kk; g.maxs = 1; }
     if (s && n && kind && maxs >= 4) {
         if (mt_tar(s, n, &g)) return g.k;
@@ -841,13 +842,25 @@ static uint32_t meta_segments_x(const uint8_t *s, size_t n, uint64_t *ss, uint64
         g.k = 0; if (mt_macho(s, n, &g)) return g.k;
         g.k = 0; if (mt_fat(s, n, &g)) return g.k;
         g.k = 0; if (mt_pe(s, n, &g)) return g.k;
-        g.k = 0; if (mt_safetensors(s, n, &g)) return g.k;
-        g.k = 0; if (mt_gguf(s, n, &g)) return g.k;
+        g.k = 0; if (mt_safetensors(s, n, &g)) { mt_top = 7; return g.k; }
+        g.k = 0; if (mt_gguf(s, n, &g)) { mt_top = 8; return g.k; }
         g.k = 0; if (rt == 1 && mt_tflite(s, n, &g)) return g.k;
         g.k = 0;
     }
     ss[0] = 0; se[0] = n; g.kind[0] = s && n && meta_packed(s, n) ? MK_PACKED : MK_DATA;
     return 1;
+}
+/* Level 2 (the cut with rt 1, k parts): when no part is marked for the tensor route, main's cut. Every other level cuts
+ * with rt 0, main's own. A safetensors or GGUF cut is main's but for the type and head bits, which are dropped (no
+ * second parse: it cost a GGUF the route turns away 2% more instructions); any other cut with a typed part (a TFLite
+ * file, PyTorch storages, either inside an archive) is made again as main makes it. */
+static uint32_t meta_l2_unrouted(const uint8_t *s, size_t n, uint64_t *ss, uint64_t *se, uint32_t *kind, uint32_t maxs, uint32_t k) {
+    int typed = 0;
+    for (uint32_t g = 0; g < k; g++) if ((kind[g] & 0xFF) >= MK_TENSOR) { if (kind[g] & MK_L2R) return k; if (mt_dtype(kind[g])) typed = 1; }
+    if (!typed) return k;
+    if (mt_top == 7 || mt_top == 8) { for (uint32_t g = 0; g < k; g++) if ((kind[g] & 0xFF) >= MK_TENSOR) kind[g] &= 0xFF; return k; }
+    memset(kind, 0, maxs * sizeof *kind);
+    return meta_segments_x(s, n, ss, se, kind, maxs, MT_EXE_MIN, 0);
 }
 static uint32_t meta_segments(const uint8_t *s, size_t n, uint64_t *ss, uint64_t *se, uint32_t *kind, uint32_t maxs) {
     return meta_segments_x(s, n, ss, se, kind, maxs, MT_EXE_MIN, 0);

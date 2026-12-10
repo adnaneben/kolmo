@@ -282,7 +282,15 @@ int kolmo_khuf_chunk_next(const uint8_t *in, size_t cn, size_t *ip, uint8_t *out
     *ip = i; *mp = (size_t)m; return 0;
 }
 int kolmo_khuf_decompress_chunks(const uint8_t *in, size_t cn, uint8_t *out, size_t n) {
-    size_t i = 0, o = 0, m;
-    while (o < n) { if (kolmo_khuf_chunk_next(in, cn, &i, out + o, n - o, &m)) return -1; o += m; }
+    size_t i = 0, o = 0;
+    while (o < n) {
+        uint64_t m, z; if (i >= cn) return -1;
+        uint8_t mode = in[i++]; if (kh_get_uv(in, cn, &i, &m) || m == 0 || m > KHUF_BLOCK_MAX || m > n - o) return -1;
+        if (mode == 0) { if (m > cn - i) return -1; memcpy(out + o, in + i, m); i += m; }
+        else if (mode == 1) { if (i >= cn) return -1; memset(out + o, in[i++], m); }
+        else if (mode == 2) { if (kh_get_uv(in, cn, &i, &z) || z > cn - i || kolmo_khuf_decompress(in + i, (size_t)z, out + o, (size_t)m)) return -1; i += z; }
+        else return -1;
+        o += m;
+    }
     return i == cn ? 0 : -1;
 }

@@ -2,9 +2,10 @@
  * the level-2 graph shapes, called directly.
  *
  * Input: sel u8 | payload.
- *   sel % 4 == 0: the payload as a whole file: meta_segments_x at every tensor setting (0 none and level 1; 1 level 2: PyTorch zip with its
- *                 pickle, TFLite, safetensors, GGUF, the route's parts marked MK_L2R; 2 levels 4-7; 3 ultra; 4 levels 8-9; 5
- *                 levels 2-3 as main): the parts must lie in order inside the file, and only float tensor parts carry MK_L2R.
+ *   sel % 4 == 0: the payload as a whole file: meta_segments_x at settings 0-5 (0: main's cut, every level but 2; 1: level 2,
+ *                 PyTorch zip with its pickle, TFLite, safetensors, GGUF, the route's parts marked MK_L2R; 2-5: the typed cut
+ *                 no level uses now), and at 1 meta_l2_unrouted (main's cut when no part routes): the parts must lie in
+ *                 order inside the file, and only float tensor parts carry MK_L2R.
  *   sel % 4 == 1: the payload as a pickle (mt_pickle): it must stop, and every key it reports lies inside the pickle.
  *   sel % 4 == 2: the payload as a graph block (kg_decode_x with and without a work buffer), decoded length from the
  *                 next 2 bytes (up to 64 KiB): any result is allowed, no crash or overread.
@@ -27,6 +28,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
                 for (uint32_t i = 0; i < k; i++) if (ss[i] > se[i] || se[i] > size || (i && ss[i] != se[i - 1])) __builtin_trap();
                 for (uint32_t i = 0; i < k; i++)
                     if ((kind[i] & 0xFF) >= MK_TENSOR && (kind[i] & MK_L2R) && (rt != 1 || !mt_float_w(mt_dtype(kind[i])))) __builtin_trap();
+                if (rt == 1) {   /* level 2's fallback to main's cut when no part routes */
+                    k = meta_l2_unrouted(data, size, ss, se, kind, MS, k);
+                    if (!k || k > MS) __builtin_trap();
+                    for (uint32_t i = 0; i < k; i++) if (ss[i] > se[i] || se[i] > size || (i && ss[i] != se[i - 1])) __builtin_trap();
+                }
             }
             break;
         }
