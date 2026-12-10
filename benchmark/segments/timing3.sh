@@ -42,11 +42,12 @@ case $job in
         for r in 1 2; do one $f kolmo-main $s $t $r; one $f $E $s $t $r; one $f kolmo-main-aa $s $t $r; one $f $E $s $t $((r + 2)); done
       done; done
     done;;
-  biton)
-    for f in corpus-holdout/mozilla corpus-holdout/samba review40b/work/exec-R06R07/data/mix2g.tar mkt/data/silesia.tar corpus/dickens corpus/ooffice corpus/x-ray; do
-      levels="8 9"; case $f in *mix2g*) levels=9;; esac          # mix2g.tar (2.25 GB): -9 only, where its gain is
-      for L in $levels; do for t in 1 4 10; do
-        for r in 1 2; do one $f $E -$L $t $r; one $f $E -${L}e $t $r; done
+  biton)   # under an hour from biton3 on: taken files at T1/T4/T10, untaken ones and mix2g.tar at the ends only
+    for f in corpus-holdout/mozilla corpus-holdout/samba mkt/data/silesia.tar corpus/dickens corpus/ooffice review40b/work/exec-R06R07/data/mix2g.tar; do
+      levels="8 9"; threads="1 4 10"; rounds="1 2"
+      case $f in *mix2g*) levels=9; threads=10; rounds=1;; *silesia*|*dickens*|*ooffice*) threads="1 10";; esac
+      for L in $levels; do for t in $threads; do
+        for r in $rounds; do one $f $E -$L $t $r; one $f $E -${L}e $t $r; done
       done; done
     done;;
   *) echo "usage: $0 nobit|biton|nobit2|biton2|nobit3|biton3" >&2; exit 2;;
