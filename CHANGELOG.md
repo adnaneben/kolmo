@@ -424,6 +424,19 @@ change keeps the decoded bytes, and what it accepts or refuses, exactly as befor
   and `-T 1` are unchanged. The price is CPU time when helpers join (level 9 `-T 10` on silesia.tar: 28.8 -> 41.2 s
   of CPU for 2.1x less wall time) and a higher peak when more of the large blocks run at once (up to +14%).
 
+### Levels 6 and 7: no larger than the level below (KLZH2 8-9)
+
+Encoder-only: every frame is still container version 12. KLZH2 level 8 (-6) can also encode level 7 and keep the
+smaller stream, and level 9 (-7) levels 8 and 7, where a lower level won on the corpora's blocks: level 7 after a byte
+shuffle or record transform, level 8 (at -7) after a 16-bit image transform and on the block layer's blocks under
+2 MiB. A stronger search lost there in 0.0.2 (Canterbury tar: -7 1.6% larger than -6; mr 0.75% and the held-out mr
+cut 1.3% larger at -7 than at -6). The library calls (`kolmo_klzh2_compress`, `_mt`, `_el`) encode every level below.
+
+- Against main 44164f46, one thread, 46 files: -6 -0.041%, -7 -0.077% for +4.3% and +3.9% instructions; impact corpus
+  (53 files): -6 -0.009%, -7 -0.051% for +1.2% and +4.7%. No file larger; no -7 > -6 over 0.5% (four before).
+- Still costly: the -7 level-8 trial on small blocks (code and log files +22-39% instructions at -7); being narrowed.
+- -6 can still be larger than -5 on graph-coded files (held-out mr cut +1.0%, bf16 +0.3-0.4%, magika +0.2%).
+
 ### Command line: a drop-in for tar, xz and gzip
 
 - **`tar -I kolmo` and pipes are tested.** `tests/test_filter.sh` (in `make check`, CI on Linux and macOS) runs GNU tar
