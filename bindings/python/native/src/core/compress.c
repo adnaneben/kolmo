@@ -58,22 +58,33 @@ static void kc_relief(void) {
     malloc_trim(0);
 #endif
 }
-/* an explicit cap as a frame can declare it: the largest step of header byte 11 that is not above the cap */
-static uint64_t kc_cap_step(uint64_t cap) {
-    uint8_t v = kmem_code(cap);
-    return kmem_declared(v) <= cap ? kmem_declared(v) : v > 1 ? kmem_declared((uint8_t)(v - 1)) : 0;
-}
 /* The layout coded with q, cut at its streams (cut 0, plan/meta.c) or by content (cut 1); kept in *best when it is
- * smaller than the best so far and than the file (n). Under an explicit cap (xcap) a frame is kept only when the
- * figure the route's frame would declare with it (its own figure, rounded as the header rounds it, plus `own`) is
- * within the cap: a frame written under -M decodes under the same -M. */
-static void kc_code_layout(const uint8_t *t, size_t tn, const kolmo_params *q, int cut, size_t n, uint64_t own, uint64_t xcap, uint8_t **best, int64_t *bz) {
-    size_t ic = kolmo_bound(tn, q); uint8_t *o = malloc(ic); if (!o) return;
+ * smaller than the best so far and than the file (n). Under an explicit cap (xcap: the cap rounded down to a step,
+ * kmem_cap_step) a frame is kept only when the figure the route's frame would declare with it (its own figure plus
+ * `own`, rounded up as the header rounds it) is within the cap: a frame written under -M decodes under the same -M.
+ * A coding that fails (no memory, an encoder error) leaves no candidate: the route then writes the normal frame. */
+#ifdef KOLMO_TESTING
+static _Thread_local int kc_test_fail;   /* forced failures (tests/kolmoresource.c): 1 the transform, 2 every coding of the layout, 3 its second coding only, 4 the normal path's frame */
+static _Thread_local int kc_test_codings;
+#else
+#define kc_test_fail 0
+#endif
+/* Returns non-zero when the coding failed for a reason the input and the parameters do not decide (no memory, an
+ * encoder error): the route is then given up, whatever the other codings gave, so that its frame is never the
+ * result of an incomplete comparison. A coding refused under the cap (KOLMO_ERR_MEMORY: what the route's buffers
+ * leave is under the mode's floor) is not a failure: it is skipped, the same way on every run. */
+static int kc_code_layout(const uint8_t *t, size_t tn, const kolmo_params *q, int cut, size_t n, uint64_t own, uint64_t xcap, uint8_t **best, int64_t *bz) {
+    size_t ic = kolmo_bound(tn, q); uint8_t *o = malloc(ic); if (!o) return 1;
     mt_kcol_on = !cut; int64_t z = compress_impl(t, -1, tn, o, -1, ic, q); mt_kcol_on = 0;
+#ifdef KOLMO_TESTING
+    if (kc_test_fail == 2 || (kc_test_fail == 3 && kc_test_codings++ == 1)) z = KOLMO_ERR_ALLOC;
+#endif
+    if (z < 0 && z != KOLMO_ERR_MEMORY) { free(o); kc_relief(); return 1; }
     int keep = z > 0 && HDR + IDX + 4 + (uint64_t)z < n && (*bz <= 0 || z < *bz);
     if (keep && xcap && kmem_declared(kmem_code(kmem_declared(o[11]) + own)) > xcap) keep = 0;
     if (keep) { uint8_t *sh = realloc(o, (size_t)z); free(*best); *best = sh ? sh : o; *bz = z; } else free(o);
     kc_relief();
+    return 0;
 }
 /* Format 2, columnar (codec 57), a rebuild route (KOLMO_T_REBUILD, the `e` suffix; docs/ACCEPTANCE.md section 3c): a
  * whole Parquet or Arrow IPC file becomes one block whose payload is a Kolmo frame of the column layout
@@ -81,6 +92,8 @@ static void kc_code_layout(const uint8_t *t, size_t tn, const kolmo_params *q, i
  * two short reads. The layout is coded with the caller's parameters, cut at its streams and by content, and at ultra
  * also with levels 5 and 9's; the smallest is kept only when it is smaller than the frame the normal path writes for
  * the same input, coded last, once the route's buffers are freed: the output is never larger than without the bit.
+ * That frame is coded with the caller's own parameters (every flag it set, KOLMO_T_COLUMNS included), and when it
+ * cannot be coded its error is returned: the route's frame is written only after a comparison that succeeded.
  *
  * Memory (docs/MEMORY-MODEL.md). The frame declares the nested frame's figure, the layout, twice the file and the
  * scratch of its largest Snappy page: what the decoder holds (core/decode.c). Under an explicit cap (-M) the route
@@ -92,10 +105,10 @@ static void kc_code_layout(const uint8_t *t, size_t tn, const kolmo_params *q, i
  * Returns the frame length written to dst (or output_fd), or 0 when the route does not apply (the caller then codes
  * the input). */
 static int64_t kc_compress_frame(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
-    const uint64_t xcap = p->mem_limit && p->mem_limit != KOLMO_MEM_MAX ? p->mem_limit : 0;
+    const uint64_t xlimit = p->mem_limit && p->mem_limit != KOLMO_MEM_MAX ? p->mem_limit : 0, xcap = kmem_cap_step(xlimit);
     uint64_t lim = 0;
-    if (xcap) {                                                 /* a cap under the mode's floor: the normal path refuses the call */
-        if (xcap < kmem_floor(p->mode) || xcap <= 2 * (uint64_t)n || !(lim = (xcap - 2 * (uint64_t)n) / 3)) return 0;
+    if (xlimit) {                                               /* a cap under the mode's floor: the normal path refuses the call */
+        if (xlimit < kmem_floor(p->mode) || xcap <= 2 * (uint64_t)n || !(lim = (xcap - 2 * (uint64_t)n) / 3)) return 0;
     }
     const uint8_t *s = src; void *cm = MAP_FAILED;
     if (input_fd >= 0) {                                        /* the file is mapped only when it starts and ends like one */
@@ -105,7 +118,7 @@ static int64_t kc_compress_frame(const uint8_t *src, int input_fd, size_t n, uin
         s = cm;
     } else if (!s || !kc_magic(s, s + n - 6)) return 0;
     uint8_t *t = NULL; size_t tn = 0; uint32_t sum = 0; uint64_t scratch = 0;
-    if (kc_probe(s, n) && (t = kc_transform(s, n, &tn, NULL, lim, &scratch))) sum = blk_sum(s, n);   /* the footer decides first */
+    if (kc_test_fail != 1 && kc_probe(s, n) && (t = kc_transform(s, n, &tn, NULL, lim, &scratch))) sum = blk_sum(s, n);   /* the footer decides first */
     if (cm != MAP_FAILED) munmap(cm, n);                        /* the layout holds everything the route needs */
     if (!t) return 0;
     kc_relief();
@@ -115,26 +128,26 @@ static int64_t kc_compress_frame(const uint8_t *src, int input_fd, size_t n, uin
     kolmo_params q[3]; int nq = 0; q[nq] = *p; q[nq++].transforms &= ~KOLMO_T_REBUILD;   /* no rebuild route inside the layout */
     const uint64_t own = 2 * (uint64_t)n + tn + scratch, enc = (uint64_t)tn + kolmo_bound(tn, &q[0]) + n;
     if (xcap) {
-        const uint64_t xs = kc_cap_step(xcap), o = own > enc ? own : enc;
-        if (o >= xs) { kc_free_layout(t, tn); return 0; }
-        q[0].mem_limit = xs - o;                                /* under the nested mode's floor: that coding refuses, and is skipped */
+        const uint64_t o = own > enc ? own : enc;
+        if (o >= xcap) { kc_free_layout(t, tn); return 0; }
+        q[0].mem_limit = xcap - o;                                /* under the nested mode's floor: that coding refuses, and is skipped */
     }
     static const int lower[2] = {5, 9}; int nl = p->mode == KOLMO_ULTRA ? 2 : p->mode == KOLMO_MAX ? 1 : 0;
     for (int k = 0; k < nl; k++) {
         kolmo_params r = q[0]; if (kolmo_params_for_level(lower[k], &r)) continue;
         r.transforms |= p->transforms & (KOLMO_T_NATIVE_LEAF | KOLMO_T_TYPED_HUF | KOLMO_T_COLUMNS); q[nq++] = r;
     }
-    uint8_t *in = NULL, *nf, *f; int64_t z = -1; size_t tot;
+    uint8_t *in = NULL, *nf, *f; int64_t z = -1; size_t tot; int failed = 0;
     kc_off = 1;
-    for (int k = 0; k < nq; k++) for (int cut = 0; cut < 2; cut++) kc_code_layout(t, tn, &q[k], cut, n, own, xcap, &in, &z);
+    for (int k = 0; k < nq && !failed; k++) for (int cut = 0; cut < 2 && !failed; cut++) failed = kc_code_layout(t, tn, &q[k], cut, n, own, xcap, &in, &z);
     kc_off = 0;
     kc_free_layout(t, tn); kc_relief();
-    if (z <= 0) { free(in); return 0; }
+    if (failed || z <= 0) { free(in); return 0; }             /* a failed coding: the caller codes the input as without the bit */
     tot = HDR + IDX + 4 + (size_t)z;
     /* the normal path's frame for the same input and parameters (into dst when it is the caller's buffer) */
     size_t nc = output_fd >= 0 ? kolmo_bound(n, p) : cap; nf = output_fd >= 0 ? malloc(nc) : dst;
     int64_t zn = KOLMO_ERR_ALLOC;
-    if (nf) { kc_off = 1; zn = compress_impl(src, input_fd, n, nf, -1, nc, p); kc_off = 0; }
+    if (nf && kc_test_fail != 4) { kc_off = 1; zn = compress_impl(src, input_fd, n, nf, -1, nc, p); kc_off = 0; }
     if (zn < 0 || (size_t)zn <= tot || tot > cap) {             /* the normal frame wins (or the route's is too large) */
         free(in);
         if (zn < 0) { if (nf != dst) free(nf); return zn; }
