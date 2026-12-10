@@ -120,12 +120,13 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-rebuild-merge build/test-mp3 build/test-memlimit-roundtrip
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-rebuild-merge build/test-bigmem-race build/test-mp3 build/test-memlimit-roundtrip
 	./build/test-mp3
 	./build/test-levels
 	sh tests/check_no_abort.sh
 	./build/test-elastic
 	./build/test-rebuild-merge
+	TSAN_OPTIONS=halt_on_error=1 ./build/test-bigmem-race
 	./build/test-memlimit-roundtrip
 	python3 tests/test_cli.py build/kolmo
 	python3 tests/test_rebuild_switch.py build/kolmo
@@ -166,6 +167,9 @@ build/test-rebuild-merge: tests/test_rebuild_merge.c src/kolmo.c src/kolmo.h $(K
 # A frame written under an explicit memory limit decodes under the same limit: non-step limits at ultra, 8 and 9
 build/test-memlimit-roundtrip: tests/test_memlimit_roundtrip.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_memlimit_roundtrip.c build/libkolmoarch.a -o $@ $(LIBS)
+# bigmem.h's once-per-process policy under concurrent first use, under ThreadSanitizer (a fresh process each run)
+build/test-bigmem-race: tests/test_bigmem_race.c src/algo/bigmem.h
+	$(CC) -O1 -g -fsanitize=thread -Isrc tests/test_bigmem_race.c -o $@ -lpthread
 build/test-v12-corpus: tests/test_v12_corpus.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)
 
