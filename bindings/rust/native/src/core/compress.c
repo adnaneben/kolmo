@@ -56,9 +56,10 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
 #define KOLMO_MERGE_L8 ((uint64_t)2 << 20)     /* level 8: a merged unit stays within what it codes both ways whole */
 #endif
 #ifndef KOLMO_MERGE_MIN
-#define KOLMO_MERGE_MIN ((uint64_t)1 << 10)   /* levels 8-9: a part under 1 KiB (a run of tar headers) is not merged:
-                                                 such joins gained silesia.tar 75 B and cost it the sizing pass (the e
-                                                 tier: no gain, plain speed); mozilla keeps -3.74% of its -3.85% */
+#define KOLMO_MERGE_MIN ((uint64_t)1 << 10)   /* levels 8-9: a merge counts only if it joins two parts of at least this;
+                                                 joins of smaller parts alone (runs of tar headers) are undone, so such a
+                                                 file is not taken: silesia.tar's gained 75 B and cost the sizing pass
+                                                 (the e tier: no gain, plain speed) */
 #endif
 #ifndef KOLMO_MERGE_SMALL
 #define KOLMO_MERGE_SMALL ((uint64_t)8 << 20)  /* R03's interim rule: two neighbours of at most 8 MiB always merge */
@@ -237,6 +238,14 @@ static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t
     if (!p->block && !columns && p->mode >= KOLMO_FAST && (p->mode <= KOLMO_HC || (merge && p->mode == KOLMO_MAX)) && nseg > 1) {
         uint32_t w = 1;
         uint64_t prevlen = se[0] - ss[0];                 /* the previous segment as planned, before any merge */
+        /* mode max: the layout before the merge, kept until a join of two parts of at least KOLMO_MERGE_MIN shows the
+         * merge is substantive; joins of small parts alone (tar headers) are undone, so the file is not taken */
+        int substantive = 0; plan_t *keep_plans = NULL; uint64_t *keep_ss = NULL, *keep_se = NULL; uint32_t *keep_kind = NULL;
+        if (p->mode == KOLMO_MAX) {
+            keep_plans = malloc(sizeof *plans * nseg); keep_ss = malloc(sizeof *ss * nseg); keep_se = malloc(sizeof *se * nseg); keep_kind = malloc(sizeof *skind * nseg);
+            if (!keep_plans || !keep_ss || !keep_se || !keep_kind) { free(keep_plans); free(keep_ss); free(keep_se); free(keep_kind); ret = KOLMO_ERR_ALLOC; goto cleanup; }
+            memcpy(keep_plans, plans, sizeof *plans * nseg); memcpy(keep_ss, ss, sizeof *ss * nseg); memcpy(keep_se, se, sizeof *se * nseg); memcpy(keep_kind, skind, sizeof *skind * nseg);
+        }
         for (uint32_t g = 1; g < nseg; g++) {
             plan_t *a = &plans[w - 1], *b = &plans[g];
             const uint64_t glen = se[g] - ss[g];
@@ -245,14 +254,19 @@ static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t
                 && !a->experimental_dna && !b->experimental_dna && !a->experimental_table && !b->experimental_table
                 && !a->experimental_pcm && !b->experimental_pcm && skind[w - 1] == skind[g] && se[w - 1] == ss[g];
             if (join && p->mode == KOLMO_MAX && p->level == 1) join = se[g] - ss[w - 1] <= KOLMO_MERGE_L8;
-            if (join && p->mode == KOLMO_MAX && (glen < KOLMO_MERGE_MIN || se[w - 1] - ss[w - 1] < KOLMO_MERGE_MIN)) join = 0;
             if (join && p->mode == KOLMO_MAX && !(glen <= KOLMO_MERGE_SMALL && prevlen <= KOLMO_MERGE_SMALL))
                 join = seg_repeat_permille(src + ss[w - 1], (size_t)(se[w - 1] - ss[w - 1]), src + ss[g], (size_t)glen) >= KOLMO_MERGE_SHARE;
             prevlen = glen;
+            if (join && glen >= KOLMO_MERGE_MIN && se[w - 1] - ss[w - 1] >= KOLMO_MERGE_MIN) substantive = 1;
             if (join) { se[w - 1] = se[g]; continue; }
             if (w != g) { plans[w] = plans[g]; memset(&plans[g], 0, sizeof plans[g]); ss[w] = ss[g]; se[w] = se[g]; skind[w] = skind[g]; }
             w++;
         }
+        if (keep_plans && !substantive && w < nseg) {   /* only small parts joined: the plain layout, as without the merge */
+            memcpy(plans, keep_plans, sizeof *plans * nseg); memcpy(ss, keep_ss, sizeof *ss * nseg); memcpy(se, keep_se, sizeof *se * nseg); memcpy(skind, keep_kind, sizeof *skind * nseg);
+            w = nseg;
+        }
+        free(keep_plans); free(keep_ss); free(keep_se); free(keep_kind);
         if (merged && p->mode == KOLMO_MAX && w < nseg) *merged = 1;
         nseg = w;
     }
