@@ -6,8 +6,9 @@
    at random (induced sorting, the inverse's chains), and with 4 KiB pages most of those accesses also miss the TLB:
    2 MiB pages made the inverse BWT 1.3-1.4x and the suffix sort up to 1.15x faster on 100 MB blocks
    (benchmark/w4/bwt/RESULTS.md). On macOS they are mapped too (no huge-page hint): freed, they go back to the system
-   at once, where malloc's large-allocation cache kept them resident and the next differently sized request allocated
-   anew (-9e's sizing pass stacked on its first pass: mozilla 844 MiB against 519 for -9 at -T 1). Small arrays and
+   at once. With malloc, macOS kept freed large blocks in its large-allocation cache, resident, and a later request of
+   another size allocated anew (mozilla -9 -T 1: 519 MiB peak with malloc, 285 MiB mapped; silesia.tar -9 -M 1G -T 10:
+   1,775 MiB, 910 MiB mapped). Small arrays and
    other systems use malloc. Contents never depend on the path. */
 #ifndef KOLMO_ALGO_BIGMEM_H
 #define KOLMO_ALGO_BIGMEM_H
