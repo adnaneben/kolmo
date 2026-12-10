@@ -4,6 +4,7 @@
 #endif
 static uint64_t kolmo_reorder_window;            /* tests: a fixed window in bytes (0: the default) */
 static size_t kolmo_reorder_held_max;            /* tests: the last call's reorder-buffer high-water mark, in bytes */
+static int kolmo_test_sizing_fail;               /* tests: the e tier's sizing pass fails to allocate its index */
 static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
 #ifndef KOLMO_VID_MODES
 #define KOLMO_VID_MODES 0x3E   /* modes (bit = kolmo_mode) in which a Y4M file takes the video route (codec 20): all but rt */
@@ -315,7 +316,7 @@ static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t
     J.input_fd = input_fd; J.src = src; J.starts = starts; J.nb = nb; J.slot = slot_size((uint32_t)maxb, codec);
     if (output_fd >= 0 || output_fd == KOLMO_FD_COUNT) {
         if ((uint64_t)HDR + (uint64_t)nb * IDX > SIZE_MAX) goto cleanup;
-        file_index = malloc(HDR + (size_t)nb * IDX);
+        file_index = output_fd == KOLMO_FD_COUNT && kolmo_test_sizing_fail ? NULL : malloc(HDR + (size_t)nb * IDX);
         if (!file_index) goto cleanup;
         dst = file_index;
     }
@@ -417,8 +418,10 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
     pass_release();
     int64_t z0 = compress_core(src, input_fd, n, NULL, KOLMO_FD_COUNT, SIZE_MAX, p, 0, NULL);
     pass_release();
-    if (z0 <= 0 || zm < z0) return zm;
-    int64_t z = compress_core(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);   /* the plain layout, in place */
+    if (z0 > 0 && zm < z0) return zm;                    /* the merged frame, verified smaller than the plain one */
+    /* the plain layout is not larger, or its size is unknown (the sizing pass failed): the plain frame is coded in place,
+     * and an error of that pass is the call's, so a success never returns a frame unchecked against the plain level */
+    int64_t z = compress_core(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);
     if (z > 0 && output_fd >= 0 && ftruncate(output_fd, (off_t)z)) return KOLMO_ERR_IO;
     return z;
 }
