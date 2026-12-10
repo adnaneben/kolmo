@@ -167,7 +167,7 @@ static int frame_cost(const uint8_t *src, size_t n, kolmo_decode_cost *c, int ne
         const uint8_t *e = P.idx + (size_t)b * IDX, *pay = src + P.poff[b];
         size_t cl = (size_t)(P.poff[b + 1] - P.poff[b]); uint64_t raw = P.roff[b + 1] - P.roff[b]; int codec = e[12];
         if (cl < 4) { r = KOLMO_ERR_CORRUPT; break; }
-        if (codec == C_VID) {                                   /* a video frame: the nested frame, then a linear inverse */
+        if (codec == C_VID || codec == C_KCOL) {                /* a video or columnar frame: the nested frame, then a linear inverse */
             if (nested || P.nb != 1) { r = KOLMO_ERR_CORRUPT; break; }
             r = frame_cost(pay + 4, cl - 4, c, 1); cost_add(c, KOLMO_COST_FAST, raw);
         } else if (codec == C_GRAPH) {

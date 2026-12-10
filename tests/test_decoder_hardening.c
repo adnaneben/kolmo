@@ -486,8 +486,49 @@ static void kimg_error_rows(void) {
     free(z); free(v);
 }
 
+/* Whole-frame codecs (20 video, 57 columnar) are registered without coder functions (codecs/codec.c) and decoded
+ * only by core/decode.c as a frame's single block: a graph leaf (transforms/graph.c names its codec from the payload)
+ * that names one is refused, in every mode, before any of its decoder runs (formats/LANE_RULES.md, after #130). */
+static void graph_leaf_frame_codecs(void) {
+    size_t vn = 1u << 18; uint8_t *v = malloc(vn * 4), *out = NULL; assert(v); uint64_t s = 1; uint32_t t = 1000;
+    for (size_t i = 0; i < vn; i++) { s = s * 6364136223846793005ull + 1442695040888963407ull; t += 3 + (uint32_t)(s >> 60); put32(v + 4 * i, t); }
+    kolmo_params p = {KOLMO_FAST, 0, 1, 0, 1, 0};               /* level 3: this series is a graph block */
+    size_t cap = kolmo_bound(vn * 4, &p); uint8_t *z = malloc(cap), *g = malloc(cap); assert(z && g);
+    int64_t zn = kolmo_compress(v, vn * 4, z, cap, &p); assert(zn > 0 && get32(z + 20) == 1 && z[HDR + 12] == C_GRAPH);
+    assert(decode_n(z, (size_t)zn, &out, 1, 0) == (int64_t)(vn * 4) && !memcmp(out, v, vn * 4)); free(out);
+    for (int c = 0; c < 2; c++) for (int mode = KOLMO_FAST; mode <= KOLMO_ULTRA; mode += KOLMO_ULTRA - KOLMO_FAST) {
+        const int codec = c ? C_KCOL : C_VID;
+        memcpy(g, z, (size_t)zn); g[5] = (uint8_t)mode; fix_crc(g);
+        const uint8_t *q = g + payload_at(g, 0); size_t n = (size_t)zn - payload_at(g, 0), i = 0, leaves = 0, at[64]; uint8_t was[64];
+        while (i + 1 < n && !(q[i] == 'G' && q[i + 1] == 1)) i++;   /* the graph program after the plan prefix */
+        assert(i + 1 < n); i += 2;
+        uint64_t nn, nl, u; assert(!kg_getuv(q, n, &i, &nn));
+        for (uint64_t k = 0; k < nn; k++) {                    /* nodes: op, inputs, outputs, parameters */
+            uint64_t nin, nout, pl; i++; assert(!kg_getuv(q, n, &i, &nin));
+            for (uint64_t r = 0; r < nin; r++) assert(!kg_getuv(q, n, &i, &u));
+            assert(!kg_getuv(q, n, &i, &nout) && !kg_getuv(q, n, &i, &pl)); i += (size_t)pl;
+        }
+        assert(!kg_getuv(q, n, &i, &nl));
+        for (uint64_t k = 0; k < nl; k++) {                    /* leaves: stream, codec byte, raw and coded lengths */
+            uint64_t rl, zl; assert(!kg_getuv(q, n, &i, &u) && i < n);
+            assert(leaves < 64); at[leaves] = (size_t)payload_at(g, 0) + i; was[leaves] = g[at[leaves]];
+            g[at[leaves]] = (uint8_t)codec; i++; leaves++;
+            assert(!kg_getuv(q, n, &i, &rl) && !kg_getuv(q, n, &i, &zl)); i += (size_t)zl;
+        }
+        assert(leaves);
+        int64_t r = decode_n(g, (size_t)zn, &out, 1, 0); free(out);
+        printf("graph leaves naming codec %d, mode %d -> %lld\n", codec, mode, (long long)r);
+        assert(r == KOLMO_ERR_CORRUPT);
+        r = decode_n(g, (size_t)zn, &out, 4, 0); free(out); assert(r == KOLMO_ERR_CORRUPT);
+        for (size_t k = 0; k < leaves; k++) g[at[k]] = was[k];  /* control: the leaves as written decode */
+        if (mode == KOLMO_FAST) { r = decode_n(g, (size_t)zn, &out, 1, 0); assert(r == (int64_t)(vn * 4) && !memcmp(out, v, vn * 4)); free(out); }
+    }
+    free(z); free(g); free(v);
+}
+
 int main(void) {
     log_encoder_memory();
+    graph_leaf_frame_codecs();
     formula_discovery_cap();
     query_threads();
     table_v1_rows();
