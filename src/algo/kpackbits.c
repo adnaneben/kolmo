@@ -62,6 +62,7 @@ static int out_put(size_t max, uint8_t **out, size_t *outn, size_t *cap, const u
         if (max && c > max) c = max;
         uint8_t *q = realloc(*out, c); if (!q) return -2; *out = q; *cap = c;
     }
+    if (!k) return 0;
     if (fill) memset(*out + *outn, v, k); else memcpy(*out + *outn, s, k);
     *outn += k; return 0;
 }
@@ -111,7 +112,7 @@ static int uv_get(const uint8_t *r, size_t n, size_t *pos, uint64_t *v) {
 size_t kpb_params_size(const kpb_params *p) { return 1 + (p->mode == KPB_EXPLICIT ? uv_len(p->nhdr) + p->nhdr : 0); }
 size_t kpb_params_put(uint8_t *w, const kpb_params *p) {
     size_t k = 0; w[k++] = p->mode;
-    if (p->mode == KPB_EXPLICIT) { k += uv_put(w + k, p->nhdr); memcpy(w + k, p->hdr, p->nhdr); k += p->nhdr; }
+    if (p->mode == KPB_EXPLICIT) { k += uv_put(w + k, p->nhdr); if (p->nhdr) memcpy(w + k, p->hdr, p->nhdr); k += p->nhdr; }
     return k;
 }
 int kpb_params_get(const uint8_t *r, size_t n, size_t *pos, kpb_params *p) {
