@@ -79,6 +79,16 @@ runs may improve between releases; its place on the scale does not change. The l
 (`kolmo_params_for_level`) is shared by the command line and the Python and Rust bindings, so a level gives the same
 bytes everywhere.
 
+**Rebuilds: `e` after any level** (`-9e`, `-Ue`, `-1e` … ; also `-e` alone for the default level, `--rebuild`, xz's
+`--extreme`, or `KOLMO_REBUILD=1` in the environment). Compressed data found inside the input (deflate, bzip2, LZW
+and the like) may then be coded as its decoded content plus a recipe that rebuilds it byte for byte, where a rebuild
+route takes it. A file without such data gives the plain level's bytes at the same speed. Otherwise the output is never
+larger than the plain level, stays within the level's memory cap and `-M`, and does not depend on the thread count;
+rebuilt parts may decode more slowly, and decoding them needs 0.0.3 or later. The routes land one by one
+(`CHANGELOG.md`); until a route takes a file, `-Ne` writes exactly what `-N` writes. As with xz's `-e`, the switch
+stays on when a later option changes the level. Library: `transforms |= KOLMO_T_REBUILD`; Python `rebuild=True`;
+Rust `Level::MAX.rebuild()`. The rules are in `docs/ACCEPTANCE.md` (section 3c).
+
 Ultra is left out of the speed benchmarks because it runs at well under 1 MB/s. `-U --codec-level 2` goes further for
 ratio at the cost of decode speed: numeric graph leaves may also use context mixing when that is smaller (measured −11%
 to −15% on integer series such as sensor and ECG samples, about −2% on a mixed numeric corpus), and those blocks then
@@ -196,6 +206,7 @@ make                                  # build/kolmo, build/kolmobench, build/kol
 make check                            # levels, command line, resource failures, concurrent callers, round trips
 ./build/kolmo in.csv                  # compress to in.csv.kolmo at level 3 (light); the input is kept
 ./build/kolmo -9 in.csv               # level 9 (max); -1 .. -9, -U ultra; -T threads, -M memlimit
+./build/kolmo -9e in.tar              # level 9 plus rebuilds of compressed data inside the input (e on any level)
 ./build/kolmo -d in.csv.kolmo         # decompress to in.csv (streamed and concatenated input detected)
 ./build/kolmo -d in.csv.kolmo -o back.csv   # another output name; -c writes standard output
 tar cf - dir | ./build/kolmo -5 > dir.tar.kolmo     # pipes: no FILE reads standard input, writes standard output
@@ -264,8 +275,8 @@ whose output matches the CLI byte for byte. `tar -cf - silesia | kolmo -6` write
 On the same machine on 2026-11-23, `xz -9 -T1` (XZ Utils 5.8.4) wrote 48,755,768 bytes: Kolmo's file is 220,602 bytes
 (0.45%) smaller.
 
-The xz and gzip flags that scripts pass (`-c -d -k -f -t -q -v -T -M`, `-dc`, `-0`, `-9e`, `--best`, `--fast`,
-`--stdout`, `--decompress`, `-dcf` pass-through, `-` for standard input) and the few that differ are in
+The xz and gzip flags that scripts pass (`-c -d -k -f -t -q -v -T -M`, `-dc`, `-0`, `-9e` (level 9 plus rebuilds),
+`--best`, `--fast`, `--stdout`, `--decompress`, `-dcf` pass-through, `-` for standard input) and the few that differ are in
 [`docs/XZ-COMPAT.md`](docs/XZ-COMPAT.md). Two differences matter most: inputs are kept by default (`--rm` removes them,
 as xz and gzip do), and the default level is 3, not 6. A pipe larger than 256 MiB is compressed in 256 MiB segments,
 so `tar -I kolmo` of a large tree runs in bounded memory.
