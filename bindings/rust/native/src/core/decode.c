@@ -364,10 +364,6 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
      * buffers, as the encoder counts them in the figure it declares (core/compress.c); the nested frame decodes under
      * what is left of the limit. The governor is not used here: the nested blocks reserve with it themselves. */
     uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), own = 2 * (uint64_t)raw + (uint64_t)tn;
-    /* every allocation below (the layout, the output, the inverse's tables: at most the layout's and the database's
-     * sizes) and the nested frame's own figure are covered by the figure this frame declares, which the encoder writes
-     * as their sum rounded up: a frame asking for more than it declares is forged or damaged */
-    if (!P->memd || own + kmem_declared(pay[4 + 11]) > P->memd) goto out;
     if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
     t = malloc((size_t)tn); full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
     if (!t || !full) { ret = KOLMO_ERR_ALLOC; goto out; }

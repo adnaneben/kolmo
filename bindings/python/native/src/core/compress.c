@@ -48,9 +48,9 @@ static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t
 #ifndef KOLMO_SQL_PROBE
 #define KOLMO_SQL_PROBE 230    /* route when the probe codes the layout in at most this many 256ths of the database */
 #endif
-static int sql_force_route;    /* tests: route every database the transform takes, whatever the probe says */
-static int sql_net_runs;       /* tests: how many times the route was coded against the normal path's frame */
-static uint64_t sql_decl_extra;  /* tests: bytes added to the route's decode figure (a declaration at the cap) */
+static _Thread_local int sql_force_route;    /* tests (this thread's calls): route every database the transform takes, whatever the probe says */
+static _Thread_local int sql_net_runs;       /* tests: how many times the route was coded against the normal path's frame */
+static _Thread_local uint64_t sql_decl_extra;  /* tests: bytes added to the route's decode figure (a declaration at the cap) */
 static _Thread_local uint64_t sql_held;   /* bytes the SQLite route holds while it codes its layout (compress_core) */
 /* Format 2, SQLite (codec 53): a whole SQLite 3 database becomes one block whose payload is a Kolmo frame of its
  * page-split layout (transforms/sqlite.c), coded with the caller's parameters; the layout's structure and its values are
