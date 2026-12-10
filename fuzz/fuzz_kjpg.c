@@ -27,6 +27,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     }
     const uint8_t *in = data + 1; const size_t n = size - 1, cap = n + n / 8 + 1024;
     (void)kjpg_has_restart(in, n);                              /* the block coder's gate: reads headers only */
+    (void)kjpg_frame_need(in, n);                               /* and its figure under a memory limit: the same */
     uint8_t *e = malloc(cap), *o = malloc(n + 1);
     if (e && o) {
         const size_t z = kjpg_compress(in, n, e, cap);

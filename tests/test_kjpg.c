@@ -27,7 +27,7 @@ int main(int argc, char **argv) {
         const char *nm = strrchr(argv[a], '/'); nm = nm ? nm + 1 : argv[a];
         int expect = 1; for (int i = 0; not_coded[i]; i++) if (!strcmp(nm, not_coded[i])) expect = 0;
         const size_t z = kjpg_compress(b, n, o, cap);
-        for (size_t k = 0; k <= n && k < 700; k++) (void)kjpg_has_restart(b, k);   /* the gate on every short prefix */
+        for (size_t k = 0; k <= n && k < 700; k++) { (void)kjpg_has_restart(b, k); (void)kjpg_frame_need(b, k); }   /* the gate and the frame's figure on every short prefix */
         if (kjpg_has_restart(b, n) != (strstr(nm, "rst") || !strcmp(nm, "no_eoi.jpg") || !strcmp(nm, "cmyk_adobe.jpg") || !strcmp(nm, "sips_q70.jpg"))) { printf("FAIL %s: restart gate\n", nm); return 1; }
         if (!expect) {
             if (z) { printf("FAIL %s: coded (%zu bytes), must be left to the normal path\n", nm, z); return 1; }
@@ -37,6 +37,17 @@ int main(int argc, char **argv) {
             memset(r, 0xA5, n + 64);
             if (!kjpg_need(o, z, n) || kjpg_decompress(o, z, r, n) || memcmp(r, b, n)) { printf("FAIL %s: does not decode to the input\n", nm); return 1; }
             for (int i = 0; i < 64; i++) if (r[n + i] != 0xA5) { printf("FAIL %s: wrote past the output\n", nm); return 1; }
+            /* the working figure a frame declares: 132 bytes a block, the metadata and 11,873,640 bytes, whatever the
+             * platform (the largest part's, for a file of several pictures). The figure from the file's own headers,
+             * which the block coder asks for under a memory limit before the codec runs, is that with the whole file
+             * for the metadata and the encoder's two copies of the file. */
+            {
+                kj_head h; const uint64_t dn = kjpg_need(o, z, n), fnd = kjpg_frame_need(b, n);
+                if (kj_read_head(o, z, n, &h) || fnd != h.nblocks * 132 + 3 * (uint64_t)n + 11873640u
+                    || (h.more ? dn < h.nblocks * 132 + h.nmeta + 11873640u : dn != h.nblocks * 132 + h.nmeta + 11873640u)) {
+                    printf("FAIL %s: working figure (%llu from the stream, %llu from the headers)\n", nm, (unsigned long long)dn, (unsigned long long)fnd); return 1;
+                }
+            }
             /* same input, same bytes */
             uint8_t *o2 = malloc(cap); if (!o2) return 1;
             if (kjpg_compress(b, n, o2, cap) != z || memcmp(o, o2, z)) { printf("FAIL %s: two runs differ\n", nm); return 1; }

@@ -2439,11 +2439,16 @@ A kjpg block holds a JPEG file (or the bytes of a PDF `DCTDecode` stream): the d
 bytes exactly. The 0.0.3 encoder writes it at ultra for a block that starts with `FF D8 FF` and whose headers define a
 restart interval (`DRI` before the first scan), when the block is covered (26.12), the encoder would not store it at
 once as compressed content, a fast LZ pass over the block saves less than 5%, and the kjpg stream is at most 78% of
-that pass's output (so smaller than the block coded the general way would be, which is then not tried). Any other
+that pass's output (so smaller than the block coded the general way would be, which is then not tried). Under an
+explicit memory limit the block's working set (below) must also fit the limit. Any other
 block is coded as if the codec did not exist. The gate and these tests are the encoder's (it is where the codec
 passed the speed and memory rules of ultra); a decoder accepts a kjpg block for any JPEG file. The block has no transform
 (tflag 0). 52 is a block codec only: a graph leaf (section 8) that names it must be refused. 0.0.1 and 0.0.2 decoders
 refuse the id.
+
+The codec working set of a kjpg block (section 11), which the reference encoder counts on top of the block's buffer
+floor when it writes `memd`, is that of its largest part: `132 × nblocks + nmeta + 11873640` bytes (26.1 for the two
+fields). It follows the picture's blocks, not the bytes of the block.
 
 All arithmetic is on integers, so the bytes do not depend on the platform, the compiler or the thread count. `>>` on a
 negative value is an arithmetic shift (it rounds toward minus infinity). "Divide" means C division, which truncates

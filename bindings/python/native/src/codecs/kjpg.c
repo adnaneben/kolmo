@@ -26,7 +26,10 @@
  *         coded, blocks of the frame (all components), [MCUs of the last scan, when it stops early], [bytes of the
  *         file and of the stream this part covers, when another follows] | range-coded metadata, then coefficients
  *         (component by component, blocks in raster order).
- * Entry points: kjpg_compress, kjpg_decompress, kjpg_need (the decoder's working memory, from the stream header).
+ * Entry points: kjpg_compress, kjpg_decompress, kjpg_need (the decoder's working memory, from the stream header) and
+ * kjpg_frame_need (the same before coding, from a file's own headers: for a caller that has a memory limit).
+ * Memory: 132 bytes per 8x8 block of the picture (the coefficients, 128, and per-block state), whatever the size of
+ * the file, and the model's tables. The large arrays are given back to the system when freed (kj_big).
  * A container route (PDF DCTDecode streams) calls the same three on the stored stream bytes.
  * Original code; nothing copied from Lepton, packJPG, brunsli, libjxl or paq8px. The scan emitter follows the
  * documented behaviour of the IJG encoder so that its output is reproduced.
@@ -43,6 +46,35 @@
 #define KJPG_MIN 128                    /* bytes below which a block is not tried */
 #define KJPG_MAX_BLOCKS (1u << 24)      /* 8x8 blocks of a frame, all components (about 2.1 GiB of working memory) */
 #define KJ_ALL UINT32_MAX
+
+/* The large arrays (the coefficients, the model's tables): zeroed, and given back to the system when freed. On macOS
+ * and Linux they are mapped. With calloc the allocator kept the freed arrays of the encoding pass, and the tables of
+ * the check decode that follows came on top of them: 5 MiB more at the peak on a 2822x2822 picture of 0.5 MB, whose
+ * peak is the coefficients (132 bytes per block of the picture, whatever the size of the file). Builds under
+ * AddressSanitizer keep calloc, which it tracks; so do other systems. The contents never depend on the path. */
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define KJ_ASAN 1
+#endif
+#endif
+#if defined(__SANITIZE_ADDRESS__) && !defined(KJ_ASAN)
+#define KJ_ASAN 1
+#endif
+#if (defined(__APPLE__) || defined(__linux__)) && !defined(KJ_ASAN) && !defined(KJPG_NO_MAP)
+#include <sys/mman.h>
+#endif
+#if defined(MAP_ANONYMOUS) && !defined(KJ_ASAN) && !defined(KJPG_NO_MAP)
+#define KJ_MAP_MIN ((size_t)256 << 10)             /* smaller arrays: calloc */
+static void *kj_big(size_t n) {
+    if (n < KJ_MAP_MIN) return calloc(1, n ? n : 1);
+    void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    return p == MAP_FAILED ? NULL : p;
+}
+static void kj_big_free(void *p, size_t n) { if (!p) return; if (n < KJ_MAP_MIN) free(p); else munmap(p, n); }   /* n: as allocated */
+#else
+static void *kj_big(size_t n) { return calloc(1, n ? n : 1); }
+static void kj_big_free(void *p, size_t n) { (void)n; free(p); }
+#endif
 #ifdef KJPG_RESEARCH                   /* benchmark/jpeg/kjpg_tool.c: where the bits go */
 static double kj_cost[16]; static int kj_cat;
 #define KJ_CAT(c) (kj_cat = (c))
@@ -401,7 +433,7 @@ static int kj_scan_run(kj_scan *S, uint32_t stop, uint32_t *done) {
  * probe:  s is the metadata; stops at the first scan header (the frame and the model's quantisation tables). */
 enum { KJ_INGEST, KJ_EMIT, KJ_PROBE };
 typedef struct {
-    kj_frame F; int16_t *coef[4]; int mode;
+    kj_frame F; int16_t *coef[4]; size_t csz[4]; int mode;         /* csz: bytes of each coefficient array */
     const uint8_t *s; size_t n;
     uint8_t *meta; size_t nmeta;                                  /* ingest: bytes outside the scans, up to the last scan header */
     uint8_t *out; size_t no, ocap;                                /* emit */
@@ -410,11 +442,12 @@ typedef struct {
     const uint8_t *ref; uint32_t bad_scan, bad_mcu;               /* emit: the input, to compare with; where the first difference shows */
     uint64_t work;
 } kj_walk;
-static void kj_free_coef(kj_walk *W) { for (int i = 0; i < 4; i++) { free(W->coef[i]); W->coef[i] = NULL; } }
+static void kj_free_coef(kj_walk *W) { for (int i = 0; i < 4; i++) { kj_big_free(W->coef[i], W->csz[i]); W->coef[i] = NULL; W->csz[i] = 0; } }
 static int kj_alloc_coef(kj_walk *W) {
     for (int i = 0; i < W->F.nc; i++) {
         const size_t nb = (size_t)W->F.cp[i].bw * W->F.cp[i].bh;
-        if (!(W->coef[i] = calloc(nb ? nb : 1, 64 * sizeof(int16_t)))) { kj_free_coef(W); return -1; }
+        W->csz[i] = (nb ? nb : 1) * 64 * sizeof(int16_t);
+        if (!(W->coef[i] = kj_big(W->csz[i]))) { kj_free_coef(W); return -1; }
     }
     return 0;
 }
@@ -478,12 +511,17 @@ enum { KJ_NN = 12,                                                /* magnitude n
        KJ_NI = 24,                                                /* mixer inputs at most (the last is the bias) */
        KJ_DN = 18 };                                              /* DC residual nodes */
 #define KJ_W0 8000                                 /* initial weight (16.16), stored weights are offsets from it */
+/* metadata bytes: orders 1-3, hashed with the bit position. A stream codes its metadata first, so these tables
+ * (3.4 MiB) are allocated for that and freed before the first coefficient: they and the coefficient tables are never
+ * both in memory. */
+typedef struct {
+    kj_ctr h1[1 << 16], h2[1 << 18], h3[1 << 18];
+    int32_t hw[256 * 4 + 4];                                      /* the weights of node n are cells 4n .. 4n + 6: neighbouring nodes share three (the format, FORMAT.md 26.4) */
+} kj_hmodel;
 typedef struct {
     int enc; uint32_t x1, x2, x; const uint8_t *in, *end; uint8_t *out, *oend; int err;
     int16_t st[4096], sq[4096]; uint16_t dt[256];
-    /* metadata bytes: orders 1-3, hashed with the bit position */
-    kj_ctr h1[1 << 16], h2[1 << 18], h3[1 << 18];
-    int32_t hw[256 * 4 + 4];                                      /* the weights of node n are cells 4n .. 4n + 6: neighbouring nodes share three (the format, FORMAT.md 26.4) */
+    kj_hmodel *H;                                                 /* the metadata tables, while the metadata is coded */
     /* AC */
     kj_ctr z0[2][64][12][12][KJ_NN], z1[2][64][8][8][KJ_NN], z2[2][64][8][6][KJ_NN], z3[2][64][8][8][KJ_NN], z4[2][12][4][8][KJ_NN],
            z5[2][64][12][KJ_NN], z6[3][64][KJ_NN], z7[2][64][33][4][KJ_NN], z8[2][64][33][4][KJ_NN], z9[2][64][16][3][KJ_NN], z10[2][64][32][4][KJ_NN];
@@ -794,9 +832,9 @@ static void kj_meta_byte(kj_model *M, uint32_t *hist, uint8_t *b, int code) {
     const uint32_t c1 = *hist & 255, c2 = *hist & 0xffff, c3 = *hist & 0xffffff;
     int node = 1;
     for (int i = 7; i >= 0; i--) {
-        kj_ctr *c[3] = { &M->h1[c1 << 8 | (uint32_t)node], &M->h2[kj_h(c2, (uint32_t)node) & 0x3ffff], &M->h3[kj_h(c3 + 0x1000000u, (uint32_t)node) & 0x3ffff] };
+        kj_ctr *c[3] = { &M->H->h1[c1 << 8 | (uint32_t)node], &M->H->h2[kj_h(c2, (uint32_t)node) & 0x3ffff], &M->H->h3[kj_h(c3 + 0x1000000u, (uint32_t)node) & 0x3ffff] };
         int bit = (*b >> i) & 1;
-        if (code) bit = kj_mix(M, c, 3, M->hw + 4 * node, NULL, NULL, bit);
+        if (code) bit = kj_mix(M, c, 3, M->H->hw + 4 * node, NULL, NULL, bit);
         else for (int j = 0; j < 3; j++) kj_upd(M, c[j], bit, 250);
         node = node * 2 + bit;
     }
@@ -825,13 +863,22 @@ static int kj_read_head(const uint8_t *in, size_t cn, uint64_t n, kj_head *h) {
     if (!h->nscan || h->nscan >= KJ_ALL || h->nmeta > h->raw || h->nmeta < 4 || h->nblocks > 2 * h->raw + 65536 || h->nblocks > KJPG_MAX_BLOCKS) return -1;
     h->hdr = p; return 0;
 }
-/* working memory of kjpg_decompress for this stream of n bytes of file (0: not a valid stream): coefficients,
- * per-block state, the model and the metadata of its largest part */
+/* Working memory of decoding one part: 132 bytes per block of the picture (the coefficients and the per-block state),
+ * the metadata, and a fixed part for the model's tables, the walk and small buffers. The fixed part is a number, not
+ * a sizeof: the figure is written in frame headers (core/memneed.c), so it is the same on every platform. It is what
+ * the tables took when they were one array (11,797,128 bytes, of which the metadata tables, now freed before the
+ * coefficients are coded, were 3.4 MiB), so frames declare what they declared before. */
+#define KJ_NEED_FIXED ((uint64_t)11797128 + 10976 + (1u << 16))
+typedef char kj_need_covers_model[sizeof(kj_model) + sizeof(kj_hmodel) <= 11797128 + 4096 ? 1 : -1];
+typedef char kj_need_covers_walk[sizeof(kj_walk) <= 10976 + 4096 ? 1 : -1];
+static uint64_t kj_need_of(uint64_t nblocks, uint64_t nmeta) { return nblocks * 132 + nmeta + KJ_NEED_FIXED; }
+/* working memory of kjpg_decompress for this stream of n bytes of file (0: not a valid stream): that of its largest
+ * part */
 static uint64_t kjpg_need(const uint8_t *in, size_t cn, uint64_t n) {
     uint64_t need = 0;
     for (;;) {
         kj_head h; if (kj_read_head(in, cn, n, &h)) return 0;
-        const uint64_t u = h.nblocks * 132 + h.nmeta + sizeof(kj_model) + sizeof(kj_walk) + (1u << 16);
+        const uint64_t u = kj_need_of(h.nblocks, h.nmeta);
         if (u > need) need = u;
         if (!h.more) return need;
         in += h.hdr + h.coded; cn -= h.hdr + (size_t)h.coded; n -= h.raw;
@@ -842,11 +889,13 @@ static int kj_code_all(kj_model *M, kj_walk *W, uint8_t *meta, size_t nmeta, int
     kj_coder *K = calloc(1, sizeof *K); int ret = -2;
     if (!K) return -2;
     K->M = M; K->F = &W->F; K->coef = W->coef; kj_coder_init(K);
+    if (!(M->H = kj_big(sizeof *M->H))) goto done;
     uint32_t hist = 0;
     KJ_CAT(0);
     for (size_t i = 0; i < sizeof kj_prime; i++) { uint8_t b = kj_prime[i]; kj_meta_byte(M, &hist, &b, 0); }
     hist = 0;
     for (size_t i = 0; i < nmeta; i++) kj_meta_byte(M, &hist, &meta[i], 1);
+    kj_big_free(M->H, sizeof *M->H); M->H = NULL;                 /* the metadata is done: its tables go before the coefficients' are touched */
     if (probe) {                                                  /* decoder: the frame from the metadata just decoded */
         W->mode = KJ_PROBE; W->s = meta; W->n = nmeta;
         if (kj_walk_run(W)) { ret = -1; goto done; }
@@ -866,6 +915,7 @@ static int kj_code_all(kj_model *M, kj_walk *W, uint8_t *meta, size_t nmeta, int
         }
     ret = 0;
 done:
+    kj_big_free(M->H, sizeof *M->H); M->H = NULL;
     for (int ci = 0; ci < 4; ci++) { free(K->nz[ci]); free(K->dcr[ci]); }
     free(K);
     return ret;
@@ -875,7 +925,7 @@ done:
 static int kjpg_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n) {
     for (;;) {
         kj_head h; if (kj_read_head(in, cn, n, &h)) return -1;
-        kj_model *M = calloc(1, sizeof *M); uint8_t *meta = malloc((size_t)h.nmeta);
+        kj_model *M = kj_big(sizeof *M); uint8_t *meta = malloc((size_t)h.nmeta);
         kj_walk *W = calloc(1, sizeof *W); int ret = -1;
         if (M && meta && W) {
             kj_model_init(M); kj_code_start(M, 0, in + h.hdr, (size_t)h.coded, NULL, 0);
@@ -887,7 +937,7 @@ static int kjpg_decompress(const uint8_t *in, size_t cn, uint8_t *out, size_t n)
             }
         }
         if (W) kj_free_coef(W);
-        free(W); free(meta); free(M);
+        free(W); free(meta); kj_big_free(M, sizeof *M);
         if (ret || !h.more) return ret;
         in += h.hdr + h.coded; cn -= h.hdr + (size_t)h.coded; out += h.raw; n -= (size_t)h.raw;
     }
@@ -919,7 +969,7 @@ static kj_walk *kj_plan(const uint8_t *in, size_t n, uint8_t *meta, uint8_t *chk
 static size_t kj_part(kj_walk *W, const uint8_t *in, size_t plen, int more, uint8_t *meta, uint8_t *out, size_t cap) {
     const size_t nmeta = W->nmeta + (plen - W->no);
     if (cap < 64) return 0;
-    kj_model *M = calloc(1, sizeof *M); size_t ret = 0;
+    kj_model *M = kj_big(sizeof *M); size_t ret = 0;
     if (!M) return 0;
     memcpy(meta + W->nmeta, in + W->no, plen - W->no);
     out[0] = KJ_VERSION; out[1] = (uint8_t)(W->pad | (W->stop != KJ_ALL ? 2 : 0) | (more ? 4 : 0));
@@ -937,7 +987,7 @@ static size_t kj_part(kj_walk *W, const uint8_t *in, size_t plen, int more, uint
             if (more) { uint64_t c = ret - hp; uint8_t *q = out + lenat + kj_putv(out + lenat, plen); for (int i = 0; i < 5; i++) { q[i] = (uint8_t)((c & 127) | (i < 4 ? 128 : 0)); c >>= 7; } }
         }
     }
-    free(M);
+    kj_big_free(M, sizeof *M);
     return ret;
 }
 /* 0: not coded (not a JPEG this codec reproduces, no memory, or no room in out: the stream is given up at the block
@@ -968,6 +1018,19 @@ static size_t kjpg_compress(const uint8_t *in, size_t n, uint8_t *out, size_t ca
 #endif
     free(meta); free(chk);
     return op;
+}
+
+/* The working memory of coding the first picture of a JPEG file of n bytes, from its headers up to the first scan
+ * (0: no frame this codec reads): the decoder's figure for it, and the encoder's two copies of the file. The block
+ * coder asks before it starts when the call has a memory limit (core/blocks.c): the figure follows the picture's
+ * blocks, which the size of the file bounds only loosely (2 n + 65536 blocks, FORMAT.md 26.1). */
+static uint64_t kjpg_frame_need(const uint8_t *in, size_t n) {
+    kj_walk *W = calloc(1, sizeof *W); uint64_t nb = 0;
+    if (!W) return 0;
+    W->mode = KJ_PROBE; W->s = in; W->n = n; W->maxscan = 1; W->F.limit = n;
+    if (!kj_walk_run(W)) nb = W->F.nblocks;
+    free(W);
+    return nb ? kj_need_of(nb, n) + 2 * (uint64_t)n : 0;
 }
 
 /* 1 when the file's headers, up to its first scan, define a restart interval. The block coder's gate at ultra

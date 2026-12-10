@@ -160,7 +160,12 @@
   is sure to be smaller without the general model being run as well: a block the planner stores at once stays
   stored; a fast LZ pass must find under 5% in the block, or the codec is not run; and the kjpg stream must be at
   most 78% of that pass (on the 174 such files measured the general model was never below 85%), or it is dropped.
-  Every other block is coded exactly as before, so no file is larger and none pays for two coders. Of the 48 corpus
+  Every other block is coded exactly as before, so no file is larger. One kind of block pays for two coders: one
+  that passes the LZ test and whose kjpg stream then comes out above the bar. The codec's pass is given up where the
+  stream passes the bar, but that is near its end (no stream measured was above 85% of the LZ pass), so most of the
+  pass is paid before the block is coded as before. No corpus file with a restart interval is such a block; a
+  generated quality-100 4:4:4 file of 57 KB is (stream at 80.8% of the LZ pass, given up 96.6% of the way through),
+  and its encode ran at 0.72 to 0.76 times main's speed for the same bytes (timing jpeg-kjpg4). Of the 48 corpus
   files with a restart interval, 34 (17.3 of 18.1 MB) are coded by kjpg; 12 that the LZ pass shortens (logos, icons,
   near-empty pages; 0.7 MB) and 2 that were stored keep their old bytes. Coding those 14 with kjpg as well would
   take 22% and 26% off them, for twice the encode time and more memory than the general model, or several times
@@ -190,7 +195,16 @@
   codec id 52 is new; 0.0.1 and 0.0.2 refuse a frame that holds it (FORMAT.md section 26 gives the model bit by
   bit; `tests/kjpg_reference.py`, an independent Python decoder written from it, decodes ten pinned frames,
   `tests/v12/codecs/kjpg`, and twelve vectors, `tests/vectors/kjpg`, in `make check`).
-  Decoder memory is known from the block header (`kolmo_frame_cost` counts kjpg as model bytes). Entry points for a
+  Decoder memory is known from the block header (`kolmo_frame_cost` counts kjpg as model bytes): 132 bytes per 8x8
+  block of the picture, the metadata and 11.9 MB, whatever the size of the file. Two consequences are handled.
+  A large picture in a small file (2822x2822 in 0.5 MB) peaked 6.6 MiB above main's encode on one thread (timing
+  jpeg-kjpg4): the codec's large arrays are now mapped and given back to the system when freed, so the arrays of the
+  check decode no longer come on top of the encoder's, and the metadata tables (3.4 MiB) are freed before the
+  coefficients are coded, in the decoder too. And under an explicit memory limit (`-M`), where the frame must decode
+  within the limit, a block whose picture needs more than the limit is not given to the codec (asked from the JPEG
+  headers before the codec runs, and again for the stream written): before this a generated 16.8 MB JPEG of 20000x17440
+  compressed with `-U -M 256M` gave a frame that needed 724 MiB and did not decode with `-M 256M`. Frames written
+  without a limit are the same bytes as before. Entry points for a
   container route (PDF `DCTDecode`): `kjpg_compress`, `kjpg_decompress`, `kjpg_need` in `src/codecs/kjpg.c`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes

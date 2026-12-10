@@ -187,6 +187,29 @@ static int64_t claim_block(job_t *J, int own) {
 #ifndef KOLMO_KJPG_BOTH
 #define KOLMO_KJPG_BOTH 0   /* 1 (measurement builds, benchmark/jpeg/bar.py): a block off the direct path, a stored one too, is coded both ways and the smaller kept */
 #endif
+/* An explicit memory limit (the call's mem_limit, xcap here; 0: none) covers a kjpg block like any other: the frame
+ * must decode within it (kolmo.h). The block size chosen for the limit (kmem_block_for_cap) does not see to that,
+ * because the codec's working set follows the picture's 8x8 blocks and not the bytes of the block: 8 MiB of a
+ * 20000x17440 picture need 724 MiB. So, under a limit:
+ * - before the codec runs, the figure for the picture its headers describe must fit (kjpg_frame_need: the decoder's
+ *   figure and the encoder's two copies of the block), or the codec is not run;
+ * - a stream is kept only when the figure the decoder will compute from it fits (the block's buffers and
+ *   kjpg_need, as in blk_dec_need; it differs from the first only for a file of several pictures).
+ * A figure fits when the step the frame header rounds it up to (kmem_code, 9% apart) is within the limit: that is
+ * the figure a decoder holds against its own limit.
+ * Both read the block and the limit, the one memory figure a format decision may read, so the bytes are the same
+ * on every thread count. Without a limit neither changes anything. */
+static int kjpg_cap_fits(uint64_t need, uint64_t xcap) { return need <= xcap && kmem_declared(kmem_code(need)) <= xcap; }
+static int kjpg_cap_before(const uint8_t *raw, size_t len, uint64_t xcap) {
+    if (!xcap) return 1;
+    const uint64_t u = kjpg_frame_need(raw, len);
+    return u && kjpg_cap_fits(kmem_buffers(len) + u, xcap);
+}
+static int kjpg_cap_after(const uint8_t *z, size_t kz, size_t len, uint64_t xcap) {
+    if (!xcap) return 1;
+    const uint64_t u = kjpg_need(z, kz, len);
+    return u && kjpg_cap_fits(kmem_buffers(len) + u, xcap);
+}
 static void *compress_worker(void *arg) {
     job_t *J = arg; tls_t *S = tls_begin();
     if (!S) { atomic_store(&J->err, KOLMO_ERR_ALLOC); return NULL; }
@@ -329,7 +352,7 @@ static void *compress_worker(void *arg) {
         if (pl.packed && meta_incompressible(raw, len)) { cl = 0; goto coded; }   /* compressed content: stored */
 #endif
         if (J->jpg_on && J->default_level && len >= KJPG_MIN && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF
-            && (!KOLMO_KJPG_GATE || kjpg_has_restart(raw, len))) {
+            && (!KOLMO_KJPG_GATE || kjpg_has_restart(raw, len)) && kjpg_cap_before(raw, len, J->xcap)) {
             /* kjpg (codec 52, ultra): a block that starts a JPEG file with a restart interval is coded as one (the
              * coefficients under a context model) when that is sure to be the smaller frame; any other block is
              * coded exactly as if the codec did not exist. The codec keeps a stream only when it has reproduced
@@ -346,7 +369,12 @@ static void *compress_worker(void *arg) {
              * - the kjpg stream must be well below the reference (kjpg_direct, with the numbers): then it is
              *   smaller than what the general attempt below (context mixing and its trials) would have written,
              *   and that attempt is not run. The codec gets no more room than that, so a stream that would be
-             *   larger is given up where it gets there.
+             *   larger is given up where it gets there. That is late in the pass (no stream measured was above
+             *   85% of the reference, so at 92% of the way or later): a block that passes the second test and
+             *   fails this one has paid for most of the codec's pass before the general attempt runs. No corpus
+             *   file is such a block; a quality-100 4:4:4 file is (0.72 to 0.76 times main's encode speed for the
+             *   same bytes, timing jpeg-kjpg4).
+             * Under an explicit memory limit the block's working set must fit it as well (kjpg_cap_before, above).
              * Running both and keeping the smaller was measured (jpeg-kjpg3): 22 to 25% smaller on 12 files that
              * LZ shortens, for twice the encode time and more memory than the general coder alone. That, like
              * the codec on stored JPEG files, is for a mode beyond ultra. */
@@ -355,7 +383,8 @@ static void *compress_worker(void *arg) {
             size_t ref = alt ? codec_compress(xp, KJPG_REF_CODEC, KJPG_REF_LEVEL, raw, len, alt, J->slot) : 0;
             if (!ref || ref > len) ref = len;
             if (!KOLMO_KJPG_BOTH && kjpg_direct_room(ref) < kcap) kcap = kjpg_direct_room(ref);   /* no room above the bar */
-            const size_t kz = alt && (KOLMO_KJPG_BOTH || kjpg_try(ref, len)) ? kjpg_compress(raw, len, alt, kcap) : 0;
+            size_t kz = alt && (KOLMO_KJPG_BOTH || kjpg_try(ref, len)) ? kjpg_compress(raw, len, alt, kcap) : 0;
+            if (kz && !kjpg_cap_after(alt, kz, len, J->xcap)) kz = 0;            /* more memory to decode than the call's limit */
             if (kz && kjpg_direct(kz, ref, len)) {
 #ifdef KOLMO_KJPG_LOG
                 fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu direct\n", i, len, kz, ref);

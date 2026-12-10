@@ -516,6 +516,27 @@ static void kimg_error_rows(void) {
     free(z); free(v);
 }
 
+/* A kjpg block under an explicit memory limit (core/blocks.c): the codec's working set follows the picture's blocks,
+ * not the bytes of the block, so the encoder asks before the codec runs (from the file's headers) and again for the
+ * stream it wrote, with the figure the decoder computes. On a pinned frame: no limit and a limit at the step the
+ * frame header rounds the figure up to pass, a limit one byte below that step does not (a decoder holds the declared
+ * step against its limit, so the exact figure is not enough), and the second figure is blk_dec_need's. */
+static void kjpg_memory_limit(void) {
+    size_t fn, on; uint8_t *f = slurp("tests/v12/codecs/kjpg/rst_rows.jpg.LU.kolmo", &fn), *o = slurp("tests/v12/codecs/kjpg/in/rst_rows.jpg", &on);
+    assert(f && o && get32(f + 20) == 1 && f[HDR + 12] == C_KJPG && get32(f + HDR) == on);
+    const uint64_t k = payload_at(f, 0); const size_t cl = get32(f + HDR + 4), zl = cl - 4;
+    const uint64_t dec = blk_dec_need(C_KJPG, 0, on, f + k, cl, KOLMO_MAX_VERSION, 0), enc = kmem_buffers(on) + kjpg_frame_need(o, on);
+    printf("kjpg block of %zu bytes: %llu bytes to decode, %llu for the encoder's test before the codec\n", on, (unsigned long long)dec, (unsigned long long)enc);
+    assert(dec == kmem_buffers(on) + kjpg_need(f + k + 4, zl, on) && dec > 11 * KMEM_MIB && dec < 16 * KMEM_MIB && enc >= dec && enc < dec + 4 * on);
+    const uint64_t decl = kmem_declared(kmem_code(dec)), encl = kmem_declared(kmem_code(enc));
+    assert(decl >= dec && decl == kmem_declared(f[11]) && encl >= enc);      /* the frame declares that step */
+    assert(kjpg_cap_after(f + k + 4, zl, on, 0) && kjpg_cap_after(f + k + 4, zl, on, decl) && !kjpg_cap_after(f + k + 4, zl, on, decl - 1));
+    assert(kjpg_cap_before(o, on, 0) && kjpg_cap_before(o, on, encl) && !kjpg_cap_before(o, on, encl - 1));
+    assert(dec == decl || !kjpg_cap_after(f + k + 4, zl, on, dec));           /* the exact figure, below the step: not enough */
+    assert(!kjpg_cap_before(o, 1, 256 * KMEM_MIB) && !kjpg_cap_after(f + k + 4, 3, on, 256 * KMEM_MIB));   /* no frame, no stream: not kept */
+    free(f); free(o);
+}
+
 int main(void) {
     log_encoder_memory();
     formula_discovery_cap();
@@ -532,6 +553,7 @@ int main(void) {
     kmp3_graph_leaf();
     kimg_error_rows();
     graph_leaf_kjpg();
+    kjpg_memory_limit();
     printf("test_decoder_hardening: ALL PASSED\n");
     return 0;
 }

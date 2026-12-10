@@ -479,7 +479,8 @@ Each type: what it is in the corpus, the detection signal and route, the measure
 
 **JPEG, from the JPEG lane (after the table above was measured):** ultra codes a block that starts a JPEG file with a
 restart interval with kjpg (codec 52), in place of context mixing, when the planner does not store the block at once,
-a fast LZ pass finds under 5% in it, and the kjpg stream is at most 78% of that pass. Any other block is coded as
+a fast LZ pass finds under 5% in it, and the kjpg stream is at most 78% of that pass (and, under an explicit memory
+limit, the picture's working set fits the limit). Any other block is coded as
 before (coding it both ways and keeping the smaller, and the codec on stored JPEG files, cost more than ultra allows).
 296 files in a fixed dev/held-out split (`benchmark/jpeg`), -U, one thread, frame bytes: dev 22,855,662 -> 18,912,289
 (31 files routed), held-out 13,245,866 -> 12,836,179 (3 routed); no file larger, levels 1-9 unchanged. The codec
