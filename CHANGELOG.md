@@ -39,11 +39,21 @@
   **Both directions use the threads they are given**: the encoder codes the nested frame's blocks side by side,
   the decoder decodes them side by side and then rebuilds the streams (deflate, the JPEG coder, fonts) on the same
   workers, a batch at a time, written in order. The frame and the output are the same at any thread count.
-  First readings, not a timing run (a ten-core laptop with other work running): the 17 routed corpus PDFs decoded
-  in 244 s with one thread, 83 s with four and 63 s with ten, where the ordinary ultra frames of the same files
-  take 69 s at any count. Memory follows the blocks in work: 253 MB with one thread and 1.0 GB with ten for the
-  decode of a 13.8 MB PDF whose layout is 112 MB; a memory limit lowers it. A layout of 2 MiB or less is one block
-  and gains nothing from threads (10 of the 17 files: 6.5 s together, against 3.0 s for their ordinary frames).
+  **What a routed PDF costs** (timed against `-U`: 13 routed development PDFs, five rounds, 1, 4 and 10 threads;
+  the 16 PDFs the route does not take, and every level without `e`, gave the plain bytes at the plain speed and
+  memory):
+  - *Size*: 0.30 to 0.79 of `-U` per file, 0.685 in total (27.0 MB to 18.5 MB). No file larger.
+  - *Encode*: 2.4 to 4.0 times slower in total (per file 0.13 to 0.56 of `-U`'s speed): the forward pass, the
+    nested coding, and `-U`'s own coding once more for the comparison.
+  - *Decode*: slower on 12 of the 13 files. With one thread 0.14 to 0.62 of `-U`'s speed: the worst, a 4.5 MB
+    PDF, takes 29 s where its `-U` frame takes 4 s; small PDFs take two to three times as long. More threads help
+    the PDFs whose layout is several blocks (the same file: 0.45 with four threads, 0.71 with ten). One 16 MB PDF
+    of JPEG pages decodes 2.7 to 14 times faster than its `-U` frame.
+  - *Memory*: encode 1.1 to 2.0 times `-U`'s peak with one thread and up to 3.8 times with ten (1.05 GiB on the
+    4.5 MB PDF); decode up to 5.8 times with ten threads (927 MiB on the same file, where its `-U` frame takes
+    160 MiB at any count). Decode memory grows with the thread count because the nested frame's blocks decode side
+    by side, each with its own model tables; with one thread it is near or under `-U`'s. A memory limit (`-M`,
+    `max_memory`) bounds it: the decoder then runs fewer blocks at once.
   Format: plan type 12 and tflag 15 on a codec-20 block (FORMAT.md 7.5); 0.0.1 and 0.0.2 refuse such a frame, and
   every earlier frame decodes as before. The route's output does not depend on the thread count.
   `tests/test_pdfroute.c` pins five frames (the committed frames of `fuzz/corpus/pdf` must be the bytes the
