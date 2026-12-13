@@ -1,0 +1,4 @@
+codecs/sqlite/sq-log.wal.LU.kolmo codecs/sqlite/in/sq-log.wal
+codecs/sqlite/sq-mixed-p1k.db.LU.kolmo codecs/sqlite/in/sq-mixed-p1k.db
+codecs/sqlite/sq-tiny-p512.db.LU.kolmo codecs/sqlite/in/sq-tiny-p512.db
+codecs/sqlite/sq-users-p512.db.LU.kolmo codecs/sqlite/in/sq-users-p512.db
