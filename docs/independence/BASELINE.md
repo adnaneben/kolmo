@@ -13,9 +13,9 @@ says whether it is complete.
 | 5 | Data statistics: LZP hit rates, runs, BWT output entropy, QLFC symbol statistics | complete (informal) |
 | 6 | History, rejected experiments, known bottlenecks | complete |
 | 7 | Theoretical ceilings per stage | complete (informal; estimates labelled) |
-| 8 | Retirement of codecs 5 and 18: rejection tests and fixtures | pending |
-| 9 | Provenance and removal checklist | pending |
-| 10 | Open questions | pending |
+| 8 | Retirement of codecs 5 and 18: rejection tests and fixtures | complete |
+| 9 | Provenance and removal checklist | complete |
+| 10 | Open questions | complete |
 
 **Informal** means: one Apple M5 (4 performance + 6 efficiency cores, 24 GB), macOS, `make` defaults, one run, the
 machine shared with other local work (load average 2.5 to 5 during the runs). Official timings come only from the
@@ -563,3 +563,118 @@ gives the stronger, practical reference.
   ≈ n + o(n) with a rank structure over the BWT (at a speed cost), or split per chain segment. The 4n suffix array
   at encode is required by the sort itself (an in-place 4n is already used); a 5-byte or block-wise sort would be a
   research item for blocks above 2 GiB only.
+
+## Part 8. Retirement of codecs 5 and 18
+
+### 8.1 What the new format must preserve
+
+Owner decisions (2026-12-13): codec 59 is provisionally reserved for KBWT, one id for blocks and graph leaves, with a
+versioned internal payload. KBWT first takes over every use of codec 18 listed in part 1.5, and is then evaluated at
+every level, as a graph leaf, and for Ultra+. Codecs 5 and 18 retire after KBWT qualifies; the retirement applies to
+ordinary user archives. Requirements that follow:
+
+1. **Explicit, safe rejection.** A frame containing codec 5 or 18 anywhere (block, graph leaf, table segment,
+   planes/zero-run sub-leaf, nested video or SQLite frame) is refused before any payload is interpreted, with an
+   actionable error that names the codec and v0.0.2 as the last version able to read it (for example: "this archive
+   uses codec 18 (block sorting, Kolmo ≤ 0.0.2); decode it with Kolmo 0.0.2 and recompress"). The library returns a
+   dedicated status rather than a generic corruption error, so the CLI and bindings can print it.
+2. **No reinterpreted ids.** Ids 5 and 18 are never reused; the registry keeps them as "retired" so that a decoder
+   that predates their reuse can never misread a new frame, and the planner, graph acceptance (`leaf_sub_codec_ok`),
+   memory figures and decode-cost classes reject them explicitly.
+3. **The memory gate comes first.** A retired codec in a frame header must be refused before the declared memory
+   figure is honoured, so an old frame cannot reserve memory it will never use.
+4. **Fuzz coverage remains.** The fuzz targets keep feeding retired-codec frames to check the refusal path.
+
+### 8.2 Fixtures and tests that become rejection tests
+
+Frame files containing codec 18 (`tests/independence/scan_fixtures.py`: 44 of 476 frame files; none contains codec 5):
+
+| place | files | where codec 18 sits |
+|---|---|---|
+| `tests/v12/` (current pins) | `doc.json.max`, `log.log.max`, `reads.fastq.max`, `table.csv.max`, `text.txt.max` | block |
+| | `pic.ppm.max` | graph leaf |
+| `tests/v12/r0.0.2/` (0.0.2 release frames) | `bigprog-x86_64.L9`, `bundle.tar.L9`, `events.jsonl.L8/L9`, `genome.fa.L8/L9`, `gray12.pgm.L9`, `gray16.pgm.L8`, `minified.json.L8/L9`, `prog-arm64.L8`, `prog-x86_64.L8`, `reads.fastq.L8/L9`, `records.bin.L8`, `service.log.L8`, `stamps.i64.L8`, `table.csv.L8`, `text.txt.L8/L9`, `zeros.bin.L8/L9/LU` | block |
+| | `gray.pgm.L8/L9/LU` | graph leaf |
+| | `clip.y4m.L8/L9` | nested frame (video) |
+| `fuzz/corpus/v12/` | `fastq.max`, `fastq.max1`, `image.max1`, `jsonl.max1`, `log.max1`, `table.max1`, `text.max`, `text.max1`, `zeros.max1` | block |
+| | `video.max1` | nested frame (video) |
+
+Each needs: the pin in `tests/v12/MANIFEST`/`frames.json` changed from "decodes to hash H" to "refused with the
+retirement status", and a re-encoded counterpart (codec 59) added so the same inputs stay covered. `tests/make_v12_frames.py`
+regenerates the new frames; `tests/check_v12_pinned.py` and `tests/check_v12_frames.py` need the new expectation
+kind.
+
+Cases with **no fixture today** (to be created with 0.0.2 before the retirement, so the refusal is tested in each
+container): codec 18 as a table column segment (`table_cols`), as a planes or zero-run sub-leaf, inside a nested
+SQLite frame (`tests/v12/codecs/sqlite` frames use other codecs), and any codec 5 frame (written by rc2-era
+builds; 0.0.1 and later never write it).
+
+Tests that use the codecs directly:
+
+| test | today | after retirement |
+|---|---|---|
+| `tests/test_bwt.c` + `test_bwt_golden.h` (`make check-bwt`) | stage round trips, libbsc golden hashes | replaced by `make check-independence` on KBWT; golden hashes kept only as part of the frozen vectors |
+| `tests/test_memlimit_roundtrip.c` | codecs `C_BWT`, `C_BSC5` in its codec list | codec 59 instead; 5/18 move to a refusal case |
+| `fuzz/fuzz_codecs.c` | cases 0 and 10 (codec 18), default case (codec 5) | codec 59 cases; 5/18 cases assert refusal |
+| `tests/test_decoder_hardening.c` | crafted QLFC streams (static and adaptive) | kept while QLFC exists; then refusal of the same bytes framed as codec 18 |
+| `tests/bwt_reference.py`, `tests/coder_reference.py` | independent Python decoders of codec 18 | keep as the historical reference (they are Kolmo's own code), or move to the new codec's reference |
+| `tests/vectors/review40/*` | review frames (no codec 18 found by the scan) | unchanged |
+| `tests/legacy_frames.h` (format versions 1–5) | not parsed by the scanner | check whether the v4/v5 table frames contain codec 5 (open question Q7) |
+| `tests/test_gpu_sa.c` | includes a header from the removed vendor tree; not built | delete with the Metal path, or rewrite against the KSA interface |
+
+Source references to `C_BWT`/`C_BSC5` outside `src/codecs/bwt.c`: `src/codecs/codec.c`, `src/codecs/codec.h`,
+`src/codecs/planes_leaf.c`, `src/core/blocks.c`, `src/core/memneed.c`, `src/plan/planner.c`,
+`src/transforms/graph.c`, `src/api/api.c` (part 1.3–1.6 describe each use).
+
+## Part 9. Provenance and removal checklist
+
+Delete or rewrite, then verify with `grep -ril 'libsais\|libbsc\|bsc_\|Grebnov'` over the tree and over the built
+sdist, wheel and crate:
+
+- **Derived source files:** `src/algo/lzp.c`, `src/algo/qlfc.c`, `src/algo/qlfc_model.h`, `src/algo/qlfc_tables.h`,
+  `src/algo/rangecoder.h`, `src/codecs/bwt.c`, `src/codecs/bwt_stream.c`, `src/algo/sais/` (with its `LICENSE`,
+  `README.md`, `CHANGES`).
+- **Provenance review (not known to be derived):** `src/arch/metal/cubwt_metal.c` (mirrors libcubwt's API; dead
+  code, includes a header that no longer exists), `src/arch/metal/sa.metal`, `src/arch/metal/sa_metal.m`,
+  `src/core/hetero.c`.
+- **Comments naming the origin:** `src/algo/bytes.h`, `src/core/common.h`, `src/codecs/codec.h`.
+- **Binding copies:** `bindings/python/native/src/…` and `bindings/rust/native/src/…` (regenerated by
+  `sync-native.sh` from `src`; re-run after the deletions); source lists in `bindings/python/setup.py` and
+  `bindings/rust/build.rs` (which also names the libsais licence file); `bindings/python/MANIFEST.in` grafts
+  `native/src`, Cargo packages `native/` (check the packaged file lists).
+- **Build:** `Makefile` (`BWTSRC`, the sais object, `check-bwt`).
+- **Licence and documentation:** `NOTICE`; `README.md` (credits, dependency and licence sections); `SPEC.md`;
+  `CHANGELOG.md` (history stays; add the replacement entry); `FORMAT.md` §8.1 (codec 5 row) and §22 (keep as the
+  description of a retired format, marked as such); `docs/DEPENDENCIES.md`; `docs/LAYOUT.md`; `docs/paper/kolmo.tex`;
+  `docs/launch/*`.
+- **Packaging:** `packaging/debian/debian/copyright` (libsais/libbsc stanzas) and `ITP.txt`; Nix `package.nix`
+  (licence list); AUR `PKGBUILD` (licence array and the installed sais licence file); conda-forge recipes for
+  `kolmo` and `kolmoc` (licence lines).
+- **Benchmarks:** `bench/lzbench` (README, upstream PR text, `kolmo.mk`, `install.py`) list the derived files.
+- **Research and tests:** `tests/test_gpu_sa.c`; benchmark tools that build libbsc for comparison (`benchmark/w4/bwt`,
+  `benchmark/rc3/bwt/equiv.sh`) stay as external-comparison tools, not linked into Kolmo.
+- **Verification:** `make check`, `make check-independence INDEP_REF=0`, the bindings' sync check, and a search of
+  the built artefacts for the names above.
+
+## Part 10. Open questions
+
+- **Q1. Sample mismatch.** Today an in-range but wrong sampled index yields silently wrong output (the frame hash
+  catches it later). Should KBWT verify its samples (cheap: each chain must end where the next starts) and refuse?
+- **Q2. Capacity-dependent output.** With `static_pct` on, codec 18's output depends on the output capacity
+  (observed in the harness). KBWT should produce the same stream whatever the capacity, or refuse.
+- **Q3. Tiny inputs.** Codec 18 refuses (−3) inputs too small to shrink; callers fall back. Keep this contract or let
+  the new codec store such blocks itself?
+- **Q4. Codec 5 encoder.** Nothing in 0.0.1+ writes codec 5; its encoder can go before KBWT lands, its decoder with
+  the retirement.
+- **Q5. Metal path.** `cubwt_metal.c`, `test_gpu_sa.c` and the `KOLMO_GPU` paths are dead; delete them, or rebuild
+  the GPU sort against the KSA interface (part 6 found no gain on the M5).
+- **Q6. Encode memory figure.** 6n + 8 MiB is 8% short at 32 MiB T10 (part 2.2). KBWT's figure should be derived
+  from its own measurements including per-worker buffers.
+- **Q7. Legacy frames.** Do the format v4/v5 frames in `tests/legacy_frames.h` use codec 5? If so, they join the
+  rejection list.
+- **Q8. Coder-block granularity.** QLFC's 4 MiB coder blocks limit thread scaling at encode; a new format can choose
+  smaller or adaptive coder blocks at a measured ratio cost.
+- **Q9. Missing fixtures.** Create 0.0.2 frames with codec 18 as a table segment, a planes/zero-run sub-leaf and
+  inside a SQLite frame before the retirement (part 8.2).
+- **Q10. Stronger entropy reference.** Part 7.3 needs a CM-class model of the QLFC symbol stream to bound the
+  entropy stage's headroom; the impact-matrix CM sizes are the practical proxy.
