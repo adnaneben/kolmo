@@ -148,6 +148,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	./build/test-mp3
 	./build/test-levels
 	./build/test-kreflate
+	python3 benchmark/pdf/sweep.py selftest
 	./build/test-kjpg tests/jpeg/*.jpg
 	sh tests/test_kjpg.sh build/kolmo tests/jpeg
 	sh tests/check_no_abort.sh

@@ -295,6 +295,44 @@ int main(int argc, char **argv) {
                 if (kolmo_decompress_limited(g, (size_t)zm, o, m, 4, &L) != (int64_t)m || memcmp(o, s, m)) FAIL("ultra under a limit: decode under the same limit");
                 if (k && !is_pdf_frame(g, zm)) FAIL("ultra under a 512 MiB limit: the route gave up on a 96 KiB PDF");
             }
+            {   /* Decode memory (owner, 2026-12-13; issue #146): a PDF frame decodes within any limit at or over the
+                 * figure it declares, at 1, 4 and 10 threads, and under it is refused with KOLMO_ERR_MEMORY before
+                 * a byte of output is written (the destination is left as it was) */
+                z = kolmo_compress(s, m, f, cap, &q); if (!is_pdf_frame(f, z)) FAIL("memory: no PDF frame");
+                const int64_t d = kolmo_decode_memory(f, (size_t)z); if (d <= 0) FAIL("memory: declared figure");
+                for (int th = 1; th <= 10; th += th == 1 ? 3 : 6) {
+                    kolmo_decode_limits L = {0, 0, 0, (uint64_t)d - 1};
+                    memset(o, 0xA5, m);
+                    if (kolmo_decompress_limited(f, (size_t)z, o, m, th, &L) != KOLMO_ERR_MEMORY) FAIL("memory: %d threads decoded under the declared figure", th);
+                    for (size_t i = 0; i < m; i++) if (o[i] != 0xA5) FAIL("memory: a refused decode wrote output (%d threads, byte %zu)", th, i);
+                    L.max_memory = (uint64_t)d >> 4;
+                    if (kolmo_decompress_limited(f, (size_t)z, o, m, th, &L) != KOLMO_ERR_MEMORY) FAIL("memory: %d threads decoded at a sixteenth of the figure", th);
+                    for (uint64_t lim = (uint64_t)d; lim <= (uint64_t)d + (64u << 20); lim += 32u << 20) {
+                        L.max_memory = lim; memset(o, 0, m);
+                        if (kolmo_decompress_limited(f, (size_t)z, o, m, th, &L) != (int64_t)m || memcmp(o, s, m)) FAIL("memory: %d threads refused at %llu bytes", th, (unsigned long long)lim);
+                    }
+                }
+            }
+            {   /* the nested frame never holds a whole frame of any kind (codec_is_whole_frame), and its payloads end
+                 * exactly where the outer block does: both corrupt, before anything is allocated from them */
+                z = kolmo_compress(s, m, f, cap, &q); if (!is_pdf_frame(f, z)) FAIL("nested: no PDF frame");
+                uint8_t *h = malloc((size_t)z + 1); if (!h) FAIL("alloc");
+                static const int whole[5] = {20, 53, 54, 57, 58};
+                for (int c = 0; c < 5; c++) {
+                    memcpy(h, f, (size_t)z); h[HDR + IDX + 4 + HDR + 12] = (uint8_t)whole[c]; reseal(h + HDR + IDX + 4);
+                    if (kolmo_decompress(h, (size_t)z, o, m, 1) != KOLMO_ERR_CORRUPT) FAIL("nested: a codec-%d block inside a PDF frame was not refused", whole[c]);
+                }
+                memcpy(h, f, (size_t)z); h[z] = 0;   /* one byte more in the outer block than the nested frame's payloads */
+                put32(h + HDR + 4, get32(f + HDR + 4) + 1); reseal(h);
+                if (kolmo_decompress(h, (size_t)z + 1, o, m, 1) != KOLMO_ERR_CORRUPT) FAIL("nested: payloads short of the outer block were accepted");
+                free(h);
+            }
+            {   /* KOLMO_T_COLUMNS: the route stands aside, and the frame is the columns path's own */
+                kolmo_params qc = q; qc.transforms |= KOLMO_T_COLUMNS;
+                int64_t zc = kolmo_compress(s, m, f, cap, &qc); if (zc <= 0 || is_pdf_frame(f, zc)) FAIL("columns: the PDF route ran");
+                qc.transforms &= ~KOLMO_T_REBUILD; int64_t zc2 = kolmo_compress(s, m, g, cap, &qc);
+                if (zc2 != zc || memcmp(f, g, (size_t)zc)) FAIL("columns: -Ue with columns differs from columns alone");
+            }
             /* under 64 KiB: the ordinary frame */
             size_t k = 40u << 10; while (k < n && memcmp(s + k, "endobj", 6)) k++;
             k += 6; if (k >= (64u << 10)) FAIL("fixture layout (small)");

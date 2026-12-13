@@ -169,7 +169,8 @@ static int kfn_dec_glyf(kfn_dec *D, kfn_model *M, uint32_t gi) {
         if (kind == 3) {
             uint64_t rl = kfn_guv(&D->s[KFN_GRAW]); const uint8_t *r = rl <= gl - w ? kfn_get(&D->s[KFN_GRAW], (size_t)rl) : NULL;
             if (!r || kb != 3) return -1;
-            memcpy(g + w, r, (size_t)rl); w += (size_t)rl; continue;
+            if (rl) memcpy(g + w, r, (size_t)rl);
+            w += (size_t)rl; continue;
         }
         if (gl - w < 10) return -1;
         uint32_t nc = kfn_g16(&D->s[KFN_GNC]); kfn_wbe16(g + w, nc); w += 10;

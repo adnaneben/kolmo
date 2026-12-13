@@ -1389,8 +1389,9 @@ int kolmo_pdfd_forward(const uint8_t *in, size_t n, const kolmo_pdfd_opts *opts,
                 if (t1_detect(in + i - back, back, u, un, &l1, &l2)) {
                     uint8_t *c = malloc(un);
                     if (c) {
-                        memcpy(c, u, un); t1_forward(c, l1, l2); t1_inverse(c, l1, l2);
-                        if (memcmp(c, u, un) == 0) { t1_forward(u, l1, l2); set.t1 = 1; set.l1 = l1; set.l2 = l2; st.type1++; }
+                        if (un) memcpy(c, u, un);
+                        t1_forward(c, l1, l2); t1_inverse(c, l1, l2);
+                        if (!un || memcmp(c, u, un) == 0) { t1_forward(u, l1, l2); set.t1 = 1; set.l1 = l1; set.l2 = l2; st.type1++; }
                         free(c);
                     }
                 }
@@ -1556,7 +1557,7 @@ static int inverse_one(pd_ws *ws, const uint8_t *content, uint64_t ulen, const p
     if (st->t1) {                   /* the font program as the file held it: encrypted again, in a copy */
         tmp2 = malloc((size_t)ulen ? (size_t)ulen : 1);
         if (!tmp2) goto bad;
-        memcpy(tmp2, content, (size_t)ulen);
+        if (ulen) memcpy(tmp2, content, (size_t)ulen);
         t1_inverse(tmp2, st->l1, st->l2);
         content = tmp2;
     }

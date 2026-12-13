@@ -965,7 +965,7 @@ static int rf_encode(const uint8_t *in, size_t used, const uint8_t *raw, size_t 
             k += rf_put_uv(h + k, used);
             uint8_t *d = malloc(k + s->rc.len);
             if (!d) e = KRF_E_NOMEM;   /* the coder's first byte (always 0) is not stored */
-            else { memcpy(d, h, k); memcpy(d + k, s->rc.buf + 1, s->rc.len - 1); *diff = d; *diffn = k + s->rc.len - 1; }
+            else { memcpy(d, h, k); if (s->rc.len > 1) memcpy(d + k, s->rc.buf + 1, s->rc.len - 1); *diff = d; *diffn = k + s->rc.len - 1; }
         }
         if (info) { *info = s->info; info->tokens = s->ntokens; }
     }
@@ -1043,7 +1043,7 @@ int kolmo_reflate_analyse(const uint8_t *in, size_t n, const krf_opts *opts, uin
     /* proof: the rebuild must give back the input bits */
     if (!e) {
         e = kolmo_reflate_rebuild(out, pos, d, dn, un, &chk, &cn);
-        if (!e && (cn != un || memcmp(chk, in, un))) e = KRF_E_INVALID;
+        if (!e && (cn != un || (un && memcmp(chk, in, un)))) e = KRF_E_INVALID;
         else if (e == KRF_E_LIMIT || e == KRF_E_COST) e = KRF_E_INVALID;
         free(chk);
     }
@@ -1107,7 +1107,8 @@ int kolmo_reflate_zlib_analyse(const uint8_t *in, size_t n, const krf_opts *opts
     z[0] = in[0]; z[1] = in[1]; z[2] = (uint8_t)!ok;
     size_t k = 3;
     if (!ok) { memcpy(z + k, t, 4); k += 4; }
-    memcpy(z + k, d, dn); free(d);
+    if (dn) memcpy(z + k, d, dn);
+    free(d);
     *diff = z; *diffn = k + dn; *used = un + 6;
     return KRF_OK;
 }
@@ -1122,7 +1123,8 @@ int kolmo_reflate_zlib_rebuild(const uint8_t *raw, size_t rawn, const uint8_t *d
     if (e) return e;
     uint8_t *z = malloc(bn + 6);
     if (!z) { free(b); return KRF_E_NOMEM; }
-    z[0] = diff[0]; z[1] = diff[1]; memcpy(z + 2, b, bn); free(b);
+    z[0] = diff[0]; z[1] = diff[1]; if (bn) memcpy(z + 2, b, bn);
+    free(b);
     if (diff[2]) memcpy(z + 2 + bn, diff + 3, 4);
     else { const uint32_t ad = rf_adler32(raw, rawn); z[2 + bn] = (uint8_t)(ad >> 24); z[3 + bn] = (uint8_t)(ad >> 16); z[4 + bn] = (uint8_t)(ad >> 8); z[5 + bn] = (uint8_t)ad; }
     *out = z; *outn = bn + 6;

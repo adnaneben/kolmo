@@ -90,11 +90,7 @@ int kolmo_force_c;
 #include "transforms/graph.c"
 
 /* core, plan, api */
-/* JPEG streams recompressed: the image codec of PR #129 (codec 52 there), here without its block codec entry, which
- * that PR registers. PDF frames call its three entry points for DCTDecode streams. */
-#undef KOLMO_CODEC_REGISTRY
-#include "codecs/kjpg.c"
-#define KOLMO_CODEC_REGISTRY 1
+/* PDF frames call the JPEG codec's entry points (codecs/kjpg.c, codec 52, included above) for DCTDecode streams. */
 #include "algo/pdfflate.h"          /* PDF frames (plan type 12, tflag 15): compiled on its own, like the coders above */
 #include "transforms/font.c"          /* the font table transform of PR #134 (codec 54 there): PDF frames call it for FontFile2 and FontFile3 programs */
 /* A DCTDecode stream keeps the JPEG coder's stream only when the JPEG coder's own direct-path test holds

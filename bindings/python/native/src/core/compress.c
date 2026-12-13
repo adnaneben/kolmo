@@ -82,7 +82,7 @@ static int64_t vid_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
 static uint32_t kolmo_pdf_gate;                  /* tests: another gate in bytes (0: KOLMO_PDF_GATE) */
 static int kolmo_pdf_off;                        /* tests: 1 turns the PDF route off */
 static int kolmo_pdf_force;                      /* tests: 1 routes every PDF the forward pass changes, whatever its size and kinds (small fixtures) */
-static int kolmo_pdf_net_runs;                   /* tests: how many times a PDF frame was compared with the ordinary frame */
+static atomic_int kolmo_pdf_net_runs;            /* (atomic: routes may run on several threads at once) tests: how many times a PDF frame was compared with the ordinary frame */
 static int kolmo_pdf_net_fail;                   /* tests: 1 = the comparison's buffer is not allocated, 2 = the ordinary coding of the comparison fails */
 static unsigned kolmo_pdf_modes;                 /* tests: another mode mask (0: KOLMO_PDF_MODES), to exercise the frame at fast levels; it also stands for the switch */
 static unsigned pdf_modes(void) {
@@ -151,7 +151,7 @@ static int64_t pdf_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
       e = getenv("KOLMO_PDF_TRIAL"); if (e) { if (strcmp(e, "0")) { o.trial = pdf_trial; o.trial_min = (size_t)strtoul(e, NULL, 10); } }   /* 0: none; 1: every stream; N: contents of N bytes and more */
       e = getenv("KOLMO_PDF_KINDS"); if (e) o.kinds &= (uint32_t)strtoul(e, NULL, 10);
       e = getenv("KOLMO_PDF_UNGATED");   /* 1: JPEG at ratio too and on every JPEG stream, LZW at every routed level (the lanes' gates off) */
-      if (e && !strcmp(e, "1")) { static kolmo_pdfd_codecs ug; ug = pdf_codecs; ug.jpeg_gate = NULL; o.codecs = &ug;
+      if (e && !strcmp(e, "1")) { static _Thread_local kolmo_pdfd_codecs ug; ug = pdf_codecs; ug.jpeg_gate = NULL; o.codecs = &ug;
           o.kinds = PDFD_K_ALL & ~(q->mode >= KOLMO_MAX ? 0u : PDFD_K_JPEG); e = getenv("KOLMO_PDF_KINDS"); if (e) o.kinds &= (uint32_t)strtoul(e, NULL, 10); } }
 #endif
     /* the census: is this a PDF of the kinds the route pays on? (one pass over the dictionaries, nothing decoded) */
@@ -197,6 +197,9 @@ static int64_t pdf_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     int has = 0; const uint64_t sc = kolmo_pdfd_scratch(t, tn, &pdf_codecs, &has);   /* what the inverse allocates for this recipe, and what it holds */
     free(t);
     if (z <= 0 || !sc || (tot = HDR + IDX + 4 + (size_t)z) >= n) { free(in); return 0; }
+    /* the decoder refuses a nested frame holding a whole frame (core/decode.c, codec_is_whole_frame): never written */
+    for (uint32_t i = 0, nnb = get32(in + 20); i < nnb; i++)
+        if (codec_is_whole_frame(in[HDR + (size_t)i * IDX + 12])) { free(in); return 0; }
     /* An explicit memory limit bounds what a frame may declare (docs/MEMORY-MODEL.md: it decodes within the limit it
      * was written under): a PDF frame that would declare more keeps the ordinary path. */
     if (xcap && kmem_declared(kmem_code(kmem_declared(in[11]) + (uint64_t)n + tn + sc)) > xcap) { free(in); return 0; }
@@ -289,7 +292,9 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
     }
-    if (pdf_on && !kolmo_pdf_off && !pdf_depth && q.transforms && ((pdf_modes() >> q.mode) & 1) && n >= 1024 && n <= UINT32_MAX) {   /* PDF frames (tflag 15), behind their switch */
+    /* Not with KOLMO_T_COLUMNS: the route's guard compares its frame with the level's frame without the opt-in bits,
+     * so under columns it could write a frame larger than columns alone would; such a PDF keeps the columns path. */
+    if (pdf_on && !columns && !kolmo_pdf_off && !pdf_depth && q.transforms && ((pdf_modes() >> q.mode) & 1) && n >= 1024 && n <= UINT32_MAX) {   /* PDF frames (tflag 15), behind their switch */
         const uint8_t *ps = src; void *pm = MAP_FAILED;
         if (input_fd >= 0) {                                    /* map the file only when it starts like a PDF */
             uint8_t m[1024];

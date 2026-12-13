@@ -400,9 +400,14 @@ static int64_t pdf_decode_frame(const parsed_t *P, const uint8_t *src, int input
         pay = pb;
     } else pay = src + P->poff[0];
     if (pay[0] != T_PDF || pay[1] > (PDFD_HAS_REFLATE | PDFD_HAS_JPEG) || pay[2] || pay[3]) goto out;
-    /* the nested frame is never itself a nested-frame block (no recursion) */
-    if (get32(pay + 4 + 20) == 1 && pay[4 + HDR + 12] == C_VID) goto out;
-    int64_t tn = kolmo_original_size(pay + 4, cl - 4);
+    /* The nested frame: its header and index checked (frame_head), its payloads ending exactly at the end of this
+     * block's bytes (frame_head lets payloads run past the bytes it is given), and none of its blocks a whole frame
+     * of any kind (no recursion: codec_is_whole_frame), all before anything is allocated from its figures. */
+    uint64_t tno = 0, tend = 0;
+    if (frame_head(pay + 4, cl - 4, &tno, &tend) || tend != (uint64_t)(cl - 4)) goto out;
+    for (uint32_t i = 0, nnb = get32(pay + 4 + 20); i < nnb; i++)
+        if (codec_is_whole_frame(pay[4 + HDR + (size_t)i * IDX + 12])) goto out;
+    int64_t tn = (int64_t)tno;
     if (tn < 6 || (uint64_t)tn > PDF_LAYOUT_MAX(raw)) goto out;
     /* Memory (docs/MEMORY-MODEL.md): the layout, the output and the inverse's state are this frame's own buffers, as
      * the encoder counts them in the figure it declares; the nested frame decodes under what is left of the limit. */

@@ -33,8 +33,10 @@
   costs ultra's own coding time once more; when the comparison cannot be made (no memory for it, or an error), the
   ordinary frame is written. Under an explicit memory limit (`-M`) a PDF frame that would declare
   more than the limit is not written. With `e`, 29 development PDFs at ultra: 30,439,381 to
-  21,930,406 bytes (-28.0%; 13 files routed, each 21% to 70% smaller, the others unchanged); 7 held-out PDFs:
-  11,966,278 to 8,925,341 (-25.4%; 4 routed). The nested frame is coded in 2 MiB blocks under a 256 MiB limit,
+  21,930,406 bytes (-28.0%; 13 files routed, each 21% to 70% smaller, the others unchanged); 6 held-out PDFs:
+  11,489,622 to 8,448,685 (-26.5%; 4 routed). (An earlier count of 7 held-out PDFs, -25.4%, included
+  d18_cups_letter.pdf, which is a gzip file around a PDF: the route never sees a PDF there, so it is kept as a wrapper
+  control of the ordinary path, unchanged at 476,656 bytes, and no longer counted with the PDFs.) The nested frame is coded in 2 MiB blocks under a 256 MiB limit,
   which shapes the frame; how many blocks are in work at once is left to the caller's threads and memory limit.
   **Both directions use the threads they are given**: the encoder codes the nested frame's blocks side by side,
   the decoder decodes them side by side and then rebuilds the streams (deflate, the JPEG coder, fonts) on the same
@@ -53,12 +55,22 @@
     4.5 MB PDF); decode up to 5.8 times with ten threads (927 MiB on the same file, where its `-U` frame takes
     160 MiB at any count). Decode memory grows with the thread count because the nested frame's blocks decode side
     by side, each with its own model tables; with one thread it is near or under `-U`'s. A memory limit (`-M`,
-    `max_memory`) bounds it: the decoder then runs fewer blocks at once.
+    `max_memory`) bounds it: the decoder then runs fewer blocks and rebuild workers at once and stays within the
+    limit; under the figure the frame declares (one worker's working set) it refuses the frame before writing any
+    output (`KOLMO_ERR_MEMORY`; the command line exits 1 and names what it needs). This decode memory is accepted
+    for 0.0.3 (owner, 2026-12-13); lowering it is tracked in [#146](https://github.com/adnaneben/kolmo/issues/146).
+    Peak memory and decode time under `-M 256M`, `512M` and `1G` on the worst-case PDFs are measured before release
+    (benchmark/pdf/RESULTS.md).
+  - *With `KOLMO_T_COLUMNS`* (the library's column-split bit) the route stands aside and the columns path writes its own frame.
   Format: plan type 12 and tflag 15 on a codec-20 block (FORMAT.md 7.5); 0.0.1 and 0.0.2 refuse such a frame, and
   every earlier frame decodes as before. The route's output does not depend on the thread count.
   `tests/test_pdfroute.c` pins five frames (the committed frames of `fuzz/corpus/pdf` must be the bytes the
   encoder writes, and decode to their fixtures) and checks that no level takes the route without the switch;
-  `tests/test_rebuild_switch.py` lists the route's input in its `ROUTED` table; the
+  `tests/test_rebuild_switch.py` lists the route's input in its `ROUTED` table; `tests/test_pdfroute.c` and
+  `tests/test_cli.py` check decoding under limits at and below the declared figure at 1, 4 and 10 threads (refused
+  cleanly, nothing written), and that a nested frame holding a whole frame of any kind, or ending short of its
+  block, is corrupt; `benchmark/pdf/sweep.py` reports raw and guarded totals (the guarded one, per file the smaller
+  of the PDF frame and the ordinary frame, is what the library writes); the
   fuzz target (`fuzz_pdfflate`) covers the frames and the threaded rebuild. `tests/format_reference.py` reads the
   five layouts from FORMAT.md 7.5 alone and writes the zlib-setting and stored-block streams again with Python's
   zlib; the frame's declared working set is checked before the decoder allocates from the nested header. The

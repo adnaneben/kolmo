@@ -263,7 +263,9 @@ with a tflag). It is subject to these rules:
   exactly when a record has kind 3, the other bits zero (a reader counts the decoding work from it without decoding the layout; a plan that
   disagrees with the recipe is corrupt). Plan type 12 and tflag 15 occur nowhere else: any other block with either
   is corrupt;
-- the rest of the payload is a complete nested version-12 frame, which must not itself have a codec 20 block;
+- the rest of the payload is a complete nested version-12 frame whose payloads end exactly at the end of the outer
+  block (no byte after them, none missing), and which has no block of a whole-frame codec: not codec 20, and not the
+  ids 53, 54, 57 and 58 held for other routes that write whole frames (`codec_is_whole_frame`, `src/codecs/codec.h`);
 - the nested frame's original, the **PDX1 layout**, is at least 6 and at most `16·orig + 2097152` bytes long.
 
 The nested frame decodes to the layout, and the layout's inverse (below) gives the original, which must be exactly
@@ -271,6 +273,19 @@ The nested frame decodes to the layout, and the layout's inverse (below) gives t
 frame's figure plus `orig`, the layout's length and the recipe's scratch figure (below; 2 MiB at least). A decoder
 checks this before it allocates: a frame that declares nothing, or less than the nested frame's figure plus `orig`,
 the layout's length and the scratch figure, is corrupt.
+
+**Decode memory, threads and limits** (not part of the format: what this decoder does; issue
+[#146](https://github.com/adnaneben/kolmo/issues/146) tracks lowering it). The declared figure is the working set of
+one worker: one nested block at a time, the layout, the output and one rebuild of the recipe's largest stream. With
+more threads the decoder runs more at once, as far as its memory limit allows: the nested frame's blocks decode side
+by side (each with its own model tables, as in any frame of several blocks), and the streams are then rebuilt by up to
+one worker per thread, each needing the scratch figure again, in batches held in buffers until they are written in
+order. So peak memory grows with the thread count, up to the limit: without `-M` the limit is the default (`auto`,
+half of RAM), and a 4.5 MB PDF whose ordinary ultra frame decodes in about 160 MiB at any thread count took 927 MiB
+with ten threads (timing verdict s35). Under an explicit limit (`-M`, `kolmo_decode_limits.max_memory`) at or above
+the declared figure the decoder takes fewer blocks and workers at once and stays within it; under the declared figure
+it refuses the frame before allocating anything or writing output (`KOLMO_ERR_MEMORY`; the command line exits 1 and
+names the figure it needs). Frames, and the output, are the same at any thread count and limit.
 
 **PDX1 layout.** `uvarint` is a little-endian base-128 integer of at most 64 bits in its shortest form (no final zero
 group except for the value 0); any other encoding is corrupt.

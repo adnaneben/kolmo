@@ -441,6 +441,15 @@ with tempfile.TemporaryDirectory() as tmp:
     check(pdf_frame("pdf.on4.kolmo", ["-U", "-T", "4"], dict(off, KOLMO_REBUILD="1")) == routed, "rebuild bit: the PDF frame differs with 4 threads")
     check(pdf_frame("pdf.on9.kolmo", ["-9", "-T", "1"], dict(off, KOLMO_REBUILD="1")) == pdf_frame("pdf.off9.kolmo", ["-9", "-T", "1"], off),
           "rebuild bit: KOLMO_REBUILD=1 changed level 9 on a PDF")
+    # decode memory (issue #146): under a -M below the PDF frame's declared figure the decoder refuses cleanly (exit 1,
+    # the figure it needs in the message, no output file, no staging file); at a limit over it, the file back
+    for th in ("1", "4", "10"):
+        out = T / f"pdf.mem.{th}"
+        r = run("-d", "-M", "8M", "-T", th, "-f", T / "pdf.on.kolmo", "-o", out, env=off)
+        check(r.returncode == 1 and b"to decode (limit" in r.stderr and not out.exists() and not list(T.glob(".kolmo-*")),
+              f"PDF frame under -M 8M, {th} threads: rc {r.returncode}, {r.stderr[-200:]!r}, output left: {out.exists()}")
+        r = run("-d", "-M", "512M", "-T", th, "-f", T / "pdf.on.kolmo", "-o", out, env=off)
+        check(r.returncode == 0 and out.read_bytes() == pdf.read_bytes(), f"PDF frame under -M 512M, {th} threads")
 
     # ---- subcommands still dispatch (calibrate's own usage error; the archive commands in test_features_b_cli.sh)
     expect(run("calibrate", "--bogus"), 2, "calibrate usage")
