@@ -38,9 +38,14 @@ V12 = ROOT / "tests/v12"
 LEVELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "U"]
 
 # (level, input name) pairs a rebuild route may take; level is "1".."9" or "U". Route PRs add theirs here, e.g.
-# ("9", "text.txt.bz2"), ("U", "flate.pdf"). Every other pair: -Ne gives -N's bytes.
-ROUTED = {("U", "pages.sqlite"),   # the SQLite route (codec 53, #127): -Ue keeps the smaller of the route and -U
-          ("U", "glyphs.ttf")}     # the font route (codec 54, #134): ultra, TrueType (src/core/compress.c)
+# ("9", "text.txt.bz2"), ("U", "flate.pdf"). Every pair not listed gives -N's bytes.
+ROUTED = {
+    ("U", "pages.sqlite"),   # the SQLite route (codec 53, #127): -Ue keeps the smaller of the route and -U
+    ("U", "glyphs.ttf"),     # the font route (codec 54, #134): ultra, TrueType (src/core/compress.c)
+    # stream rebuilds (codec 58: bzip2, LZW; levels 8, 9 and ultra; #128). The route's gates (CHANGELOG.md) decline
+    # members.tar's bzip2 member, so that file stays byte-identical.
+    ("8", "text.txt.bz2"), ("9", "text.txt.bz2"), ("U", "text.txt.bz2"),
+}
 
 ENV = {k: v for k, v in os.environ.items() if k not in ("KOLMO_MEMLIMIT", "KOLMO_REBUILD")}
 fails = []
@@ -343,7 +348,11 @@ def main():
             if n not in data:
                 continue
             for m, mb in (("256M", 256 << 20), ("1G", 1 << 30), ("1100M", 1100 << 20)):
-                a = run([f"-{lv}", "-M", m, "-q", "-c", n], cwd=d).stdout
+                ra = run([f"-{lv}", "-M", m, "-q", "-c", n], cwd=d); a = ra.stdout
+                if ra.returncode and b"below the floor" in ra.stderr:   # a cap under the level's floor (256M at 8-9)
+                    re_ = run([f"-{lv}e", "-M", m, "-q", "-c", n], cwd=d)
+                    check(re_.returncode == ra.returncode and not re_.stdout, f"-{lv}e -M {m} {n}: not refused as -{lv} -M {m}")
+                    continue
                 b, peak = run_peak([f"-{lv}e", "-M", m, "-T1", "-q", "-c", n], d)
                 b4, peak4 = run_peak([f"-{lv}e", "-M", m, "-T4", "-q", "-c", n], d)
                 check(a and b and len(b) <= len(a), f"-{lv}e -M {m} {n}: {len(b)} bytes, -{lv} -M {m} gives {len(a)}")

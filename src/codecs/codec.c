@@ -11,7 +11,7 @@ static const kolmo_codec *const kolmo_codecs[] = {
     [C_GR6] = &codec_gr6,
     [C_CMP] = &codec_cm_par,
     [C_KLZMA] = &codec_klzma, [C_KHUF] = &codec_khuf, [C_KLZ] = &codec_klz, [C_KLZH] = &codec_klzh,
-    [C_KIMG] = &codec_kimg, [C_KLZH2] = &codec_klzh2, [C_FONT] = &codec_font, [C_MP3] = &codec_mp3,
+    [C_KIMG] = &codec_kimg, [C_KLZH2] = &codec_klzh2, [C_FONT] = &codec_font, [C_MP3] = &codec_mp3, [C_SRB] = &codec_srb,
     [C_KJPG] = &codec_kjpg,
 };
 /* a whole frame, coded by core/compress.c and decoded by core/decode.c (never a graph leaf): a name only */
