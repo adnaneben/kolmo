@@ -1031,8 +1031,13 @@ static void kg_rot_merge_lanes(const uint8_t *const *L, size_t cnt, int w, uint8
  * block, read by every decoder of this container. Returns the payload length, or 0 when it is not smaller than n. */
 static int kg_fast_huf(const uint8_t *p, size_t n) {     /* 1: a sample's order-0 entropy is under 7.75 bits */
     if (n < 4096) return 0;
-    uint32_t c[256] = {0}; const size_t run = 1024, k = n / run < 32 ? n / run : 32, step = (n - run) / (k > 1 ? k - 1 : 1);
-    for (size_t q = 0; q < k; q++) { const uint8_t *s = p + (k > 1 ? q * step : 0); for (size_t i = 0; i < run; i++) c[s[i]]++; }
+    uint32_t c[256], c4[4][256]; const size_t run = 1024, k = n / run < 32 ? n / run : 32, step = (n - run) / (k > 1 ? k - 1 : 1);
+    memset(c4, 0, sizeof c4);   /* four tables: a run of one byte value (an exponent plane) waits on every fourth increment */
+    for (size_t q = 0; q < k; q++) {
+        const uint8_t *s = p + (k > 1 ? q * step : 0);
+        for (size_t i = 0; i < run; i += 4) { c4[0][s[i]]++; c4[1][s[i + 1]]++; c4[2][s[i + 2]]++; c4[3][s[i + 3]]++; }
+    }
+    for (int b = 0; b < 256; b++) c[b] = c4[0][b] + c4[1][b] + c4[2][b] + c4[3][b];
     const double m = (double)(k * run); double e = 0;
     for (int b = 0; b < 256; b++) if (c[b]) e -= c[b] * log2(c[b] / m);
     return e < 7.75 * m;

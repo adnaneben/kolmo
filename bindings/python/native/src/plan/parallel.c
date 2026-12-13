@@ -102,7 +102,7 @@ static int rt_tensor_plan(uint32_t mk, plan_t *pl) {
     const unsigned md = mt_dtype(mk); const int w = mt_float_w(md);
     if (!w || !(mk & MK_L2R)) return 0;   /* floats only: on 8-bit and quantised parts the route gained 0.02% (int8) and 4 bytes (Q8_0) at level 2
                          * for 13-29% more memory (weights-r12 timing); they take the usual analysis */
-    *pl = (plan_t){.t = T_KG, .b = 16 | w, .c = (int)mt_head(mk), .fastf = 1};   /* b: as a FLOAT plan, so blocks hold whole elements */
+    *pl = (plan_t){.t = T_KG, .b = 16 | w, .c = (int)mt_head(mk), .fastf = 1};   /* b: as a FLOAT plan; the blocks are main's (make_blocks) */
     return 1;
 }
 static void *plan_worker(void *arg) {
@@ -143,8 +143,8 @@ static void *plan_worker(void *arg) {
         if ((mk & 0xFF) == MK_PACKED && p->transforms) pl = (plan_t){.t = T_NONE, .packed = 1};   /* compressed content: no analysis */
         else if ((mk & 0xFF) == MK_A64 && p->transforms && p->mode != KOLMO_RT)   /* ARM64 code: the branch transform, a, b: page phase */
             pl = (plan_t){.t = T_A64, .a = (int)((mk >> 8) & 0xFF), .b = (int)((mk >> 16) & 0xF)};
-        else if (meta_tensor_route(p) && rt_tensor_plan(mk, &pl)) { if (kw_part_repeats(src, len)) pl.fastf = 2; }   /* level 2, a declared
-                                                                     * tensor type; 2: with long repeats */
+        else if (meta_tensor_route(p) && rt_tensor_plan(mk, &pl)) {}   /* level 2, a declared tensor type (its blocks probe
+                                                                     * for repeats themselves: kw_route_block) */
         else pl = plan_for(src, len, p, j->threads_per_plan, j->native_leaf);
 #ifdef KOLMO_TIMING
         fprintf(stderr, "mp n=%zu ms=%.3f t=%d\n", len, (prof_now() - mp0_) * 1000, pl.t);
