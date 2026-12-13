@@ -713,7 +713,9 @@ static __attribute__((noinline)) size_t km_compress_el_s(const uint8_t *in, size
     int hlog = 16; while (hlog < 24 && ((size_t)1 << hlog) < n) hlog++;
     km_mf *M = &E->mf; M->in = in; M->n = (uint32_t)n; M->hlog = hlog; M->depth = KM_LV[level].depth; M->nice = (uint32_t)KM_LV[level].nice; M->bt = KM_LV[level].bt;
     if (!(E->opts = malloc(sizeof(km_node_s) * KM_OPTS_N))) { free(E); return 0; }
-    M->h4 = malloc(sizeof(uint32_t) << hlog); M->h3 = malloc(sizeof(uint32_t) << 16); M->h2 = malloc(sizeof(uint32_t) << 16); if (M->bt) M->son = malloc(sizeof(uint32_t) * 2 * (n + 1)); else M->chain = malloc(sizeof(uint32_t) * (n + 1));
+    /* the tree and the chain as in kolmo_klzma_compress_el (bigmem.h: the tree mapped on macOS too) */
+    M->h4 = malloc(sizeof(uint32_t) << hlog); M->h3 = malloc(sizeof(uint32_t) << 16); M->h2 = malloc(sizeof(uint32_t) << 16);
+    if (M->bt) M->son = kolmo_big_alloc2(sizeof(uint32_t) * 2 * ((size_t)n + 1)); else M->chain = kolmo_big_alloc(sizeof(uint32_t) * ((size_t)n + 1));
     if (!M->h4 || !M->h3 || !M->h2 || !(M->bt ? (void *)M->son : (void *)M->chain) || km_model_init(&E->m, lc, lp, pb)) goto out;
     memset(M->h4, 0xFF, sizeof(uint32_t) << hlog); memset(M->h3, 0xFF, sizeof(uint32_t) << 16); memset(M->h2, 0xFF, sizeof(uint32_t) << 16);
     {   /* K workers beside the parse (not with two threads: one worker beside the parse gained nothing in KLZH2) */
@@ -730,7 +732,9 @@ static __attribute__((noinline)) size_t km_compress_el_s(const uint8_t *in, size
     if (!R->err && (size_t)(R->p - out) < n + 16) r = (size_t)(R->p - out);
 out:
     km_mt_end(M->mt);
-    free(M->h4); free(M->h3); free(M->h2); free(M->chain); free(M->son); free(E->m.lit); free(E->opts); free(E);
+    free(M->h4); free(M->h3); free(M->h2);
+    kolmo_big_free(M->chain, sizeof(uint32_t) * ((size_t)M->n + 1)); kolmo_big_free2(M->son, sizeof(uint32_t) * 2 * ((size_t)M->n + 1));
+    free(E->m.lit); free(E->opts); free(E);
     return r;
 }
 size_t kolmo_klzma_compress_el(const uint8_t *in, size_t n, uint8_t *out, size_t cap, int level, int threads, int passes, kolmo_budget *budget) {
