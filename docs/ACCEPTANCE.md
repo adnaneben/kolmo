@@ -235,3 +235,78 @@ existing leader point on every type is rejected.
 | `benchmark/perfgraph/` | ratio vs combined speed charts against the world leaders, A/A and bisect (PR #114) |
 | `benchmark/ledger/` | CI size ledger and level-order exceptions |
 | `benchmark/determinism/` | frame hashes, to show bytes unchanged |
+
+## 8. 0.0.3 freeze gates and format freedom (owner, 2026-12-13)
+
+Two owner decisions. Neither weakens any criterion in sections 1-7: they add gates and say where one older rule is
+superseded (section 8c).
+
+### 8a. Native algorithm independence (mandatory for 0.0.3)
+
+Every libsais- and libbsc-derived production implementation is **independently replaced, qualified and removed before
+the 0.0.3 release candidate is frozen**. The scope is the code `NOTICE` lists: `src/algo/sais/`, `src/algo/lzp.c`,
+`src/algo/qlfc.c`, `qlfc_model.h`, `qlfc_tables.h`, `rangecoder.h`, `src/codecs/bwt.c` and `bwt_stream.c`, and the
+copies of them under `bindings/python/native/src` and `bindings/rust/native/src`.
+
+- **Owner of the replacements: Codex.** KSA (suffix sorting), KBWT (including the CPU forward and inverse transforms),
+  KLZP, KQLFC and new models, KRange. rANS and other coders are evaluated as candidates.
+- **No silent deferral.** An item may be deferred past the freeze only with the owner's explicit approval, recorded on
+  issue #57. A replacement that fails qualification is improved and tested again; it is not quietly reverted to the
+  derived code.
+- **Baselines stay until the replacement qualifies.** The existing implementations remain in the tree as benchmark
+  baselines (section 1 paired runs, A = baseline) until their replacement passes section 8d. They are then removed.
+- **Notices stay until removal is verified**: across the source, the bindings (`bindings/python/native/src`,
+  `bindings/rust/native/src`) and the distribution artifacts (sdist, wheels, crate package, Homebrew source), with the
+  provenance of every replacement reviewed. Only then are the third-party notices (`NOTICE`, `LICENSE-libsais`,
+  package copies) changed. `tests/check_package_contents.py` and `tests/check_release_docs.py` are updated in the same
+  PR as the notice change.
+- **One final integrated assessment**, on the exact SHA of the release candidate: performance (section 1 dimensions,
+  every tier of section 3) and compatibility (section 8c), as one report (section 5).
+
+### 8b. Performance-first format freedom
+
+Backward compatibility with 0.0.1 and 0.0.2 is a low priority. A breaking format change is authorised where it
+delivers a demonstrable benefit in performance, compression, memory, architecture or independence. Every breaking
+change must **earn its place**: the PR shows the measured benefit (section 5) or the architectural improvement.
+
+- **Codec 5 is retired** unless a production purpose is shown. **Codec 18 may be redesigned.**
+- **Wherever bytes change, the format version or the codec id changes.** An existing id is never silently
+  reinterpreted, and no archive is ambiguous: a decoder reads a frame by one id and one meaning. New ids are claimed
+  in `FORMAT.md` and coordinated with the Ultra+ v13 research and the other pending format changes, so two lanes never
+  take the same id.
+- **Unsupported historical formats are rejected safely and explicitly** (a clear error, no crash, no partial output).
+- **Legacy archives stay recoverable with the original tools.** Historical source, release binaries, fixtures
+  (`tests/v12/`) and benchmarks are preserved (tags, release assets, the tree); nothing is deleted to make a break.
+
+### 8c. Acceptance for new implementations, and what is superseded
+
+Every new implementation (8a replacements, 8b format changes) must meet all of:
+
+- **100% lossless reconstruction** of all new archives (section 1: every output decoded and compared).
+- **Deterministic output** across thread counts and across supported architectures (Apple M5, x86-64 AMD and Intel).
+- **No known undefined behaviour and no unresolved data race** (sanitizer and fuzzing runs on the changed code).
+- **No unjustified performance or memory regression** (section 3 rates and the section 3 "never allowed" list).
+- **Independent measurements** of ratio, encode, decode, latency and memory (section 1 dimensions), not one derived
+  from another.
+- **Full provenance and licensing verification** of the new code (author, origin, licence, and that no derived code
+  remains).
+
+The existing benchmark and regression standards (sections 1-7, the size ledger, `benchmark/determinism/`) all stay.
+**Superseded only by an approved format change:** historical byte-identity, meaning the v12 pin rule
+(`tests/check_v12_pinned.py`, `tests/v12/`, `COMPATIBILITY.md`) and "frames unchanged" checks. For such a change, the
+PR names the owner approval, the new format version or codec ids, and regenerates the ledger and determinism
+references in that PR. Without that approval, byte-identity applies as before.
+
+### 8d. 0.0.3 release-candidate freeze gates
+
+Both gates must hold before the 0.0.3 RC is frozen. Development and integration continue in parallel until the final
+RC is prepared.
+
+1. **Experiment conclusions.** Codex's per-item conclusions on the eight SQLite (codec 53) and GIF (codec 58)
+   experiments of 2026-12-10 are recorded on issue #57.
+2. **Independence programme.** Section 8a is complete and every replacement is qualified: sections 1-3 and 8c pass
+   against the baseline, the baseline code and notices are removed and verified, and the integrated assessment is
+   done on the RC SHA.
+
+No tagging, no merge of the final RC, no registry publication (PyPI, crates.io, Homebrew) and no public announcement
+(including the security advisory) without the owner's explicit approval.
