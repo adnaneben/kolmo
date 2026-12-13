@@ -151,13 +151,13 @@ def check_frame(f, orig=None, nested=False):
     if f[11]:
         floor = max((2 * b[0] + b[0] // 8 + 16384 + (1 << 20) for b in blocks), default=0)
         if floor > memd_bytes(f[11]): raise Bad("memd below the buffer floor")
-    if nb == 1 and blocks[0][3] in (20, 57):   # video, columnar: one block, plan bytes 0, then a nested frame (7.3, 26.1)
+    if nb == 1 and blocks[0][3] in (20, 57):   # video, columnar: one block, plan bytes 0, then a nested frame (7.3, 27.1)
         raw, comp, ck, codec, tflag, p0, _ = blocks[0]
         if rt or tflag or raw != o or f[p0:p0 + 4] != b"\0\0\0\0": raise Bad("video block")
         if nested: raise Bad("a video or columnar frame inside one")
         g = f[p0 + 4:p0 + comp]
         check_frame(g, None, nested=True)
-        if codec == 57:   # 26.1, 26.4: the layout's length, and a declared figure that covers the frame's own buffers
+        if codec == 57:   # 27.1, 27.4: the layout's length, and a declared figure that covers the frame's own buffers
             tn = struct.unpack_from("<Q", g, 12)[0]
             if not 0 < tn <= 10 * raw + (1 << 20): raise Bad("columnar layout length")
             if not f[11] or memd_bytes(g[11]) + 2 * raw + tn > memd_bytes(f[11]): raise Bad("columnar frame: memd below its buffers")

@@ -76,7 +76,7 @@ it covers is specified in [FORMAT.md](FORMAT.md).
     the container layer;
   - `tests/coder_reference.py` decodes every block and graph leaf that uses Kolmo's own LZ and Huffman coders (KLZ,
     KLZH2, KLZMA, khuf, with krans), and the transforms of FORMAT.md section 20 over them, with an independent Python decoder written from
-    FORMAT.md sections 14 to 21, `tests/bwt_reference.py` the block-sorting coder of section 22, `tests/kimg_reference.py` kimg (section 23), `tests/kmp3_reference.py` kmp3 (section 25), `tests/kcol_reference.py` the columnar layout and its Snappy compressor (section 26), and
+    FORMAT.md sections 14 to 21, `tests/bwt_reference.py` the block-sorting coder of section 22, `tests/kimg_reference.py` kimg (section 23), `tests/kmp3_reference.py` kmp3 (section 25), `tests/kcol_reference.py` the columnar layout and its Snappy compressor (section 27), and
     `tests/cm_reference.py` context mixing (section 24, the first 1024 bytes of each corpus stream; `make
     check-cm-reference` decodes them whole), and `tests/kjpg_reference.py` kjpg (section 26).
 - **Fuzzing and hardening tests** (`test-decoder-hardening`, `test-harden`) check that damaged input is refused.

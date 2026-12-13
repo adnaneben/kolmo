@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Independent decoder for columnar frames (codec 57), FORMAT.md section 26, in plain Python.
+"""Independent decoder for columnar frames (codec 57), FORMAT.md section 27, in plain Python.
 
 usage: python3 tests/kcol_reference.py [tests/v12 [build/kolmo]]
 
 For every corpus frame whose single block has codec 57 (the frames listed in tests/v12/MANIFEST, the r*/frames.json
-files and the codec folders' codecs/*/MANIFEST) it checks the rules of section 26.1 on the outer frame, takes the
-nested frame's bytes (the layout), rebuilds the file from the layout as section 26.2 describes, with the Snappy
-compressor of section 26.3 written here from that text, and compares the result with the original and with the block
-checksum. It also checks the declared figure of section 26.4 against the layout it decoded.
+files and the codec folders' codecs/*/MANIFEST) it checks the rules of section 27.1 on the outer frame, takes the
+nested frame's bytes (the layout), rebuilds the file from the layout as section 27.2 describes, with the Snappy
+compressor of section 27.3 written here from that text, and compares the result with the original and with the block
+checksum. It also checks the declared figure of section 27.4 against the layout it decoded.
 
 The nested frame is an ordinary version-12 frame, and its coders have their own references (sections 14 to 24). This
 script covers what is specific to codec 57, so it asks the kolmo binary given (default build/kolmo) to decode the
 nested frame alone; nothing of src/codecs/kcol.c or src/algo/snappy.c runs for that.
 
-It then checks, on layouts it damages itself, that each refusal rule of section 26.2 refuses.
+It then checks, on layouts it damages itself, that each refusal rule of section 27.2 refuses.
 """
 import glob, json, os, struct, subprocess, sys
 
@@ -31,7 +31,7 @@ def need(cond, why):
 
 
 M32 = 0xFFFFFFFF
-NVAR = 8          # Snappy compressor variants (26.3)
+NVAR = 8          # Snappy compressor variants (27.3)
 MAXCOL = 4096
 NFIX, PERCOL = 6, 4
 CTRL, HDRS, LEV, GAP, FOOT, KEEP = range(6)
@@ -42,7 +42,7 @@ def ld32(p, i):
     return p[i] | p[i + 1] << 8 | p[i + 2] << 16 | p[i + 3] << 24
 
 
-# ---- the Snappy compressor (FORMAT.md 26.3)
+# ---- the Snappy compressor (FORMAT.md 27.3)
 _CRC = []
 for _i in range(256):
     _c = _i
@@ -154,11 +154,11 @@ def snappy_compress(s, v):
     return bytes(out)
 
 
-def scratch_of(ul):   # 26.4: the scratch of a Snappy page of ul uncompressed bytes
+def scratch_of(ul):   # 27.4: the scratch of a Snappy page of ul uncompressed bytes
     return ul + 1 + 32 + ul + ul // 6
 
 
-# ---- the layout (FORMAT.md 26.2)
+# ---- the layout (FORMAT.md 27.2)
 class Rd:
     def __init__(self, p, a, b): self.p, self.i, self.e = p, a, b
 
@@ -255,7 +255,7 @@ def columnar_frame(f, orig, kolmo):
     """checks one codec-57 frame against its original; returns the layout"""
     nb = struct.unpack_from("<I", f, 20)[0]; o = struct.unpack_from("<Q", f, 12)[0]
     raw, comp, ck, codec, tflag = struct.unpack_from("<IIIBB", f, 32)
-    need(nb == 1 and codec == 57 and raw == o and tflag == 0 and not f[10] & 1, "columnar frame shape (26.1)")
+    need(nb == 1 and codec == 57 and raw == o and tflag == 0 and not f[10] & 1, "columnar frame shape (27.1)")
     pay = f[48:48 + comp]
     need(comp > 4 + 48 and pay[:4] == b"\0\0\0\0", "plan prefix")
     g = pay[4:]
@@ -265,18 +265,18 @@ def columnar_frame(f, orig, kolmo):
     need(0 < tn <= layout_max(raw), "layout length")
     need(f[11] != 0, "a columnar frame declares its working set")
     own = memd_bytes(g[11]) + 2 * raw + tn
-    need(own <= memd_bytes(f[11]), "declared figure below the frame's buffers (26.4)")
+    need(own <= memd_bytes(f[11]), "declared figure below the frame's buffers (27.4)")
     r = subprocess.run([kolmo, "-d", "-c"], input=g, capture_output=True)
     need(r.returncode == 0 and len(r.stdout) == tn, "the nested frame does not decode to the layout")
     out, smax = inverse(r.stdout, raw)
-    need(own + smax <= memd_bytes(f[11]), "declared figure below the page scratch (26.4)")
+    need(own + smax <= memd_bytes(f[11]), "declared figure below the page scratch (27.4)")
     need(out == orig, "bytes differ from the original")
     need((khash64(out, 0x637A6E31) & M32) == ck, "block checksum")
     return r.stdout
 
 
 def refusals(t, n):
-    """every rule of 26.2 on a valid layout t of a file of n bytes: each damaged copy must be refused"""
+    """every rule of 27.2 on a valid layout t of a file of n bytes: each damaged copy must be refused"""
     good, _ = inverse(t, n)
     cases = {"magic": b"KCL2" + t[4:], "cut": t[:-1], "one more byte": t + b"\0", "file one byte longer": None,
              "file one byte shorter": None}

@@ -21,7 +21,7 @@ This document has these parts.
   every block and graph leaf of the frozen corpus that uses them.
 - **Block sorting, kimg and context mixing** (sections 22 to 24): codecs 18, 31, 7, 17 and 25, each with its own
   independent Python decoder (`tests/bwt_reference.py`, `tests/kimg_reference.py`, `tests/cm_reference.py`).
-- **Columnar frames** (section 26): codec 57, written from 0.0.3 on and only with the rebuild switch at ultra
+- **Columnar frames** (section 27): codec 57, written from 0.0.3 on and only with the rebuild switch at ultra
   (`-Ue`). `tests/kcol_reference.py` is its independent Python decoder.
 
 Throughout, *must* and *must not* are requirements on a conforming decoder or encoder.
@@ -244,8 +244,8 @@ The nested frame decodes to the kvid layout, which the kvid inverse turns back i
 *Video frames*). The outer block's checksum covers the original. Codec 20 anywhere else is corrupt.
 
 A frame whose single block has codec 57 (columnar) follows the same rules, with the columnar layout in place of the
-kvid layout (section 26); its nested frame is neither a video nor a columnar frame, and the frame must declare its
-working set (section 26.4). Codec 57 anywhere else is corrupt.
+kvid layout (section 27); its nested frame is neither a video nor a columnar frame, and the frame must declare its
+working set (section 27.4). Codec 57 anywhere else is corrupt.
 
 ### 7.4 Graph block (codec 12)
 
@@ -291,7 +291,7 @@ refused (corrupt).
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
 | 52 | KJPG (JPEG files and streams) | block | written from 0.0.3 (ultra, JPEG files with a restart interval); 0.0.1 and 0.0.2 refuse it | **§26** |
 | 56 | KMP3 (MPEG audio Layer III recoding) | block | written (ultra) | **§25**; `src/codecs/mp3.c` |
-| 57 | KCOL (Parquet and Arrow IPC files: a column layout in a nested frame) | the only block of a frame | written (ultra with the rebuild switch, `-Ue`) | **§26**; `src/codecs/kcol.c`, `src/algo/snappy.c` |
+| 57 | KCOL (Parquet and Arrow IPC files: a column layout in a nested frame) | the only block of a frame | written (ultra with the rebuild switch, `-Ue`) | **§27**; `src/codecs/kcol.c`, `src/algo/snappy.c` |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;
@@ -386,7 +386,7 @@ This gives about 2^(memd/8) MiB.
   *Decode working set*), and should refuse before allocating it.
 - **Mode byte.** The declaration covers the context-mixing graph leaves only in frames whose mode byte is 5 (ultra).
 - **Declared memory is never needed for correctness.** A decoder that ignores `memd` decodes every valid frame
-  correctly. (A columnar frame must declare it and a decoder refuses one that does not: section 26.4.)
+  correctly. (A columnar frame must declare it and a decoder refuses one that does not: section 27.4.)
 - **Encoders.** The encoder writes the smallest `memd` whose declared bytes are at least the largest per-block figure.
 
 ## 12. Conformance

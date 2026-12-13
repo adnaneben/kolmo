@@ -352,7 +352,7 @@ size ledger. Every frame keeps version 12, and 0.0.1 and 0.0.2 decode it.
   frames before its release; the corpus tests read them. `tests/make_v12_frames.py --codec NAME --add FILE:LEVELS`
   writes them.
 
-- **Codec 57, kcol: Parquet and Arrow IPC files as a column layout, with `-Ue` only (FORMAT.md section 26).** The
+- **Codec 57, kcol: Parquet and Arrow IPC files as a column layout, with `-Ue` only (FORMAT.md section 27).** The
   first route behind the rebuild switch. With `e` at ultra, a whole Parquet file (data pages uncompressed or Snappy,
   V1 and V2) or uncompressed Arrow IPC file is coded as one block: its pages and buffers regrouped per column (values,
   lengths, bytes, levels, headers, the footer), Snappy pages stored uncompressed with the one of eight compressor
