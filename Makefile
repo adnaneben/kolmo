@@ -325,6 +325,51 @@ check-bwt: build/test-bwt build/test-bwt-asan
 	./build/test-bwt
 	./build/test-bwt-asan
 .PHONY: check-bwt
+# Native algorithm independence (docs/independence/BASELINE.md): round trip, determinism at 1-16 threads, hostile
+# input and A/B sizes of a candidate implementation of the block-sorting stages against the frozen baseline vectors
+# and the live reference. INDEP_IMPL picks the candidate's adapter (default: the reference against itself),
+# INDEP_SRC its sources; INDEP_REF=0 builds without the reference (once the derived files are gone); INDEP_PYCHECK=0
+# skips the cross-check with tests/bwt_reference.py (only meaningful while streams keep the FORMAT 22 layout).
+# `make independence-vectors` regenerates tests/independence/vectors/v1.txt from the reference (on purpose only).
+INDEP_DIR     := tests/independence
+INDEP_IMPL    ?= $(INDEP_DIR)/impl_self.c
+INDEP_SRC     ?=
+INDEP_REF     ?= 1
+INDEP_PYCHECK ?= 1
+INDEP_HDR     := $(INDEP_DIR)/indep.h $(INDEP_DIR)/vectors_common.h
+INDEP_COMMON  := $(INDEP_DIR)/inputs.c $(INDEP_DIR)/oracle.c
+ifeq ($(INDEP_REF),1)
+INDEP_LINK    := $(INDEP_DIR)/impl_ref.c $(INDEP_IMPL) $(INDEP_SRC) $(BWTSRC)
+INDEP_DEFS    :=
+else
+INDEP_LINK    := $(INDEP_IMPL) $(INDEP_SRC) $(BWTSRC)
+INDEP_DEFS    := -DINDEP_NO_REF
+endif
+build/indep-gen-vectors: $(INDEP_DIR)/gen_vectors.c $(INDEP_COMMON) $(INDEP_DIR)/impl_ref.c $(INDEP_HDR) $(BWTSRC) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/gen_vectors.c $(INDEP_COMMON) $(INDEP_DIR)/impl_ref.c $(BWTSRC) -o $@ -lpthread
+build/indep-conform: $(INDEP_DIR)/conform.c $(INDEP_COMMON) $(INDEP_LINK) $(INDEP_HDR) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(INDEP_DEFS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/conform.c $(INDEP_COMMON) $(INDEP_LINK) -o $@ -lpthread
+build/indep-conform-asan: $(INDEP_DIR)/conform.c $(INDEP_COMMON) $(INDEP_LINK) $(INDEP_HDR) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(INDEP_DEFS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/conform.c $(INDEP_COMMON) $(INDEP_LINK) -o $@ -lpthread
+build/indep-membench: $(INDEP_DIR)/membench.c $(INDEP_COMMON) $(INDEP_LINK) $(INDEP_HDR) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(INDEP_DEFS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/membench.c $(INDEP_COMMON) $(INDEP_LINK) -o $@ -lpthread
+build/indep-stats: $(INDEP_DIR)/stats.c $(INDEP_COMMON) $(INDEP_DIR)/impl_ref.c $(INDEP_HDR) $(BWTSRC) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/stats.c $(INDEP_COMMON) $(INDEP_DIR)/impl_ref.c $(BWTSRC) -o $@ -lpthread -lm
+check-independence: build/indep-conform build/indep-conform-asan
+	./build/indep-conform
+	./build/indep-conform-asan --quick --random 25 --hostile 6
+ifeq ($(INDEP_PYCHECK),1)
+	rm -rf build/indep-dump && ./build/indep-conform --dump build/indep-dump
+	python3 $(INDEP_DIR)/check_vectors.py $(INDEP_DIR)/vectors/v1.txt build/indep-dump
+endif
+independence-vectors: build/indep-gen-vectors
+	./build/indep-gen-vectors > $(INDEP_DIR)/vectors/v1.txt.new && mv $(INDEP_DIR)/vectors/v1.txt.new $(INDEP_DIR)/vectors/v1.txt
+.PHONY: check-independence independence-vectors
 # Assembly kernels (src/arch/<isa>/*.S) against their C references, optimised and with sanitizers; with NO_ASM=1 the
 # references only.
 build/test-asm: tests/test_asm.c src/kolmo.c $(KOLMO_INCLUDES) build/libkolmoarch.a
