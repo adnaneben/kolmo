@@ -827,7 +827,8 @@ static int64_t compress_core_m(const uint8_t *src, int input_fd, size_t n, uint8
 #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
     double pt0 = prof_now();
 #endif
-    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN);   /* members, sections, tensors, packed content (plan/meta.c) */
+    nseg = meta_segments_x(src, n, ss, se, skind, MAXSEG, p->mode == KOLMO_RT ? MT_EXE_MIN_SPEED : MT_EXE_MIN, meta_tensor_route(p));   /* members, sections, tensors, packed content (plan/meta.c) */
+    if (meta_tensor_route(p)) nseg = meta_l2_unrouted(src, n, ss, se, skind, MAXSEG, nseg);   /* level 2, no part for the route: main's cut */
     /* no structure in the headers: one segment per homogeneous run (plan/segment.c), for the modes where a plan per
      * kind of data pays (balanced, eco, hc, ratio; speed keeps its minimal analysis and -x's context mixing adapts on
      * its own). Packed (already compressed) inputs stay one segment. */
@@ -874,7 +875,7 @@ static int64_t compress_core_m(const uint8_t *src, int input_fd, size_t n, uint8
             int join = a->t == b->t && (a->t == T_NONE || a->t == T_WORD) && !a->fs && !b->fs && !a->rec && !b->rec && !a->cmpz && !b->cmpz
                 && a->verify == b->verify && a->packed == b->packed && a->lines == b->lines && !a->wide && !b->wide
                 && !a->experimental_dna && !b->experimental_dna && !a->experimental_table && !b->experimental_table
-                && !a->experimental_pcm && !b->experimental_pcm && skind[w - 1] == skind[g] && se[w - 1] == ss[g];
+                && !a->experimental_pcm && !b->experimental_pcm && mt_kind_key(skind[w - 1]) == mt_kind_key(skind[g]) && se[w - 1] == ss[g];
             if (join && p->mode == KOLMO_MAX && p->level == 1) join = se[g] - ss[w - 1] <= KOLMO_MERGE_L8;
             if (join && p->mode == KOLMO_MAX && !(glen <= KOLMO_MERGE_SMALL && prevlen <= KOLMO_MERGE_SMALL))
                 join = seg_repeat_permille(src + ss[w - 1], (size_t)(se[w - 1] - ss[w - 1]), src + ss[g], (size_t)glen) >= KOLMO_MERGE_SHARE;

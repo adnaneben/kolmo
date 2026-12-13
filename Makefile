@@ -124,7 +124,7 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-rebuild-merge build/test-bigmem-race build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg build/test-sqlite-net build/test-font build/test-srb-threads
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-rebuild-merge build/test-bigmem-race build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg build/test-sqlite-net build/test-font build/test-srb-threads build/test-weights
 	./build/test-mp3
 	./build/test-levels
 	./build/test-kjpg tests/jpeg/*.jpg
@@ -163,6 +163,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	./build/kolmoparallel
 	./build/kolmotest
 	./build/test-decoder-hardening
+	./build/test-weights
 
 # decoder memory-safety and DoS regressions (review r1 of 0.0.1). The ASan build compiles the separately built coders
 # (qlfc, khuf, klzma, ...) with the sanitizers instead of taking them from libkolmoarch.a.
@@ -196,6 +197,9 @@ build/test-sqlite-net: tests/test_sqlite_net.c src/kolmo.c src/kolmo.h $(KOLMO_I
 check-sqlite-reference:
 	python3 tests/sqlite_reference.py --full tests/v12
 .PHONY: check-sqlite-reference
+# weights lane (#133): the level-2 tensor route's marks, thread-count identity and level order
+build/test-weights: tests/test_weights.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_weights.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-elastic: tests/test_elastic.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_elastic.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-rebuild-merge: tests/test_rebuild_merge.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a

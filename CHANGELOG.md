@@ -295,6 +295,14 @@
   PackBits and PSD RLE rebuilds (`kpackbits.c`, kinds 4 and 5) are decoded but not written by default
   (`KOLMO_SRB_KINDS`): they gained 0-2%. Levels 1-7 ignore the bit (`KOLMO_SRB_MODES`). Codec-58 frames are read
   with or without the bit; 0.0.2 cannot read them. New fuzz target `fuzz_srb`.
+- **Level 2 on tensor files: a float route for 16-bit floats and PyTorch float32 (route R12, #133).** At level 2 the
+  float16 and bfloat16 parts of safetensors, GGUF, TFLite and PyTorch files, and the float32 parts of PyTorch files,
+  are coded with the existing FLOAT graph node (exponents in a plane of their own) and Huffman or stored leaves, on
+  main's block grid; each block is checked against the plain block where a probe says it may be close, and the
+  smaller is kept. PyTorch `data.pkl` is read by a bounded opcode reader and never executed. Every other level, and
+  every file with no such part, is coded as before (the owner's no-regression condition for level 2). No format
+  change: only existing node and leaf ids are written. The size ledger's `gen/weights-bf16.st -2` goes from 7,366,179
+  to 6,281,545 bytes. `tests/test_weights.c` (in `make check`) and the new fuzz target `fuzz_weights`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded
