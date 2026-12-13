@@ -96,8 +96,9 @@ static unsigned seg_repeat_permille(const uint8_t *a, size_t an, const uint8_t *
     return seen ? (unsigned)(hit * 1000 / seen) : 0;
 }
 static int kolmo_params_valid(const kolmo_params *p);
-static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p,
-                             int merge, int *merged);
+static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
+static int64_t compress_core_m(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p,
+                               int merge, int *merged);
 static int64_t merge_compress(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
 #ifndef KOLMO_SQL_MODES
 #define KOLMO_SQL_MODES 0x20   /* modes (bit = kolmo_mode) in which a SQLite database takes its route (codec 53): ultra */
@@ -163,7 +164,7 @@ static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, ui
     if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }
     {   /* the normal path first, into memory */
         size_t ac = kolmo_bound(n, p); alt = malloc(ac);
-        r = alt ? compress_core(src, input_fd, n, alt, -1, ac, p, 0, NULL) : -1;
+        r = alt ? compress_core(src, input_fd, n, alt, -1, ac, p) : -1;
         if (r <= 0) goto done;                                    /* ret 0: the caller runs the normal path */
         best = (size_t)r < n ? (size_t)r : n;                     /* the frame the route must beat */
         uint8_t *shrunk = realloc(alt, (size_t)r); if (shrunk) alt = shrunk;   /* hold the frame, not its bound */
@@ -188,7 +189,7 @@ static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, ui
         if (xcap && xcap < held + kmem_floor(p->mode)) { sq_layout_free(t, tn); t = NULL; goto normal; }
         if (xcap) rq.mem_limit = xcap - held;
         sql_held = held;
-        int64_t z = in ? compress_core(t, -1, tn, in, -1, ic, &rq, 0, NULL) : -1;   /* the layout is not a database */
+        int64_t z = in ? compress_core(t, -1, tn, in, -1, ic, &rq) : -1;   /* the layout is not a database */
         sql_held = 0;
         sq_layout_free(t, tn); t = NULL;
         if (z <= 0) goto normal;                                  /* the route does not pay: the normal path's frame */
@@ -228,9 +229,9 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         kolmo_params q = *p; q.transforms &= ~KOLMO_T_REBUILD;
         if (q.mode == KOLMO_MAX) return merge_compress(src, input_fd, n, dst, output_fd, cap, &q);   /* levels 8-9: the segment merge */
         int64_t r = sql_compress_frame(src, input_fd, n, dst, output_fd, cap, &q);
-        return r ? r : compress_core(src, input_fd, n, dst, output_fd, cap, &q, 0, NULL);
+        return r ? r : compress_core(src, input_fd, n, dst, output_fd, cap, &q);
     }
-    return compress_core(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);
+    return compress_core(src, input_fd, n, dst, output_fd, cap, p);
 }
 /* The parameters the library defines (kolmo.h): mode rt..ultra; level 0..22 (max also 100..999, KLZMA's lc/lp/pb
  * digits); transforms 0..3 with the opt-in bits KOLMO_T_NATIVE_LEAF, KOLMO_T_TYPED_HUF, KOLMO_T_COLUMNS and
@@ -244,8 +245,11 @@ static int kolmo_params_valid(const kolmo_params *p) {
 /* Every frame written is version 12 (KOLMO_MAX_VERSION): Kolmo's own coders only, no dictionary, no profile. */
 /* merge: run the segment merge at mode max (compress_impl decides, from KOLMO_T_REBUILD); *merged (may be NULL) is set
  * when it changed the segments. output_fd KOLMO_FD_COUNT: write nothing, return the frame's size (dst is not used). */
-static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p,
-                             int merge, int *merged) {
+static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+    return compress_core_m(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);
+}
+static int64_t compress_core_m(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p,
+                               int merge, int *merged) {
     kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1}; if (!p) p = &d;
     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
@@ -586,17 +590,17 @@ static void pass_release(void) {
 /* p: mode max, KOLMO_T_REBUILD already cleared by compress_impl, which sends only that case here */
 static int64_t merge_compress(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
     int merged = 0;
-    int64_t zm = compress_core(src, input_fd, n, dst, output_fd, cap, p, 1, &merged);
+    int64_t zm = compress_core_m(src, input_fd, n, dst, output_fd, cap, p, 1, &merged);
     if (zm <= 0 || !merged) return zm;
     /* the passes run one after another and release what they held in between (pass_release), so the peak is the
      * larger pass's rather than their sum (mozilla -9e -M 1G -T 4: 1,144 MiB with buffer release alone) */
     pass_release();
-    int64_t z0 = compress_core(src, input_fd, n, NULL, KOLMO_FD_COUNT, SIZE_MAX, p, 0, NULL);
+    int64_t z0 = compress_core(src, input_fd, n, NULL, KOLMO_FD_COUNT, SIZE_MAX, p);
     pass_release();
     if (z0 > 0 && zm < z0) return zm;                    /* the merged frame, verified smaller than the plain one */
     /* the plain layout is not larger, or its size is unknown (the sizing pass failed): the plain frame is coded in place,
      * and an error of that pass is the call's, so a success never returns a frame unchecked against the plain level */
-    int64_t z = compress_core(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);
+    int64_t z = compress_core(src, input_fd, n, dst, output_fd, cap, p);
     if (z > 0 && output_fd >= 0 && ftruncate(output_fd, (off_t)z)) return KOLMO_ERR_IO;
     return z;
 }
