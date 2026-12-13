@@ -74,6 +74,7 @@ KIND = {
     "rst_rows.jpg": "jpeg", "rst_1b.jpg": "jpeg", "prog_rst5b.jpg": "jpeg", "cmyk_adobe.jpg": "jpeg",
     "base420.jpg": "jpeg", "arith_fallback.jpg": "jpeg", "smooth_steps_rst.jpg": "jpeg", "rst_opt_stored.jpg": "jpeg",
     "q100_rst.jpg": "jpeg",
+    "zlib_settings.pdf": "pdf", "zlib_strategies.pdf": "pdf", "other_encoders.pdf": "pdf", "dct.pdf": "pdf", "fonts.pdf": "pdf", "smooth_dct.pdf": "pdf",
 }
 # JPEG files (tests/jpeg, made by benchmark/jpeg/make_variants.sh). kjpg (codec 52) codes rst_rows and rst_1b at
 # ultra. Levels 1-9 take the normal path, and so do at ultra, with the frames main writes: base420.jpg (no restart
@@ -205,6 +206,10 @@ def main():
         with open(weights, "wb") as out:
             out.write(bf16_weights())
         files.append(("gen/weights-bf16.st", weights))
+        # PDFs: the fixtures of tests/pdfflate. Ordinary frames at every level: the PDF route (plan type 12, tflag 15)
+        # is behind an internal switch that no shipped mode sets
+        for f in ("zlib_settings.pdf", "zlib_strategies.pdf", "other_encoders.pdf", "dct.pdf", "fonts.pdf", "smooth_dct.pdf"):
+            files.append(("pdf/" + f, os.path.join(ROOT, "tests", "pdfflate", f)))
         tasks = [(entry, path, s, 1) for entry, path in files for s in (LEVELS[:-1] if entry == "gen/weights-bf16.st" else LEVELS)]
         tasks += [("gen/concat.bin", concat, s, 4) for s in CONCAT_SETTINGS]
         tasks += [("gen/concat.bin", concat, s, 1) for s in THREAD_CHECKS]

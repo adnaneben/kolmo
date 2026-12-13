@@ -29,6 +29,7 @@
 #   fuzz_srb             the stream rebuilds of codec 58 (bzip2, LZW, PackBits; layout inverse and round trips)
 #   fuzz_kcol            columnar frames (codec 57): the layout decoder, the encoder's transform and the Snappy coder
 #   fuzz_weights         the tensor-file header readers (PyTorch pickle, ONNX, TFLite, GGUF) and the weight graphs
+#   fuzz_pdfflate        PDF frames (codec 20, tflag 15): the PDX1 rebuild of algo/pdfflate.c and the route over it
 # fuzz_codecs and the targets below it (but fuzz_srb) include src/kolmo.c themselves and are built with KOLMO_FUZZ_NO_CM (the context-mixing decoders
 # return at once; their setup costs seconds per input and would read as timeouts). The research decoders
 # (fuzz_fastq, fuzz_kbcx, fuzz_krc) are not part of the shipped library and are not built here.
@@ -58,6 +59,12 @@ done
 
 $CC $FLAGS -c fuzz/fuzz_kjpg.c -o fuzz_kjpg.o
 $CXX $CFLAGS $LIB_FUZZING_ENGINE fuzz_kjpg.o -o "$OUT/fuzz_kjpg"
+# fuzz_pdfflate: PDF frames (plan type 12, tflag 15): the rebuild of src/algo/pdfflate.c and the framed route over it.
+# It includes src/kolmo.c like the targets of the loop above; pdfflate.c is compiled here with PDFD_CHECK (every encoder run verifies
+# that it left its hash heads cleared) and linked before the archive's copy.
+$CC $FLAGS -DPDFD_CHECK -c src/algo/pdfflate.c -o pdfflate_fuzz.o
+$CC $FLAGS -DKOLMO_FUZZ_NO_CM -c fuzz/fuzz_pdfflate.c -o fuzz_pdfflate.o
+$CXX $CFLAGS $LIB_FUZZING_ENGINE fuzz_pdfflate.o pdfflate_fuzz.o build/libkolmoarch.a -lpthread -lm -o "$OUT/fuzz_pdfflate"
 
 # Seed corpora (zip -j stores flat names).
 # fuzz/regressions/TARGET/ holds inputs that once failed TARGET; they join its seeds, so every run replays them first.
@@ -88,6 +95,13 @@ seeds fuzz_kjpg "${KJPG[@]}"
 seeds fuzz_sqlite "${SQLITE[@]}"                 # databases (odd selector) and layouts (even); tests/test_sqlite.py writes them
 seeds fuzz_srb "${SRB[@]}"
 for t in fuzz_nplane fuzz_codecs fuzz_ext fuzz_profile fuzz_font fuzz_weights; do seeds $t; done
+# fuzz_pdfflate: the PDF fixtures as files (sel 0 and 1) and the committed PDF frames and layouts of fuzz/corpus/pdf
+# (sel 3 and 2; written by build/test-pdfroute --seeds fuzz/corpus/pdf)
+ptmp=$(mktemp -d)
+for f in tests/pdfflate/*.pdf; do b=$(basename "$f"); { printf '\000'; cat "$f"; } > "$ptmp/file0-$b"; { printf '\001'; cat "$f"; } > "$ptmp/file1-$b"; done
+mapfile -t PDFSEEDS < <(find "$ptmp" fuzz/corpus/pdf -type f 2>/dev/null | sort)
+seeds fuzz_pdfflate "${PDFSEEDS[@]}"
+rm -rf "$ptmp"
 mkdir -p "$tmp/mp3"   # fuzz_mp3: the MP3 inputs of tests/v12 behind the round-trip selector byte (0x01)
 for f in tests/v12/r*/in/*.mp3 tests/v12/codecs/*/in/*.mp3; do if [ -f "$f" ]; then { printf '\001'; cat "$f"; } > "$tmp/mp3/$(basename "$f")"; fi; done
 mapfile -t MP3 < <(find "$tmp/mp3" -type f | sort)
@@ -98,6 +112,6 @@ rm -rf "$tmp"
 # fuzz_nplane, fuzz_codecs, fuzz_ext, fuzz_profile and fuzz_weights take their own input layouts and start from their regressions
 # and random inputs (their round-trip modes make valid streams). Every target: inputs up to 1 MiB, 2.5 GiB of memory, 60 s per input.
 for t in fuzz_decompress fuzz_limited fuzz_stream fuzz_stream_limited fuzz_roundtrip fuzz_native fuzz_nplane \
-         fuzz_codecs fuzz_ext fuzz_profile fuzz_mp3 fuzz_sqlite fuzz_font fuzz_srb fuzz_kcol fuzz_weights; do
+         fuzz_codecs fuzz_ext fuzz_profile fuzz_pdfflate fuzz_mp3 fuzz_sqlite fuzz_font fuzz_srb fuzz_kcol fuzz_weights; do
   printf '[libfuzzer]\nmax_len = 1048576\nrss_limit_mb = 2560\ntimeout = 60\n' > "$OUT/$t.options"
 done
