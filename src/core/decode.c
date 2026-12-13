@@ -126,7 +126,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
-    if (codec == C_VID || codec == C_SRB) return KOLMO_ERR_CORRUPT;   /* video and rebuild frames are decoded whole, by run_decode */
+    if (codec_is_whole_frame(codec)) return KOLMO_ERR_CORRUPT;   /* whole-frame codecs (video, rebuild, ...) are decoded whole, by run_decode */
     if (codec == C_AUD) {                                       /* audio (kaud) block (version 11) */
         if (pl.t != T_NONE || pl.a > 1 || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
         if (aud_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
@@ -361,9 +361,9 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
         pay = pb;
     } else pay = src + P->poff[0];
     if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
-    /* the nested frame is never itself a video frame (no recursion); the layout is the input plus 4 bytes and one
-     * byte per strip, at most one per sample */
-    if (get32(pay + 4 + 20) == 1 && pay[4 + HDR + 12] == C_VID) goto out;
+    /* the nested frame is never itself a frame decoded whole (no recursion); the layout is the input plus 4 bytes and
+     * one byte per strip, at most one per sample */
+    if (get32(pay + 4 + 20) == 1 && codec_is_whole_frame(pay[4 + HDR + 12])) goto out;
     int64_t tn = kolmo_original_size(pay + 4, cl - 4);
     if (tn <= 0 || (uint64_t)tn > 2 * (uint64_t)raw + 4096) goto out;
     /* Memory (docs/MEMORY-MODEL.md): the layout (tn), the output and the inverse's copy (2 raw) are this frame's own
@@ -401,16 +401,17 @@ static int64_t srb_decode_frame(const parsed_t *P, const uint8_t *src, int input
     } else pay = src + P->poff[0];
     if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
     /* the nested frame is never itself a frame decoded whole (no recursion) */
-    if (get32(pay + 4 + 20) == 1 && (pay[4 + HDR + 12] == C_VID || pay[4 + HDR + 12] == C_SRB)) goto out;
+    if (get32(pay + 4 + 20) == 1 && codec_is_whole_frame(pay[4 + HDR + 12])) goto out;
     int64_t tn = kolmo_original_size(pay + 4, cl - 4);
     /* the layout is at most SRB_LAYOUT_FACTOR x the original + slack (algo/srb.h) */
     if (tn <= 0 || (uint64_t)tn > (uint64_t)SRB_LAYOUT_FACTOR * raw + 2 * (uint64_t)SRB_LAYOUT_SLACK) goto out;
     /* Memory, before anything sized by the stream is allocated. The frame declares (byte 11) the nested frame's figure
-     * + 2 x original + layout + SRB_DEC_WORK (core/compress.c); a frame whose own needs pass what it declares is
+     * + 2 x original + layout + 4 x recipe + SRB_DEC_WORK (srb_dec_need, core/compress.c); a frame whose own needs pass what it declares is
      * corrupt. Then each phase against the caller's limit: the nested decode holds the layout (and the payload read
      * from a file) besides its own figure, which it checks under what is left; the rebuild holds the layout, the output
      * (at most the original), one stream's re-encoding (at most the original) and SRB_DEC_WORK (algo/srb.c). */
-    const uint64_t nested = kmem_declared(pay[4 + 11]), rebuild = 2 * (uint64_t)raw + (uint64_t)tn + SRB_DEC_WORK;
+    const uint64_t nested = kmem_declared(pay[4 + 11]);
+    uint64_t rebuild = srb_dec_need(raw, (uint64_t)tn, 0);   /* the parameters' share once the recipe's length is known */
     if (!P->memd || nested + rebuild > P->memd) goto out;
     uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), held = (uint64_t)tn + (pb ? cl : 0);
     if (rebuild > memcap || held >= memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
@@ -423,6 +424,12 @@ static int64_t srb_decode_frame(const parsed_t *P, const uint8_t *src, int input
         if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
     }
     free(pb); pb = NULL;   /* the payload is not needed for the rebuild */
+    /* the parameters, read from the recipe one stream at a time, take at most SRB_PARAM_FACTOR x its length: counted in
+     * the declaration as the encoder counts it, and against the limit */
+    { uint64_t rl; if (srb_recipe_len(t, (size_t)tn, &rl)) goto out;
+      rebuild = srb_dec_need(raw, (uint64_t)tn, rl);
+      if (nested + rebuild > P->memd) goto out;
+      if (rebuild > memcap) { ret = KOLMO_ERR_MEMORY; goto out; } }
     { size_t fn = 0; int r = srb_inverse(t, (size_t)tn, raw, &full, &fn);
       if (r == -2) { ret = KOLMO_ERR_ALLOC; goto out; }
       if (r || fn != raw) goto out; }

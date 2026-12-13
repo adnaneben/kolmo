@@ -31,9 +31,20 @@ enum { SRB_K_BZ2 = 1, SRB_K_GIF = 2, SRB_K_LZW = 3, SRB_K_PB = 4, SRB_K_PSD = 5 
 /* srb_inverse's working memory besides the layout and its output buffer (at most cap bytes): one stream's re-encoding
  * (at most what is left of cap) and the coders' tables, the largest being bzip2's at block size 9 (the block, its
  * pointers and MTF values, about 6 MiB, and the suffix sort of the doubled block, about 18 MiB). A codec-58 frame
- * declares (byte 11) the nested frame's figure + 2 x original + layout + SRB_DEC_WORK, and the decoder checks the
+ * declares (byte 11) the nested frame's figure + srb_dec_need (2 x original + layout + parameters + SRB_DEC_WORK), and the decoder checks the
  * same sum against it before allocating (core/decode.c). */
 #define SRB_DEC_WORK (32u << 20)
+/* One stream's parameters, read from the recipe while it is rebuilt, take at most this many bytes per recipe byte
+ * (bzip2 and LZW exceptions: 8 bytes per 2 or more; LZW clear counts: 4 per 1 or more; tails and PackBits headers: 1
+ * per 1). The declared figure counts SRB_PARAM_FACTOR x the recipe's length beside SRB_DEC_WORK (srb_dec_need). */
+#define SRB_PARAM_FACTOR 4u
+/* the recipe length of an SRB1 layout (0, or -1 when the bytes are not one) */
+int srb_recipe_len(const uint8_t *in, size_t n, uint64_t *rl);
+/* the memory srb_inverse needs for a layout of tn bytes whose recipe is rl bytes, into an output of orig bytes:
+ * the layout, the output and one stream's re-encoding (2 x orig), the parameters and the coders' tables */
+static inline uint64_t srb_dec_need(uint64_t orig, uint64_t tn, uint64_t rl) {
+    return 2 * orig + tn + (uint64_t)SRB_PARAM_FACTOR * rl + SRB_DEC_WORK;
+}
 
 typedef struct {
     unsigned kinds;          /* SRB_KINDS_ALL when 0 */

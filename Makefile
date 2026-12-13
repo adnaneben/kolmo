@@ -124,7 +124,7 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg build/test-srb-threads
 	./build/test-mp3
 	./build/test-levels
 	./build/test-kjpg tests/jpeg/*.jpg
@@ -139,6 +139,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	python3 tests/test_fast_file.py
 	python3 tests/test_bounded_cli.py build/kolmo
 	python3 tests/test_srb.py build/kolmo
+	./build/test-srb-threads fuzz/corpus/srb/fwd_s.bz2
 	./build/test-v12-corpus tests/v12
 	python3 tests/check_v12_pinned.py
 	python3 tests/check_v12_frames.py build/kolmo tests/v12
@@ -177,6 +178,15 @@ build/test-elastic: tests/test_elastic.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDE
 # A frame written under an explicit memory limit decodes under the same limit: non-step limits at ultra, 8 and 9
 build/test-memlimit-roundtrip: tests/test_memlimit_roundtrip.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_memlimit_roundtrip.c build/libkolmoarch.a -o $@ $(LIBS)
+# bzip2 rebuild (codec 58): first use from 16 threads in each of many fresh processes; the TSan build looks for races
+build/test-srb-threads: tests/test_srb_threads.c build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_srb_threads.c build/libkolmoarch.a -o $@ $(LIBS)
+TSANFLAGS ?= -O1 -g -fsanitize=thread -fno-omit-frame-pointer
+build/test-srb-threads-tsan: tests/test_srb_threads.c $(ARCHSRC)
+	@mkdir -p build
+	$(CC) $(TSANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_srb_threads.c $(ARCHSRC) -o $@ $(LIBS)
+check-srb-threads-tsan: build/test-srb-threads-tsan
+	TSAN_OPTIONS=halt_on_error=1 ./build/test-srb-threads-tsan fuzz/corpus/srb/fwd_s.bz2
 build/test-v12-corpus: tests/test_v12_corpus.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)
 # kjpg (codec 52): the JPEG variants of tests/jpeg; the codec is self-contained
@@ -376,7 +386,7 @@ build/test-memdyn-asan: tests/test_memdyn.c src/kolmo.c src/kolmo.h $(KOLMO_INCL
 check-memdyn: build/test-memdyn build/test-memdyn-asan
 	./build/test-memdyn
 	./build/test-memdyn-asan --quick
-.PHONY: check-memdyn
+.PHONY: check-memdyn check-srb-threads-tsan
 check-rc: check-decoder-hardening check-kjpg check-meta check-memdyn check-features-b check-native check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-rc-options check-fqfam check-dispatch check-asm check-arch check-format2 check-profile
 .PHONY: check-meta check-rc check-features-b check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-fqfam check-dispatch check-asm check-arch check-format2
 # size ledger and level-order gate on the committed corpus (benchmark/ledger/ledger.py; --write to refresh)

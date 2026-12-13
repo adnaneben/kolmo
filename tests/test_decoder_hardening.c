@@ -802,6 +802,76 @@ static void srb_with_columns(void) {
     free(a);
 }
 
+/* #128 review R2-R4 (2026-12-13). A one-block frame of codec `codec` around `nested` (the layout of core/compress.c),
+ * declaring `memd` */
+static uint8_t *wrap_whole(int codec, const uint8_t *nested, size_t nn, uint64_t orig, uint8_t memd, size_t *fn) {
+    *fn = HDR + IDX + 4 + nn; uint8_t *f = calloc(1, *fn); assert(f);
+    memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = KOLMO_MAX; f[11] = memd;
+    put64(f + 12, orig); put32(f + 20, 1); put32(f + 24, (uint32_t)orig);
+    uint8_t *e = f + HDR; put32(e, (uint32_t)orig); put32(e + 4, (uint32_t)(4 + nn)); e[12] = (uint8_t)codec;
+    f[HDR + IDX] = T_NONE; memcpy(f + HDR + IDX + 4, nested, nn); fix_crc(f);
+    return f;
+}
+static void srb_review_fixes(void) {
+    static const char *const w[] = {"bzip2", "route", "frame", "cap", "plain", "nested", "whole", "the", "a", "of"};
+    size_t tn = 600000, k = 0; uint8_t *txt = malloc(tn); assert(txt); uint64_t s = 128;
+    while (k < tn) { s = s * 6364136223846793005ull + 1442695040888963407ull; const char *x = w[(s >> 33) % 10];
+                     for (size_t i = 0; x[i] && k < tn; i++) txt[k++] = (uint8_t)x[i]; if (k < tn) txt[k++] = (s >> 60) ? ' ' : '\n'; }
+    kbz2_params bp; memset(&bp, 0, sizeof bp); bp.level = 9;
+    uint8_t *bz = NULL, *out = NULL; size_t bzn = 0; assert(kbz2_encode(txt, tn, &bp, &bz, &bzn) == 0); free(txt);
+    kolmo_params p = {0}; assert(!kolmo_params_for_level(9, &p)); p.threads = 1; p.transforms |= KOLMO_T_REBUILD;
+    kolmo_params q = p; q.transforms &= ~KOLMO_T_REBUILD;
+    size_t cap = kolmo_bound(bzn, &p); uint8_t *z = malloc(cap), *pl = malloc(cap); assert(z && pl);
+    int64_t zn = kolmo_compress(bz, bzn, z, cap, &p), pn = kolmo_compress(bz, bzn, pl, cap, &q);
+    assert(zn > 0 && pn > zn && z[HDR + 12] == C_SRB);
+    /* R2 exact_cap: a buffer that holds the routed frame but not the plain one gets the routed frame; one byte less is
+     * KOLMO_ERR_DSTSIZE (the plain frame was coded into the caller's buffer and its cap: DSTSIZE at any cap below it) */
+    uint8_t *d = malloc((size_t)zn); assert(d);
+    int64_t r = kolmo_compress(bz, bzn, d, (size_t)zn, &p);
+    printf("codec 58 exact_cap: routed %lld B, plain %lld B: cap = routed -> %lld, ", (long long)zn, (long long)pn, (long long)r);
+    assert(r == zn && !memcmp(d, z, (size_t)zn));
+    r = kolmo_compress(bz, bzn, d, (size_t)zn - 1, &p); printf("one byte less -> %lld\n", (long long)r);
+    assert(r == KOLMO_ERR_DSTSIZE); free(d);
+    /* R3: the declaration covers the parameters (SRB_PARAM_FACTOR x the recipe) */
+    { int64_t ln = kolmo_original_size(z + HDR + IDX + 4, (size_t)zn - HDR - IDX - 4); assert(ln > 0);
+      uint8_t *lay = malloc((size_t)ln); assert(lay);
+      assert(kolmo_decompress(z + HDR + IDX + 4, (size_t)zn - HDR - IDX - 4, lay, (size_t)ln, 1) == ln);
+      uint64_t rl; assert(!srb_recipe_len(lay, (size_t)ln, &rl) && rl > 0); free(lay);
+      assert(kmem_declared(z[11]) >= kmem_declared(z[HDR + IDX + 4 + 11]) + srb_dec_need(bzn, (uint64_t)ln, rl)); }
+    /* R3: a layout whose recipe declares 16 MiB: the parameters' 64 MiB are counted once the layout is decoded. Under a
+     * limit that covers everything but them the frame is refused for memory (it was decoded into the rebuild before) */
+    { const size_t raw = 1u << 20, rl = 16u << 20, ln = 4 + 4 + rl + raw; uint8_t *lay = calloc(1, ln); assert(lay);
+      memcpy(lay, "SRB1", 4); size_t o = 4; uint64_t v = rl; while (v >= 128) { lay[o++] = (uint8_t)(v | 128); v >>= 7; } lay[o++] = (uint8_t)v;
+      kolmo_params q9 = {0}; assert(!kolmo_params_for_level(9, &q9)); q9.threads = 1;
+      size_t nc = kolmo_bound(ln, &q9); uint8_t *nz = malloc(nc); assert(nz);
+      int64_t nzn = kolmo_compress(lay, o + rl + raw, nz, nc, &q9); assert(nzn > 0); free(lay);
+      const uint64_t lt = (uint64_t)kolmo_original_size(nz, (size_t)nzn), nested = kmem_declared(nz[11]);
+      size_t fn; uint8_t *f = wrap_whole(C_SRB, nz, (size_t)nzn, raw, kmem_code(nested + srb_dec_need(raw, lt, rl)), &fn);
+      r = decode_n(f, fn, &out, 1, nested + srb_dec_need(raw, lt, 0) + (4u << 20)); free(out);
+      printf("codec 58: a 16 MiB recipe, limit without its parameters -> %lld\n", (long long)r);
+      assert(r == KOLMO_ERR_MEMORY); free(f);
+      /* declared without them: corrupt, whatever the limit */
+      f = wrap_whole(C_SRB, nz, (size_t)nzn, raw, kmem_code(nested + srb_dec_need(raw, lt, 0)), &fn);
+      if (kmem_declared(f[11]) < nested + srb_dec_need(raw, lt, rl)) { r = decode_n(f, fn, &out, 1, KOLMO_MEM_MAX); free(out); assert(r == KOLMO_ERR_CORRUPT); }
+      free(f); free(nz); }
+    /* R4: no whole-frame codec nests in another: SRB in SRB, SRB in video, and a nested frame naming 20, 53 or 54 */
+    const int outer[2] = {C_SRB, C_VID};
+    for (int a = 0; a < 2; a++) {
+        size_t fn; uint8_t *f = wrap_whole(outer[a], z, (size_t)zn, bzn, kmem_code((uint64_t)1 << 32), &fn);
+        r = decode_n(f, fn, &out, 1, KOLMO_MEM_MAX); free(out);
+        printf("codec 58 frame nested in codec %d -> %lld\n", outer[a], (long long)r);
+        assert(r == KOLMO_ERR_CORRUPT); free(f);
+        const int inner[3] = {20, 53, 54};
+        for (int b = 0; b < 3; b++) {
+            uint8_t *g = malloc((size_t)zn); assert(g); memcpy(g, z, (size_t)zn); g[HDR + 12] = (uint8_t)inner[b]; fix_crc(g);
+            f = wrap_whole(outer[a], g, (size_t)zn, bzn, kmem_code((uint64_t)1 << 32), &fn); free(g);
+            r = decode_n(f, fn, &out, 1, KOLMO_MEM_MAX); free(out); assert(r == KOLMO_ERR_CORRUPT); free(f);
+        }
+        assert(codec_is_whole_frame(outer[a]));
+    }
+    free(z); free(pl); free(bz);
+}
+
 int main(void) {
     log_encoder_memory();
     formula_discovery_cap();
@@ -823,6 +893,7 @@ int main(void) {
     graph_leaf_srb();
     srb_declared_memory();
     srb_with_columns();
+    srb_review_fixes();
     printf("test_decoder_hardening: ALL PASSED\n");
     return 0;
 }

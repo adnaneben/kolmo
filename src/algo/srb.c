@@ -395,6 +395,11 @@ int srb_forward(const uint8_t *in, size_t n, const srb_opts *opts, uint8_t **out
     return 0;
 }
 
+int srb_recipe_len(const uint8_t *in, size_t n, uint64_t *rl) {
+    size_t pos = 4;
+    if (n < 6 || memcmp(in, "SRB1", 4) || uv_get(in, n, &pos, rl) || *rl > n - pos) return -1;
+    return 0;
+}
 int srb_inverse(const uint8_t *in, size_t n, size_t cap, uint8_t **out, size_t *outn) {
     *out = NULL; *outn = 0;
     if (n < 6 || memcmp(in, "SRB1", 4)) return -1;

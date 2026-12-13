@@ -155,15 +155,17 @@ static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     srb_opts so = {KOLMO_SRB_KINDS, srb_layout_for(ultra ? NULL : &qn, mem), ultra ? KOLMO_SRB_BZ2_PM_ULTRA : KOLMO_SRB_BZ2_PM_MAX,
                    ultra ? 0 : KOLMO_SRB_BZ2_PM_EMB, ((uint64_t)n + 7) / 8 > 1024 ? ((uint64_t)n + 7) / 8 : 1024};
     if (!so.max_layout || srb_forward(s, n, &so, &t, &tn, &st)) { free(t); return 0; }
+    uint64_t rl = 0; if (srb_recipe_len(t, tn, &rl)) { free(t); return 0; }   /* the parameters' share of the declaration */
     srb_release();
     srb_active = 1;
     /* the normal frame first: the nested frames' tables then reuse the blocks it freed (on macOS, whose allocator keeps
-     * them, the phases' peaks would otherwise add up) */
+     * them, the phases' peaks would otherwise add up). It is coded into a buffer of its own, of the bound's size, so
+     * that a caller's buffer that holds the routed frame but not the normal one still gets the routed frame */
     size_t ic = kolmo_bound(tn, &qn), bc = kolmo_bound(n, q), tot = 0;
-    uint8_t *ref = output_fd >= 0 ? malloc(bc) : dst;
-    int64_t b = ref ? compress_impl(s, -1, n, ref, -1, output_fd >= 0 ? bc : cap, q) : KOLMO_ERR_ALLOC;
-    if (b <= 0) { srb_active = 0; free(t); if (ref != dst) free(ref); return b < 0 ? b : 0; }
-    if (ref != dst) { uint8_t *sh = realloc(ref, (size_t)b); if (sh) ref = sh; }
+    uint8_t *ref = malloc(bc);
+    int64_t b = ref ? compress_impl(s, -1, n, ref, -1, bc, q) : KOLMO_ERR_ALLOC;
+    if (b <= 0) { srb_active = 0; free(t); free(ref); return b < 0 ? b : 0; }
+    { uint8_t *sh = realloc(ref, (size_t)b); if (sh) ref = sh; }
     srb_release();
     /* the nested frame; at ultra first the level-9 one, when its estimate fits beside the buffers (on one thread, so
      * that the estimate holds), kept when smaller: ultra is then never larger than level 9 here */
@@ -185,14 +187,16 @@ static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int 
     srb_active = 0;
     /* the frame's declaration (byte 11, rounded up to a step): under an explicit cap it must not pass the cap, so that
      * the frame decodes under the limit it was written under; otherwise the normal frame is the output */
-    const uint8_t memd = z > 0 ? kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn + SRB_DEC_WORK) : 0;
+    const uint8_t memd = z > 0 ? kmem_code(kmem_declared(in[11]) + srb_dec_need(n, tn, rl)) : 0;
     if (z > 0) tot = HDR + IDX + 4 + (size_t)z;
     if (z <= 0 || tot >= (size_t)b || tot > cap || (xcap && kmem_declared(memd) > xcap)) {   /* the normal frame is the output */
         free(in);
         if (output_fd >= 0) { int r = write_block(output_fd, ref, (size_t)b, 0); free(ref); return r ? r : b; }
+        if ((size_t)b > cap) { free(ref); return KOLMO_ERR_DSTSIZE; }
+        memcpy(dst, ref, (size_t)b); free(ref);
         return b;
     }
-    if (ref != dst) free(ref);
+    free(ref);
     uint8_t *f = output_fd >= 0 ? malloc(tot) : dst;
     if (!f) { free(in); return KOLMO_ERR_ALLOC; }
     memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)q->mode;
