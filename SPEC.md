@@ -201,7 +201,9 @@ the head of its payload, the same on both sides (`blk_dec_need`, `src/core/memne
 where `t` is the codec's output (the block, or the transformed block up to `raw + raw / 8 + 16384`). `memd` codes the
 largest figure of the frame, rounded up. A video frame (codec 20) declares the nested frame's figure plus `2 × orig`
 and the layout; a columnar frame (codec 57) the same plus the scratch of its largest Snappy page, and a reader
-refuses one whose figure is below that sum (FORMAT.md 27.4).
+refuses one whose figure is below that sum (FORMAT.md 27.4). A PDF frame (codec 20 with tflag 15, FORMAT.md 7.8)
+the nested frame's figure plus `orig`, the layout and the recipe's scratch figure (FORMAT.md 7.8: 2 MiB, more with
+reconstructed streams, fonts or JPEG streams).
 
 A reader:
 - rejects a frame whose largest block's buffers exceed `memd` (when `memd` is not 0);

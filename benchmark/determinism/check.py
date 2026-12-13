@@ -2,7 +2,7 @@
 
 usage: python3 benchmark/determinism/check.py KOLMO WORK_DIR [--write] [--budgets 64M,512M,4G,unlimited]
 Builds a fixed set of inputs from a seeded generator (no third-party data, and nothing that changes with the code; two
-JPEG files of a generated picture come from tests/jpeg),
+JPEG files of a generated picture come from tests/jpeg, and four PDFs are committed fixtures of tests/pdfflate),
 compresses each at every setting below with 1 and 4 threads, and compares the SHA-256 of every frame with
 benchmark/determinism/expected.sha256. --write regenerates that file (do it only when an encoder change is meant
 to change output, and say so in the commit). Also checks that 1 and 4 threads give the same frame, and that every
@@ -76,6 +76,15 @@ def inputs():
     # restart intervals. The model is integer-only.
     for f in ("rst_1b.jpg", "prog_rst.jpg"):
         yield f, open(os.path.join(ROOT, "tests", "jpeg", f), "rb").read(), False
+    # PDFs: the committed fixtures, whose Flate streams zlib 1.2.12 wrote (tests/pdfflate/make_fixtures.py; a generator
+    # here would need this platform's zlib to write the same bytes). Every level writes ordinary frames of them: the PDF
+    # route (plan type 12, tflag 15) is behind an internal switch no shipped mode sets, and its frames are pinned by
+    # tests/test_pdfroute.c against fuzz/corpus/pdf.
+    yield "flate.pdf", open(os.path.join(ROOT, "tests", "pdfflate", "zlib_strategies.pdf"), "rb").read(), False
+    # the other kinds of stream the route knows: other deflate encoders, Type 1 fonts, LZW; JPEG streams; font programs
+    yield "encoders.pdf", open(os.path.join(ROOT, "tests", "pdfflate", "other_encoders.pdf"), "rb").read(), False
+    yield "dct.pdf", open(os.path.join(ROOT, "tests", "pdfflate", "dct.pdf"), "rb").read(), False
+    yield "fonts.pdf", open(os.path.join(ROOT, "tests", "pdfflate", "fonts.pdf"), "rb").read(), False
 
 
 ENV = dict(os.environ)
