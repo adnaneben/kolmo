@@ -30,10 +30,12 @@ Before the 0.0.3 release candidate is frozen (details: `docs/ACCEPTANCE.md` sect
       #57.
 - [ ] The derived code is removed and **verified absent** from the source, `bindings/python/native/src`,
       `bindings/rust/native/src` and the distribution artifacts; provenance reviewed; only then are the third-party
-      notices (`NOTICE`, `LICENSE-libsais`) changed.
+      notices (`NOTICE`, `src/algo/sais/LICENSE` and its copies under `bindings/{python,rust}/native/src/algo/sais/LICENSE`)
+      changed, with the package-contents check (sdist, wheel, crate file lists) added or updated in that PR.
 - [ ] Format changes: every changed byte has a new format version or codec id claimed in `FORMAT.md`; historical
       formats are rejected safely and explicitly; historical source, binaries, fixtures and benchmarks are preserved.
 - [ ] One integrated performance and compatibility assessment, on the exact RC SHA.
+- [ ] The same gate items go into `RELEASE-0.0.3-CHECKLIST.md` when #47 is rebuilt.
 - [ ] No tag, final-RC merge, registry publication or announcement without the owner's explicit approval.
 
 ## 1. Bump the version

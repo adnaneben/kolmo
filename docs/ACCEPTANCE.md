@@ -257,9 +257,9 @@ copies of them under `bindings/python/native/src` and `bindings/rust/native/src`
   baselines (section 1 paired runs, A = baseline) until their replacement passes section 8d. They are then removed.
 - **Notices stay until removal is verified**: across the source, the bindings (`bindings/python/native/src`,
   `bindings/rust/native/src`) and the distribution artifacts (sdist, wheels, crate package, Homebrew source), with the
-  provenance of every replacement reviewed. Only then are the third-party notices (`NOTICE`, `LICENSE-libsais`,
-  package copies) changed. `tests/check_package_contents.py` and `tests/check_release_docs.py` are updated in the same
-  PR as the notice change.
+  provenance of every replacement reviewed. Only then are the third-party notices (`NOTICE`, `src/algo/sais/LICENSE` and its copies under
+  `bindings/{python,rust}/native/src/algo/sais/LICENSE`) changed. The package-contents check (sdist, wheel and crate
+  file lists) must be added or updated in the notice-removal PR, and `tests/check_release_docs.py` kept passing.
 - **One final integrated assessment**, on the exact SHA of the release candidate: performance (section 1 dimensions,
   every tier of section 3) and compatibility (section 8c), as one report (section 5).
 
