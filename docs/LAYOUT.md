@@ -95,7 +95,8 @@ and the move mechanical:
   bwt.c (block sorting: codec 18, and codec 5 read for rc2 frames; streams in bwt_stream.c, compiled on its own) lzma.c cm.c cm_image.c (codec 17) huf.c rans.c nplane.c (codec 15, a graph leaf codec, so
   in codecs/ rather than transforms/) fastq.c (was kfam.inc, codec 16)`, `graph_leaf.c` (plane-aligned leaves), and
   `codec.c`, the registry and `codec_bound`/`codec_compress`/`codec_decompress`. `audio.c` and `video.c` come with
-  the format2 lane.
+  the format2 lane; `kcol.c` (codec 57, Parquet files as a column layout) with the columnar lane, and `algo/snappy.c`
+  (Snappy decoder and the reference compressor's variants) for it.
 - **algo/**: `decimal.c` (decimal parse and format: the references of the decimal kernels), `hist.c` (byte
   histogram), `varint.h`; `lzp.c`, `qlfc.c` (+ `qlfc_model.h`, `qlfc_tables.h`, `rangecoder.h`), `par.c` (fork-join and the thread crew) and `sais/` (the libsais subset): ported from libbsc and libsais by the bwt lane, compiled on their own.
 - **arch/**: `cpu.h` (CPUID dispatch, target attributes, host byte order), `crc32c.c` (reference and dispatch),

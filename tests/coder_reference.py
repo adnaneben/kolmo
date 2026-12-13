@@ -1170,10 +1170,10 @@ def main():
             ro = 0
             for g in frames_of(f):
                 orig_seg = o[ro:ro + struct.unpack_from("<Q", g, 12)[0]]; ro += len(orig_seg)
-                if struct.unpack_from("<I", g, 20)[0] == 1 and g[32 + 12] == 20:
+                if struct.unpack_from("<I", g, 20)[0] == 1 and g[32 + 12] in (20, 57):
                     po = 48
                     comp = struct.unpack_from("<I", g, 36)[0]
-                    g = g[po + 4:po + comp]; orig_seg = None   # video: the nested frame holds the kvid layout
+                    g = g[po + 4:po + comp]; orig_seg = None   # video, columnar: the nested frame holds the layout
                 rt = g[10] & 1
                 for raw, ck, codec, tflag, pay, r0 in blocks_of(g):
                     check_block(raw, ck, codec, tflag, pay, orig_seg[r0:r0 + raw] if orig_seg is not None else None, rt, stats)

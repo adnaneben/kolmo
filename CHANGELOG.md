@@ -443,6 +443,37 @@ size ledger. Every frame keeps version 12, and 0.0.1 and 0.0.2 decode it.
   frames before its release; the corpus tests read them. `tests/make_v12_frames.py --codec NAME --add FILE:LEVELS`
   writes them.
 
+- **Codec 57, kcol: Parquet and Arrow IPC files as a column layout, with `-Ue` only (FORMAT.md section 27).** The
+  A route behind the rebuild switch. With `e` at ultra, a whole Parquet file (data pages uncompressed or Snappy,
+  V1 and V2) or uncompressed Arrow IPC file is coded as one block: its pages and buffers regrouped per column (values,
+  lengths, bytes, levels, headers, the footer), Snappy pages stored uncompressed with the one of eight compressor
+  variants that writes the original page byte for byte, and pages no variant re-creates kept as they are. The layout
+  is then a nested Kolmo frame. The route's frame is written only when it is smaller than the frame `-U` writes for
+  the same input and flags, which is coded for the comparison: `-Ue` is never larger than `-U`, and a file the footer
+  check declines (gzip, zstd, LZ4, encrypted, damaged, ORC) costs two 6-byte reads and gets `-U`'s bytes. If any
+  coding inside the route fails, the frame is `-U`'s; if the comparison frame cannot be coded, its error is returned.
+  Without `e`, and with `e` at levels 1-9, every frame is as before. On the columnar lane corpus (78 files, 633 MB:
+  Parquet, Feather and ORC written by pyarrow 20 in ten settings) `-Ue` takes 21 files, none is larger and the other
+  57 are byte-identical to `-U`; sizes against `-U`: Snappy Parquet V1 81.1% (8 files), Snappy V2 without
+  dictionaries 68.0% (8 files), uncompressed Feather 98.2% (5 of 8 taken); all 78 files 94.5%.
+  Encoding costs more time and memory than `-U`, because the layout (the file's uncompressed content, up to 8 times
+  the file on this corpus) is what ultra codes: a 2.0 MB Snappy V2 file with a 15.9 MB layout peaked at 947 MB against
+  109 MB for `-U`. Timings are queued (`benchmark/columnar/timing_e.py`).
+  Memory: the frame declares the nested frame's figure plus the layout, twice the file and the scratch of its largest
+  Snappy page, and the decoder checks the layout's size and each page's scratch against that figure before it
+  allocates (a frame whose figure does not cover them is corrupt). Under `-M` the route is taken only when the figure
+  it would declare, rounded as the header rounds it, is within the cap; otherwise the frame is `-U -M`'s.
+  A frame written under `-M X` decodes under `-M X` (`tests/test_memlimit_roundtrip.c`). The encoder's own peak is
+  not bounded by `-M`, as for `-U` on main: a 2.0 MB Snappy V2 file peaks at 724-791 MiB under `-M 512M` (T1-T10;
+  main's `-U -M 512M` on its 16.8 MB uncompressed sibling: 715-732 MiB) and within 1 GiB under `-M 1G`.
+  A whole frame (video, SQLite, font, columnar, stream rebuild) whose payload holds bytes after the nested frame is
+  corrupt, and the decoder checks a page's level and value lengths each against the layout before adding them.
+  Codec 57 is a block codec of single-block frames only: a graph leaf naming it and a nested whole frame of any kind
+  are refused. Earlier releases refuse the codec id. `tests/kcol_reference.py` is an independent decoder (layout
+  inverse and the Snappy compressor), `tests/v12/codecs/kcol/` holds four frames (Parquet V1, V2, mixed codecs with
+  kept pages, Arrow IPC), `tests/test_kcol.py` checks the switch, the levels, thread counts, `-M` and damaged files
+  through the CLI, `tests/kolmoresource.c` the forced failures, `fuzz/fuzz_kcol.c` the transform and its inverse.
+
 - **Files of several members (FORMAT.md 10.1), and the `CZNS` header's reserved bytes (section 10).** A file is
   one or more CZNS streams and CZN1 frames, decoded in order; other bytes after a member are an error. The stream
   header's three reserved bytes and `segment_bytes` are ignored by decoders, as reserved frame header bytes are

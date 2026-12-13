@@ -32,6 +32,7 @@ input ÷ output. "Route" is the transform+codec covering most input bytes (`fram
 |---|---|---|---|
 | 1 | `YUV4MPEG2 ` header, 8-bit, ≥ 4 KiB | `core/compress.c` | the whole file to kvid (codec 20), every level but `speed` |
 | 1b | `SQLite format 3` header (no reserved bytes, whole pages of 512 B to 64 KiB) or a WAL log header (whole frames) | `core/compress.c`, `transforms/sqlite.c` | the page-split layout (codec 53, FORMAT.md §7.5) as a nested frame, only at `-Ue` (ultra with the `e` switch, `KOLMO_T_REBUILD`), when the size probe (KLZH2 1) codes the layout in at most 0.90 of the database; the normal path is coded first and the smaller frame kept; without the bit every level, `-U` included, gives main's bytes |
+| 1c | `PAR1` at both ends with a Snappy column chunk (footer parses, not encrypted), or `ARROW1` at both ends with an uncompressed first record batch | `core/compress.c` | with the rebuild switch at ultra (`-Ue`) only: the whole file to the columnar layout (codec 57, R16), kept only when smaller than the normal frame; within an explicit `-M` or not taken. Without `e`, and at levels 1-9 with it: step 2 onwards, as before |
 | 2 | 16-bit PCM WAV (`ka_wav_parse`) | `core/compress.c` | every block holding samples is also coded by kaud (codec 19, profile 0 up to `hc`, profile 1 at `ratio`/`-x`), the smaller kept; not at `speed` |
 | 3 | tar archive | `transforms/tar.c` `segments()` | each member planned on its own (step 5 onwards) |
 | 4 | trained profile (`-P`) | `plan/profile.c` | pinned plan for the member's shape and size band |
