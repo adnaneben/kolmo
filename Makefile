@@ -120,7 +120,7 @@ build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c 
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg build/test-sqlite-net
 	./build/test-mp3
 	./build/test-levels
 	./build/test-kjpg tests/jpeg/*.jpg
@@ -134,6 +134,8 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	sh tests/test_filter.sh build/kolmo
 	python3 tests/test_fast_file.py
 	python3 tests/test_bounded_cli.py build/kolmo
+	python3 tests/test_sqlite.py build/kolmo
+	./build/test-sqlite-net fuzz/corpus/sqlite/p512.db fuzz/corpus/sqlite/blobs.db tests/sqlite/adv-*.db tests/sqlite/adv-*.wal
 	./build/test-v12-corpus tests/v12
 	python3 tests/check_v12_pinned.py
 	python3 tests/check_v12_frames.py build/kolmo tests/v12
@@ -142,6 +144,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	python3 tests/bwt_reference.py tests/v12
 	python3 tests/kimg_reference.py tests/v12
 	python3 tests/kmp3_reference.py tests/v12
+	python3 tests/sqlite_reference.py --kolmo build/kolmo tests/v12
 	python3 tests/cm_reference.py tests/v12
 	python3 tests/kjpg_reference.py tests/v12
 	./build/test-harden
@@ -167,6 +170,12 @@ check-decoder-hardening: build/test-decoder-hardening-asan
 
 build/test-harden: tests/test_harden.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)
+build/test-sqlite-net: tests/test_sqlite_net.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_sqlite_net.c build/libkolmoarch.a -o $@ $(LIBS)
+# codec 53: every frozen SQLite frame decoded in Python, the context-mixing blocks of its nested frame too (FORMAT.md 7.5, 24)
+check-sqlite-reference:
+	python3 tests/sqlite_reference.py --full tests/v12
+.PHONY: check-sqlite-reference
 build/test-elastic: tests/test_elastic.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_elastic.c build/libkolmoarch.a -o $@ $(LIBS)
 # A frame written under an explicit memory limit decodes under the same limit: non-step limits at ultra, 8 and 9
