@@ -94,6 +94,7 @@ static unsigned seg_repeat_permille(const uint8_t *a, size_t an, const uint8_t *
     }
     free(tab);
     return seen ? (unsigned)(hit * 1000 / seen) : 0;
+}
 static int kolmo_params_valid(const kolmo_params *p);
 static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p,
                              int merge, int *merged);
