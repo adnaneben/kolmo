@@ -19,6 +19,7 @@
 #   fuzz_roundtrip       every level must round-trip arbitrary input
 #   fuzz_native          Kolmo's own coders on raw streams (KLZ, KLZH, KLZH2, KLZMA, khuf, krans)
 #   fuzz_nplane          the plane-context graph leaf (codec 15)
+#   fuzz_kjpg            kjpg (codec 52): the decoder on arbitrary streams, and the JPEG round trip (self-contained)
 #   fuzz_codecs          the block and leaf decoders called directly (codecs 16-27, graph blocks)
 #   fuzz_ext             KEXT trailer, IDX1 index and queries, DDP1 archives
 #   fuzz_profile         the --target parser and cost evaluator
@@ -29,7 +30,7 @@
 #
 # Seed corpora: version-12 frames of every mode (fuzz/corpus/v12, regenerate with fuzz/make_v12_seeds.c) and the
 # frozen frames of every release (tests/v12, COMPATIBILITY.md) for the frame targets; the raw inputs of tests/v12 for
-# the round trip; fuzz/corpus/native for fuzz_native.
+# the round trip; fuzz/corpus/native for fuzz_native; fuzz/corpus/kjpg for fuzz_kjpg (benchmark/jpeg/make_fuzz_seeds.sh).
 NO_ASM=; DEFS=
 if [ "${SANITIZER:-}" = memory ]; then NO_ASM=1; DEFS=-DKOLMO_NO_ASM; fi
 JOBS=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
@@ -47,6 +48,9 @@ for t in fuzz_codecs fuzz_ext fuzz_profile fuzz_mp3; do
   $CC $FLAGS -DKOLMO_FUZZ_NO_CM -c fuzz/$t.c -o $t.o
   $CXX $CFLAGS $LIB_FUZZING_ENGINE $t.o build/libkolmoarch.a -lpthread -lm -o "$OUT/$t"
 done
+
+$CC $FLAGS -c fuzz/fuzz_kjpg.c -o fuzz_kjpg.o
+$CXX $CFLAGS $LIB_FUZZING_ENGINE fuzz_kjpg.o -o "$OUT/fuzz_kjpg"
 
 # Seed corpora (zip -j stores flat names).
 # fuzz/regressions/TARGET/ holds inputs that once failed TARGET; they join its seeds, so every run replays them first.
@@ -70,6 +74,8 @@ seeds fuzz_stream "${FRAMES_FLAT[@]}"            # single frames are rejected ea
 seeds fuzz_stream_limited "${FRAMES_FLAT[@]}"
 seeds fuzz_roundtrip "${RAW[@]}"
 seeds fuzz_native "${NATIVE[@]}"
+mapfile -t KJPG < <(find fuzz/corpus/kjpg -type f 2>/dev/null | sort)
+seeds fuzz_kjpg "${KJPG[@]}"
 for t in fuzz_nplane fuzz_codecs fuzz_ext fuzz_profile; do seeds $t; done
 mkdir -p "$tmp/mp3"   # fuzz_mp3: the MP3 inputs of tests/v12 behind the round-trip selector byte (0x01)
 for f in tests/v12/r*/in/*.mp3 tests/v12/codecs/*/in/*.mp3; do if [ -f "$f" ]; then { printf '\001'; cat "$f"; } > "$tmp/mp3/$(basename "$f")"; fi; done
