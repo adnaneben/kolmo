@@ -9,10 +9,10 @@ says whether it is complete.
 | 1 | Interfaces, call graph, integration points, shared-file ownership | complete |
 | 2 | Memory per block size, stage and worker count (declared and measured), scratch lifetimes, threading | complete (informal measurements) |
 | 3 | Test vectors, corpora, harnesses (round trip, determinism T1-T16, optional byte identity) | complete |
-| 4 | Per-stage CPU time, throughput, latency, peak memory at T1/T4/T10 | pending |
-| 5 | Data statistics: LZP hit rates, runs, BWT output entropy, QLFC symbol statistics | pending |
-| 6 | History, rejected experiments, known bottlenecks | pending |
-| 7 | Theoretical ceilings per stage | pending |
+| 4 | Per-stage CPU time, throughput, latency, peak memory at T1/T4/T10 | cites the queued run `native-baseline-1`; placeholders until it lands |
+| 5 | Data statistics: LZP hit rates, runs, BWT output entropy, QLFC symbol statistics | complete (informal) |
+| 6 | History, rejected experiments, known bottlenecks | complete |
+| 7 | Theoretical ceilings per stage | complete (informal; estimates labelled) |
 | 8 | Retirement of codecs 5 and 18: rejection tests and fixtures | pending |
 | 9 | Provenance and removal checklist | pending |
 | 10 | Open questions | pending |
@@ -405,3 +405,161 @@ baseline.
 `tests/independence/scan_fixtures.py` (part 8). `fuzz/fuzz_codecs.c` remains the fuzz target for the codec entry
 points (cases for codecs 5 and 18), and `tests/test_decoder_hardening.c` holds the crafted QLFC streams of earlier
 security fixes; both are listed in part 8 for retargeting.
+
+## Part 4. Performance reference (official run)
+
+The official per-stage timings are the queued reference run **`native-baseline-1`** at `c89c88f2` (results in the
+review directory `independence/baseline-c89c88f2/`, `rows.tsv` and `summarise.py`). This document does not repeat
+those measurements; it cites them when they land.
+
+| measure | stages | threads | block sizes | result |
+|---|---|---|---|---|
+| CPU time, wall time | SA; forward BWT; inverse BWT; LZP enc/dec; QLFC static and adaptive enc/dec (range coder included); whole codec 18 enc/dec | T1, T4, T10 | 1 KiB – 128 MiB | *placeholder: `native-baseline-1`* |
+| throughput (MB/s of input), latency per block | same | same | same | *placeholder* |
+| peak RSS | same | same | same | *placeholder* (part 2 has this document's informal per-stage figures) |
+| sizes | LZP, QLFC, codec 18 | – | same | *placeholder* (part 5 has ratios on whole files) |
+
+Until then, the only timings in this document are the informal stage shares of part 7.1, which exist to locate
+the ceilings, not to serve as a reference.
+
+## Part 5. Data statistics (informal)
+
+`build/indep-stats FILE`: one block (the whole file), codec 18's default chain (LZP 17/96, BWT, QLFC with 4 MiB coder
+blocks). Statistics below the stage outputs are computed by the tool from the definitions (LZP matches parsed from
+the stream by FORMAT §22.7; runs, move-to-front ranks and entropies from the BWT output).
+
+### 5.1 LZP
+
+| file | MB | LZP output | matches | bytes covered | mean match | escapes |
+|---|---:|---:|---:|---:|---:|---:|
+| dickens | 10.2 | 99.37% | 50 | 0.64% | 1,297 | 0 |
+| mozilla | 51.2 | 92.90% | 12,421 | 7.24% | 299 | 38,691 |
+| nci | 33.6 | 87.22% | 12,735 | 12.88% | 339 | 0 |
+| osdb | 10.1 | 100% (LZP not kept) | 0 | 0 | – | – |
+| mr | 10.0 | 72.81% | 9,634 | 27.50% | 285 | 10,658 |
+| ooffice | 6.2 | 97.28% | 566 | 2.79% | 303 | 2,892 |
+| chr22.fa | 51.8 | 77.12% | 182 | 22.97% | 65,424 | 0 |
+| loghub_all.log | 4.5 | 66.99% | 9,750 | 33.45% | 153 | 0 |
+| owid-co2-data.csv | 14.4 | 93.25% | 8,614 | 6.87% | 115 | 0 |
+
+With a minimum match of 96, LZP removes only long repeats (N runs in chr22, repeated log templates, duplicated
+binary sections). On text it does almost nothing (dickens 0.6%). Its benefit is mostly speed and memory for the
+suffix sort on repetitive data, not ratio (part 7.4).
+
+### 5.2 BWT output
+
+| file | H0 input (bits/B) | H0 of BWT output | runs | mean run | runs of length 1 | 2–3 | 4–7 | ≥ 8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| dickens | 4.532 | 4.529 | 4.37 M | 2.32 | 72.5% | 18.1% | 5.5% | 3.9% |
+| mozilla | 6.222 | 6.377 | 19.5 M | 2.44 | 81.2% | 12.5% | 3.7% | 2.6% |
+| nci | 2.429 | 2.478 | 2.23 M | 13.10 | 67.5% | 20.0% | 6.7% | 5.8% |
+| osdb | 6.594 | 6.594 | 3.22 M | 3.13 | 89.7% | 8.6% | 1.2% | 0.5% |
+| mr | 3.684 | 4.705 | 3.45 M | 2.11 | 90.2% | 8.2% | 0.7% | 0.9% |
+| ooffice | 6.640 | 6.644 | 3.22 M | 1.86 | 78.8% | 14.7% | 4.2% | 2.3% |
+| chr22.fa | 3.161 | 3.084 | 23.8 M | 1.68 | 70.5% | 24.1% | 4.1% | 1.3% |
+| loghub_all.log | 5.452 | 5.472 | 0.55 M | 5.46 | 72.7% | 17.4% | 4.6% | 5.3% |
+| owid-co2-data.csv | 3.484 | 3.535 | 6.40 M | 2.09 | 82.9% | 12.9% | 2.5% | 1.7% |
+
+(H0 of the BWT output is over the LZP output; it changes from the input's only through LZP.) Runs of length 1
+dominate everywhere (68–90%): the model's work is mostly the next symbol, not run lengths.
+
+### 5.3 Symbols the entropy stage sees
+
+Decomposition used for the estimates: each run of the BWT output becomes (move-to-front rank of its symbol, length
+class ⌊log2 len⌋, raw mantissa bits). "Order-0" codes ranks and classes with their own static histograms;
+"one context" codes the rank given the previous rank (bucketed 0..7, ≥ 8) and the class given the rank bucket.
+
+| file | rank 1 share | rank H0 (bits/run) | class H0 (bits/run) | mantissa (bits/run) | order-0 estimate (bits/B) | one-context estimate | QLFC static | QLFC adaptive |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| dickens | 34.1% | 3.264 | 1.254 | 0.431 | 2.124 | 2.050 | 1.780 | **1.770** |
+| mozilla | 17.3% | 6.397 | 0.980 | 0.299 | 2.928 | 2.819 | 2.510 | **2.480** |
+| nci | 34.5% | 3.110 | 1.468 | 0.571 | 0.343 | 0.329 | 0.289 | **0.286** |
+| osdb | 12.3% | 6.315 | 0.574 | 0.138 | 2.247 | 2.130 | 1.784 | **1.750** |
+| mr | 12.3% | 5.349 | 0.564 | 0.139 | 2.093 | 2.019 | 1.782 | **1.765** |
+| ooffice | 17.6% | 5.967 | 1.029 | 0.313 | 3.824 | 3.740 | 3.348 | **3.317** |
+| chr22.fa | 37.5% | 1.888 | 1.139 | 0.369 | 1.557 | 1.544 | 1.420 | **1.409** |
+| loghub_all.log | 19.9% | 4.076 | 1.324 | 0.496 | 0.724 | 0.711 | 0.640 | **0.632** |
+| owid-co2-data.csv | 18.8% | 3.368 | 0.876 | 0.249 | 2.001 | 1.970 | 1.747 | **1.726** |
+
+Bits per input byte (before LZP). QLFC adaptive is 0.6–1.9% below QLFC static (dickens 0.6%, chr22 0.8%,
+osdb 1.9%) and 8–17% below the simple estimates: its adaptive, rank-conditioned contexts are worth far more than one symbol of
+context. The simple estimates are therefore not ceilings; part 7.3 discusses what is.
+
+## Part 6. History, rejected experiments, known bottlenecks
+
+| when, where | what | outcome |
+|---|---|---|
+| rc3 bwt lane, `benchmark/rc3/bwt/RESULTS.md` | libbsc's C++ replaced by a C port, byte-identical (2,826 comparisons, 648 synthetic edge cases); libsais taken over as owned code | kept; it is the code this programme replaces. Hardening found on the way: LZP decoder without output bound, QLFC decoder without bounds on decoded size, run lengths and exponent loops (fixed; crafted streams in `test_decoder_hardening.c`) |
+| w4 bwt lane, `benchmark/w4/bwt/RESULTS.md` | huge pages for the 4n arrays (+33–40% inverse, +15% sort at T1); codec 18 working set 5n → 4n; unrolled LZP encoder (dickens 216 → 580–660 MB/s); planner's discarded word transform removed from `ratio` | kept |
+| w4 bwt lane | interleaved (multi-stream) inverse as a format change; more sampled indexes; huge pages for QLFC scratch; compiler flags for the sort; asm/SIMD/prefetch kernels for the sort; 64-bit index paths | rejected (no gain, or not possible byte-identically) |
+| w4 bwt lane, same-block stages vs libbsc | sort 0.94–1.18× bsc at T1, 1.70–1.86× at T4; inverse 1.35–1.88× bsc; QLFC encode 30 → 45 MB/s from T1 to T4 against bsc's 30 → 114 | QLFC encode scaling recorded as the main bottleneck for the entropy lane |
+| rc3 wave 3 decmap, `benchmark/rc3w3/decmap/RESULTS.md` | stored decode maps; more inverse sample points (8 → 255): +2–13% on dickens, not monotonic, −11% to +1% on nci, +32 to +900 B per block | rejected. Profile: adaptive QLFC is **85%** of `ratio` text decode instructions; inverse 3.4–3.9%; LZP 2.3–3.4% |
+| rc3 wave 2 regress §4, `benchmark/rc3w2/regress/RESULTS.md` | static QLFC where adaptive gains < 1% (`static_pct`): decode 1.35–1.9× faster where applied, gives back two thirds of the adaptive gain, +1–33% compress time | parameter kept, off by default (owner decision: adaptive stays) |
+| rc3 gpu lane, `benchmark/rc3/gpu/RESULTS.md` | Metal suffix sort | 0.3–0.8× one performance core on text; beside ten CPU threads `ratio` 2–9% slower; not built by default |
+| rc3 wave 2 gpu2, `benchmark/rc3w2/gpu2/RESULTS.md` | GPU suffix sort on 64–256 MB blocks | 1.2–4.6× slower than ten CPU threads; GPU stays research code |
+| rc3 deps, `benchmark/rc3/deps/RESULTS.md` | `ratio` trials of LZMA2 that BWT then beats | ≈ 21% of compression time spent on discarded trials; "drop the LZMA2 trial when BWT clearly wins" handed to the bwt lane |
+| rc3 gpu lane | `ratio`, `hc`, `-x` keep one core busy on files smaller than their block | threaded suffix sorting added since (crew, part 2.4) |
+
+Known bottlenecks today: (1) QLFC, adaptive, is most of codec 18's decode time and half or more of its encode time
+(part 7.1), and its encode scales poorly with threads on 4 MiB coder blocks; (2) the suffix sort is bound by random
+4-byte accesses over 4n; (3) the inverse is bound by one dependent random access per output byte, mitigated by
+following up to 16 chains per thread from the sampled indexes; (4) small blocks (graph leaves, table segments) pay
+fixed setup costs of several MiB (part 2.2).
+
+## Part 7. Theoretical ceilings per stage (informal; estimates labelled)
+
+### 7.1 Where the time goes (share of the stage times, T1)
+
+From `build/indep-membench speed` (informal; dickens at load ≈ 2.5, mozilla and nci 32 MiB slices at load ≈ 4.4):
+each stage's time per input byte, as a share of the sum of the stages. QLFC includes its range coder; the split
+between QLFC's model and its coder cannot be observed through the interface (estimate below).
+
+| file | encode: LZP / sort / QLFC adaptive | decode: QLFC adaptive / inverse / LZP | whole codec, enc / dec MB/s |
+|---|---|---|---|
+| dickens (text) | 3% / 35% / 62% | 79% / 20% / 1% | 38.4 / 36.8 |
+| mozilla (binary) | 3% / 31% / 66% | 90% / 8.5% / 1.2% | 31.4 / 28.0 |
+| nci (highly redundant) | 11% / 68% / 21% | 61% / 33% / 6% | 79.6 / 173.8 |
+
+With static QLFC the QLFC share drops (static encodes 1.7–1.8× and decodes 1.6× faster than adaptive on these
+files). **Estimate:** the range coder alone is a small part of QLFC's time: QLFC codes far fewer binary decisions
+than input bytes on redundant data (nci decodes at 248 MB/s through the same coder), so the cost is in the per-run
+model work (context selection, probability updates for each binary decision of rank and length), not in the coder's
+renormalisation. Decompression is dominated by the model on every file measured; the inverse transform becomes
+significant only when QLFC has little to do (nci).
+
+### 7.2 Memory traffic per stage (estimates, bytes moved per input byte)
+
+No hardware counters were read (macOS without root); these are lower bounds from the data each stage must touch.
+
+| stage | sequential traffic | random traffic | working set that must stay in cache |
+|---|---|---|---|
+| LZP encode/decode | read n, write ≤ n (≈ 2 B/B) | one 4-byte table probe per position into a 512 KiB table (17-bit hash) | the table (fits L2) |
+| suffix sort | read n, write 4n suffix array, several passes over it (≥ 10 B/B estimated for induced sorting) | dominated by random 4-byte reads/writes over 4n (≈ 2–3 per suffix, estimate) | none: 4n ≫ cache; TLB pressure (huge pages helped, part 6) |
+| BWT output | read 4n array + n text, write n (≈ 6 B/B) | one random read of the text per row | – |
+| inverse | build 4n index array (count pass + scatter), write n | one dependent random 4-byte read per output byte | none; latency-bound (≈ 2.2–5.6 ns per byte measured, i.e. close to one DRAM latency, overlapped across chains) |
+| QLFC encode/decode | read n, write the compressed size | none at the data level | model state ≈ 2.5 MB per worker (larger than L2, per `benchmark/w4/bwt/RESULTS.md`) |
+
+### 7.3 Entropy coder output against estimated entropy of its input
+
+Part 5.3 table: QLFC adaptive output is 83–91% of the order-0 estimate and 86–92% of the one-context estimate of
+the run decomposition, in bits per input byte. The simple models are therefore **upper** references, not ceilings;
+QLFC is already well below them. A true ceiling for this stage needs a stronger model of the same symbol stream
+(e.g. mixing several contexts per binary decision, as the CM codecs do for bytes); the measured gap between static
+and adaptive QLFC (0.6–1.9%) suggests the remaining headroom of better probability estimation is a few percent, not
+tens of percent. Comparing with Kolmo's CM codec on the same files (`native-baseline-1` sizes, or the impact matrix)
+gives the stronger, practical reference.
+
+### 7.4 Ceilings and eliminable buffers
+
+- **Suffix sort:** linear-time algorithms already; the ceiling is memory-bound. Gains come from fewer passes over 4n,
+  smaller index types for small blocks, and threading; LZP's removal of long repeats also shortens the sort's worst
+  cases (chr22: 23% of the input removed before sorting).
+- **Inverse:** one random access per byte is inherent to LF-mapping; the ceiling is set by memory-level parallelism
+  (number of independent chains followed at once, i.e. the number of sampled indexes stored and the thread count).
+- **QLFC:** the dominant cost; candidates are a cheaper model per decision, fewer binary decisions per run, a
+  multi-symbol coder (rANS over ranks), and more independent coder blocks for thread scaling (format-visible).
+- **Buffers that could be eliminated (from part 2):** LZP encode's ≈ 0.9n internal buffer (LZP could stream into
+  the output slot); QLFC encode's 0.5–0.9n of per-worker buffers; at decode, the 4n index array could be reduced to
+  ≈ n + o(n) with a rank structure over the BWT (at a speed cost), or split per chain segment. The 4n suffix array
+  at encode is required by the sort itself (an in-place 4n is already used); a 5-byte or block-wise sort would be a
+  research item for blocks above 2 GiB only.
