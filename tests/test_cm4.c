@@ -4,7 +4,8 @@
  *     speed, never bytes;
  *   - lazily initialised rows give the same model as a fresh one: two codings of a stream in one process are identical;
  *   - the decode working set the header declares (cm_stream_need) is what the decoder reserves;
- *   - damaged headers (a mask outside contexts 1-29, an unknown prior) are refused, and truncated or altered streams
+ *   - the document contexts (mask bit 0): content, fonts, binary data; the encoder's detector;
+ *   - damaged headers (a mask outside contexts 1-29, or 30-31 without bit 0, an unknown prior) are refused, and truncated or altered streams
  *     decode without reading or writing out of bounds (run under AddressSanitizer by `make check-cm4`). */
 #include "../src/kolmo.c"
 #include <stdio.h>
@@ -67,6 +68,48 @@ int main(void) {
     /* every context of model 3 at once, and none */
     roundtrip("all contexts", t, 60000, CM_MASK3);
     roundtrip("no hashed context", t, 60000, 0);
+    /* document contexts (mask bit 0, cm_doc.h): page content with literal and hexadecimal strings, kerning arrays and
+     * coordinates; a dictionary and a cross-reference table; an sfnt header with a directory and 16- and 32-bit
+     * tables; binary data; unbalanced strings. The detector takes the content and leaves prose and binary data alone. */
+    {   size_t dn = 0; uint8_t *dc = malloc(n + 4096);
+        static const char *const wd[] = {"compress", "stream", "the", "model", "of", "page", "kerning", "font"};
+        while (dn < 70000) {
+            int k = (int)(rnd() % 8);
+            if (k < 4) { dn += (size_t)sprintf((char *)dc + dn, "BT /F%d %d.%02d Tf %d.%d %d Td [(%s)-%d(%s)%d(%.3s)] TJ ET\n", k + 1, 9 + k, (int)(rnd() % 100), 72 + k, (int)(rnd() % 10), 700 - (int)(dn / 100 % 600), wd[rnd() % 8], 250 + (int)(rnd() % 80), wd[rnd() % 8], (int)(rnd() % 40), wd[rnd() % 8]); }
+            else if (k < 6) { dn += (size_t)sprintf((char *)dc + dn, "%d.%d %d.%d m %d.%d %d.%d l S <%04X%04X>-%d<%04X> Tj\n", (int)(dn % 500), k, (int)(dn % 300), k, (int)(dn % 500) + 12, k, (int)(dn % 300) + 12, k, (unsigned)(rnd() % 400), (unsigned)(rnd() % 400), (int)(rnd() % 9), (unsigned)(rnd() % 400)); }
+            else if (k == 6) { dn += (size_t)sprintf((char *)dc + dn, "%d 0 obj\n<< /Type /Page /Parent 3 0 R /Contents %d 0 R /MediaBox [0 0 612 792] >>\nendobj\n%010d 00000 n \n", (int)(dn % 97), (int)(dn % 89), (int)dn); }
+            else { dn += (size_t)sprintf((char *)dc + dn, "(an \\( unbalanced %c string\\) with a \\\\ and ((nesting)) %s\n", rnd() % 2 ? '(' : ' ', rnd() % 3 ? ")Tj" : ""); }
+        }
+        CHECK(cm_doc_detect(dc, dn) && cm4_mask_for(dc, dn) == CM4_MASK_DOC, "page content not detected");
+        CHECK(!cm_doc_detect(t, n) && !cm_doc_detect(b, n), "prose or binary data detected as a document");
+        roundtrip("document", dc, dn, CM4_MASK_DOC);
+        roundtrip("document, contexts 25-29 only", dc, dn, CM4_MASK_TEXT | CM4_DOC);
+        roundtrip("document contexts on prose", t, n, CM4_MASK_DOC);
+        /* a font: version, 5 tables, the directory, then GPOS, glyf, head (long loca), hmtx and loca bodies */
+        size_t fn = 0; uint8_t *ft = malloc(n);
+        static const char tags[5][5] = {"GPOS", "glyf", "head", "hmtx", "loca"}; const uint32_t lens[5] = {6000, 9000, 54, 4000, 4004};
+        const uint8_t hd[12] = {0, 1, 0, 0, 0, 5, 0, 64, 0, 2, 0, 16}; memcpy(ft, hd, 12); fn = 12 + 16 * 5;
+        for (int k = 0; k < 5; k++) {
+            uint8_t *e = ft + 12 + 16 * k; memcpy(e, tags[k], 4); memset(e + 4, 0x5a, 4);
+            for (int q = 0; q < 4; q++) { e[8 + q] = (uint8_t)(fn >> (24 - 8 * q)); e[12 + q] = (uint8_t)(lens[k] >> (24 - 8 * q)); }
+            uint32_t acc = 0;
+            for (uint32_t i = 0; i < lens[k]; i++) {
+                uint8_t v = (uint8_t)rnd();
+                if (k == 0) v = (uint8_t)(i % 4 == 0 ? 3 : i % 4 == 1 ? i / 4 : i % 4 == 2 ? 0xff : 0xe0 + rnd() % 16);
+                if (k == 2) v = (uint8_t)(i == 51 ? 1 : 0);
+                if (k == 3) v = (uint8_t)(i % 4 == 0 ? 2 : i % 4 == 1 ? 40 + rnd() % 8 : i % 4 == 2 ? 0 : rnd() % 30);
+                if (k == 4) { if (i % 4 == 0) acc += 40 + rnd() % 60; v = (uint8_t)(acc >> (24 - 8 * (i % 4))); }
+                ft[fn + i] = v;
+            }
+            fn += (lens[k] + 3) & ~3u;
+        }
+        memcpy(ft + fn, dc, 20000); fn += 20000;        /* the lexer picks up again after the font */
+        roundtrip("font program", ft, fn, CM4_MASK_DOC);
+        ft[5] = 63; ft[6] = 0x02; ft[7] = 0x00; ft[9] = 5; /* 63 tables claimed: the directory runs into the tables */
+        roundtrip("font, bad directory", ft, fn, CM4_MASK_DOC);
+        roundtrip("repeats, document contexts", b, 40000, CM4_MASK_DOC);
+        free(dc); free(ft);
+    }
     /* tiny streams */
     for (size_t k = 0; k < 6; k++) { const size_t m = k == 0 ? 0 : k == 1 ? 1 : k == 2 ? 63 : k == 3 ? 64 : k == 4 ? 65 : 4096; char nm[32]; snprintf(nm, sizeof nm, "tiny %zu", m); roundtrip(nm, t, m, CM4_MASK_TEXT); }
 
@@ -74,8 +117,12 @@ int main(void) {
     size_t cap = n + n / 8 + 1024; uint8_t *z = malloc(cap), *out = malloc(n + 64);
     size_t zn = enc(t, 50000, z, cap, CM4_MASK_TEXT);
     uint8_t *d = malloc(zn);
-    memcpy(d, z, zn); d[8] |= 1;                        /* mask bit 0 (the order-1 direct model is not hashed) */
-    CHECK(cm_decompress(d, zn, out, 50000) != 0 && !cm_stream_need(d, zn, 50000), "mask bit 0 accepted");
+    memcpy(d, z, zn); d[8] |= 1;                        /* mask bit 0: the document contexts; a valid header (other bytes) */
+    CHECK(cm_stream_need(d, zn, 50000) == cm_stream_need(z, zn, 50000), "mask bit 0: another working set");
+    (void)cm_decompress(d, zn, out, 50000);
+    memcpy(d, z, zn); d[8] |= 1; d[11] |= 0xC0;         /* contexts 30 and 31 come with bit 0 only */
+    CHECK(cm_stream_need(d, zn, 50000) > cm_stream_need(z, zn, 50000), "mask bits 0, 30, 31 refused");
+    (void)cm_decompress(d, zn, out, 50000);
     memcpy(d, z, zn); d[11] |= 0x40;                    /* mask bit 30 */
     CHECK(cm_decompress(d, zn, out, 50000) != 0 && !cm_stream_need(d, zn, 50000), "mask bit 30 accepted");
     memcpy(d, z, zn); d[7] = 3;                         /* prior 3 does not exist */
