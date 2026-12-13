@@ -167,9 +167,22 @@ static int frame_cost(const uint8_t *src, size_t n, kolmo_decode_cost *c, int ne
         const uint8_t *e = P.idx + (size_t)b * IDX, *pay = src + P.poff[b];
         size_t cl = (size_t)(P.poff[b + 1] - P.poff[b]); uint64_t raw = P.roff[b + 1] - P.roff[b]; int codec = e[12];
         if (cl < 4) { r = KOLMO_ERR_CORRUPT; break; }
-        if (codec == C_VID || codec == C_SQL) {                 /* a video or SQLite frame: the nested frame, then a linear inverse */
-            if (nested || P.nb != 1) { r = KOLMO_ERR_CORRUPT; break; }
-            r = frame_cost(pay + 4, cl - 4, c, 1); cost_add(c, KOLMO_COST_FAST, raw);
+        if (nested && codec_is_whole_frame(codec)) { r = KOLMO_ERR_CORRUPT; break; }   /* no recursion */
+        if (codec_is_whole_frame(codec)) {                      /* a whole frame: the nested frame, then its inverse */
+            if (P.nb != 1) { r = KOLMO_ERR_CORRUPT; break; }
+            if (codec != C_FONT) r = frame_cost(pay + 4, cl - 4, c, 1);
+            else {                                              /* the font layout's frames, one after the other */
+                size_t at = 0; int np = 0;
+                while (!r && at < cl - 4) {
+                    uint64_t o, en;
+                    if (np++ == KFN_NS + 1 || frame_head(pay + 4 + at, cl - 4 - at, &o, &en) || !en || en > cl - 4 - at) {
+                        r = KOLMO_ERR_CORRUPT; break;   /* the nested frame ends inside this block */
+                    }
+                    r = frame_cost(pay + 4 + at, (size_t)en, c, 1); at += (size_t)en;
+                }
+                if (!np) r = KOLMO_ERR_CORRUPT;
+            }
+            cost_add(c, KOLMO_COST_FAST, raw);
         } else if (codec == C_GRAPH) {
             if (cost_graph(pay + 4, cl - 4, raw, P.mode != KOLMO_ULTRA, c)) r = KOLMO_ERR_CORRUPT;
         } else cost_add(c, cost_class(codec, pay + 4, cl - 4), raw);

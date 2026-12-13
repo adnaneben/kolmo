@@ -235,8 +235,10 @@ The plan must be `0,0,0,0`, tflag 0 and `comp = raw + 4`. The payload after the 
 A frame whose single block has codec 20 is a video frame. It is subject to these rules:
 - `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0;
 - the plan is `0,0,0,0`;
-- the rest of the payload is a complete nested version-12 frame;
-- that nested frame must not itself be a video frame.
+- the rest of the payload is a complete nested version-12 frame, whose last payload ends exactly at the end of the
+  block;
+- no block of that nested frame may name a whole-frame codec: 20, 53, 54, 57 or 58 (no recursion; ids 57 and 58 are
+  refused there even by a decoder that does not read them).
 
 The nested frame decodes to the kvid layout, which the kvid inverse turns back into the original Y4M bytes (SPEC.md,
 *Video frames*). The outer block's checksum covers the original. Codec 20 anywhere else is corrupt.
@@ -255,8 +257,8 @@ encoder wrote such a frame. With this rule a frame of modes 0 to 4 never runs a 
 ### 7.5 SQLite frame (codec 53)
 
 A frame whose single block has codec 53 is a SQLite frame (Unreleased). It follows the rules of §7.3 (one block,
-`raw = orig`, flag bit 0 clear, tflag 0, plan `0,0,0,0`, the rest a nested version-12 frame) and the nested frame must
-be neither a video nor a SQLite frame. It decodes to the **layout** below, at most `3·raw + 2^20` bytes, which the
+`raw = orig`, flag bit 0 clear, tflag 0, plan `0,0,0,0`, the rest a nested version-12 frame, ending at the end of
+the block and holding no whole-frame codec). It decodes to the **layout** below, at most `3·raw + 2^20` bytes, which the
 inverse turns back into the database; the outer block's checksum covers the database. Codec 53 anywhere else is
 corrupt, a graph leaf (§7.4) included: the codec table has no function for it, and only the frame decoder runs it.
 The encoder (`src/transforms/sqlite.c`) writes it only behind the `e` switch at ultra (`-Ue`, the opt-in bit
@@ -405,6 +407,34 @@ than `raw`.
 
 At the end no kind-3 page may be left unfilled, and every stream in the directory must be consumed exactly.
 
+### 7.6 Font frame (codec 54)
+
+A frame whose single block has codec 54 is a font frame (route R19, `src/transforms/font.c`; written only at ultra with the
+rebuild switch `e`, KOLMO_T_REBUILD: `-Ue`; read always). The rules of §7.3 apply,
+with one difference: after the plan the payload is one or more complete nested version-12 frames, one directly after
+the other (at most 24), each ending inside the block and none holding a whole-frame codec (§7.3). Their decoded bytes, concatenated, are the font layout; the
+font inverse turns it back into the original file. The outer block's checksum covers the original.
+
+The layout is `"KFT1"`, uv `n` (the original size), uv `23` (the stream count), uv lengths of the 23 streams, then the
+streams in that order (uv: LEB128, at most 10 bytes). Streams: 0 structure, 1 gaps, 2 stored tables, 3-13 glyf (kind
+byte per glyph; contour counts; contour point counts; flag bytes; coordinate bytes point by point; instruction
+lengths; instruction bytes; composite records; stored bounding boxes; stored padding; stored glyphs and the bytes
+after the last glyph), 14-15 hmtx (advance widths; side-bearing mode and exceptions), 16-21 CFF (INDEX regions;
+element kind; operand counts and operators; operand bytes; hint masks; stored bytes), 22 patches. The structure stream
+gives the kind (sfnt, TTC, bare CFF), every table extent with its length and transform (0 stored, 1 glyf with its loca
+extent, format, glyph count and alignment, 2 loca rebuilt from glyf, 3 hmtx with its glyf extent, metric and glyph
+counts, 4 CFF, 5 head with a computed checksum adjustment), the TTC header, each table directory (version, tags,
+extent ids) and the file order of headers, directories and extents with the gap before each (zero padding to 4 bytes,
+or stored bytes). The decoder writes every table, then the directories with computed searchRange fields, offsets,
+lengths and checksums, then head.checkSumAdjustment, and applies the patch list (uv count, then uv skip, uv length and
+bytes per patch) last. Any count, length or offset that does not fit the output or its stream makes the frame corrupt.
+
+Memory: the header's declared figure (byte 11) covers the nested frames' largest figure plus the frame's own buffers,
+the layout and twice the original size. A decoder refuses a font frame whose own buffers exceed the declared figure,
+decodes the nested frames within what the figure leaves beside them, and builds the layout's tables of extents, fonts,
+records and items within what it leaves beside the layout and the output (each count is also bounded by the bytes the
+structure stream has left). A frame that breaks any of these is corrupt.
+
 ## 8. Codec registry
 
 ### 8.1 Block and leaf codecs
@@ -438,6 +468,7 @@ refused (corrupt).
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
 | 52 | KJPG (JPEG files and streams) | block | written from 0.0.3 (ultra, JPEG files with a restart interval); 0.0.1 and 0.0.2 refuse it | **§26** |
 | 53 | SQLITE (SQLite database frame) | frame | written (`-Ue`: ultra with `KOLMO_T_REBUILD`; Unreleased) | **§7.5**; `src/transforms/sqlite.c` |
+| 54 | FONT (font layout + nested frames) | block | written (Unreleased: `-Ue`, the rebuild switch KOLMO_T_REBUILD, TrueType fonts only) | §7.6; `src/transforms/font.c` |
 | 56 | KMP3 (MPEG audio Layer III recoding) | block | written (ultra) | **§25**; `src/codecs/mp3.c` |
 
 **Retired ids, never valid in version 12:**
@@ -445,7 +476,7 @@ refused (corrupt).
 - 8-11 are experimental codecs of builds made with `-DKOLMO_FRONTIER`, outside this format;
 - 30 is held for a later khuf.
 
-Ids 14, 15, 21, 23 and 27 are valid only as graph leaves, and 20 only as in §7.3. (Decoders before the Unreleased fix
+Ids 14, 15, 21, 23 and 27 are valid only as graph leaves, 20 only as in §7.3, 53 only as in §7.5 and 54 only as in §7.6. (Decoders before the Unreleased fix
 also accepted 14 and 27 as block codecs; no encoder writes them there.)
 
 ### 8.2 Other identifiers
