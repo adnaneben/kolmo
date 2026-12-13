@@ -251,7 +251,10 @@ static int64_t compress_impl(const uint8_t *src, int input_fd, size_t n, uint8_t
         if (vm != MAP_FAILED) munmap(vm, n);
         if (vr) return vr;
     }
-    if (rebuild && font_route_on(&q, n)) {              /* format 2: font route (codec 54), ultra with KOLMO_T_REBUILD */
+    /* Not with KOLMO_T_COLUMNS: the route's normal frame is made from q, from which the columns bit is cleared above,
+     * so it would lack the line-aligned blocks the caller asked for; with both bits the file gets the columns frame
+     * (as codec 58, #128) */
+    if (rebuild && !columns && font_route_on(&q, n)) {  /* format 2: font route (codec 54), ultra with KOLMO_T_REBUILD */
         int64_t fr = font_compress_frame(input_fd >= 0 ? NULL : src, input_fd, n, dst, output_fd, cap, &q);
         if (fr) return fr;
     }

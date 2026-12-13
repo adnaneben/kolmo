@@ -126,7 +126,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
-    if (codec == C_VID || codec == C_FONT) return KOLMO_ERR_CORRUPT;   /* video and font frames are decoded whole, by run_decode */
+    if (codec_is_whole_frame(codec)) return KOLMO_ERR_CORRUPT;   /* video and font frames are decoded whole, by run_decode */
     if (codec == C_AUD) {                                       /* audio (kaud) block (version 11) */
         if (pl.t != T_NONE || pl.a > 1 || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
         if (aud_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
@@ -363,9 +363,9 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
         pay = pb;
     } else pay = src + P->poff[0];
     if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
-    /* the nested frame is never itself a video frame (no recursion); the layout is the input plus 4 bytes and one
-     * byte per strip, at most one per sample */
-    if (get32(pay + 4 + 20) == 1 && (pay[4 + HDR + 12] == C_VID || pay[4 + HDR + 12] == C_FONT)) goto out;
+    /* the nested frame is never itself a whole frame (codec_is_whole_frame: no recursion); the layout is the input
+     * plus 4 bytes and one byte per strip, at most one per sample */
+    if (get32(pay + 4 + 20) == 1 && codec_is_whole_frame(pay[4 + HDR + 12])) goto out;
     /* a font frame (54): the layout is coded as up to KFN_NS + 1 frames one after the other (core/compress.c), none
      * of them a video or font frame; their original sizes add up to the layout's */
     uint64_t pend[KFN_NS + 1], porig[KFN_NS + 1]; int np = 0;
@@ -374,8 +374,10 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
         uint64_t at = 0;
         while (at < cl - 4) {
             uint64_t o, en; const uint8_t *q = pay + 4 + at;
-            if (np == KFN_NS + 1 || frame_head(q, cl - 4 - at, &o, &en) || !en || o > 2 * (uint64_t)raw + 4096) goto out;
-            if (get32(q + 20) == 1 && (q[HDR + 12] == C_VID || q[HDR + 12] == C_FONT)) goto out;
+            /* frame_head does not hold the payloads to the bytes given: the nested frame must end inside this block */
+            if (np == KFN_NS + 1 || frame_head(q, cl - 4 - at, &o, &en) || !en || en > cl - 4 - at
+                || o > 2 * (uint64_t)raw + 4096) goto out;
+            if (get32(q + 20) == 1 && codec_is_whole_frame(q[HDR + 12])) goto out;
             at += en; tn += (int64_t)o; pend[np] = at; porig[np++] = o;
         }
         if (!np) goto out;

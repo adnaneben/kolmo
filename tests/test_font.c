@@ -292,6 +292,80 @@ static int exact_cap(const uint8_t *s, size_t n) {
     return fails;
 }
 
+/* A font frame whose last nested frame is cut short (#134 review, F1): frame_head checks a nested frame's header and
+ * index but not that its payloads lie inside the bytes given, so the decoder and kolmo_frame_cost must hold each
+ * nested frame's end to the outer block. The outer index and checksum are fixed up after the cut, so only the nested
+ * frame is short; the copy is exactly its size (ASan sees any read past it). Buffer, file and cost paths: corrupt. */
+static int nested_overrun(const uint8_t *s, size_t n) {
+    int fails = 0; kolmo_params p = {KOLMO_ULTRA, 0, 1, 0, 1 | KOLMO_T_REBUILD};
+    size_t cap = kolmo_bound(n, &p); uint8_t *d = malloc(cap), *out = malloc(n);
+    int64_t z = kolmo_compress(s, n, d, cap, &p);
+    if (z <= 0 || d[HDR + 12] != C_FONT) { printf("FAIL nested overrun: no font frame\n"); free(d); free(out); return 1; }
+    size_t at = HDR + IDX + 4, last = 0;
+    while (at < (size_t)z) { uint64_t o, en; if (frame_head(d + at, (size_t)z - at, &o, &en) || !en) break; last = at; at += (size_t)en; }
+    if (at != (size_t)z) { printf("FAIL nested overrun: the nested frames do not tile the block\n"); fails++; }
+    size_t cuts[2] = {1, ((size_t)z - last) / 2};
+    for (int k = 0; k < 2 && !fails; k++) {
+        size_t zn = (size_t)z - cuts[k]; uint8_t *x = malloc(zn); memcpy(x, d, zn);
+        put32(x + HDR + 4, get32(x + HDR + 4) - (uint32_t)cuts[k]);
+        { uint32_t hc = kolmo_crc32c(0, x, 28); hc = kolmo_crc32c(hc, x + HDR, IDX); put32(x + 28, hc); }
+        int64_t r = kolmo_decompress(x, zn, out, n, 1);
+        if (r != KOLMO_ERR_CORRUPT) { printf("FAIL nested overrun (cut %zu): decode gives %lld, not corrupt\n", cuts[k], (long long)r); fails++; }
+        kolmo_decode_cost c; int rc = kolmo_frame_cost(x, zn, &c);
+        if (rc != KOLMO_ERR_CORRUPT) { printf("FAIL nested overrun (cut %zu): frame cost gives %d\n", cuts[k], rc); fails++; }
+        FILE *fi = tmpfile(), *fo = tmpfile();
+        if (!fi || !fo || fwrite(x, 1, zn, fi) != zn || fflush(fi)) { printf("FAIL nested overrun: temp files\n"); fails++; }
+        else if ((r = kolmo_decompress_file(fileno(fi), fileno(fo), zn, 1, NULL, 0)) != KOLMO_ERR_CORRUPT) {
+            printf("FAIL nested overrun (cut %zu): file decode gives %lld, not corrupt\n", cuts[k], (long long)r); fails++;
+        }
+        if (fi) fclose(fi);
+        if (fo) fclose(fo);
+        free(x);
+    }
+    free(d); free(out);
+    return fails;
+}
+
+/* No whole frame nests another (#134 review, F3; codec_is_whole_frame): a font frame wrapped as the nested frame of a
+ * font frame (54 in 54) or of a video frame (54 in 20), the outer header's figure, size and checksum copied from the
+ * inner one, is refused as corrupt by the decoder and by kolmo_frame_cost. The helper names 20, 53, 54 and 58. */
+static int nesting(const uint8_t *s, size_t n) {
+    int fails = 0; kolmo_params p = {KOLMO_ULTRA, 0, 1, 0, 1 | KOLMO_T_REBUILD};
+    if (!codec_is_whole_frame(C_VID) || !codec_is_whole_frame(53) || !codec_is_whole_frame(C_FONT) || !codec_is_whole_frame(58)
+        || codec_is_whole_frame(C_GRAPH) || codec_is_whole_frame(C_KJPG)) { printf("FAIL codec_is_whole_frame\n"); fails++; }
+    size_t cap = kolmo_bound(n, &p); uint8_t *f = malloc(cap), *out = malloc(n);
+    int64_t z = kolmo_compress(s, n, f, cap, &p);
+    if (z <= 0 || f[HDR + 12] != C_FONT) { printf("FAIL nesting: no font frame\n"); free(f); free(out); return 1; }
+    if (kolmo_decompress(f, (size_t)z, out, n, 1) != (int64_t)n) { printf("FAIL nesting: control does not decode\n"); fails++; }
+    const int outer[2] = {C_FONT, C_VID};
+    for (int k = 0; k < 2; k++) {
+        size_t wn = HDR + IDX + 4 + (size_t)z; uint8_t *w = calloc(1, wn);
+        memcpy(w, f, HDR + IDX);                                /* magic, version, mode, figure, sizes, block entry */
+        put32(w + HDR + 4, (uint32_t)(4 + z)); w[HDR + 12] = (uint8_t)outer[k];
+        w[HDR + IDX] = T_NONE; memcpy(w + HDR + IDX + 4, f, (size_t)z);
+        { uint32_t hc = kolmo_crc32c(0, w, 28); hc = kolmo_crc32c(hc, w + HDR, IDX); put32(w + 28, hc); }
+        int64_t r = kolmo_decompress(w, wn, out, n, 1);
+        if (r != KOLMO_ERR_CORRUPT) { printf("FAIL font in %s: decode gives %lld, not corrupt\n", k ? "video" : "font", (long long)r); fails++; }
+        kolmo_decode_cost c; int rc = kolmo_frame_cost(w, wn, &c);
+        if (rc != KOLMO_ERR_CORRUPT) { printf("FAIL font in %s: frame cost gives %d\n", k ? "video" : "font", rc); fails++; }
+        free(w);
+    }
+    free(f); free(out);
+    return fails;
+}
+
+/* -Ue with KOLMO_T_COLUMNS (#134 review, F2): the route's normal frame would be made without the columns bit, so with
+ * both bits the route is skipped and the bytes are the columns frame's */
+static int with_columns(const uint8_t *s, size_t n) {
+    int fails = 0; kolmo_params a = {KOLMO_ULTRA, 0, 1, 0, 1 | KOLMO_T_REBUILD | KOLMO_T_COLUMNS}, b = a;
+    b.transforms = 1 | KOLMO_T_COLUMNS;
+    size_t cap = kolmo_bound(n, &a); uint8_t *x = malloc(cap), *y = malloc(cap);
+    int64_t xn = kolmo_compress(s, n, x, cap, &a), yn = kolmo_compress(s, n, y, cap, &b);
+    if (xn <= 0 || xn != yn || memcmp(x, y, (size_t)xn)) { printf("FAIL -Ue with columns: %lld bytes, columns alone %lld\n", (long long)xn, (long long)yn); fails++; }
+    free(x); free(y);
+    return fails;
+}
+
 int main(int argc, char **argv) {
     int verbose = 0, fails = 0, files = 0; const char *odir = NULL; uint64_t tin = 0, tout = 0;
     for (int i = 1; i < argc; i++) {
@@ -326,6 +400,9 @@ int main(int argc, char **argv) {
         if (!mused) { printf("FAIL -M: the route never wrote a font frame under a limit\n"); fails++; }
         fails += decoder_budget(s, n);
         fails += exact_cap(s, n);
+        fails += nested_overrun(s, n);
+        fails += nesting(s, n);
+        fails += with_columns(s, n);
         fails += back_to_back(s, n); free(s);
         fails += graph_leaf_54();
         if (!used) { printf("FAIL the route never wrote a font frame\n"); fails++; }
