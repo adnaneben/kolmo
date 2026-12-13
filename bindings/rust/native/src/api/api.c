@@ -110,6 +110,7 @@ static void cost_add(kolmo_decode_cost *c, int cls, uint64_t bytes) {
 /* a graph leaf of rl decoded bytes: planes (21) and zero-run (23) leaves name a codec per sub-stream */
 static int cost_leaf(int cc, const uint8_t *s, size_t sn, uint64_t rl, int deny_cm, kolmo_decode_cost *c) {
     size_t i = 0; uint64_t z, k, r;
+    if (codec_is_whole_frame(cc)) return -1;   /* a whole-frame codec, never a leaf: registered without a decoder, refused here too */
     if (cc == C_PLANES) {
         if (sn < 1 || s[0] < 2 || s[0] > 8) return -1;
         int np = s[0]; i = 1;
@@ -182,7 +183,8 @@ static int frame_cost(const uint8_t *src, size_t n, kolmo_decode_cost *c, int ne
                 }
                 if (!np) r = KOLMO_ERR_CORRUPT;
             }
-            cost_add(c, KOLMO_COST_FAST, raw);
+            /* the stream rebuild re-encodes its streams (bzip2 sorts blocks): counted as sort over the original */
+            cost_add(c, codec == C_SRB ? KOLMO_COST_SORT : KOLMO_COST_FAST, raw);
         } else if (codec == C_GRAPH) {
             if (cost_graph(pay + 4, cl - 4, raw, P.mode != KOLMO_ULTRA, c)) r = KOLMO_ERR_CORRUPT;
         } else cost_add(c, cost_class(codec, pay + 4, cl - 4), raw);
