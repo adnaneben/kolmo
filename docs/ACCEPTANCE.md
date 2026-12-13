@@ -162,6 +162,16 @@ same level without `e`:
   decoding of the rebuilt parts may be slower; no output byte depends on the thread count (or on a GPU).
 - **Ultra+ always includes `e`.**
 
+**Exception: probe cost on genuine embedded streams (owner, 2026-12-13, PR #128).** Under the `e` switch only, an
+input whose embedded bzip2, LZW or PackBits streams must be probed before the route can reject them may take that probe
+time even when the route then declines and the output is the plain level's bytes. The measured case:
+`corpus-holdout.members-bz2.tar` at -9e encodes at 0.65-0.66 of -9's speed with identical bytes (verdict s38). Each
+of its eight image and audio members' first block is probed and rejected, and the file is declined because the streams
+kept hold under an eighth of it. This is not a general waiver for performance regressions. Every other requirement is
+unchanged: no measurable regression on ordinary inputs (no embedded compressed data) or in default modes (no `e`),
+never larger, memory within the level's cap and `-M`, and determinism. Making the probe cheaper while keeping every
+decision identical is a retained future task.
+
 A route PR lists the inputs it may change in the `ROUTED` table of `tests/test_rebuild_switch.py`. Every other level
 and input stays byte-identical there; the routed ones are checked for size, round trip and thread count. Memory and
 speed go in the PR's effect map (section 5).

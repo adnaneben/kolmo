@@ -241,7 +241,9 @@
   does not start the file, such as a tar or zip member; ultra: 80% for every stream) is left as it is after a count of
   that block's symbols (`kbz2_probe`: no buffers, no move-to-front), before any analysis, and no layout is made when
   the streams kept hold less than an eighth of the file: a file the route declines costs the normal frame and that
-  count. The route's memory is bounded: its buffers and the nested frame stay within the mode's floor (levels 8-9:
+  count. On files of incompressible bzip2 members that count is the whole cost: `corpus-holdout.members-bz2.tar`
+  encodes at -9e at 0.65 of -9's speed with identical bytes, an exception the owner accepted for `e` only
+  (docs/ACCEPTANCE.md §3c). The route's memory is bounded: its buffers and the nested frame stay within the mode's floor (levels 8-9:
   1 GiB, also the nested frame's explicit cap; ultra: the nested frame under a 256 MiB cap, the buffers within 64 MiB),
   the layout is limited to what fits (about 35 MiB at levels 8-9, 24 MiB at ultra) and streams past it stay as they
   are (the limit counts the layout itself: the file with each kept stream's decoded bytes and recipe in its place).
