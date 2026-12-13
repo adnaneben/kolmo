@@ -525,7 +525,8 @@ static int kc_rv(kc_rd *r, uint64_t *v) {
 }
 static int kc_take(kc_rd *r, uint8_t *dst, uint64_t len) {
     if (len > r->n - r->i) return -1;
-    memcpy(dst, r->p + r->i, (size_t)len); r->i += (size_t)len; return 0;
+    if (len) memcpy(dst, r->p + r->i, (size_t)len);
+    r->i += (size_t)len; return 0;
 }
 
 /* Rebuilds the file (n bytes) from the layout. 0, or -1 when the layout is malformed, does not give n bytes, or holds
@@ -565,11 +566,15 @@ static int kc_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n, uint6
         kc_rd *cs = S + KC_NFIX + (size_t)KC_PERCOL * col;
         /* the uncompressed part: in place (plain), or in u, then Snappy into the file (snappy). Its size is bounded by
          * the stream bytes it takes (a byte array adds the 4 length bytes it reads from LEN). */
+        /* lev and cnt are each within the layout before they are added: a pair whose sum wraps (lev + cnt < lev) would
+         * size the page below the levels that are then copied into it */
+        if (lev > S[KC_LEV].n - S[KC_LEV].i || cnt > tn) { bad = 1; break; }
         uint64_t ulen = lev;
         if (kind == 2) {
             if (cnt > (cs[KC_LEN].n - cs[KC_LEN].i) / 4) { bad = 1; break; }
-            uint64_t by = 0; for (uint64_t k = 0; k < cnt; k++) by += snp_ld32(cs[KC_LEN].p + cs[KC_LEN].i + 4 * k);
-            if (by > cs[KC_BYT].n - cs[KC_BYT].i) { bad = 1; break; }
+            const uint64_t room = cs[KC_BYT].n - cs[KC_BYT].i; uint64_t by = 0;
+            for (uint64_t k = 0; k < cnt && by <= room; k++) by += snp_ld32(cs[KC_LEN].p + cs[KC_LEN].i + 4 * k);
+            if (by > room) { bad = 1; break; }
             ulen += 4 * cnt + by;
         } else ulen += cnt;
         if (ulen > tn) { bad = 1; break; }

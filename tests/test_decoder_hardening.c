@@ -771,10 +771,61 @@ static void kcol_declared_figure(void) {
     free(t); free(o); free(f); free(orig);
 }
 
+/* Columnar layouts whose page lengths wrap (review of #131): a page's levels (lev) and value count (cnt) are varints
+ * of up to 64 bits, and their sum sizes the page; lev + cnt that wraps past 2^64 to a few bytes gave a page buffer
+ * (or room in the output) of those few bytes, and the levels were then copied into it: a heap overflow on a 120-byte
+ * layout. Each is now checked against the layout before the sum. Both forms (plain: in place in the output; Snappy:
+ * in the page scratch) and a byte-array page whose length sum is over the stream; the output's tail is a canary. */
+static size_t kv_put(uint8_t *b, uint64_t v) { size_t k = 0; while (v >= 128) { b[k++] = (uint8_t)(v | 128); v >>= 7; } b[k++] = (uint8_t)v; return k; }
+static void kcol_wrapping_lengths(void) {
+    enum { N = 8, LEV = 100 };
+    for (int form = 1; form <= 3; form++) {
+        uint8_t ctrl[64], t[512], out[N + 256]; size_t c = 0, w = 0;
+        const int kind = form == 3 ? 2 : 0;
+        c += kv_put(ctrl + c, 1); c += kv_put(ctrl + c, 0); c += kv_put(ctrl + c, form == 3 ? 1 : (uint64_t)form);
+        if (form == 2) c += kv_put(ctrl + c, 0);                /* Snappy variant 0 */
+        c += kv_put(ctrl + c, 0); c += kv_put(ctrl + c, 0);    /* column 0, no V2 levels */
+        c += kv_put(ctrl + c, form == 3 ? 0 : LEV); c += kv_put(ctrl + c, (uint64_t)kind);
+        c += kv_put(ctrl + c, form == 3 ? 2 : 0ull - (LEV - 4));   /* lev + cnt = 4 (mod 2^64); or 2 byte arrays */
+        c += kv_put(ctrl + c, 2);
+        uint8_t lens[8]; put32(lens, 0xFFFFFFF0u); put32(lens + 4, 0x20u);   /* byte arrays: lengths summing past 2^32 */
+        const uint64_t sl[10] = {c, 0, form == 3 ? 0 : LEV, 0, 0, 0, 0, form == 3 ? 8 : 0, form == 3 ? 16 : 0, 0};
+        memcpy(t, "KCL1", 4); w = 4; w += kv_put(t + w, 1);
+        for (int k = 0; k < 10; k++) w += kv_put(t + w, sl[k]);
+        memcpy(t + w, ctrl, c); w += c;
+        if (form != 3) { memset(t + w, 0x5A, LEV); w += LEV; }
+        else { memcpy(t + w, lens, 8); w += 8; memset(t + w, 0x5A, 16); w += 16; }
+        memset(out, 0xC3, sizeof out);
+        const int r = kc_inverse(t, w, out, N, UINT64_MAX, NULL);
+        int canary = 1; for (size_t k = N; k < sizeof out; k++) canary &= out[k] == 0xC3;
+        printf("columnar layout of %zu bytes, form %d, lengths that wrap: %d, output tail %s\n", w, form, r, canary ? "untouched" : "WRITTEN");
+        assert(r == -1 && canary);
+    }
+}
+
+/* A columnar (or video) frame's payload is the plan bytes and one whole nested frame: bytes after the nested frame's
+ * last payload that are not container extensions make the frame corrupt (FORMAT.md 7.3 and 27.1: "the rest of the
+ * payload is a complete nested version-12 frame"), as format_reference.py has it. */
+static void kcol_nested_tail(void) {
+    size_t fn; uint8_t *f = slurp("tests/v12/codecs/kcol/seed_snappy.parquet.LUe.kolmo", &fn), *out = NULL;
+    assert(f && f[HDR + 12] == C_KCOL && fn == HDR + IDX + get32(f + HDR + 4));
+    for (int extra = 1; extra <= 24; extra += 23) {
+        uint8_t *g = malloc(fn + (size_t)extra); assert(g); memcpy(g, f, fn); memset(g + fn, 0, (size_t)extra);
+        put32(g + HDR + 4, get32(f + HDR + 4) + (uint32_t)extra); fix_crc(g);
+        int64_t r = decode_n(g, fn + (size_t)extra, &out, 1, 0); free(out);
+        printf("columnar frame with %d byte(s) after its nested frame -> %lld\n", extra, (long long)r);
+        assert(r == KOLMO_ERR_CORRUPT);
+        free(g);
+    }
+    int64_t r = decode_n(f, fn, &out, 1, 0); assert(r > 0); free(out); free(f);
+}
+
 int main(void) {
     log_encoder_memory();
     graph_leaf_frame_codecs();
     kcol_declared_figure();
+    kcol_wrapping_lengths();
+    kcol_nested_tail();
     formula_discovery_cap();
     query_threads();
     table_v1_rows();

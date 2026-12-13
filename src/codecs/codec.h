@@ -55,6 +55,10 @@ typedef struct kolmo_codec {
     size_t (*mem_needed)(size_t n, int level);
 } kolmo_codec;
 
+/* Codecs that are a whole frame's single block, decoded by core/decode.c around a nested frame (20 video, 57
+ * columnar): never a block among others, never inside a nested frame, never a graph leaf. Later whole-frame codecs are
+ * added here, so that every check names them. */
+static inline int codec_is_whole_frame(int c) { return c == C_VID || c == C_KCOL; }
 /* tentative definitions: each codec file defines its table, codecs/codec.c lists them */
 static const kolmo_codec codec_store, codec_bwt, codec_bwt5, codec_cm,
     codec_graph, codec_rans, codec_nplane, codec_fastq, codec_cm_image,

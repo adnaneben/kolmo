@@ -237,7 +237,8 @@ The plan must be `0,0,0,0`, tflag 0 and `comp = raw + 4`. The payload after the 
 A frame whose single block has codec 20 is a video frame. It is subject to these rules:
 - `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0;
 - the plan is `0,0,0,0`;
-- the rest of the payload is a complete nested version-12 frame;
+- the rest of the payload is a complete nested version-12 frame: nothing follows its last payload but container
+  extensions (a decoder refuses other bytes there);
 - that nested frame must not itself be a video frame.
 
 The nested frame decodes to the kvid layout, which the kvid inverse turns back into the original Y4M bytes (SPEC.md,
@@ -2877,7 +2878,8 @@ low first, at most 10 bytes).
 The rules of a video frame (section 7.3) apply:
 - `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0;
 - the plan is `0,0,0,0`;
-- the rest of the payload is a complete nested version-12 frame, which is neither a video frame nor a columnar frame;
+- the rest of the payload is a complete nested version-12 frame (nothing after its last payload but container
+  extensions), which is neither a video frame nor a columnar frame;
 - the outer block's checksum (section 5.1) covers the original file.
 
 The nested frame decodes to the layout. With `tn` its original size (its header's `orig`), refuse the frame when

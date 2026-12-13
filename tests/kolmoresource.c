@@ -200,7 +200,21 @@ static void columnar_route_failures(void) {
         assert(zb == KOLMO_ERR_ALLOC);
         free(a); free(b); free(o);
     }
-    puts("columnar route: forced failures give the plain frame or the error, with and without KOLMO_T_COLUMNS");
+    /* KOLMO_T_COLUMNS (the line-columns transform) against the route: the route's frame is kept only when smaller than
+     * the frame the same flags write without the bit, so with both set the result is the columns-alone frame or a
+     * smaller one (above); on a file the route declines (gzip pages are kept as they are: kc_probe says no) it is the
+     * columns-alone frame byte for byte. */
+    {
+        fp = fopen("tests/kcol/seed_gzip.parquet", "rb"); assert(fp);
+        n = fread(in, 1, sizeof in, fp); fclose(fp); assert(n > 1000 && n < sizeof in);
+        kolmo_params p; assert(!kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &p)); p.threads = 1; p.transforms |= KOLMO_T_COLUMNS;
+        kolmo_params e = p; e.transforms |= KOLMO_T_REBUILD;
+        size_t cap = kolmo_bound(n, &e); uint8_t *a = malloc(cap), *b = malloc(cap); assert(a && b);
+        int64_t za = kolmo_compress(in, n, a, cap, &p), zb = kolmo_compress(in, n, b, cap, &e);
+        assert(za > 0 && za == zb && !memcmp(a, b, (size_t)za) && b[HDR + 12] != C_KCOL);
+        free(a); free(b);
+    }
+    puts("columnar route: forced failures give the plain frame or the error, with and without KOLMO_T_COLUMNS; columns-alone bytes where it declines");
 }
 int main(void) {
     pool_failures();

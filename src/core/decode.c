@@ -126,7 +126,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
-    if (codec == C_VID || codec == C_KCOL) return KOLMO_ERR_CORRUPT;   /* video and columnar frames are decoded whole, by run_decode */
+    if (codec_is_whole_frame(codec)) return KOLMO_ERR_CORRUPT;  /* video and columnar frames are decoded whole, by run_decode */
     if (codec == C_AUD) {                                       /* audio (kaud) block (version 11) */
         if (pl.t != T_NONE || pl.a > 1 || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
         if (aud_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
@@ -365,7 +365,10 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
     /* the nested frame is never itself a video frame (no recursion); the layout is the input plus 4 bytes and one
      * byte per strip, at most one per sample */
     const int col = e[12] == C_KCOL;
-    if (get32(pay + 4 + 20) == 1 && (pay[4 + HDR + 12] == C_VID || pay[4 + HDR + 12] == C_KCOL)) goto out;
+    if (get32(pay + 4 + 20) == 1 && codec_is_whole_frame(pay[4 + HDR + 12])) goto out;
+    {   /* the rest of the payload is one whole frame: nothing after its last payload but container extensions */
+        uint64_t no, ne; if (frame_head(pay + 4, cl - 4, &no, &ne) || !frame_tail_ok(pay + 4, cl - 4, ne)) goto out;
+    }
     int64_t tn = kolmo_original_size(pay + 4, cl - 4);
     if (tn <= 0 || (uint64_t)tn > (col ? kc_layout_max(raw) : 2 * (uint64_t)raw + 4096)) goto out;
     /* Memory (docs/MEMORY-MODEL.md): the layout (tn), the output and the inverse's copy (2 raw; a columnar frame has no
@@ -404,7 +407,7 @@ out:
 static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, int threads, uint64_t lo, uint64_t hi, int range,
                           const kolmo_decode_limits *limits) {
     parsed_t P; int r = parse(src, n, &P, limits); if (r) return r;
-    if (P.nb == 1 && (P.idx[12] == C_VID || P.idx[12] == C_KCOL)) {   /* format 2: a video (20) or columnar (57) frame, decoded whole */
+    if (P.nb == 1 && codec_is_whole_frame(P.idx[12])) {   /* format 2: a video (20) or columnar (57) frame, decoded whole */
         /* admitted like every frame before anything is allocated (its declared figure covers the nested frame) */
         int a = frame_admit(&P, P.orig, kmem_limit_of(limits ? limits->max_memory : 0));
         if (a) { free(P.poff); free(P.roff); return a; }

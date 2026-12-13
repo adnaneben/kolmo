@@ -372,6 +372,11 @@ size ledger. Every frame keeps version 12, and 0.0.1 and 0.0.2 decode it.
   Snappy page, and the decoder checks the layout's size and each page's scratch against that figure before it
   allocates (a frame whose figure does not cover them is corrupt). Under `-M` the route is taken only when the figure
   it would declare, rounded as the header rounds it, is within the cap; otherwise the frame is `-U -M`'s.
+  A frame written under `-M X` decodes under `-M X` (`tests/test_memlimit_roundtrip.c`). The encoder's own peak is
+  not bounded by `-M`, as for `-U` on main: a 2.0 MB Snappy V2 file peaks at 724-791 MiB under `-M 512M` (T1-T10;
+  main's `-U -M 512M` on its 16.8 MB uncompressed sibling: 715-732 MiB) and within 1 GiB under `-M 1G`.
+  A columnar or video frame whose payload holds bytes after the nested frame (other than container extensions) is
+  corrupt, and the decoder checks a page's level and value lengths each against the layout before adding them.
   Codec 57 is a block codec of single-block frames only: a graph leaf naming it and a nested columnar or video frame
   are refused. Earlier releases refuse the codec id. `tests/kcol_reference.py` is an independent decoder (layout
   inverse and the Snappy compressor), `tests/v12/codecs/kcol/` holds four frames (Parquet V1, V2, mixed codecs with
