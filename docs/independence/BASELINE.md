@@ -6,16 +6,20 @@ says whether it is complete.
 
 | Part | Content | Status |
 |---|---|---|
-| 1 | Interfaces, call graph, integration points, shared-file ownership | **this push** |
-| 2 | Memory per block size, stage and worker count (declared and measured), scratch lifetimes, threading | pending |
-| 3 | Test vectors, corpora, harnesses (round trip, determinism T1-T16, optional byte identity) | tooling in this PR; text pending |
-| 4 | Per-stage CPU time, throughput, latency, peak memory at T1/T4/T10 (informal) | pending |
+| 1 | Interfaces, call graph, integration points, shared-file ownership | complete |
+| 2 | Memory per block size, stage and worker count (declared and measured), scratch lifetimes, threading | complete (informal measurements) |
+| 3 | Test vectors, corpora, harnesses (round trip, determinism T1-T16, optional byte identity) | complete |
+| 4 | Per-stage CPU time, throughput, latency, peak memory at T1/T4/T10 | pending |
 | 5 | Data statistics: LZP hit rates, runs, BWT output entropy, QLFC symbol statistics | pending |
 | 6 | History, rejected experiments, known bottlenecks | pending |
 | 7 | Theoretical ceilings per stage | pending |
 | 8 | Retirement of codecs 5 and 18: rejection tests and fixtures | pending |
 | 9 | Provenance and removal checklist | pending |
 | 10 | Open questions | pending |
+
+**Informal** means: one Apple M5 (4 performance + 6 efficiency cores, 24 GB), macOS, `make` defaults, one run, the
+machine shared with other local work (load average 2.5 to 5 during the runs). Official timings come only from the
+queued reference run (part 4).
 
 ## How to read this document
 
@@ -262,3 +266,142 @@ redesigned codec plugs its own entry points into the `c18` (whole pipeline), `ql
 slots; the `sa`, `bwt_aux` and `unbwt_aux` slots keep their mathematical definition. `impl_ref.c` is the reference
 adapter, `impl_self.c` the default candidate (the reference itself), `impl_template.c` the starting point for a
 replacement. `make check-independence INDEP_IMPL=… INDEP_SRC=…` runs it; part 3 documents the checks.
+
+## Part 2. Memory and threading
+
+### 2.1 Declared figures (what the planner and the frame header use)
+
+| figure | where | formula | 1 MiB | 8 MiB | 32 MiB | 128 MiB |
+|---|---|---|---:|---:|---:|---:|
+| encode, codec 5/18 (governor only) | `kmem_enc_codec` | 6n + 8 MiB | 14 | 56 | 200 | 776 |
+| decode, codec 5/18 (declared in the header, enforced) | `kmem_dec_codec` | buffers + 5·(n + n/8 + slack) + 4 MiB; shown without buffers and slack | 9.6 | 49 | 184 | 724 |
+| caller buffers (both sides) | `kmem_buffers` | 2·raw + table slack + 1 MiB | – | – | – | – |
+
+The decode figure is per block and multiplies with the number of blocks decoded at once (`-T`, bounded by `-M`).
+Under `-M`, the encoder chooses block sizes so the declared decode figure fits; a block that does not fit falls back
+to a smaller block or another codec, and the decoder refuses a frame whose declared figure exceeds its limit. The
+same figures are charged for codec 5 although its working set is the same shape. A replacement must supply its own
+lines in both functions; today's lines are the comparison.
+
+### 2.2 Measured peak memory per stage (informal)
+
+`build/indep-membench mem OP FILE SIZE THREADS`: one stage of the reference, in one process, on the first SIZE bytes
+of a 129 MiB mix of Silesia mozilla, nci, dickens, mr and a 30 MB text (repeated to size). The figure is the growth of
+the process's peak resident set during the call, above the caller's buffers (input, output slot, and the 4n
+suffix/index array for `bwt`/`unbwt`, which the caller supplies in this interface). Decoder inputs are prepared in a
+child process so the preparation's peak is not counted. MiB, and in brackets × n.
+
+| stage | T | 1 MiB | 8 MiB | 32 MiB | 128 MiB |
+|---|---:|---:|---:|---:|---:|
+| LZP encode (17/96) | 1 | 1.5 (1.47) | 8.1 (1.01) | 30.6 (0.96) | 115.8 (0.90) |
+| | 10 | 3.0 | 11.6 | 35.2 | 120.4 (0.94) |
+| forward BWT (array supplied) | 1 | 0.2 | 0.2 | 0.2 | 0.2 |
+| | 10 | 1.5 | 2.5 | 2.5 | 2.4 |
+| QLFC encode (adaptive, 4 MiB coder blocks) | 1 | 3.4 | 11.8 (1.48) | 24.0 (0.75) | 58.3 (0.46) |
+| | 10 | 3.4 | 17.3 (2.16) | 63.6 (1.99) | 119.3 (0.93) |
+| **codec 18 encode** | 1 | 9.2 (9.2) | 48.4 (6.05) | 188.7 (5.90) | 704.0 (5.50) |
+| | 10 | 10.8 | 51.9 (6.48) | 216.5 (6.76) | 750.6 (5.86) |
+| inverse BWT (array supplied) | 1 | 0.7 | 0.7 | 1.3 | 1.4 |
+| | 10 | 3.1 | 3.5 | 3.5 | 3.6 |
+| LZP decode | 1 | 0.5 | 0.5 | 0.5 | 0.5 |
+| | 10 | 1.1 | 4.2 | 4.7 | 4.7 |
+| QLFC decode | 1 | 2.5 | 2.5 | 2.5 | 2.5 |
+| | 10 | 2.5 | 5.0 | 19.7 (0.62) | 24.6 (0.19) |
+| **codec 18 decode** | 1 | 6.8 (6.8) | 32.9 (4.12) | 123.7 (3.87) | 463.9 (3.62) |
+| | 10 | 7.9 | 39.1 (4.89) | 144.8 (4.53) | 492.2 (3.85) |
+
+Reading the table:
+
+- **Encode** works in about 5.5–6n above the caller's input and output slot: the 4n suffix array plus about 0.9n in
+  LZP and 0.5–0.9n in QLFC. The declared 6n + 8 MiB covers every case measured except 32 MiB at T10 (216.5 MiB
+  measured against 200 MiB declared, 8% over, from QLFC's per-worker buffers); the encode figure only steers the
+  governor, so this is a soft miss (open question Q6).
+- **Decode** works in about 3.6–3.9n above the caller's output, i.e. the 4n index array, populated as the inverse
+  runs. The declared figure (≈ 5.6n + 4 MiB plus buffers) is about 1.5n above the measurement.
+- **Threads** add little: the forward and inverse transforms add 2–3 MiB at T10 (per-thread stacks and state); QLFC
+  adds per-worker model and output buffers (about 2 MiB per worker plus per-coder-block outputs at encode; up to
+  0.6n at decode on 32 MiB blocks). The whole codec at T10 is within 0.4n of T1.
+- **Small blocks** pay fixed costs (LZP's 2^17-entry table, QLFC model state, coder block buffers): 6.8–9.2 MiB at
+  1 MiB, which dominates the per-block figure for graph leaves and table segments.
+
+### 2.3 Scratch lifetimes (observable from the interface and from `benchmark/w4/bwt/RESULTS.md`)
+
+- Encoder: LZP writes its output into the caller's output slot after room for the header; the forward transform
+  runs in place there, with the 4n suffix array as its only large scratch; QLFC then codes into the memory of the
+  suffix array (which is dead after the transform), and the payload is moved to the front of the slot. With a small
+  output capacity an older path with an extra copy runs (same bytes).
+- Decoder: QLFC decodes straight into the output buffer, the inverse transform runs in place there with the 4n index
+  array, and LZP decoding needs a second n-byte buffer only when LZP was used.
+- Arrays of 4 MiB or more go through `src/algo/bigmem.h` (huge pages on Linux, plain allocation elsewhere).
+- Every buffer is released before the codec returns; nothing persists across calls (no global caches).
+
+### 2.4 Threading contracts
+
+- `codec_ctx.threads` reaches the stages: on encode `threads / min(blocks, 256)` per block, on decode `threads /
+  blocks`; the codec never creates more workers than it was given.
+- Forward and inverse transform: a crew of workers only when threads > 1 and n ≥ 65,536; otherwise one thread.
+  The result is the same at every thread count (part 3 checks T1–T16).
+- LZP and QLFC: parallel over their independent blocks (the block tables of 1.2) through `kolmo_par_for`; the
+  number of blocks depends only on n, never on the thread count, so the stream is thread-independent.
+- Reentrancy: no global mutable state; concurrent calls on different buffers are safe (exercised by
+  `build/kolmoparallel` in `make check`).
+
+## Part 3. Test vectors, corpora and harnesses
+
+### 3.1 Vectors (`tests/independence/vectors/v1.txt`)
+
+Black-box outputs of the reference, frozen. 42 inputs from 0 bytes to 9 MiB, named by generator specs
+(`<kind>:<n>[:<seed>]`, kinds `zero equal ramp random period skew runs alpha text binary lzp`, generated by
+`inputs.c` with splitmix64, so the inputs are not stored): empty and one-byte inputs, all-equal, two-symbol, periods
+around powers of two, sizes around every LZP and QLFC block-count threshold (64 KiB, 256 KiB, 1 MiB …), the LZP flag
+byte everywhere, long runs, 256-symbol alphabets, synthetic text and binary. Per input: the suffix array hash, the BWT
+(U hash and the primary/sampled indexes at codec 18's default interval), LZP outputs at four parameter pairs
+(17/96, 15/72, 12/16, 20/255), QLFC static and adaptive, codec 18 at five parameter sets, codec 5, and nine range
+coder cases (bit/probability sequences, including all-zero and extreme probabilities). Small outputs are stored in
+hex. The generator (`make independence-vectors`, about 20 s) checks the reference against the oracle (`oracle.c`:
+suffix array by prefix doubling, BWT and inverse from the definitions) and T1 against T4 before writing.
+
+With byte identity no longer required, the vectors play two roles: the **mathematical** records (SA, BWT, sampled
+indexes, inverse) must still match exactly, since they are definitions; the **stream** records (LZP, QLFC, codec 18,
+codec 5, range coder) are the baseline's sizes and hashes for A/B comparison, and the retirement tests' inputs.
+
+### 3.2 Corpora
+
+- Synthetic: the vector specs above, plus any spec on the command line of `membench`/`stats` (`SIZE` cuts or repeats
+  a file to any size, 1 KiB to 2 GiB).
+- Real files (not committed): Silesia (dickens, mozilla, mr, nci, ooffice, osdb, reymont, samba, sao, webster,
+  x-ray, xml), chr22.fa, loghub_all.log, owid-co2-data.csv and the other files of the owner's benchmark set
+  (`~/Downloads/kolmo-bench/data` on the owner's Mac; the queued run in part 4 uses the same set).
+- Frames: the 44 frame files containing codec 18 (part 8), decoded by `make check`'s v12 tests.
+
+### 3.3 `make check-independence`
+
+Runs `build/indep-conform` on the candidate (`INDEP_IMPL`, default the reference itself), an ASan build of the same
+with fewer cases, and the Python cross-check. About two minutes on the M5. Checks, all required by default:
+
+1. **Round trip** of every vector input through every stage pair and codec, at every parameter set.
+2. **Determinism across threads**: the output at T1 equals the output at {4} (small inputs), at
+   {2, 3, 4, 5, 8, 10, 16} (64 KiB–1.2 MiB) and at {4, 16} (larger); with `--quick`, T1 and T4.
+3. **Mathematics**: SA, BWT, sampled indexes and inverse equal the vectors (and therefore the oracle).
+4. **Capacity contract**: codec 18 with capacity one byte below its natural size either refuses or returns another
+   stream that fits and decodes.
+5. **Hostile input**: 12 streams × 40 mutations (bit flips, truncation, extension, byte runs) decoded by every
+   decoder slot into canary-guarded buffers: a decoder may return any error, or any output, but must not write past
+   its output or crash; BWT argument checks (indexes out of range, n = 0/1, interval not a power of two).
+6. **Random differential**: 120 random inputs and parameter sets, candidate and reference, round trip each way.
+7. **A/B report**: total sizes of the candidate against the reference per stage, and how many outputs are identical.
+8. **Python cross-check**: the hex examples of the vectors and a dump of candidate frames are decoded by the
+   independent `tests/bwt_reference.py`. For a redesigned format this step is replaced by the new codec's own
+   reference decoder (`INDEP_PYCHECK=0` turns it off).
+
+`--exact` (or `INDEP_EXACT=1`) adds byte identity of every stream, cross-decoding (candidate ↔ reference) and identical
+refusals; it passes on main and is optional from now on. `INDEP_REF=0` builds without the reference (after the derived
+files are deleted): then the A/B report and the reference cross-checks are skipped and the vectors are the only
+baseline.
+
+### 3.4 Other tools
+
+`build/indep-membench` (memory per stage, part 2; per-stage MB/s, informal), `build/indep-stats` (part 5),
+`tests/independence/scan_fixtures.py` (part 8). `fuzz/fuzz_codecs.c` remains the fuzz target for the codec entry
+points (cases for codecs 5 and 18), and `tests/test_decoder_hardening.c` holds the crafted QLFC streams of earlier
+security fixes; both are listed in part 8 for retargeting.

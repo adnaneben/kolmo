@@ -16,6 +16,9 @@
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/time.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 static double now(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv_sec + t.tv_usec * 1e-6; }
 static double maxrss_mib(void) {
@@ -48,17 +51,28 @@ int main(int argc, char **argv) {
         const char *op = argv[a + 1]; int n, th = atoi(argv[a + 4]);
         uint8_t *in = load(argv[a + 2], atol(argv[a + 3]), &n);
         size_t cap = (size_t)n + 64 + 4 * 256;
-        uint8_t *o = malloc(cap), *d = malloc((size_t)n + 64); touch(o, cap); touch(d, (size_t)n + 64);
-        int r = 1 << vec_rlog18(n, 0), cnt = (n - 1) / r + 1; int32_t I[300];
-        int32_t *A = NULL; uint8_t *s = NULL; int sn = 0;
-        /* prepare the stage's input with the reference, then forget the peak of the preparation */
+        /* the stage's input is prepared by the reference in a child process writing into shared memory, so the
+           preparation's own peak never enters this process's ru_maxrss */
+        uint8_t *o = mmap(NULL, cap, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0), *d = malloc((size_t)n + 64);
+        int32_t *I = mmap(NULL, 4096 * 4, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+        if (o == MAP_FAILED || I == MAP_FAILED || !d) { fprintf(stderr, "out of memory\n"); return 2; }
+        int *shared_sn = (int *)(I + 4000);
+        int r = 1 << vec_rlog18(n, 0), sn = 0;
+        int32_t *A = NULL;
+        pid_t pid = fork();
+        if (pid == 0) {
+            int32_t *B = malloc(((size_t)n + 1) * 4); int v = 0;
+            if (!strcmp(op, "unbwt")) v = indep_reference.bwt_aux(in, o, B, n, r, I, 1);
+            if (!strcmp(op, "unlzp")) v = indep_reference.lzp_compress(in, o, n, 17, 96, 1);
+            if (!strcmp(op, "unqlfc")) v = indep_reference.qlfc_compress(in, o, n, 2, 4 << 20, 1);
+            if (!strcmp(op, "d18")) v = indep_reference.c18_compress(in, o, cap, n, &P, 1);
+            *shared_sn = v; _exit(0);
+        }
+        waitpid(pid, NULL, 0); sn = *shared_sn;
+        touch(d, (size_t)n + 64);
+        if (!strcmp(op, "bwt") || !strcmp(op, "lzp") || !strcmp(op, "qlfc") || !strcmp(op, "c18")) touch(o, cap);
+        else for (size_t i = 0; i < cap; i += 4096) d[0] ^= o[i];    /* fault the shared pages in */
         if (!strcmp(op, "unbwt") || !strcmp(op, "bwt")) { A = malloc(((size_t)n + 1) * 4); touch(A, ((size_t)n + 1) * 4); }
-        if (!strcmp(op, "unbwt")) indep_reference.bwt_aux(in, o, A, n, r, I, 1);
-        if (!strcmp(op, "unlzp")) { sn = indep_reference.lzp_compress(in, o, n, 17, 96, 1); }
-        if (!strcmp(op, "unqlfc")) { sn = indep_reference.qlfc_compress(in, o, n, 2, 4 << 20, 1); }
-        if (!strcmp(op, "d18")) { sn = indep_reference.c18_compress(in, o, cap, n, &P, 1); }
-        (void)s; (void)cnt;
-        /* the preparation's peak is in ru_maxrss already; re-measure from a fresh process to avoid it: */
         double base = maxrss_mib();
         double t0 = now(); int rc = 0;
         if (!strcmp(op, "bwt")) rc = X->bwt_aux(in, o, A, n, r, I, th);
