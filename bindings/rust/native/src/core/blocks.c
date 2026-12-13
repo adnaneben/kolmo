@@ -275,8 +275,12 @@ static __attribute__((noinline)) size_t kw_route_block(codec_ctx *xp, const plan
         /* alt: the probe's table first (len >= 256 KiB here, so the block's buffer holds its 128 KiB: no allocation and no
          * fresh pages per block), then the plain coding */
         uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, cap + 4);
-        int full = len < (256u << 10) || (alt && cap >= sizeof(uint32_t) << KW_HB && kw_part_repeats(raw, len, (uint32_t *)(void *)alt));
-        if (alt && !full) {
+        /* no buffer for the comparison (an allocation failed; scr was the same buffer, so this covers a route frame made
+         * without scratch too): the plain block, never a route frame that was not weighed against it. grow does not go
+         * through the KOLMO_TESTING allocation counter, so no test forces this path. */
+        if (!alt) return 0;
+        int full = len < (256u << 10) || (cap >= sizeof(uint32_t) << KW_HB && kw_part_repeats(raw, len, (uint32_t *)(void *)alt));
+        if (!full) {
             const size_t sn = 16u << 10; size_t cs = 0;
             for (int k = 0; k < 3; k++) {
                 size_t z = codec_compress(xp, codec, level, raw + (k == 0 ? 0 : k == 1 ? ((len - sn) / 2) & ~(size_t)63 : len - sn), sn, alt, cap);
@@ -284,7 +288,7 @@ static __attribute__((noinline)) size_t kw_route_block(codec_ctx *xp, const plan
             }
             full = (double)cs / (double)(3 * sn) < 1.02 * (double)cl / (double)len;
         }
-        size_t pc = alt && full ? codec_compress(xp, codec, level, raw, len, alt, cap) : 0;
+        size_t pc = full ? codec_compress(xp, codec, level, raw, len, alt, cap) : 0;
         if (pc && pc < cl) cl = 0;
     }
     return cl;
