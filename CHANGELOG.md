@@ -149,6 +149,87 @@
 
   **Intentional change:** `-e` and `--extreme` were first accepted with no effect (`-9e` was `-9`, for scripts written
   for xz). They now turn on rebuilds. No release shipped the old meaning: 0.0.2 refused `-e`.
+- **JPEG files with restart markers are recompressed at ultra (kjpg, codec 52).** A block that starts a JPEG file
+  whose headers define a restart interval is decoded to its quantised DCT coefficients, which are coded with a context
+  model (edge-continuity predictions from the blocks above and to the left, the co-located block of the component
+  before, mixed counters at two rates); the decoder writes the Huffman-coded scans again and gives the file back byte
+  for byte. It replaces the context-mixing attempt on those blocks. Covered: baseline, extended and progressive
+  Huffman JPEG, 8-bit, grey/YCbCr/CMYK, any sampling, multiple scans, trailing bytes, several images in one file;
+  truncated or damaged files are coded up to the damage. Anything the codec cannot reproduce exactly takes the normal
+  path as before: the encoder checks the exact bytes before it keeps a kjpg block. The codec is used only where it
+  is sure to be smaller without the general model being run as well: a block the planner stores at once stays
+  stored; a fast LZ pass must find under 5% in the block, or the codec is not run; and the kjpg stream must be at
+  most 78% of that pass (on the 174 such files measured the general model was never below 85%), or it is dropped.
+  Every other block is coded exactly as before, so no file is larger. One kind of block pays for two coders: one
+  that passes the LZ test and whose kjpg stream then comes out above the bar. The codec's pass is given up where the
+  stream passes the bar, but that is near its end (no stream measured was above 85% of the LZ pass), so most of the
+  pass is paid before the block is coded as before. No corpus file with a restart interval is such a block. A
+  generated quality-100 4:4:4 file of 57 KB was (stream at 80.8% of the LZ pass, given up 96.6% of the way through:
+  main's bytes at 0.72 to 0.75 times main's encode speed, timings jpeg-kjpg4 and jpeg-kjpg5). The bar was not moved
+  for it. Instead **a JPEG whose quantisation tables are all ones (quality 100) is left to the normal path**, read
+  from the headers before anything is run. That is a carve-out for the one kind of file seen on this path, not a
+  rule about quality 100: the 57 corpus files with such tables (none has a restart interval, so none was routed and
+  no corpus frame changes) span 61% to 84% of the LZ pass, and of the 34 that pass the LZ test 18 are at or under
+  the bar and 16 above it. A damaged file can still pay for the codec's pass
+  (`tests/jpeg/damaged_rst_number.jpg`, 5.9 KB: 0.87 to 0.89 times main's encode speed in jpeg-kjpg5). Of the 48 corpus
+  files with a restart interval, 34 (17.3 of 18.1 MB) are coded by kjpg; 12 that the LZ pass shortens (logos, icons,
+  near-empty pages; 0.7 MB) and 2 that were stored keep their old bytes. The 12 pay for the LZ pass on the way to
+  their old bytes: 0.4 to 0.5% of their encode time, timed inside the encoder. On a block of 64 KiB or more the
+  first quarter goes through the LZ coder alone first, and where that already settles the test the whole pass is
+  not run: on the six logos (85 to 115 KB) the route's extra work falls from 0.35-0.41% to 0.09-0.11% of the
+  instructions main spends on the file. Coding those 14 with kjpg as well would
+  take 22% and 26% off them, for twice the encode time and more memory than the general model, or several times
+  the time of storing: that is left for a mode beyond ultra.
+  **Why only restart markers, and only ultra:** timed on 16 files, the codec is about 26% smaller than main but codes
+  about 1 MB/s. Main stores most JPEG files in milliseconds (level 9, and ultra on files without restart markers), so
+  there the codec is 50 to 100 times slower and does not belong in a level; it would fit an archive mode. On the files
+  with a restart interval main's ultra already runs its general model, and against that the codec was smaller and
+  about 2.5 times faster to decode. Run in place of that model, and timed again (1, 4 and 10 threads) on 9 files of
+  0.4 to 0.8 MB that the route sends to the codec: frames 0.62 to 0.76 times main's ultra (0.735 in total), encode
+  0.98 to 1.27 times as fast, decode 2.1 to 2.4 times as fast, peak memory 0.45 to 0.80 times (encode) and 0.57 to
+  0.74 times (decode). With the LZ pass in front, on 3 routed files of 39 to 791 KB: encode 0.93 to 1.23 times as
+  fast, decode 1.8 to 2.3 times, memory 0.52 to 0.92 and 0.57 to 0.72 times. Without the gate the same build fails
+  on the JPEG files main stores (100 times slower) and passes the memory rule on only 6 of the 8 others, so the gate
+  stays. The restart interval is the header property that separated the two groups on the 16 timed files (8 and 8);
+  in the whole corpus main's ultra ends in context mixing on 46 of the 48 files that have one, and the two it stores
+  stay stored. Frame bytes at -U, one thread, 296 JPEG files in a fixed split (`benchmark/jpeg`):
+
+  | | dev (145 files, 24,263,261 B) | held-out (151 files, 14,100,839 B) |
+  |---|---:|---:|
+  | Kolmo -U before | 22,855,662 | 13,245,866 |
+  | **Kolmo -U now** | **18,912,289** | **12,836,179** |
+  | files routed to kjpg | 31 (16,081,396 B: 15,294,578 -> 11,351,205) | 3 (1,246,288 B: 1,161,236 -> 751,549) |
+
+  No file is larger than before, and levels 1-9 write the same bytes as before on all 296. With the gate off, the codec
+  alone takes the corpus to 69.6% / 69.4% (`cjxl --lossless_jpeg=1` 78.8% / 76.7%, paq8px -8 66.6% / 64.6%). Format:
+  codec id 52 is new; 0.0.1 and 0.0.2 refuse a frame that holds it (FORMAT.md section 26 gives the model bit by
+  bit; `tests/kjpg_reference.py`, an independent Python decoder written from it, decodes ten pinned frames,
+  `tests/v12/codecs/kjpg`, and twelve vectors, `tests/vectors/kjpg`, in `make check`).
+  Decoder memory is known from the block header (`kolmo_frame_cost` counts kjpg as model bytes): 132 bytes per 8x8
+  block of the picture, the metadata and 11.9 MB, whatever the size of the file. Two consequences are handled.
+  A large picture in a small file (2822x2822 in 0.5 MB) peaked 6.6 MiB above main's encode on one thread (timing
+  jpeg-kjpg4): the codec's large arrays are now mapped and given back to the system when freed, so the arrays of the
+  check decode no longer come on top of the encoder's, and the metadata tables (3.4 MiB) are freed before the
+  coefficients are coded, in the decoder too. And under an explicit memory limit (`-M`), where the frame must decode
+  within the limit, a block whose picture needs more than the limit is not given to the codec (asked from the JPEG
+  headers before the codec runs, and again for the stream written): before this a generated 16.8 MB JPEG of 20000x17440
+  compressed with `-U -M 256M` gave a frame that needed 724 MiB and did not decode with `-M 256M`. Frames written
+  without a limit are the same bytes as before. A safety review of the codec before it merged found three more
+  things, fixed here with no frame changed. The decoder took its arrays from the frame in a part's metadata before
+  it compared that frame with the block count in the part's header, the count the declared figure is computed from:
+  a 93-byte stream that declared one block over the metadata of a 4096x4096 picture made it take 42.7 MB against
+  11.97 MB declared before it refused the part (2.2 GiB against 20 MB with a larger frame). The count is now compared
+  first, a part of no blocks is not a stream, and `tests/test_decoder_hardening.c` counts every allocation of the
+  codec against the declared figure (`fuzz/regressions/fuzz_kjpg`). The encoder's arrays follow the picture's blocks
+  too, while the block coder's planner counts 24 n + 32 MiB for the codec: a flat 8.4 MB JPEG of 2^24 blocks would
+  have taken 2.2 GiB. The codec is now given that figure (or what `-M` leaves) and leaves a picture that needs more
+  to the general coder, from its headers and before it allocates; a second picture in the same block is counted
+  beside the first, which is still held while it is read. The photographs routed to the codec take up to 0.84 of the
+  figure. And the parts of one stream (one per picture of the file) are bounded together as one part is: at most
+  `16 + n / 4096` parts, `2 n + 65536` blocks and `64 n + 2^20` MCUs of scans for n bytes of file (FORMAT.md 26.1).
+  Each part is decoded with 11.8 MB of tables of its own and could be 30 bytes long and still declare 65536 blocks,
+  20 ms and more of decoding. Entry points for a
+  container route (PDF `DCTDecode`): `kjpg_compress`, `kjpg_decompress`, `kjpg_need` in `src/codecs/kjpg.c`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded
