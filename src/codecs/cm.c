@@ -201,6 +201,7 @@ typedef struct {
     /* model 4 initialises a row of the mixers and the two large APMs when it is first used (the same values as setting
      * every row at the start, without writing megabytes for a short stream): the row templates and the rows' flags */
     int16_t q0[4][CM4_NIP]; uint16_t a0[33]; uint8_t *rdy;   /* rdy: CM_W1 + CM_W2 + CM_W3 + CM_W4 + 2 * 65536 flags */
+    int mapped;                                       /* the model's memory came from cm_big_m(.., 1) */
 } cm_t;
 
 static inline uint32_t cm_hmix(uint32_t a) { a ^= a >> 15; a *= 0x2C1B3C6Du; a ^= a >> 12; a *= 0x297A2D39u; a ^= a >> 15; return a; }
@@ -212,14 +213,14 @@ static inline uint32_t cm_hmix(uint32_t a) { a ^= a >> 15; a *= 0x2C1B3C6Du; a ^
 #ifndef KMEM_SAMPLE_NS   /* built on its own (tests/test_cm_compact.c): no governor */
 #include <stdatomic.h>
 #define KMEM_UNLIMITED UINT64_MAX
-static _Thread_local int kmem_tls_job; static _Thread_local uint64_t kmem_tls_cap, kmem_tls_dec_limit; static _Thread_local size_t kmem_tls_raw;
+static _Thread_local int kmem_tls_job, kmem_tls_cmmap; static _Thread_local uint64_t kmem_tls_cap, kmem_tls_dec_limit; static _Thread_local size_t kmem_tls_raw;
 static size_t cm_used;   /* bytes the models hold (tests/test_cm_compact.c checks it returns to 0) */
 static void kmem_reserve(uint64_t b, uint64_t cap) { (void)cap; cm_used += b; }
 static int kmem_try_reserve(uint64_t b, uint64_t cap) { (void)cap; cm_used += b; return 1; }
 static void kmem_release(uint64_t b) { cm_used -= b; }
-typedef struct { uint64_t cap, dec_limit; size_t raw; } kmem_ctx;
-static kmem_ctx kmem_ctx_get(void) { kmem_ctx c = {kmem_tls_cap, kmem_tls_dec_limit, kmem_tls_raw}; return c; }
-static void kmem_ctx_set(kmem_ctx c) { kmem_tls_cap = c.cap; kmem_tls_dec_limit = c.dec_limit; kmem_tls_raw = c.raw; }
+typedef struct { uint64_t cap, dec_limit; size_t raw; int cmmap; } kmem_ctx;
+static kmem_ctx kmem_ctx_get(void) { kmem_ctx c = {kmem_tls_cap, kmem_tls_dec_limit, kmem_tls_raw, kmem_tls_cmmap}; return c; }
+static void kmem_ctx_set(kmem_ctx c) { kmem_tls_cap = c.cap; kmem_tls_dec_limit = c.dec_limit; kmem_tls_raw = c.raw; kmem_tls_cmmap = c.cmmap; }
 static uint64_t kmem_buffers(uint64_t raw) { return 2 * raw + ((uint64_t)1 << 20); }
 #endif
 static atomic_long cm_models_made;   /* models allocated (tests: a refused model is never allocated) */
@@ -348,15 +349,33 @@ static void *cm_big(size_t n) {
     return p;
 }
 static void cm_big_free(void *p, size_t n) { if (p) munmap(p, n); }
+#elif defined(__APPLE__)
+/* macOS: calloc by default; mapped pages for the models a thread makes while its kmem_tls_cmmap is set (core/memory.c:
+ * only the font route's call and its threads). The route codes one file twice: the first coding's tables, mapped, go
+ * back to the system when freed, where freed calloc memory would stay resident beside the second coding's; the font
+ * frame decoder maps its nested frames' models the same way. Same contents either way. */
+#include <sys/mman.h>
+static void *cm_big_m(size_t n, int mapped) {
+    if (!mapped) return calloc(1, n);
+    void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    return p == MAP_FAILED ? NULL : p;
+}
+static void cm_big_free_m(void *p, size_t n, int mapped) { if (p) { if (mapped) munmap(p, n); else free(p); } }
+#define CM_BIG_MAP 1
 #else
 static void *cm_big(size_t n) { return calloc(1, n); }
 static void cm_big_free(void *p, size_t n) { (void)n; free(p); }
 #endif
+#ifndef CM_BIG_MAP
+static void *cm_big_m(size_t n, int mapped) { (void)mapped; return cm_big(n); }
+static void cm_big_free_m(void *p, size_t n, int mapped) { (void)mapped; cm_big_free(p, n); }
+#endif
 static void cm_free_parts(cm_t *m) {
-    for (int i = 1; i < CM_NSLOT; i++) if (m->tbi[i]) cm_big_free(m->t[i], m->tbi[i]);
-    cm_big_free(m->w3, sizeof(*m->w3) * CM_W3); cm_big_free(m->w4, sizeof(*m->w4) * CM_W4);
-    cm_big_free(m->rdy, CM4_RA2 + 2 * 65536); cm_big_free(m->q1, sizeof(*m->q1) * CM_W1); cm_big_free(m->q2, sizeof(*m->q2) * CM_W2); cm_big_free(m->q3, sizeof(*m->q3) * CM_W3); cm_big_free(m->q4, sizeof(*m->q4) * CM_W4);
-    cm_big_free(m->a3, sizeof(*m->a3) * CM_A3); cm_big_free(m->mt, ((size_t)m->mmask + 1) * 4); cm_big_free(m->mprev, m->mprev_n); free(m);
+    for (int i = 1; i < CM_NSLOT; i++) if (m->tbi[i]) cm_big_free_m(m->t[i], m->tbi[i], m->mapped);
+    cm_big_free_m(m->w3, sizeof(*m->w3) * CM_W3, m->mapped); cm_big_free_m(m->w4, sizeof(*m->w4) * CM_W4, m->mapped);
+    cm_big_free_m(m->rdy, CM4_RA2 + 2 * 65536, m->mapped); cm_big_free_m(m->q1, sizeof(*m->q1) * CM_W1, m->mapped); cm_big_free_m(m->q2, sizeof(*m->q2) * CM_W2, m->mapped); cm_big_free_m(m->q3, sizeof(*m->q3) * CM_W3, m->mapped); cm_big_free_m(m->q4, sizeof(*m->q4) * CM_W4, m->mapped);
+    cm_big_free_m(m->a3, sizeof(*m->a3) * CM_A3, m->mapped); cm_big_free_m(m->mt, ((size_t)m->mmask + 1) * 4, m->mapped); cm_big_free_m(m->mprev, m->mprev_n, m->mapped);
+    if (m->mapped) cm_big_free_m(m, sizeof(cm_t), 1); else free(m);
 }
 #ifdef KOLMO_CM_COMPACT
 /* Only these two context banks depend on a single previous byte. Map
@@ -512,7 +531,9 @@ static cm_t *cm_new_xm(uint8_t *buf, int bb, int v2, size_t chain, int lx, uint3
     if (kmem_tls_dec_limit && mem > kmem_tls_dec_limit) return NULL;   /* decoding: more than the frame declares */
     size_t resv = cm_acquire(mem);
     atomic_fetch_add_explicit(&cm_models_made, 1, memory_order_relaxed);
-    cm_t *m = calloc(1, sizeof(cm_t)); if (!m) { cm_release(resv); return NULL; }
+    int mapped = kmem_tls_cmmap;                      /* this call's threads only (core/memory.c) */
+    cm_t *m = mapped ? cm_big_m(sizeof(cm_t), 1) : calloc(1, sizeof(cm_t)); if (!m) { cm_release(resv); return NULL; }
+    m->mapped = mapped;
     int nm = 0;
     if (v2 >= 4) { m->mid[nm++] = 0; for (int i = 1; i < CM_NSLOT; i++) if (mask >> i & 1) m->mid[nm++] = (uint8_t)i; }
     else for (nm = 0; nm < CM_NMOD(v2); nm++) m->mid[nm] = (uint8_t)nm;
@@ -530,18 +551,18 @@ static cm_t *cm_new_xm(uint8_t *buf, int bb, int v2, size_t chain, int lx, uint3
             if (!m->tbi[i]) goto fail;
         }
 #endif
-        m->t[i] = cm_big(m->tbi[i]); if (!m->t[i]) goto fail;
+        m->t[i] = cm_big_m(m->tbi[i], m->mapped); if (!m->t[i]) goto fail;
     }
     if (v2 == 4) {   /* the 16-bit mixer's rows, each weight 1/4 (rows are set from the templates when first used) */
-        m->q1 = cm_big(sizeof(*m->q1) * CM_W1); m->q2 = cm_big(sizeof(*m->q2) * CM_W2); m->q3 = cm_big(sizeof(*m->q3) * CM_W3); m->q4 = cm_big(sizeof(*m->q4) * CM_W4);
-        m->rdy = cm_big(CM4_RA2 + 2 * 65536);
+        m->q1 = cm_big_m(sizeof(*m->q1) * CM_W1, m->mapped); m->q2 = cm_big_m(sizeof(*m->q2) * CM_W2, m->mapped); m->q3 = cm_big_m(sizeof(*m->q3) * CM_W3, m->mapped); m->q4 = cm_big_m(sizeof(*m->q4) * CM_W4, m->mapped);
+        m->rdy = cm_big_m(CM4_RA2 + 2 * 65536, m->mapped);
         if (!m->q1 || !m->q2 || !m->q3 || !m->q4 || !m->rdy) goto fail;
         for (int k = 0; k < 4; k++) for (int j = 0; j < CM4_NIP; j++) m->q0[k][j] = 1024;
         for (int j = 0; j < 33; j++) m->a0[j] = (uint16_t)(cm_SQ(m->sq, (j - 16) * 128) * 16);
     }
     if (v2) {
-        if (v2 != 4) { m->w3 = cm_big(sizeof(*m->w3) * CM_W3); m->w4 = cm_big(sizeof(*m->w4) * CM_W4); }
-        m->a3 = cm_big(sizeof(*m->a3) * CM_A3);
+        if (v2 != 4) { m->w3 = cm_big_m(sizeof(*m->w3) * CM_W3, m->mapped); m->w4 = cm_big_m(sizeof(*m->w4) * CM_W4, m->mapped); }
+        m->a3 = cm_big_m(sizeof(*m->a3) * CM_A3, m->mapped);
         if ((v2 != 4 && (!m->w3 || !m->w4)) || !m->a3) goto fail;
         if (v2 != 4) for (int i = 0; i < CM_W3; i++) for (int j = 0; j < CM_NIX3; j++) m->w3[i][j] = 1 << 14;
         if (v2 != 4) for (int i = 0; i < CM_W4; i++) for (int j = 0; j < CM_NIX3; j++) m->w4[i][j] = 1 << 14;
@@ -560,9 +581,9 @@ static cm_t *cm_new_xm(uint8_t *buf, int bb, int v2, size_t chain, int lx, uint3
     m->buf = buf; m->c0 = 1;
     m->mmask = (1u << 22) - 1;
     if (v2 == 4) { int b = 16; while (b < 22 && ((size_t)1 << b) < n) b++; m->mmask = (1u << b) - 1; }   /* model 4: about one slot per byte */
-    m->mt = cm_big(((size_t)m->mmask + 1) * 4); if (!m->mt) goto fail;
+    m->mt = cm_big_m(((size_t)m->mmask + 1) * 4, m->mapped); if (!m->mt) goto fail;
     for (int i = 0; i < 64; i++) m->mc[i] = 1u << 15;
-    if (chain) { m->mprev_n = chain; m->mprev = cm_big(chain); if (!m->mprev) goto fail; }
+    if (chain) { m->mprev_n = chain; m->mprev = cm_big_m(chain, m->mapped); if (!m->mprev) goto fail; }
     if (v2 == 4 && n + 8 > CM4_MWIN) m->mwin = CM4_MWIN;   /* model 4: the chain is a ring of the last CM4_MWIN positions */
     cm_set_tune(m, (cm_tune_t){0, 0, 0});
     return m;

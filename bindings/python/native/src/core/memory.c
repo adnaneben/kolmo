@@ -306,10 +306,12 @@ static _Thread_local uint64_t kmem_tls_dec_limit;   /* decoding: a model larger 
  * that the declared figure does not cover (kimg's error rows) are refused above it, with KOLMO_ERR_MEMORY. */
 static _Thread_local uint64_t kmem_tls_dec_cap;
 static _Thread_local size_t kmem_tls_raw;           /* the block being coded (bytes): the cap covers its buffers too */
+static _Thread_local int kmem_tls_cmmap;            /* context-mixing tables as mapped pages (codecs/cm.c cm_big_m): set by
+                                                    * the font route for its call only, and handed to the call's threads */
 /* What a thread hands to the threads it starts for the same call (trials, parts, planner samples). */
-typedef struct { uint64_t cap, dec_limit; size_t raw; } kmem_ctx;
-static kmem_ctx kmem_ctx_get(void) { kmem_ctx c = {kmem_tls_cap, kmem_tls_dec_limit, kmem_tls_raw}; return c; }
-static void kmem_ctx_set(kmem_ctx c) { kmem_tls_cap = c.cap; kmem_tls_dec_limit = c.dec_limit; kmem_tls_raw = c.raw; }
+typedef struct { uint64_t cap, dec_limit; size_t raw; int cmmap; } kmem_ctx;
+static kmem_ctx kmem_ctx_get(void) { kmem_ctx c = {kmem_tls_cap, kmem_tls_dec_limit, kmem_tls_raw, kmem_tls_cmmap}; return c; }
+static void kmem_ctx_set(kmem_ctx c) { kmem_tls_cap = c.cap; kmem_tls_dec_limit = c.dec_limit; kmem_tls_raw = c.raw; kmem_tls_cmmap = c.cmmap; }
 /* the buffers every block needs besides its codec's own: the decoded block, the transform buffer (block + slack) and
  * the codec's output or input copy, plus 1 MiB of small state. Part of both the encoder's estimate and the figure a
  * frame declares, so the same function is used on both sides. */
