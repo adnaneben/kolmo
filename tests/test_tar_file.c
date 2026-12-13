@@ -4,6 +4,7 @@
 #undef NDEBUG
 #include <assert.h>
 #include <errno.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -16,18 +17,27 @@ static int watched_fd = -1, reject_members;
 static size_t archive_size;
 static atomic_uint attempts, opened, closed;
 
+/* Only views of the watched input count: the library also maps anonymous working arrays (src/algo/bigmem.h), which
+ * are not member views. The views' addresses are kept so that only their unmappings count as closed. */
+static void *views[256]; static size_t nviews; static pthread_mutex_t views_mu = PTHREAD_MUTEX_INITIALIZER;
 static void *watched_mmap(void *addr, size_t size, int prot, int flags, int fd, off_t offset) {
     if (watched_fd >= 0 && fd == watched_fd && size != archive_size) {
         atomic_fetch_add(&attempts, 1);
         if (reject_members) { errno = ENOMEM; return MAP_FAILED; }
     }
     void *result = mmap(addr, size, prot, flags, fd, offset);
-    if (watched_fd >= 0 && result != MAP_FAILED) atomic_fetch_add(&opened, 1);
+    if (watched_fd >= 0 && fd == watched_fd && result != MAP_FAILED) {
+        atomic_fetch_add(&opened, 1);
+        pthread_mutex_lock(&views_mu); if (nviews < sizeof views / sizeof *views) views[nviews++] = result; pthread_mutex_unlock(&views_mu);
+    }
     return result;
 }
 static int watched_munmap(void *addr, size_t size) {
     int result = munmap(addr, size);
-    if (watched_fd >= 0 && !result) atomic_fetch_add(&closed, 1);
+    if (result) return result;
+    pthread_mutex_lock(&views_mu);
+    for (size_t i = 0; i < nviews; i++) if (views[i] == addr) { views[i] = views[--nviews]; atomic_fetch_add(&closed, 1); break; }
+    pthread_mutex_unlock(&views_mu);
     return result;
 }
 #define mmap watched_mmap
