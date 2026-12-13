@@ -438,10 +438,12 @@ size_t kolmo_klzma_compress_el(const uint8_t *in, size_t n, uint8_t *out, size_t
     E->in = in; E->n = (uint32_t)n;
     int hlog = 16; while (hlog < 24 && ((size_t)1 << hlog) < n) hlog++;
     km_mf *M = &E->mf; M->in = in; M->n = (uint32_t)n; M->hlog = hlog; M->depth = KM_LV[level].depth; M->nice = (uint32_t)KM_LV[level].nice; M->bt = KM_LV[level].bt;
-    /* the tree or chain is the large array (8 bytes per input byte for the tree) and its size follows the block:
-     * bigmem.h maps it, so it leaves memory when freed instead of staying in malloc's cache at the last block's size */
+    /* the tree (8 bytes per input byte, levels 3-9) follows the block's size: bigmem.h maps it (macOS too), so it leaves
+     * memory when freed instead of staying in malloc's cache at the last block's size. The chain (4 bytes per input
+     * byte, levels 1-2, -8's trials) keeps the BWT arrays' policy: it is the suffix array's size, so on macOS malloc
+     * reuses one cached block for both (mapping it cost silesia.tar -8 -T 1 +87 MiB) */
     M->h4 = malloc(sizeof(uint32_t) << hlog);   /* a fixed size per hlog: malloc reuses it across blocks (mapping it cost dickens -U 37 MiB) */ M->h3 = malloc(sizeof(uint32_t) << 16); M->h2 = malloc(sizeof(uint32_t) << 16);
-    if (M->bt) M->son = kolmo_big_alloc2(sizeof(uint32_t) * 2 * ((size_t)n + 1)); else M->chain = kolmo_big_alloc2(sizeof(uint32_t) * ((size_t)n + 1));
+    if (M->bt) M->son = kolmo_big_alloc2(sizeof(uint32_t) * 2 * ((size_t)n + 1)); else M->chain = kolmo_big_alloc(sizeof(uint32_t) * ((size_t)n + 1));
     if (!M->h4 || !M->h3 || !M->h2 || !(M->bt ? (void *)M->son : (void *)M->chain) || km_model_init(&E->m, lc, lp, pb)) goto out;
     memset(M->h4, 0xFF, sizeof(uint32_t) << hlog); memset(M->h3, 0xFF, sizeof(uint32_t) << 16); memset(M->h2, 0xFF, sizeof(uint32_t) << 16);
     {   /* K workers beside the parse (not with two threads: one worker beside the parse gained nothing in KLZH2) */
@@ -498,7 +500,7 @@ size_t kolmo_klzma_compress_el(const uint8_t *in, size_t n, uint8_t *out, size_t
 out:
     km_mt_end(M->mt);
     free(M->h4); free(M->h3); free(M->h2);
-    kolmo_big_free2(M->chain, sizeof(uint32_t) * ((size_t)M->n + 1)); kolmo_big_free2(M->son, sizeof(uint32_t) * 2 * ((size_t)M->n + 1));
+    kolmo_big_free(M->chain, sizeof(uint32_t) * ((size_t)M->n + 1)); kolmo_big_free2(M->son, sizeof(uint32_t) * 2 * ((size_t)M->n + 1));
     free(E->m.lit); free(E);
     return r;
 }
