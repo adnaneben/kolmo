@@ -4,7 +4,7 @@ spelling, and for every level 1-9 and ultra, `-Ne` against `-N` on the test inpu
 usage: python3 tests/test_rebuild_switch.py [build/kolmo]
 
 The inputs are the 0.0.1 originals at the top of tests/v12 (no embedded compressed data), the MP3 files of
-tests/v12/codecs/kmp3, tests/v12/r0.0.2/in/bundle.tar, and files made here that hold compressed data: gzip, bzip2,
+tests/v12/codecs/kmp3, tests/v12/r0.0.2/in/bundle.tar, the Parquet and Arrow IPC files of tests/kcol, and files made here that hold compressed data: gzip, bzip2,
 zlib streams inside a binary, a PDF with a Flate stream, a tar and a zip with compressed members, and an SQLite
 database.
 
@@ -45,6 +45,8 @@ ROUTED = {
     # stream rebuilds (codec 58: bzip2, LZW; levels 8, 9 and ultra; #128). The route's gates (CHANGELOG.md) decline
     # members.tar's bzip2 member, so that file stays byte-identical.
     ("8", "text.txt.bz2"), ("9", "text.txt.bz2"), ("U", "text.txt.bz2"),
+    # the columnar route (codec 57, tests/test_kcol.py): ultra only; Snappy Parquet and uncompressed Arrow IPC
+    ("U", "seed_snappy.parquet"), ("U", "seed_v2.parquet"), ("U", "seed_mixed.parquet"), ("U", "seed_arrow.feather"),
 }
 
 ENV = {k: v for k, v in os.environ.items() if k not in ("KOLMO_MEMLIMIT", "KOLMO_REBUILD")}
@@ -174,6 +176,8 @@ def inputs(work):
         out[p.name] = p.read_bytes()
     out["bundle.tar"] = (V12 / "r0.0.2/in/bundle.tar").read_bytes()
     out["glyphs.ttf"] = synth_ttf()   # a TrueType font: the font route takes it at -Ue (ROUTED)
+    for p in sorted((ROOT / "tests/kcol").glob("seed_*")):   # Parquet and Arrow IPC files (the columnar route's seeds)
+        out[p.name] = p.read_bytes()
     t1, t2 = words(60000, 1), words(60000, 2)
     out["text.txt.gz"] = gzip.compress(t1, 6, mtime=0)
     out["text.txt.bz2"] = bz2.compress(t2, 9)

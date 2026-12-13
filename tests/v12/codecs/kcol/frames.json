@@ -1,0 +1,102 @@
+{
+ "codec": "kcol",
+ "release": "0.0.3",
+ "frames": [
+  {
+   "file": "seed_arrow.feather.LUe.kolmo",
+   "input": "in/seed_arrow.feather",
+   "options": "-Ue",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (written before its release by the claude/columnar-unwrap build: codec 57 kcol, the rebuild switch e)",
+   "frame_sha256": "b2aa2095ae219f2588dc107a509b5c445f4ae2290b911839a0dba4ee5fa07757",
+   "frame_bytes": 3438,
+   "decoded_sha256": "0ff046e1819c729f0c3c2b8d370165dd1beffd1368c481124162bd81a943f9ab",
+   "decoded_bytes": 57474,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 41,
+    "orig": 57474,
+    "blocks": [
+     [
+      57,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "seed_mixed.parquet.LUe.kolmo",
+   "input": "in/seed_mixed.parquet",
+   "options": "-Ue",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (written before its release by the claude/columnar-unwrap build: codec 57 kcol, the rebuild switch e)",
+   "frame_sha256": "dcb9befc1dcb8b5a6e7435990f0189cf46a852407489b91c2b50db871dd73c09",
+   "frame_bytes": 4797,
+   "decoded_sha256": "e43380e5f0ace2e1ff823c9aaf4f73e1ccd19f47968db5ba2bce79a3d2929ec6",
+   "decoded_bytes": 31270,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 41,
+    "orig": 31270,
+    "blocks": [
+     [
+      57,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "seed_snappy.parquet.LUe.kolmo",
+   "input": "in/seed_snappy.parquet",
+   "options": "-Ue",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (written before its release by the claude/columnar-unwrap build: codec 57 kcol, the rebuild switch e)",
+   "frame_sha256": "2b552c8f2d900940ab469eab9df0364692707c85db1c0269707dc4d80759f13a",
+   "frame_bytes": 4655,
+   "decoded_sha256": "8532d8273c0ca3e4022e9522fe431615fedc0462f02ba2b3477b8c6b38e31b05",
+   "decoded_bytes": 30910,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 41,
+    "orig": 30910,
+    "blocks": [
+     [
+      57,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "seed_v2.parquet.LUe.kolmo",
+   "input": "in/seed_v2.parquet",
+   "options": "-Ue",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (written before its release by the claude/columnar-unwrap build: codec 57 kcol, the rebuild switch e)",
+   "frame_sha256": "656df3901341fab6975c656cfa531e07bae9c08ce99535cd4e56247e319dbe9b",
+   "frame_bytes": 3368,
+   "decoded_sha256": "8cef61c03729f6de1c564f46a6d7692ce57191646103acc106f0c528df78512b",
+   "decoded_bytes": 26019,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 41,
+    "orig": 26019,
+    "blocks": [
+     [
+      57,
+      0,
+      0
+     ]
+    ]
+   }
+  }
+ ]
+}

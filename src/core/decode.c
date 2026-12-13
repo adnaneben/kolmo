@@ -126,7 +126,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
-    if (codec_is_whole_frame(codec)) return KOLMO_ERR_CORRUPT;   /* whole-frame codecs (video, SQLite, font, ...) are decoded whole, by run_decode */
+    if (codec_is_whole_frame(codec)) return KOLMO_ERR_CORRUPT;   /* whole-frame codecs (video, SQLite, font, columnar, rebuild) are decoded whole, by run_decode */
     if (codec == C_AUD) {                                       /* audio (kaud) block (version 11) */
         if (pl.t != T_NONE || pl.a > 1 || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
         if (aud_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
@@ -440,6 +440,59 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
 out:
     free(pb); free(t); if (full != dst) free(full); return ret;
 }
+/* the single codec-57 block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the columnar
+ * layout (codecs/kcol.c), whose inverse rebuilds the Parquet or Arrow IPC file */
+static int64_t kcol_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
+                                 uint64_t lo, uint64_t hi, int range, const kolmo_decode_limits *limits) {
+    const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]);
+    if (P->psum || e[13] || cl < 4 + HDR + IDX || raw != P->orig) return KOLMO_ERR_CORRUPT;
+    uint8_t *pb = NULL, *t = NULL, *full = NULL; const uint8_t *pay; int64_t ret = KOLMO_ERR_CORRUPT;
+    if (input_fd >= 0) {
+        pb = malloc(cl); if (!pb) return KOLMO_ERR_ALLOC;
+        if (read_block(input_fd, pb, cl, (off_t)P->poff[0])) { free(pb); return KOLMO_ERR_IO; }
+        pay = pb;
+    } else pay = src + P->poff[0];
+    if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
+    /* the rest of the payload is one whole nested frame (nested_frame_ok): it holds no whole frame and ends exactly at
+     * the end of this block */
+    int64_t tn;
+    { uint64_t o, en;
+      if (nested_frame_ok(pay + 4, cl - 4, &o, &en) || en != (uint64_t)(cl - 4) || o > (uint64_t)INT64_MAX) goto out;
+      tn = (int64_t)o; }
+    if (tn <= 0 || (uint64_t)tn > kc_layout_max(raw)) goto out;
+    /* Memory (docs/MEMORY-MODEL.md): the layout (tn), the output and, until the layout is decoded, the payload (2 raw at
+     * most: its compressed payload is freed before the output is allocated) are this frame's own buffers, as the
+     * encoder counts them in the figure it declares (core/compress.c); the nested frame decodes under what is left of
+     * the limit. A columnar frame always declares its figure: the nested frame's, these buffers and the scratch of
+     * its largest Snappy page (kc_scratch). The layout's size and, in kc_inverse, every page's are read from the
+     * stream, so each is checked against the declared figure before it is allocated: a frame that needs more is
+     * corrupt. */
+    uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0), own = 2 * (uint64_t)raw + (uint64_t)tn, scratch = 0;
+    {
+        const uint64_t inner = kmem_declared(pay[4 + 11]);
+        if (!P->memd || inner > P->memd || own > P->memd - inner) goto out;
+        scratch = P->memd - inner - own;
+    }
+    if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    t = malloc((size_t)tn);
+    if (!t) { ret = KOLMO_ERR_ALLOC; goto out; }
+    {   /* the caller's limits apply inside (the size limit to the outer frame, already checked: tn is bounded by raw) */
+        kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
+        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
+        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
+        if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+    }
+    free(pb); pb = NULL;                                        /* the payload is decoded: only the layout and the output remain */
+    full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
+    if (!full) { ret = KOLMO_ERR_ALLOC; goto out; }
+    if (kc_inverse(t, (size_t)tn, full, raw, scratch, NULL)) goto out;
+    if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
+    if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
+    else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }
+    else ret = (int64_t)raw;
+out:
+    free(pb); free(t); if (full != dst) free(full); return ret;
+}
 /* the single codec-53 block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the SQLite
  * layout (transforms/sqlite.c), whose inverse rebuilds the database */
 static int64_t sql_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
@@ -552,6 +605,7 @@ static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *d
         int64_t vr = wc == C_VID || wc == C_FONT ? vid_decode_frame(&P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits)
                    : wc == C_SQL ? sql_decode_frame(&P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits)
                    : wc == C_SRB ? srb_decode_frame(&P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits)
+                   : wc == C_KCOL ? kcol_decode_frame(&P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits)
                    : KOLMO_ERR_CORRUPT;                         /* a whole-frame id with no decoder in this build */
         free(P.poff); free(P.roff); return vr;
     }
