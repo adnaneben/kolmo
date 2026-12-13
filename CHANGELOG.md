@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Added
+
+- **SQLite databases and write-ahead logs (route R14, codec 53).** A file that starts with `SQLite format 3` (or a WAL
+  header) is split by page: b-tree headers and cell pointers, each table's and index's records cut into per-column
+  type codes, integers, floats, text and blobs, the unused bytes, overflow and other pages. The layout is coded as a
+  nested frame in two parts, structure and values (FORMAT.md §7.5). Only behind the `e` switch at ultra (`-Ue`,
+  `KOLMO_T_REBUILD`; ultra+ includes it): every level without `e`, `-U` included, writes the same bytes as before, and
+  `-1e` to `-9e` write their plain level's. With `-Ue`, a size probe sends a database to the route when its
+  layout probes at most 0.90 of the file, the normal path is coded first and the route's frame kept only when smaller
+  (a database never comes out larger than without the route), and the encoder checks that the layout rebuilds the
+  file byte for byte; reserved bytes per page, partial pages and odd page sizes keep the normal path. Coding both
+  paths costs encode time (0.50-0.65x the speed of `-U` on the measured corpus), which is why it is not plain `-U`.
+  Under `-M` the route runs only when the cap covers it beside ultra's floor, codes its layout under the cap less what
+  it holds (the governor's budget leaves those bytes out too), and keeps the normal frame when its rounded decode
+  figure would exceed the cap, so a frame decodes under the `-M` it was written with. The decoder refuses a codec-53
+  frame that needs more than it declares. Codec 53 has no function in the codec table: only the frame decoder runs
+  it, so a graph leaf naming it is refused. The nested frame decodes on one thread (one context-mixing model in memory at a
+  time). `tests/sqlite_reference.py`, an independent Python decoder written from FORMAT.md §7.5, rebuilds the frozen
+  codec-53 frames (`tests/v12/codecs/sqlite/`) in `make check`. Sizes, time and memory on a generated corpus
+  (benchmark/sqlite): see the pull request.
+
 ### Fixed
 
 - **A frame written under `--memlimit X` now always decodes under `--memlimit X`.** 37 MB of text compressed with
@@ -235,6 +256,15 @@
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded
   bytes as fast (LZ, Huffman, rANS, store), sort (BWT, KLZMA, audio profile 0) and model (context mixing, FASTQ
   family, GR6+, kimg, audio profile 1). A service bounds work by refusing frames over its model-byte budget.
+
+### KLZMA parse: composite path (review40 #93)
+
+- **`-9` is smaller on x86 code** (ooffice -0.52%). KLZMA has a strong parse, an encoder-only opt-in
+  (`KOLMO_KLZMA_STRONG`) for levels 6-9. After the longest match it also prices "match, literal, rep 0", as
+  LZMA-class optimisers do. `-9` uses it only in the coding a block keeps, never in trials and probes, and only on x86
+  code streams, the one type where it gained at least 0.5% and never made a file larger. Every other input runs the
+  same code as before, both bytes and instructions. The payload format is unchanged, and 0.0.1 and 0.0.2 decode the
+  new frames. Results are in `benchmark/klzma/RESULTS.md`; the timing is queued (`R19-93c`).
 
 ### Encoder routing: nine planner and coder fixes from the 40-reviewer review (and two more)
 
