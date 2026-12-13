@@ -88,6 +88,9 @@ rebuilt parts may decode more slowly, and decoding them needs 0.0.3 or later. Th
 (`CHANGELOG.md`); until a route takes a file, `-Ne` writes exactly what `-N` writes. As with xz's `-e`, the switch
 stays on when a later option changes the level. Library: `transforms |= KOLMO_T_REBUILD`; Python `rebuild=True`;
 Rust `Level::MAX.rebuild()`. The rules are in `docs/ACCEPTANCE.md` (section 3c).
+At levels 8 and 9, `e` also merges neighbouring tar members and content runs that share content into one block (-9e
+against -9: mozilla -3.85%, samba -1.48%). Where it merges, encoding takes longer and peak memory can be about twice
+plain -9's (mozilla, one thread: 583 against 285 MiB), within the level's cap and `-M`.
 
 Ultra is left out of the speed benchmarks because it runs at well under 1 MB/s. `-U --codec-level 2` goes further for
 ratio at the cost of decode speed: numeric graph leaves may also use context mixing when that is smaller (measured −11%
