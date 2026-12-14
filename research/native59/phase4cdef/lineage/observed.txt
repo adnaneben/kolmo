@@ -1,0 +1,51 @@
+Apple clang version 21.0.0 (clang-2100.4.1.1)
+manifest 189f6373 172 distinct source hashes, 9 review paths
+common objects research/native59/phase4cdef/exchange.c research/native59/phase4b/sort.c research/native59/phase4b/inverse.c research/native59/phase4c/transform/inverse.c research/native59/phase4c/model/model.c research/native59/phase4e/kernels.c research/native59/phase4f/route.c research/native59/phase4f/safe.c src/algo/krans.c src/algo/par.c tests/independence/inputs.c
+closure P4X1-A 29 project files, review paths 0
+  core src/algo/krans.c src/algo/krans.h src/algo/par.c src/algo/par.h src/arch/aarch64/crc32c_arm.c src/arch/crc32c.c src/arch/x86_64/crc32c_sse42.c
+  frame research/native59/phase4b/frame.c
+binary A 630d462fd692b7aa64d115a2c5ee1421e56c4a6626a292df3c26b880b0673eb8 dynamic libSystem.B.dylib
+  evidence b4_pack c4_inverse e4_delta f4_safe_plan kolmo_krans_compress_lim m4_pack x4_pack legacy symbol count 0
+closure P4X1-G 29 project files, review paths 0
+  core src/algo/krans.c src/algo/krans.h src/algo/par.c src/algo/par.h src/arch/aarch64/crc32c_arm.c src/arch/crc32c.c src/arch/x86_64/crc32c_sse42.c
+  frame research/native59/phase4d/frame.c
+binary G 4876f40ece8856eed1b8145fadaf037c9b0ad806ea3183418432fd5a26588fc1 dynamic libSystem.B.dylib
+  evidence b4_pack c4_inverse e4_delta f4_safe_plan kolmo_krans_compress_lim m4_pack x4_pack legacy symbol count 0
+closure P4X1-H 29 project files, review paths 0
+  core src/algo/krans.c src/algo/krans.h src/algo/par.c src/algo/par.h src/arch/aarch64/crc32c_arm.c src/arch/crc32c.c src/arch/x86_64/crc32c_sse42.c
+  frame research/native59/phase4d/frame.c
+binary H bef90ba750bcbaaa5d66889748081f13b7c0fa65b8bcf436ff02a8fbed495cf2 dynamic libSystem.B.dylib
+  evidence b4_pack c4_inverse e4_delta f4_safe_plan kolmo_krans_compress_lim m4_pack x4_pack legacy symbol count 0
+M4C1 isolated project inputs research/native59/phase4c/model/model.c and model.h
+manifest 9f2bca02 37 distinct source hashes, 0 review paths
+binary guarded-N4 ce80ac06c104319b7e45ef17114e523c11eb07df8f5a71567e65ad60f8b85da8 dynamic libSystem.B.dylib
+  evidence klzp_encode_work krans_encode p3_model_encode p4_pack_crew legacy symbol count 0
+closure peer-N4-native 31 project files, review paths 0
+  core src/algo/klzp/klzp.c src/algo/klzp/klzp.h src/algo/krange/krange.c src/algo/krange/krange.h src/algo/par.c src/algo/par.h
+  changed vs guarded research/native59/phase4/parallel.h research/native59/phase4/pipeline.c
+  peer-only research/native59/phase4/exercise.c
+closure peer-N4-scalar 31 project files, review paths 0
+  core src/algo/klzp/klzp.c src/algo/klzp/klzp.h src/algo/krange/krange.c src/algo/krange/krange.h src/algo/par.c src/algo/par.h
+  changed vs guarded research/native59/phase4/parallel.h research/native59/phase4/pipeline.c
+  peer-only research/native59/phase4/exercise.c
+closure main-subset 119 project files, review paths 12
+  review src/algo/lzp.c src/algo/lzp.h src/algo/qlfc.c src/algo/qlfc.h src/algo/qlfc_model.h src/algo/qlfc_tables.h src/algo/rangecoder.h src/algo/sais/sais.c src/algo/sais/sais.h src/codecs/bwt.c src/codecs/bwt_stream.c src/codecs/bwt_stream.h
+archive bf2ca9739b9172ea5e9b1b956ad8bb603853283cb7b5c71c626e6ab2ecccda88
+  edge bwt_stream.o lzp.o kolmo_lzp_compress kolmo_lzp_decompress
+  edge bwt_stream.o qlfc.o kolmo_qlfc_compress kolmo_qlfc_compress_min kolmo_qlfc_decompress
+  edge bwt_stream.o sais.o kolmo_sais_bwt_aux kolmo_sais_unbwt kolmo_sais_unbwt_aux
+  edge kbz2.o sais.o kolmo_sais_bwt_aux
+  edge kolmo.o bwt_stream.o kolmo_bsc_block_info kolmo_bsc_compress kolmo_bsc_decompress kolmo_bwt_compress kolmo_bwt_decompress
+  edge kolmo.o srb.o srb_forward srb_inverse srb_recipe_len
+  edge srb.o kbz2.o kbz2_analyse kbz2_encode kbz2_params_free kbz2_params_get kbz2_params_put kbz2_params_size kbz2_probe
+binary main 8430bac19c436566a77be2e599f4350f42075dbcd74d1fcb0e98ba5b88699ec1 dynamic libSystem.B.dylib
+  evidence kbz2_encode kolmo_bwt_decompress kolmo_lzp_compress kolmo_qlfc_decompress kolmo_sais_bwt_aux legacy symbol count 21
+binary installed-0.0.2 5c116ba0adb839757a3bfbcd53c334df354e804ab5fd9b2281ee1163e26221a5 dynamic libSystem.B.dylib
+  evidence kolmo_bwt_decompress kolmo_lzp_compress kolmo_qlfc_decompress kolmo_sais_bwt_aux legacy symbol count 14
+binary p4x-C 4f492493bcff380b95e98ad378abaa901fa61eb5e1bcb3882867994e692950e5 dynamic libSystem.B.dylib
+  evidence kolmo_bwt_compress kolmo_lzp_compress kolmo_qlfc_decompress kolmo_sais_bwt_aux legacy symbol count 9
+binary p4x-M 0e49c1d96e590566abe70547f50bd49cfbd3b0ddf0405231c80f9b42546f1c46 dynamic libSystem.B.dylib
+  evidence kolmo_bwt_compress kolmo_lzp_compress kolmo_qlfc_decompress kolmo_sais_bwt_aux legacy symbol count 21
+control inputs main 8e2d1502 223
+control inputs bridge 26f05d49 6
+control archive a6b87c449fbd17110647f29771abf219c0e1a17f065837a7016af3cfc7ef2b86 matches inspection archive False
