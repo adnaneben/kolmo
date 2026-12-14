@@ -6,6 +6,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef CHECK_HEAP
+void begin_probe(void);
+size_t end_probe(size_t);
+#else
+static void begin_probe(void) {}
+static size_t end_probe(size_t bound) { (void)bound; return 0; }
+#endif
 static unsigned caps,flips,passed,modes;
 static const int team[]={1,2,4,8,10,16};
 static void check(const char *spec,int p,int full) {
@@ -40,8 +47,24 @@ static void check(const char *spec,int p,int full) {
         assert(b4_unpack(f,z-1,d,n,1) && d[n]==13);
     }
     for(unsigned j=0;j<(full?6u:2u);j++) {
-        assert(b4_pack(x,n,exact,z,p,team[j])==z && !memcmp(exact,f,z));
-        assert(!b4_unpack(f,z,d,n,team[5-j]) && d[n]==13 && !memcmp(x,d,n));
+        int enc=team[j],dec=team[5-j];
+        size_t eh=b4_encode_heap(n,p,enc),dh=b4_decode_heap(f,z,n,dec);
+        assert(eh && eh!=SIZE_MAX && dh!=SIZE_MAX);
+        begin_probe();
+        assert(!b4_pack_limited(x,n,exact,z,p,enc,eh-1));
+        if(dh) assert(b4_unpack_limited(f,z,d,n,dec,dh-1));
+        end_probe(0);
+        begin_probe();
+        assert(b4_pack_limited(x,n,exact,z,p,enc,eh)==z && !memcmp(exact,f,z));
+        size_t used_e=end_probe(eh);
+        begin_probe();
+        assert(!b4_unpack_limited(f,z,d,n,dec,dh) && d[n]==13 && !memcmp(x,d,n));
+        size_t used_d=end_probe(dh);
+#ifdef CHECK_HEAP
+        fprintf(stderr,"%s,%d,%d,%zu,%zu,%d,%zu,%zu\n",spec,p,enc,eh,used_e,dec,dh,used_d);
+#else
+        (void)used_e; (void)used_d;
+#endif
         passed++;
     }
     printf("%s,%d,%zu,%016llx,%d\n",spec,p,z,(unsigned long long)indep_fnv(f,z),full?6:2);
@@ -51,6 +74,10 @@ static void check(const char *spec,int p,int full) {
 int main(int argc,char **argv) {
     (void)argv;
     assert(!b4_bound(B4_MAX+1));
+    assert(b4_encode_heap(B4_MAX+1,0,1)==SIZE_MAX);
+    assert(b4_encode_heap(0,-1,1)==SIZE_MAX);
+    assert(b4_encode_heap(1,0,17)==SIZE_MAX);
+    assert(b4_decode_heap(NULL,0,0,1)==SIZE_MAX);
     puts("input,policy,bytes,fnv,team_checks");
     const char *cases[]={"zero:0","zero:1","ramp:63","period:4096:9","random:4096:9",
         "binary:16384:14","text:16384:4","runs:8192:16","skew:8192:20","lzp:196608:19"};

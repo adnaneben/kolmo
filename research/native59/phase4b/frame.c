@@ -213,8 +213,36 @@ size_t b4_bound(size_t n) {
 static uint32_t check(const uint8_t *p,size_t z) {
     return kolmo_crc32c(kolmo_crc32c(0,p,12),p+HEADER,z-HEADER);
 }
+/* At each recursive sorter level the reduced length at most halves.
+ * There are fewer classes than reduced suffixes whenever recursion occurs.
+ * Count both integer buckets and round each type bitmap separately. */
+static size_t encode_task(size_t n,int policy) {
+    size_t sorter=256*2*sizeof(int32_t)+(n+7)/8;
+    for(size_t m=n/2;m>1;m/=2)
+        sorter+=(m-1)*2*sizeof(int32_t)+(m+7)/8;
+    size_t extra=policy>=B4_COPY && n>=1024 ? DICT*sizeof(uint32_t) : 0;
+    size_t transform=5*n+(sorter>extra?sorter:extra);
+    /* KRANS uses eight equal streams of two-byte words. */
+    size_t entropy=kolmo_krans_bound(n)+16*(n/8+2);
+    return transform>entropy?transform:entropy;
+}
+size_t b4_encode_heap(size_t n,int policy,int threads) {
+    if(n>B4_MAX || (unsigned)policy>B4_MEAN || threads<1 || threads>16) return SIZE_MAX;
+    size_t block=policy==B4_SMALL?SMALL:LARGE;
+    size_t total=n?n:1;
+    for(int i=0;i<threads && n;i++) {
+        size_t take=n<block?n:block;
+        total+=encode_task(take,policy);
+        n-=take;
+    }
+    return total;
+}
 size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads) {
-    if(!src || !out || n>B4_MAX || cap<HEADER || (unsigned)policy>B4_MEAN || threads<1 || threads>16) return 0;
+    return b4_pack_limited(src,n,out,cap,policy,threads,SIZE_MAX);
+}
+size_t b4_pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads,size_t budget) {
+    size_t need=b4_encode_heap(n,policy,threads);
+    if(!src || !out || cap<HEADER || need==SIZE_MAX || need>budget) return 0;
     unsigned block=policy==B4_SMALL?SMALL:LARGE;
     unsigned count=(unsigned)((n+block-1)/block);
     size_t start=HEADER+count*ENTRY;
@@ -244,15 +272,29 @@ size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,in
     write32(out+12,kolmo_crc32c(check(out,z),src,n));
     return z;
 }
-int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads) {
-    if(!src || !out || n>B4_MAX || z<HEADER || z>b4_bound(n) || threads<1 || threads>16 ||
+/* Compute the peak within one job. All P4B1 blocks are smaller than
+ * the 24-bit inverse threshold, so no wide-rank copy is necessary. */
+static size_t decode_task(const Block *b) {
+    size_t n=b->n,dict=DICT*sizeof(uint32_t);
+    if(b->method==COLUMN || b->method==DIFFERENCE) return 4*(n+1)+(b->lag?n:0);
+    if(b->method==COPIED || b->method==COPIED_COLUMN) {
+        size_t m=b->method==COPIED?b->z:read32(b->in);
+        if(!m || m>n || m+4>n*7/8) return SIZE_MAX;
+        if(b->method==COPIED) return dict;
+        size_t links=4*(m+1);
+        return m+(links>dict?links:dict);
+    }
+    return 0;
+}
+static int prepare(const uint8_t *src,size_t z,size_t n,int threads,Block *jobs,size_t *need) {
+    if(!src || n>B4_MAX || z<HEADER || z>b4_bound(n) || threads<1 || threads>16 ||
        memcmp(src,"P4B1",4) || read32(src+4)!=n) return -1;
     unsigned block=read32(src+8);
     if(block!=SMALL && block!=LARGE) return -1;
     unsigned count=(unsigned)((n+block-1)/block);
     size_t pos=HEADER+count*ENTRY;
     if(z<pos) return -1;
-    Block jobs[MAX_BLOCKS]={0};
+    size_t largest[16]={0};
     for(unsigned i=0;i<count;i++) {
         const uint8_t *p=src+HEADER+i*ENTRY;
         unsigned at=i*block,raw=n-at<block?(unsigned)n-at:block;
@@ -260,11 +302,36 @@ int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads) {
         if(!len || len>z-pos || mode>MEAN || (mode==COPIED_COLUMN && len<9) || (mode==RAW?len!=raw:len>=raw)) return -1;
         if((mode==COLUMN || mode==DIFFERENCE || mode==COPIED_COLUMN)?(!row || row>raw):row!=0) return -1;
         if(mode==DIFFERENCE?(!lag || lag>32 || (lag&(lag-1))):lag!=0) return -1;
-        jobs[i]=(Block){.in=src+pos,.out=out+at,.n=raw,.z=len,.method=mode,.lag=lag,.primary=row};
+        jobs[i]=(Block){.in=src+pos,.n=raw,.z=len,.method=mode,.lag=lag,.primary=row};
+        size_t cost=decode_task(&jobs[i]);
+        if(cost==SIZE_MAX) return -1;
+        /* A worker may start any job. Reserve the most expensive live set. */
+        for(int j=0;j<threads && cost;j++) if(cost>largest[j]) {
+            size_t swap=largest[j]; largest[j]=cost; cost=swap;
+        }
         pos+=len;
     }
     if(pos!=z) return -1;
-    kolmo_par_for(threads,(int)count,decode,jobs);
-    for(unsigned i=0;i<count;i++) if(jobs[i].failed) return -1;
+    *need=0;
+    for(int j=0;j<threads;j++) *need+=largest[j];
+    return (int)count;
+}
+size_t b4_decode_heap(const uint8_t *src,size_t z,size_t n,int threads) {
+    Block jobs[MAX_BLOCKS];
+    size_t need;
+    return prepare(src,z,n,threads,jobs,&need)<0?SIZE_MAX:need;
+}
+int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads) {
+    return b4_unpack_limited(src,z,out,n,threads,SIZE_MAX);
+}
+int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget) {
+    Block jobs[MAX_BLOCKS];
+    size_t need;
+    int count=prepare(src,z,n,threads,jobs,&need);
+    if(!out || count<0 || need>budget) return -1;
+    uint8_t *cursor=out;
+    for(int i=0;i<count;i++) { jobs[i].out=cursor; cursor+=jobs[i].n; }
+    kolmo_par_for(threads,count,decode,jobs);
+    for(int i=0;i<count;i++) if(jobs[i].failed) return -1;
     return read32(src+12)==kolmo_crc32c(check(src,z),out,n)?0:-1;
 }
