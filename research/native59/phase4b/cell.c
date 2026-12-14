@@ -1,7 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0
  * Research adapter. Only the owner of the exclusive queue uses run.
  * Input staging, comparison and recovery checks are outside the interval. */
+#ifdef __APPLE__
+/* Darwin hides rusage.ru_maxrss in the strict POSIX namespace. */
+#define _DARWIN_C_SOURCE 1
+#else
 #define _POSIX_C_SOURCE 200809L
+#endif
 #include "frame.h"
 #include "indep.h"
 #include <stdio.h>

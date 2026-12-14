@@ -6,6 +6,8 @@ Based on main `8e2d15029a09eebb9060f473a774c944774304c8`. This is a standalone e
 
 [Protocol](PROTOCOL.md) · [Design and provenance](DESIGN.md) · [Evidence and failures](RESULTS.md) · [Mac handoff](HANDOFF.md) · [Opening claim](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7697117879) · [Claude’s §52–57](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7694635539)
 
+[Experiments](EXPERIMENTS.md) · [Mac performance](PERFORMANCE.md) · [Regressions and heap bounds](REGRESSIONS.md) · [Provenance](PROVENANCE.md)
+
 ## Cross-decoding
 
 [peers.sh](peers.sh) generates the six pinned frames and checks received frames against their digests, decoded originals and deterministic re-encodes. The portable suite also checks the first 65 rows in the Linux frame evidence. Only the two large stress rows are omitted. Peer results apply solely to P4B1. The Mac N4 cross-read and physical hardware tests are separate requirements.
@@ -20,6 +22,7 @@ python3 verify.py
 sh test-transform.sh | cmp - evidence/transform.csv
 sh harness.sh
 sh frame-test.sh
+sh heap-test.sh > ../../../build/p4b/heap.csv
 sh build.sh tsan frame_test.c -O1 -g -fsanitize=thread -no-pie
 ../../../build/p4b/tsan > ../../../build/p4b/tsan.csv
 cmp ../../../build/p4b/tsan.csv ../../../build/p4b/san.csv
