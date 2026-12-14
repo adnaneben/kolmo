@@ -97,7 +97,7 @@ static int frame_prepare(parsed_t *P, const kolmo_decode_limits *limits, uint64_
 }
 typedef struct { const uint8_t *src; const parsed_t *P; uint8_t *dst; uint32_t lo, hi; atomic_uint next; atomic_int err;
                  int input_fd, output_fd, fqthreads; size_t maxraw, maxcompressed; uint64_t clip_lo, clip_hi;
-                 uint64_t memcap; const uint32_t *order; } djob_t;   /* order: blocks lo..hi, longest first (review40 #7) */   /* memcap: the call's limit (the governor's cap; old frames' blocks are checked against it) */
+                 uint64_t memcap; const uint32_t *order; int cmmap; } djob_t;   /* order: blocks lo..hi, longest first (review40 #7) */   /* memcap: the call's limit (the governor's cap; old frames' blocks are checked against it) */
 
 /* Rule 1 (docs/MEMORY-MODEL.md): a block's working set, from its index entry and the head of its payload, checked
  * against what the frame declares before the block allocates anything. Returns the bytes to reserve, or an error. */
@@ -130,7 +130,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
     {                                                          /* per-block plan */
         if (cl < 4) return KOLMO_ERR_CORRUPT;
         pl.t = pay[0]; pl.a = pay[1]; pl.b = pay[2]; pl.c = pay[3]; pay += 4; cl -= 4;
-        if (pl.t > T_A64 || (pl.t == T_A64 && (pl.b > 15 || pl.c))) return KOLMO_ERR_CORRUPT;
+        if (pl.t > T_A64 || (pl.t == T_A64 && (pl.b > 15 || pl.c))) return KOLMO_ERR_CORRUPT;   /* T_PDF: whole frames only (run_decode) */
         /* a stored block is its bytes: plan 0, 0, 0, 0 and no transform, as every encoder writes it (FORMAT.md 7.1) */
         if (codec == C_STORE && (pl.t || pl.a || pl.b || pl.c || tflag)) return KOLMO_ERR_CORRUPT;
     }
@@ -141,7 +141,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
-    if (codec == C_VID) return KOLMO_ERR_CORRUPT;                /* video frames are decoded whole, by run_decode */
+    if (codec_is_whole_frame(codec)) return KOLMO_ERR_CORRUPT;   /* whole-frame codecs (video and PDF, SQLite, font, columnar, rebuild) are decoded whole, by run_decode */
     if (codec == C_AUD) {                                       /* audio (kaud) block (version 11) */
         if (pl.t != T_NONE || pl.a > 1 || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
         if (aud_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
@@ -157,6 +157,12 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         if (pl.t != T_NONE || pl.a || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
         int k = kimg_decompress(pay, cl, out, len);
         if (k) return k == KIMG_EMEM ? KOLMO_ERR_MEMORY : KOLMO_ERR_CORRUPT;   /* error rows above the call's limit */
+        if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
+        return 0;
+    }
+    if (codec == C_KJPG) {                                      /* kjpg block: a JPEG file or stream */
+        if (pl.t != T_NONE || pl.a || pl.b || pl.c || tflag) return KOLMO_ERR_CORRUPT;
+        if (kjpg_decompress(pay, cl, out, len)) return KOLMO_ERR_CORRUPT;
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
@@ -177,7 +183,7 @@ static int decode_block(const djob_t *J, uint32_t i, codec_ctx *x, tls_t *S, con
         /* context-mixing leaves (planes and zero-run sub-streams included) are written by ultra level 2 only: in a frame
          * whose header says another mode they are refused, so the header's mode bounds the decode cost class */
         x->allow_nplane = 1; x->allow_f2 = 1; x->deny_cm = P->mode != KOLMO_ULTRA;
-        int r = kg_decode(x, pay, cl, out, len); x->allow_nplane = 0; x->allow_f2 = 0; x->deny_cm = 0; if (r) return KOLMO_ERR_CORRUPT;
+        int r = kg_decode_x(x, pay, cl, out, len, tbuf, tbuf ? len : 0); x->allow_nplane = 0; x->allow_f2 = 0; x->deny_cm = 0; if (r) return KOLMO_ERR_CORRUPT;
         if (!P->psum && blk_sum(out, len) != get32(e + 8)) return KOLMO_ERR_CHECKSUM;
         return 0;
     }
@@ -306,6 +312,7 @@ static void *decompress_worker(void *arg) {
     /* a context-mixing model larger than the frame declares (or, undeclared, than the limit) is refused unallocated */
     kmem_tls_dec_limit = J->P->memd ? J->P->memd : J->memcap == KMEM_UNLIMITED ? 0 : J->memcap;
     kmem_tls_dec_cap = J->memcap == KMEM_UNLIMITED ? 0 : J->memcap;   /* kimg's error rows (codecs/kimg.c) */
+    const int cmm0 = kmem_tls_cmmap; kmem_tls_cmmap = J->cmmap;   /* the caller's (font frames' nested frames), restored below */
     for (;;) {
         uint32_t k = atomic_fetch_add(&J->next, 1); if (k >= J->hi - J->lo) break;
         uint32_t i = J->order ? J->order[k] : J->lo + k;   /* every block is written at its own offset: any order */
@@ -341,7 +348,7 @@ static void *decompress_worker(void *arg) {
         kmem_tls_job = 0; kmem_release((uint64_t)need);
         if (r) atomic_store(&J->err, r);
     }
-    kmem_tls_dec_limit = 0; kmem_tls_dec_cap = 0;
+    kmem_tls_dec_limit = 0; kmem_tls_dec_cap = 0; kmem_tls_cmmap = cmm0;
     free(packed);
     tls_end(S);
     return NULL;
@@ -349,7 +356,19 @@ static void *decompress_worker(void *arg) {
 
 static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, int threads, uint64_t lo, uint64_t hi, int range,
                           const kolmo_decode_limits *limits);
-/* the single codec-20 block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the kvid layout */
+/* A nested frame inside a whole frame's block (q, n bytes): its header and index checked (frame_head), its payloads
+ * ending inside the n bytes (frame_head lets them run past the bytes it is given), and none of its blocks itself a
+ * whole frame of any kind (no recursion: codec_is_whole_frame), all before anything is allocated from its figures.
+ * *orig: its original size; *end: the offset just past its last payload (a decoder of one nested frame also requires
+ * *end == n). 0, or -1 for a frame to refuse. The one check every whole-frame decoder uses. */
+static int nested_frame_ok(const uint8_t *q, size_t n, uint64_t *orig, uint64_t *end) {
+    if (frame_head(q, n, orig, end) || !*end || *end > n) return -1;
+    for (uint32_t i = 0, nb = get32(q + 20); i < nb; i++)
+        if (codec_is_whole_frame(q[HDR + (size_t)i * IDX + 12])) return -1;
+    return 0;
+}
+/* the single codec-20 (or 54) block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the kvid
+ * layout (or of the font layout, transforms/font.c) */
 static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
                                 uint64_t lo, uint64_t hi, int range, const kolmo_decode_limits *limits, uint64_t memcap) {
     const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]);
@@ -361,31 +380,292 @@ static int64_t vid_decode_frame(const parsed_t *P, const uint8_t *src, int input
         pay = pb;
     } else pay = src + P->poff[0];
     if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
-    /* the nested frame is never itself a video frame (no recursion); the layout is the input plus 4 bytes and one
-     * byte per strip, at most one per sample */
-    if (get32(pay + 4 + 20) == 1 && pay[4 + HDR + 12] == C_VID) goto out;
-    int64_t tn = kolmo_original_size(pay + 4, cl - 4);
+    /* the nested frame (nested_frame_ok) never holds a whole frame and ends exactly at the end of this block; the
+     * layout is the input plus 4 bytes and one byte per strip, at most one per sample. A font frame (54): the layout
+     * is coded as up to KFN_NS + 1 frames one after the other (core/compress.c), each checked the same way; their
+     * original sizes add up to the layout's */
+    uint64_t pend[KFN_NS + 1], porig[KFN_NS + 1]; int np = 0;
+    int64_t tn = 0;
+    if (e[12] == C_FONT) {
+        uint64_t at = 0;
+        while (at < cl - 4) {
+            uint64_t o, en;
+            if (np == KFN_NS + 1 || nested_frame_ok(pay + 4 + at, (size_t)(cl - 4 - at), &o, &en) || o > 2 * (uint64_t)raw + 4096) goto out;
+            at += en; tn += (int64_t)o; pend[np] = at; porig[np++] = o;
+        }
+        if (!np) goto out;
+    } else {
+        uint64_t o, en;
+        if (nested_frame_ok(pay + 4, cl - 4, &o, &en) || en != (uint64_t)(cl - 4) || o > (uint64_t)INT64_MAX) goto out;
+        tn = (int64_t)o;
+    }
     if (tn <= 0 || (uint64_t)tn > 2 * (uint64_t)raw + 4096) goto out;
     /* Memory (docs/MEMORY-MODEL.md): the layout (tn), the output and the inverse's copy (2 raw) are this frame's own
      * buffers, as the encoder counts them in the figure it declares (core/compress.c); the nested frame decodes under
      * what is left of the limit. The governor is not used here: the nested blocks reserve with it themselves. */
     uint64_t own = 2 * (uint64_t)raw + (uint64_t)tn;
     if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    /* a font frame also stays inside its own declared figure (frame_admit checked it against the limit): the encoder
+     * declares the nested frames' largest figure plus own (core/compress.c, font_compress_frame), so own above it is a
+     * damaged frame, the nested frames decode under what the figure leaves beside own, and the layout's model
+     * (kfont_inv_budget) gets what it leaves beside the layout and the output */
+    uint64_t fcap = memcap;
+    if (e[12] == C_FONT && P->memd) {
+        if (own > P->memd) goto out;
+        if (P->memd < fcap) fcap = P->memd;
+    }
     t = malloc((size_t)tn); full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
     if (!t || !full) { ret = KOLMO_ERR_ALLOC; goto out; }
     {   /* the caller's limits apply inside (the size limit to the outer frame, already checked: tn is bounded by raw) */
         kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
-        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
-        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
-        if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+        if (fcap != KMEM_UNLIMITED) in.max_memory = fcap - own > 0 ? fcap - own : 1;
+        if (e[12] == C_FONT) {
+            /* the nested frames decode one after the other: their context-mixing models take mapped pages, given back
+             * when each is freed, so the next frame's model does not sit beside the last one's freed memory */
+            uint64_t to = 0; int64_t d = 0;
+            const int cmm0 = kmem_tls_cmmap; kmem_tls_cmmap = 1;
+            for (int k = 0; k < np; k++) {
+                uint64_t a = k ? pend[k - 1] : 0;
+                d = run_decode(pay + 4 + a, -1, (size_t)(pend[k] - a), t + to, -1, threads, 0, 0, 0, &in);
+                if (d < 0 || (uint64_t)d != porig[k]) break;
+                to += porig[k]; tls_drop();
+            }
+            kmem_tls_cmmap = cmm0;
+            if (to != (uint64_t)tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+        } else {
+            int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
+            if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+        }
     }
-    if (kv_inverse(t, (size_t)tn, full, raw, threads > 0 ? threads : default_threads())) goto out;
+    if (e[12] == C_FONT ? kfont_inv_budget(t, (size_t)tn, full, raw, fcap == KMEM_UNLIMITED ? 0 : fcap - (uint64_t)tn - raw)
+                        : kv_inverse(t, (size_t)tn, full, raw, threads > 0 ? threads : default_threads())) goto out;
     if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
     if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
     else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }
     else ret = (int64_t)raw;
 out:
     free(pb); free(t); if (full != dst) free(full); return ret;
+}
+/* the single codec-57 block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the columnar
+ * layout (codecs/kcol.c), whose inverse rebuilds the Parquet or Arrow IPC file */
+static int64_t kcol_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
+                                 uint64_t lo, uint64_t hi, int range, const kolmo_decode_limits *limits, uint64_t memcap) {
+    const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]);
+    if (P->psum || e[13] || cl < 4 + HDR + IDX || raw != P->orig) return KOLMO_ERR_CORRUPT;
+    uint8_t *pb = NULL, *t = NULL, *full = NULL; const uint8_t *pay; int64_t ret = KOLMO_ERR_CORRUPT;
+    if (input_fd >= 0) {
+        pb = malloc(cl); if (!pb) return KOLMO_ERR_ALLOC;
+        if (read_block(input_fd, pb, cl, (off_t)P->poff[0])) { free(pb); return KOLMO_ERR_IO; }
+        pay = pb;
+    } else pay = src + P->poff[0];
+    if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
+    /* the rest of the payload is one whole nested frame (nested_frame_ok): it holds no whole frame and ends exactly at
+     * the end of this block */
+    int64_t tn;
+    { uint64_t o, en;
+      if (nested_frame_ok(pay + 4, cl - 4, &o, &en) || en != (uint64_t)(cl - 4) || o > (uint64_t)INT64_MAX) goto out;
+      tn = (int64_t)o; }
+    if (tn <= 0 || (uint64_t)tn > kc_layout_max(raw)) goto out;
+    /* Memory (docs/MEMORY-MODEL.md): the layout (tn), the output and, until the layout is decoded, the payload (2 raw at
+     * most: its compressed payload is freed before the output is allocated) are this frame's own buffers, as the
+     * encoder counts them in the figure it declares (core/compress.c); the nested frame decodes under what is left of
+     * the limit. A columnar frame always declares its figure: the nested frame's, these buffers and the scratch of
+     * its largest Snappy page (kc_scratch). The layout's size and, in kc_inverse, every page's are read from the
+     * stream, so each is checked against the declared figure before it is allocated: a frame that needs more is
+     * corrupt. */
+    uint64_t own = 2 * (uint64_t)raw + (uint64_t)tn, scratch = 0;
+    {
+        const uint64_t inner = kmem_declared(pay[4 + 11]);
+        if (!P->memd || inner > P->memd || own > P->memd - inner) goto out;
+        scratch = P->memd - inner - own;
+    }
+    if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    t = malloc((size_t)tn);
+    if (!t) { ret = KOLMO_ERR_ALLOC; goto out; }
+    {   /* the caller's limits apply inside (the size limit to the outer frame, already checked: tn is bounded by raw) */
+        kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
+        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
+        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
+        if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+    }
+    free(pb); pb = NULL;                                        /* the payload is decoded: only the layout and the output remain */
+    full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
+    if (!full) { ret = KOLMO_ERR_ALLOC; goto out; }
+    if (kc_inverse(t, (size_t)tn, full, raw, scratch, NULL)) goto out;
+    if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
+    if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
+    else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }
+    else ret = (int64_t)raw;
+out:
+    free(pb); free(t); if (full != dst) free(full); return ret;
+}
+/* the single block of a PDF frame (codec 20 with tflag 15): the payload's plan bytes are 12, 0, 0, 0, the rest is a
+ * Kolmo frame of the PDX1 layout (algo/pdfflate.h), whose inverse gives the file */
+static int64_t pdf_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
+                                uint64_t lo, uint64_t hi, int range, const kolmo_decode_limits *limits, uint64_t memcap) {
+    const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]);
+    if (P->psum || e[13] != TF_PDF || cl < 4 + HDR + IDX || raw != P->orig) return KOLMO_ERR_CORRUPT;
+    uint8_t *pb = NULL, *t = NULL, *full = NULL; const uint8_t *pay; int64_t ret = KOLMO_ERR_CORRUPT; uint64_t sc = 0;
+    if (input_fd >= 0) {
+        pb = malloc(cl); if (!pb) return KOLMO_ERR_ALLOC;
+        if (read_block(input_fd, pb, cl, (off_t)P->poff[0])) { free(pb); return KOLMO_ERR_IO; }
+        pay = pb;
+    } else pay = src + P->poff[0];
+    if (pay[0] != T_PDF || pay[1] > (PDFD_HAS_REFLATE | PDFD_HAS_JPEG) || pay[2] || pay[3]) goto out;
+    /* the nested frame (nested_frame_ok) never holds a whole frame and ends exactly at the end of this block */
+    uint64_t tno = 0, tend = 0;
+    if (nested_frame_ok(pay + 4, cl - 4, &tno, &tend) || tend != (uint64_t)(cl - 4) || tno > (uint64_t)INT64_MAX) goto out;
+    int64_t tn = (int64_t)tno;
+    if (tn < 6 || (uint64_t)tn > PDF_LAYOUT_MAX(raw)) goto out;
+    /* Memory (docs/MEMORY-MODEL.md): the layout, the output and the inverse's state are this frame's own buffers, as
+     * the encoder counts them in the figure it declares; the nested frame decodes under what is left of the limit. */
+    uint64_t own = (uint64_t)raw + (uint64_t)tn + PDF_DEC_SCRATCH;
+    /* ... and nothing is allocated from the nested header's lengths before they are held against the figure this
+     * frame declares (the encoder writes the nested frame's figure, the output, the layout and the recipe's scratch,
+     * rounded up: core/compress.c). A frame whose layout or nested frame needs more than it declares is forged or
+     * damaged; one that declares nothing is not a PDF frame this encoder wrote. */
+    const uint64_t nd = kmem_declared(pay[4 + 11]);
+    if (!P->memd || nd + own > P->memd) goto out;
+    if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    t = malloc((size_t)tn); full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
+    if (!t || !full) { ret = KOLMO_ERR_ALLOC; goto out; }
+    {
+        kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
+        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
+        /* No bound of the route's own on the nested frame: its blocks decode side by side, as many as the threads and
+         * the caller's limit allow, as in any frame of several blocks. (Until the timing verdict it decoded under the
+         * encoder's 256 MiB: two blocks at a time whatever the thread count.) One block at a time fits the declared
+         * figure; each more costs one block's tables. */
+        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
+        if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+    }
+    {   /* the recipe names what the inverse allocates (reconstructed streams, font programs): counted before it runs */
+        int has = 0; sc = kolmo_pdfd_scratch(t, (size_t)tn, &pdf_codecs, &has);
+        if (!sc || has != pay[1]) goto out;                    /* the plan names what the recipe holds (the cost a reader counts) */
+        if (nd + (uint64_t)raw + (uint64_t)tn + sc > P->memd) goto out;   /* more scratch than the frame declares */
+        if ((uint64_t)raw + (uint64_t)tn + sc > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    }
+    {   /* The streams are rebuilt side by side when there are threads and memory for it (the bytes are the same):
+         * every worker beyond the first needs the recipe's scratch figure again, and a batch's rebuilt streams wait
+         * in buffers of their own, about twice `bm` bytes at most, until they are written in order. One worker
+         * needs what the frame declares, which was checked above. */
+        size_t on = 0; int pw = threads > 0 ? threads : default_threads(); uint64_t bm = PDFD_PAR_MEM;
+        if (memcap != KMEM_UNLIMITED) {
+            const uint64_t left = memcap - ((uint64_t)raw + (uint64_t)tn + sc);
+            while (pw > 1 && (uint64_t)(pw - 1) * sc > left / 2) pw--;      /* the workers' scratch: half of what is left */
+            const uint64_t rest = (left - (uint64_t)(pw - 1) * sc) / 2;      /* the buffers: what remains, counted twice */
+            if (rest < bm) bm = rest;
+            if (bm < (64u << 10)) pw = 1;
+        }
+        if (kolmo_pdfd_inverse_into_mt(t, (size_t)tn, full, raw, &on, &pdf_codecs, pw, bm) || on != raw) goto out;
+    }
+    if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
+    if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
+    else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }
+    else ret = (int64_t)raw;
+out:
+    free(pb); free(t); if (full != dst) free(full); return ret;
+}
+/* the single codec-53 block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the SQLite
+ * layout (transforms/sqlite.c), whose inverse rebuilds the database */
+static int64_t sql_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
+                                uint64_t lo, uint64_t hi, int range, const kolmo_decode_limits *limits, uint64_t memcap) {
+    const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]); (void)threads;
+    if (P->psum || e[13] || cl < 4 + HDR + IDX || raw != P->orig) return KOLMO_ERR_CORRUPT;
+    uint8_t *pb = NULL, *t = NULL, *full = NULL; const uint8_t *pay; int64_t ret = KOLMO_ERR_CORRUPT;
+    if (input_fd >= 0) {
+        pb = malloc(cl); if (!pb) return KOLMO_ERR_ALLOC;
+        if (read_block(input_fd, pb, cl, (off_t)P->poff[0])) { free(pb); return KOLMO_ERR_IO; }
+        pay = pb;
+    } else pay = src + P->poff[0];
+    if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
+    /* the nested frame (nested_frame_ok) never holds a whole frame and ends exactly at the end of this block; the
+     * layout is at most 3 raw + 1 MiB */
+    int64_t tn;
+    { uint64_t o, en;
+      if (nested_frame_ok(pay + 4, cl - 4, &o, &en) || en != (uint64_t)(cl - 4)) goto out;
+      tn = (int64_t)o; }
+    if (tn <= 0 || (uint64_t)tn > 3 * (uint64_t)raw + ((uint64_t)1 << 20)) goto out;
+    uint64_t own = 2 * (uint64_t)raw + (uint64_t)tn;
+    /* every allocation below (the layout, the output, the inverse's tables: at most the layout's and the database's
+     * sizes) and the nested frame's own figure are covered by the figure this frame declares, which the encoder writes
+     * as their sum rounded up: a frame asking for more than it declares is forged or damaged */
+    if (!P->memd || own + kmem_declared(pay[4 + 11]) > P->memd) goto out;
+    if (own > memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    t = malloc((size_t)tn); full = !range && output_fd < 0 ? dst : malloc(raw ? raw : 1);
+    if (!t || !full) { ret = KOLMO_ERR_ALLOC; goto out; }
+    {
+        kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
+        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - own > 0 ? memcap - own : 1;
+        /* one thread: the layout's two parts (plan/meta.c, mt_ksql) decoded at once hold two context-mixing models
+         * besides the layout and the database (1.105x the normal path's decode peak at -T4 on an 8 MB database); one
+         * after the other the peak is the larger model, and the route still decodes faster than the normal path */
+        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, 1, 0, 0, 0, &in);
+        if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+    }
+    if (sq_inverse(t, (size_t)tn, full, raw)) goto out;
+    if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
+    if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
+    else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }
+    else ret = (int64_t)raw;
+out:
+    free(pb); free(t); if (full != dst) free(full); return ret;
+}
+/* the single codec-58 block of a frame: the payload's plan bytes are 0, the rest is a Kolmo frame of the SRB1 layout
+ * (algo/srb.h), whose streams are rebuilt into the original */
+static int64_t srb_decode_frame(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd, int threads,
+                                uint64_t lo, uint64_t hi, int range, const kolmo_decode_limits *limits, uint64_t memcap) {
+    const uint8_t *e = P->idx; size_t raw = get32(e), cl = (size_t)(P->poff[1] - P->poff[0]);
+    if (P->psum || e[13] || cl < 4 + HDR + IDX || raw != P->orig) return KOLMO_ERR_CORRUPT;
+    uint8_t *pb = NULL, *t = NULL, *full = NULL; const uint8_t *pay; int64_t ret = KOLMO_ERR_CORRUPT;
+    if (input_fd >= 0) {
+        pb = malloc(cl); if (!pb) return KOLMO_ERR_ALLOC;
+        if (read_block(input_fd, pb, cl, (off_t)P->poff[0])) { free(pb); return KOLMO_ERR_IO; }
+        pay = pb;
+    } else pay = src + P->poff[0];
+    if (pay[0] != T_NONE || pay[1] || pay[2] || pay[3]) goto out;
+    /* the nested frame (nested_frame_ok) never holds a whole frame and ends exactly at the end of this block */
+    int64_t tn;
+    { uint64_t o, en;
+      if (nested_frame_ok(pay + 4, cl - 4, &o, &en) || en != (uint64_t)(cl - 4) || o > (uint64_t)INT64_MAX) goto out;
+      tn = (int64_t)o; }
+    /* the layout is at most SRB_LAYOUT_FACTOR x the original + slack (algo/srb.h) */
+    if (tn <= 0 || (uint64_t)tn > (uint64_t)SRB_LAYOUT_FACTOR * raw + 2 * (uint64_t)SRB_LAYOUT_SLACK) goto out;
+    /* Memory, before anything sized by the stream is allocated. The frame declares (byte 11) the nested frame's figure
+     * + 2 x original + layout + 4 x recipe + SRB_DEC_WORK (srb_dec_need, core/compress.c); a frame whose own needs pass what it declares is
+     * corrupt. Then each phase against the caller's limit: the nested decode holds the layout (and the payload read
+     * from a file) besides its own figure, which it checks under what is left; the rebuild holds the layout, the output
+     * (at most the original), one stream's re-encoding (at most the original) and SRB_DEC_WORK (algo/srb.c). */
+    const uint64_t nested = kmem_declared(pay[4 + 11]);
+    uint64_t rebuild = srb_dec_need(raw, (uint64_t)tn, 0);   /* the parameters' share once the recipe's length is known */
+    if (!P->memd || nested + rebuild > P->memd) goto out;
+    uint64_t held = (uint64_t)tn + (pb ? cl : 0);
+    if (rebuild > memcap || held >= memcap) { ret = KOLMO_ERR_MEMORY; goto out; }
+    t = malloc((size_t)tn);
+    if (!t) { ret = KOLMO_ERR_ALLOC; goto out; }
+    {
+        kolmo_decode_limits in = limits ? *limits : (kolmo_decode_limits){0}; in.max_output_bytes = 0;
+        if (memcap != KMEM_UNLIMITED) in.max_memory = memcap - held;
+        int64_t d = run_decode(pay + 4, -1, cl - 4, t, -1, threads, 0, 0, 0, &in);
+        if (d != tn) { if (d == KOLMO_ERR_LIMIT || d == KOLMO_ERR_MEMORY || d == KOLMO_ERR_ALLOC) ret = d; goto out; }
+    }
+    free(pb); pb = NULL;   /* the payload is not needed for the rebuild */
+    /* the parameters, read from the recipe one stream at a time, take at most SRB_PARAM_FACTOR x its length: counted in
+     * the declaration as the encoder counts it, and against the limit */
+    { uint64_t rl; if (srb_recipe_len(t, (size_t)tn, &rl)) goto out;
+      rebuild = srb_dec_need(raw, (uint64_t)tn, rl);
+      if (nested + rebuild > P->memd) goto out;
+      if (rebuild > memcap) { ret = KOLMO_ERR_MEMORY; goto out; } }
+    { size_t fn = 0; int r = srb_inverse(t, (size_t)tn, raw, &full, &fn);
+      if (r == -2) { ret = KOLMO_ERR_ALLOC; goto out; }
+      if (r || fn != raw) goto out; }
+    free(t); t = NULL;
+    if (blk_sum(full, raw) != get32(e + 8)) { ret = KOLMO_ERR_CHECKSUM; goto out; }
+    if (range) { if (hi > raw || lo > hi) goto out; memcpy(dst, full + lo, (size_t)(hi - lo)); ret = (int64_t)(hi - lo); }
+    else if (output_fd >= 0) { int w = write_block(output_fd, full, raw, 0); ret = w ? w : (int64_t)raw; }
+    else { memcpy(dst, full, raw); ret = (int64_t)raw; }
+out:
+    free(pb); free(t); free(full); return ret;
 }
 /* Execute a block span already identified against this frame's checked index. The owner holds the offsets
  * through the worker join, so a stream can use the same index for successive output windows. */
@@ -395,10 +675,17 @@ static int64_t run_decode_parsed(const parsed_t *P, const uint8_t *src, int inpu
     uint64_t codec_cap = frame_codec_budget(cap, metadata);
     int r = frame_admit(P, P->maxraw, codec_cap);
     if (r) return r;
-    if (P->nb == 1 && P->idx[12] == C_VID)                      /* format 2: video is decoded whole */
-        return vid_decode_frame(P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits, codec_cap);
+    if (P->nb == 1 && codec_is_whole_frame(P->idx[12])) {
+        const int wc = P->idx[12];
+        return wc == C_VID && P->idx[13] == TF_PDF ? pdf_decode_frame(P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits, codec_cap)
+             : wc == C_VID || wc == C_FONT ? vid_decode_frame(P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits, codec_cap)
+             : wc == C_SQL ? sql_decode_frame(P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits, codec_cap)
+             : wc == C_SRB ? srb_decode_frame(P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits, codec_cap)
+             : wc == C_KCOL ? kcol_decode_frame(P, src, input_fd, dst, output_fd, threads, lo, hi, range, limits, codec_cap)
+             : KOLMO_ERR_CORRUPT;                         /* a whole-frame id with no decoder in this build */
+    }
     djob_t J = {0}; J.src = src; J.P = P; J.input_fd = input_fd; J.dst = dst; J.output_fd = output_fd;
-    J.maxraw = P->maxraw; J.maxcompressed = P->maxcompressed; J.memcap = codec_cap;
+    J.maxraw = P->maxraw; J.maxcompressed = P->maxcompressed; J.memcap = codec_cap; J.cmmap = kmem_tls_cmmap;
     J.lo = first; J.hi = last; J.clip_lo = lo; J.clip_hi = hi;
     atomic_init(&J.next, 0); atomic_init(&J.err, 0);
     int nt = threads > 0 ? threads : default_threads(), nblk = (int)(J.hi - J.lo < 256 ? J.hi - J.lo : 256);

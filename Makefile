@@ -69,6 +69,13 @@ BWTSRC  := src/algo/lzp.c src/algo/qlfc.c src/algo/par.c $(wildcard src/algo/sai
 # own like the block-sorting files and listed with them so every build and test that links those links these.
 NATSRC  := src/algo/khuf.c src/algo/krans.c src/algo/klz.c src/algo/klzma.c src/algo/khash.c
 BWTSRC  += $(NATSRC)
+# Stream rebuilds (codec 58): the file scanner and SRB1 layout, bzip2 (which sorts with the libsais subset), LZW and
+# PackBits (src/algo/srb.h)
+SRBSRC  := src/algo/srb.c src/algo/kbz2.c src/algo/klzw.c src/algo/kpackbits.c
+BWTSRC  += $(SRBSRC)
+# The zlib transcription of PDF frames (plan type 12, tflag 15; kolmo_pdfd_*) and kreflate, compiled on their own
+# as well (klzw.c is in SRBSRC above).
+BWTSRC  += src/algo/pdfflate.c src/algo/kreflate.c
 BWTHDR  := $(wildcard src/algo/*.h src/algo/sais/*.h) src/codecs/bwt_stream.h
 ARCHSRC := $(KSRC) $(BWTSRC) $(ASMSRC) $(GPUSRC)
 ARCHOBJ := $(addprefix build/obj/,$(addsuffix .o,$(basename $(ARCHSRC))))
@@ -117,22 +124,56 @@ build/kolmoresource: tests/kolmoresource.c tests/legacy_frames.h src/kolmo.c src
 kolmo-impact: build/kolmo-impact
 build/kolmo-impact: src/cli/cli.c src/cli/train.c src/core/impact.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_IMPACT $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
+# Research build of the PDF route (benchmark/pdf/sweep.py): the gate, the keep-smaller trial and the settings mask from
+# the environment (KOLMO_PDF_GATE, KOLMO_PDF_TRIAL, KOLMO_PDF_KINDS), stream statistics on stderr (KOLMO_PDF_STATS).
+build/kolmo-pdftune: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_PDF_TUNE $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 build/kolmo-profile: src/cli/cli.c src/cli/train.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) -DKOLMO_TIMING $(INC) src/cli/cli.c src/cli/features.c src/kolmo.c build/libkolmoarch.a -o $@ $(LIBS)
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-mp3 build/test-memlimit-roundtrip build/test-stream-index
+# PDF FlateDecode rebuild (algo/pdfflate.c): zlib streams re-created byte for byte. PDFD_CHECK makes every encoder
+# run verify that it left its hash heads cleared (the next run depends on it).
+build/test-pdfflate: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h src/algo/kreflate.c src/algo/kreflate.h src/algo/klzw.c src/algo/klzw.h src/algo/par.c src/algo/par.h
+	$(CC) $(CFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c src/algo/kreflate.c src/algo/klzw.c src/algo/par.c -o $@ $(LIBS)
+build/test-pdfflate-asan: tests/test_pdfflate.c src/algo/pdfflate.c src/algo/pdfflate.h src/algo/kreflate.c src/algo/kreflate.h src/algo/klzw.c src/algo/klzw.h src/algo/par.c src/algo/par.h
+	$(CC) $(SANFLAGS) $(FPFLAGS) -DPDFD_CHECK $(INC) tests/test_pdfflate.c src/algo/pdfflate.c src/algo/kreflate.c src/algo/klzw.c src/algo/par.c -o $@ $(LIBS)
+# PDF frames (plan type 12, tflag 15): the route through the library, on the same fixtures
+build/test-pdfroute: tests/test_pdfroute.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_pdfroute.c build/libkolmoarch.a -o $@ $(LIBS)
+build/test-pdfroute-asan: tests/test_pdfroute.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) $(ARCHSRC)
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) -DPDFD_CHECK $(INC) tests/test_pdfroute.c $(ARCHSRC) -o $@ $(LIBS)
+check-pdfflate: build/test-pdfflate build/test-pdfflate-asan build/test-pdfroute build/test-pdfroute-asan
+	./build/test-pdfroute
+	./build/test-pdfroute-asan
+	./build/test-pdfflate tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf tests/pdfflate/other_encoders.pdf
+	./build/test-pdfflate-asan tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf tests/pdfflate/other_encoders.pdf
+.PHONY: check-pdfflate
+
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-rebuild-merge build/test-bigmem-race build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg build/test-sqlite-net build/test-font build/test-srb-threads build/test-weights check-pdfflate build/test-kreflate build/test-stream-index
 	./build/test-mp3
 	./build/test-levels
+	./build/test-kreflate
+	python3 benchmark/pdf/sweep.py selftest
+	./build/test-kjpg tests/jpeg/*.jpg
+	sh tests/test_kjpg.sh build/kolmo tests/jpeg
+	./build/test-font
 	sh tests/check_no_abort.sh
 	./build/test-elastic
 	./build/test-stream-index
+	./build/test-rebuild-merge
+	TSAN_OPTIONS=halt_on_error=1 ./build/test-bigmem-race
 	./build/test-memlimit-roundtrip
 	python3 tests/test_cli.py build/kolmo
 	python3 tests/test_rebuild_switch.py build/kolmo
+	python3 tests/test_kcol.py build/kolmo
 	sh tests/test_archive_safety.sh build/kolmo build/mkarchive
 	sh tests/test_filter.sh build/kolmo
 	python3 tests/test_fast_file.py
 	python3 tests/test_bounded_cli.py build/kolmo
+	python3 tests/test_sqlite.py build/kolmo
+	./build/test-sqlite-net fuzz/corpus/sqlite/p512.db fuzz/corpus/sqlite/blobs.db tests/sqlite/adv-*.db tests/sqlite/adv-*.wal
+	python3 tests/test_srb.py build/kolmo
+	./build/test-srb-threads fuzz/corpus/srb/fwd_s.bz2
 	./build/test-v12-corpus tests/v12
 	python3 tests/check_v12_pinned.py
 	python3 tests/check_v12_frames.py build/kolmo tests/v12
@@ -141,12 +182,16 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	python3 tests/bwt_reference.py tests/v12
 	python3 tests/kimg_reference.py tests/v12
 	python3 tests/kmp3_reference.py tests/v12
+	python3 tests/sqlite_reference.py --kolmo build/kolmo tests/v12
+	python3 tests/kcol_reference.py tests/v12 build/kolmo
 	python3 tests/cm_reference.py tests/v12
+	python3 tests/kjpg_reference.py tests/v12
 	./build/test-harden
 	./build/kolmoresource
 	./build/kolmoparallel
 	./build/kolmotest
 	./build/test-decoder-hardening
+	./build/test-weights
 
 # decoder memory-safety and DoS regressions (review r1 of 0.0.1). The ASan build compiles the separately built coders
 # (qlfc, khuf, klzma, ...) with the sanitizers instead of taking them from libkolmoarch.a.
@@ -154,20 +199,62 @@ build/test-decoder-hardening: tests/test_decoder_hardening.c src/kolmo.c src/kol
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_decoder_hardening.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-decoder-hardening-asan: tests/test_decoder_hardening.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) $(BWTSRC) $(BWTHDR) build/libkolmoarch.a
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_decoder_hardening.c $(BWTSRC) build/libkolmoarch.a -o $@ $(LIBS)
+build/test-kjpg-asan: tests/test_kjpg.c src/codecs/kjpg.c src/codecs/kjpg_prime.inc
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(FPFLAGS) tests/test_kjpg.c -o $@
+check-kjpg: build/test-kjpg-asan
+	./build/test-kjpg-asan tests/jpeg/*.jpg
+
 check-decoder-hardening: build/test-decoder-hardening-asan
 	./build/test-decoder-hardening-asan
 
+# columnar route (codec 57): the fuzz target under ASan/UBSan with the local driver (seeds: tests/kcol), and the
+# page statistics tool (benchmark/columnar)
+build/fuzz-kcol-asan: fuzz/fuzz_kcol.c fuzz/run_local.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) -Ifuzz -DKOLMO_FUZZ_NO_CM fuzz/fuzz_kcol.c fuzz/run_local.c build/libkolmoarch-asan.a -o $@ $(LIBS)
+check-fuzz-kcol: build/fuzz-kcol-asan
+	UBSAN_OPTIONS=halt_on_error=1 ./build/fuzz-kcol-asan 2000 tests/kcol/seed_*
+build/kcol-stats: benchmark/columnar/kcol_stats.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) benchmark/columnar/kcol_stats.c build/libkolmoarch.a -o $@ $(LIBS)
+
 build/test-harden: tests/test_harden.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)
+build/test-sqlite-net: tests/test_sqlite_net.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_sqlite_net.c build/libkolmoarch.a -o $@ $(LIBS)
+# codec 53: every frozen SQLite frame decoded in Python, the context-mixing blocks of its nested frame too (FORMAT.md 7.5, 24)
+check-sqlite-reference:
+	python3 tests/sqlite_reference.py --full tests/v12
+.PHONY: check-sqlite-reference
+# weights lane (#133): the level-2 tensor route's marks, thread-count identity and level order
+build/test-weights: tests/test_weights.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_weights.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-elastic: tests/test_elastic.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_elastic.c build/libkolmoarch.a -o $@ $(LIBS)
+build/test-rebuild-merge: tests/test_rebuild_merge.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_rebuild_merge.c build/libkolmoarch.a -o $@ $(LIBS)
 # A frame written under an explicit memory limit decodes under the same limit: non-step limits at ultra, 8 and 9
 build/test-memlimit-roundtrip: tests/test_memlimit_roundtrip.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_memlimit_roundtrip.c build/libkolmoarch.a -o $@ $(LIBS)
 build/test-stream-index: tests/test_stream_index.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)
+# bigmem.h's once-per-process policy under concurrent first use, under ThreadSanitizer (a fresh process each run)
+build/test-bigmem-race: tests/test_bigmem_race.c src/algo/bigmem.h
+	$(CC) -O1 -g -fsanitize=thread -Isrc tests/test_bigmem_race.c -o $@ -lpthread
+# bzip2 rebuild (codec 58): first use from 16 threads in each of many fresh processes; the TSan build looks for races
+build/test-srb-threads: tests/test_srb_threads.c build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_srb_threads.c build/libkolmoarch.a -o $@ $(LIBS)
+TSANFLAGS ?= -O1 -g -fsanitize=thread -fno-omit-frame-pointer
+build/test-srb-threads-tsan: tests/test_srb_threads.c $(ARCHSRC)
+	@mkdir -p build
+	$(CC) $(TSANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_srb_threads.c $(ARCHSRC) -o $@ $(LIBS)
+check-srb-threads-tsan: build/test-srb-threads-tsan
+	TSAN_OPTIONS=halt_on_error=1 ./build/test-srb-threads-tsan fuzz/corpus/srb/fwd_s.bz2
 build/test-v12-corpus: tests/test_v12_corpus.c build/libkolmo.a
 	$(CC) $(CFLAGS) $(INC) $^ -o $@ $(LIBS)
+# kjpg (codec 52): the JPEG variants of tests/jpeg; the codec is self-contained
+build/test-kjpg: tests/test_kjpg.c src/codecs/kjpg.c src/codecs/kjpg_prime.inc
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(FPFLAGS) tests/test_kjpg.c -o $@
 
 SANFLAGS ?= -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 override SANFLAGS += $(FPFLAGS)
@@ -192,6 +279,19 @@ build/test-lines-asan: tests/test_lines.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUD
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_lines.c build/libkolmoarch-asan.a -o $@ $(LIBS)
 check-lines: build/test-lines-asan
 	./build/test-lines-asan
+# the font table transform (route R19, codec 54): synthetic fonts round-trip, damaged layouts decode safely; with
+# FONTS=dir the files there too (make check-font FONTS=/System/Library/Fonts)
+build/test-font: tests/test_font.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_font.c build/libkolmoarch.a -o $@ $(LIBS)
+build/test-font-asan: tests/test_font.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_font.c build/libkolmoarch-asan.a -o $@ $(LIBS)
+check-font: build/test-font-asan
+	./build/test-font-asan $(if $(FONTS),$(wildcard $(FONTS)/*.ttf $(FONTS)/*.otf $(FONTS)/*.ttc))
+# fuzz_font under ASan/UBSan with the local driver (fuzz/run_local.c): make fuzz-font [SECS=600] [SEEDS="files..."]
+build/fuzz-font-asan: fuzz/fuzz_font.c fuzz/run_local.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) -DKOLMO_FUZZ_NO_CM fuzz/fuzz_font.c fuzz/run_local.c build/libkolmoarch-asan.a -o $@ $(LIBS)
+fuzz-font: build/fuzz-font-asan
+	./build/fuzz-font-asan -$(or $(SECS),60) $(SEEDS)
 build/test-dec64-asan: tests/test_dec64.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
 	$(CC) $(SANFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_dec64.c build/libkolmoarch-asan.a -o $@ $(LIBS)
 check-dec64: build/test-dec64-asan
@@ -287,9 +387,9 @@ build/test-bwt-asan: tests/test_bwt.c tests/test_bwt_golden.h $(BWTSRC) $(BWTHDR
 # Kolmo's own coders (codecs 24, 27-29, 32, src/algo/k*.c): round trips, corrupt payloads under ASan/UBSan, pinned hash
 # values; then every mode through the CLI: version 12, no retired codec id, 1 and 4 threads alike, KOLMO_NATIVE ignored.
 build/test-native: tests/test_native.c $(NATSRC) $(wildcard src/algo/k*.h)
-	$(CC) $(CFLAGS) -Isrc tests/test_native.c $(NATSRC) src/algo/par.c -o $@ -lpthread
+	$(CC) $(CFLAGS) -Isrc -DKOLMO_KLZMA_TESTHOOK tests/test_native.c $(NATSRC) src/algo/par.c -o $@ -lpthread
 build/test-native-asan: tests/test_native.c $(NATSRC) $(wildcard src/algo/k*.h)
-	$(CC) $(SANFLAGS) -fno-sanitize-recover=undefined -Isrc tests/test_native.c $(NATSRC) src/algo/par.c -o $@ -lpthread
+	$(CC) $(SANFLAGS) -fno-sanitize-recover=undefined -Isrc -DKOLMO_KLZMA_TESTHOOK tests/test_native.c $(NATSRC) src/algo/par.c -o $@ -lpthread
 check-native: build/test-native build/test-native-asan build/kolmo
 	./build/test-native 3
 	./build/test-native-asan
@@ -299,6 +399,65 @@ check-bwt: build/test-bwt build/test-bwt-asan
 	./build/test-bwt
 	./build/test-bwt-asan
 .PHONY: check-bwt
+# Native algorithm independence (docs/independence/BASELINE.md): round trip, determinism at 1-16 threads, hostile
+# input and A/B sizes of a candidate implementation of the block-sorting stages against the frozen baseline vectors
+# and the live reference. INDEP_IMPL picks the candidate's adapter (default: the reference against itself),
+# INDEP_SRC its sources; INDEP_REF=0 builds without the reference (once the derived files are gone); INDEP_PYCHECK=0
+# skips the cross-check with tests/bwt_reference.py (only meaningful while streams keep the FORMAT 22 layout).
+# `make independence-vectors` regenerates tests/independence/vectors/v1.txt from the reference (on purpose only).
+INDEP_DIR     := tests/independence
+INDEP_IMPL    ?= $(INDEP_DIR)/impl_self.c
+INDEP_SRC     ?=
+INDEP_REF     ?= 1
+INDEP_PYCHECK ?= 1
+INDEP_HDR     := $(INDEP_DIR)/indep.h $(INDEP_DIR)/vectors_common.h
+INDEP_COMMON  := $(INDEP_DIR)/inputs.c $(INDEP_DIR)/oracle.c
+ifeq ($(INDEP_REF),1)
+INDEP_LINK    := $(INDEP_DIR)/impl_ref.c $(INDEP_IMPL) $(INDEP_SRC) $(BWTSRC)
+INDEP_DEFS    :=
+else
+INDEP_LINK    := $(INDEP_IMPL) $(INDEP_SRC) $(BWTSRC)
+INDEP_DEFS    := -DINDEP_NO_REF
+endif
+build/indep-gen-vectors: $(INDEP_DIR)/gen_vectors.c $(INDEP_COMMON) $(INDEP_DIR)/impl_ref.c $(INDEP_HDR) $(BWTSRC) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/gen_vectors.c $(INDEP_COMMON) $(INDEP_DIR)/impl_ref.c $(BWTSRC) -o $@ -lpthread
+build/indep-conform: $(INDEP_DIR)/conform.c $(INDEP_COMMON) $(INDEP_LINK) $(INDEP_HDR) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(INDEP_DEFS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/conform.c $(INDEP_COMMON) $(INDEP_LINK) -o $@ -lpthread
+build/indep-conform-asan: $(INDEP_DIR)/conform.c $(INDEP_COMMON) $(INDEP_LINK) $(INDEP_HDR) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(INDEP_DEFS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/conform.c $(INDEP_COMMON) $(INDEP_LINK) -o $@ -lpthread
+build/indep-membench: $(INDEP_DIR)/membench.c $(INDEP_COMMON) $(INDEP_LINK) $(INDEP_HDR) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(INDEP_DEFS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/membench.c $(INDEP_COMMON) $(INDEP_LINK) -o $@ -lpthread
+build/indep-stats: $(INDEP_DIR)/stats.c $(INDEP_COMMON) $(INDEP_DIR)/impl_ref.c $(INDEP_HDR) $(BWTSRC) $(BWTHDR)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -Isrc -I$(INDEP_DIR) $(INDEP_DIR)/stats.c $(INDEP_COMMON) $(INDEP_DIR)/impl_ref.c $(BWTSRC) -o $@ -lpthread -lm
+check-independence: build/indep-conform build/indep-conform-asan
+	./build/indep-conform
+	./build/indep-conform-asan --quick --random 25 --hostile 6
+ifeq ($(INDEP_PYCHECK),1)
+	rm -rf build/indep-dump && ./build/indep-conform --dump build/indep-dump
+	python3 $(INDEP_DIR)/check_vectors.py $(INDEP_DIR)/vectors/v1.txt build/indep-dump
+endif
+independence-vectors: build/indep-gen-vectors
+	./build/indep-gen-vectors > $(INDEP_DIR)/vectors/v1.txt.new && mv $(INDEP_DIR)/vectors/v1.txt.new $(INDEP_DIR)/vectors/v1.txt
+.PHONY: check-independence independence-vectors
+
+# Suffix sorting on the crew under ThreadSanitizer: BWT and indexes at 2-16 threads equal to one thread, exact inverse,
+# and no TSan report beyond the benign libsais races named (with the reasoning) in tests/tsan.supp. The optimised build
+# repeats the determinism check 20 times.
+TSANFLAGS ?= -O1 -g -fsanitize=thread -fno-omit-frame-pointer
+SAISTSAN  := tests/test_sais_tsan.c src/algo/sais/sais.c src/algo/sais/sais.h src/algo/par.c src/algo/par.h
+build/test-sais-tsan: $(SAISTSAN)
+	$(CC) $(TSANFLAGS) -Isrc tests/test_sais_tsan.c src/algo/sais/sais.c src/algo/par.c -o $@ -lpthread
+build/test-sais-threads: $(SAISTSAN)
+	$(CC) $(CFLAGS) -Isrc tests/test_sais_tsan.c src/algo/sais/sais.c src/algo/par.c -o $@ -lpthread
+check-tsan: build/test-sais-tsan build/test-sais-threads
+	TSAN_OPTIONS="halt_on_error=1 suppressions=$(CURDIR)/tests/tsan.supp" ./build/test-sais-tsan
+	./build/test-sais-threads 20
+.PHONY: check-tsan
 # Assembly kernels (src/arch/<isa>/*.S) against their C references, optimised and with sanitizers; with NO_ASM=1 the
 # references only.
 build/test-asm: tests/test_asm.c src/kolmo.c $(KOLMO_INCLUDES) build/libkolmoarch.a
@@ -361,8 +520,26 @@ build/test-memdyn-asan: tests/test_memdyn.c src/kolmo.c src/kolmo.h $(KOLMO_INCL
 check-memdyn: build/test-memdyn build/test-memdyn-asan
 	./build/test-memdyn
 	./build/test-memdyn-asan --quick
-.PHONY: check-memdyn
-check-rc: check-decoder-hardening check-meta check-memdyn check-features-b check-native check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-rc-options check-fqfam check-dispatch check-asm check-arch check-format2 check-profile
+.PHONY: check-memdyn check-srb-threads-tsan
+# kreflate (src/algo/kreflate.c): exact reconstruction of deflate streams from their content plus a diff. A standalone
+# module, not yet part of the library (the PDF lane will call it). The unit test makes its own deflate streams; the
+# fuzz target runs under ASan/UBSan with the local driver for a few seconds over fuzz/corpus/kreflate.
+KRFSRC := src/algo/kreflate.c src/algo/kreflate.h
+build/test-kreflate: tests/test_kreflate.c $(KRFSRC)
+	@mkdir -p build
+	$(CC) $(CFLAGS) $(INC) tests/test_kreflate.c src/algo/kreflate.c -o $@
+build/test-kreflate-asan: tests/test_kreflate.c $(KRFSRC)
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(INC) tests/test_kreflate.c src/algo/kreflate.c -o $@
+build/fuzz-kreflate-asan: fuzz/fuzz_kreflate.c fuzz/run_local.c $(KRFSRC)
+	@mkdir -p build
+	$(CC) $(SANFLAGS) $(FPFLAGS) $(INC) -Ifuzz fuzz/fuzz_kreflate.c fuzz/run_local.c src/algo/kreflate.c -o $@
+check-kreflate: build/test-kreflate build/test-kreflate-asan build/fuzz-kreflate-asan
+	./build/test-kreflate
+	./build/test-kreflate-asan
+	./build/fuzz-kreflate-asan -20 fuzz/corpus/kreflate/*
+.PHONY: check-kreflate
+check-rc: check-kreflate check-decoder-hardening check-kjpg check-meta check-memdyn check-features-b check-native check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-rc-options check-fqfam check-dispatch check-asm check-arch check-format2 check-profile
 .PHONY: check-meta check-rc check-features-b check-bwt check-kernels check-scan check-lines check-dec64 check-fastint check-planner-ownership check-cmimg check-cmpar check-cm4 check-fqfam check-dispatch check-asm check-arch check-format2
 # size ledger and level-order gate on the committed corpus (benchmark/ledger/ledger.py; --write to refresh)
 check-ledger: build/kolmo

@@ -1,0 +1,27 @@
+# ThreadSanitizer suppressions (TSAN_OPTIONS=suppressions=tests/tsan.supp; make check-tsan sets it).
+# Each entry is one known, benign race inherited from libsais 2.12.1 (src/algo/sais, README "Review"). The patterns
+# are anchored so they name exactly one function: an unanchored pattern would be a substring match and would also
+# cover the *_omp_region0 wrappers that appear in every libsais stack.
+#
+# 1. libsais_gather_lms_suffixes_8u, multithreaded (src/algo/sais/sais.c, gather_lms_suffixes_8u_omp_region0).
+#    Thread t gathers the LMS suffixes of its block of T into its own slots of SA, top down. Its loops store SA[m] on
+#    every step and only decrement m at an LMS position (and the vector path stores 8 lanes at SA[m - 7 .. m]), so
+#    after its last LMS suffix it keeps writing up to 8 slots below its range: into the top slots of thread t - 1
+#    (TSan reports thread t's store at sais.c 1460/1479, or in the inlined libsais_store_lms_lanes, against thread
+#    t - 1's own store of the same slot). This is libsais 2.12.1's design, unchanged by Kolmo: after the barrier
+#    (#pragma omp barrier upstream, libsais_omp_barrier() here) each thread but the last rewrites its top
+#    min(m, LIBSAIS_LMS_MARGIN + 1) = up to 37 slots from T, which covers the at most 8 overwritten ones, and no slot
+#    is read before that. The final SA is therefore the same for every thread count and every interleaving; only the
+#    unordered plain stores before the barrier are a race in the C11 sense. TSan reports no access after the barrier,
+#    which shows the crew's barrier orders the repair correctly. libsais 2.12.2 removed the overlap (a lower bound
+#    `l` stops each thread at its own range, and the repair and barrier go); taking that over would retire this entry.
+#    Evidence: tests/test_sais_tsan.c (BWT and indexes at 2-16 threads equal to one thread, exact inverse).
+race:^libsais_gather_lms_suffixes_8u$
+#
+# 2. libsais_radix_sort_set_markers_32s_6k / _4k (recursion on 32-bit alphabets, k >= 65536). Each thread takes a
+#    range of buckets and sets a marker bit with a plain `SA[induction_bucket[i]] |= bit`; empty buckets share their
+#    boundary, so two threads can set the same bit in the same word. Nothing else writes those words in the region,
+#    so every interleaving leaves the bit set and the rest of the word unchanged: a same-value race, also upstream
+#    (unchanged in libsais 2.12.2 and later).
+race:^libsais_radix_sort_set_markers_32s_6k$
+race:^libsais_radix_sort_set_markers_32s_4k$

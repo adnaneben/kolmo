@@ -85,9 +85,19 @@ and the like) may then be coded as its decoded content plus a recipe that rebuil
 route takes it. A file without such data gives the plain level's bytes at the same speed. Otherwise the output is never
 larger than the plain level, stays within the level's memory cap and `-M`, and does not depend on the thread count;
 rebuilt parts may decode more slowly, and decoding them needs 0.0.3 or later. The routes land one by one
-(`CHANGELOG.md`); until a route takes a file, `-Ne` writes exactly what `-N` writes. As with xz's `-e`, the switch
+(`CHANGELOG.md`); until a route takes a file, `-Ne` writes exactly what `-N` writes. The routes: `-Ue` codes SQLite databases,
+fonts, and Parquet (uncompressed or Snappy pages) and uncompressed Arrow IPC files column by column; `-8e`, `-9e`
+and `-Ue` rebuild bzip2, LZW and PackBits streams; and `-Ue` codes PDFs: `kolmo -Ue file.pdf` codes the file's Flate,
+LZW and (some) JPEG streams as their content. Measured on 13 PDFs it takes: 0.30 to 0.79 of `-U`'s size (0.685 in
+total); encoding 2.4 to 4.0 times slower; decoding with one thread at 0.14 to 0.62 of `-U`'s speed on 12 of them
+(29 s against 4 s at worst), less so with more threads; and with ten threads up to 3.8 times `-U`'s peak memory to
+encode and 5.8 times to decode (about 1 GiB), which `-M` bounds. A PDF the route does not take costs nothing. As with
+xz's `-e`, the switch
 stays on when a later option changes the level. Library: `transforms |= KOLMO_T_REBUILD`; Python `rebuild=True`;
 Rust `Level::MAX.rebuild()`. The rules are in `docs/ACCEPTANCE.md` (section 3c).
+At levels 8 and 9, `e` also merges neighbouring tar members and content runs that share content into one block (-9e
+against -9: mozilla -3.85%, samba -1.48%). Where it merges, encoding takes longer and peak memory can be about twice
+plain -9's (mozilla, one thread: 583 against 285 MiB), within the level's cap and `-M`.
 
 Ultra is left out of the speed benchmarks because it runs at well under 1 MB/s. `-U --codec-level 2` goes further for
 ratio at the cost of decode speed: numeric graph leaves may also use context mixing when that is smaller (measured −11%
@@ -287,7 +297,7 @@ so `tar -I kolmo` of a large tree runs in bounded memory.
 `CHANGELOG.md`), decoder hardening and threaded match finders. The frame format is unchanged from 0.0.1 (container
 version 12). The 1.x line (1.0.0 and 1.0.1, now yanked) used library coders (zstd, Brotli, LZ4, liblzma); 0.0.x
 uses only Kolmo's own and writes container version 12, specified in `FORMAT.md`. **Every later release reads what
-0.0.1 and later write** (`COMPATIBILITY.md`, checked in CI against a frozen corpus of 358 frames). Output is
+0.0.1 and later write** (`COMPATIBILITY.md`, checked in CI against a frozen corpus of 368 frames). Output is
 byte-identical across x86-64 and Apple silicon. The decoder is fuzzed (harnesses in `fuzz/`, run under ASan/UBSan in CI); corrupt input is reported, never
 returned as data. `RELEASING.md` describes how to cut a release.
 

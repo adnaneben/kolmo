@@ -66,12 +66,14 @@ int kolmo_force_c;
 #include "codecs/cm.c"
 #include "codecs/cm_image.c"
 #include "codecs/kimg.c"             /* codec 31: lossless 8-bit images (ratio, ultra) */
+#include "codecs/kjpg.c"             /* codec 52: JPEG files and streams, recompressed (ultra) */
 #include "codecs/gr6.c"
 #include "codecs/cm_par.c"
 #include "transforms/shuffle.c"
 #include "codecs/fastq.c"
 #include "transforms/x86.c"
 #include "transforms/arm64.c"         /* ARM64 branch transform (plan type 11, tflag 14; plan/meta.c chooses it) */
+#include "transforms/font.c"          /* font table transform (R19, codec 54: core/compress.c font_compress_frame) */
 #include "codecs/store.c"
 #include "codecs/bwt.c"
 #include "algo/varint.h"
@@ -83,12 +85,48 @@ int kolmo_force_c;
 #include "codecs/audio.c"
 #include "codecs/video.c"
 #include "codecs/mp3.c"               /* codec 56: lossless MP3 (Layer III) recoding (ultra) */
+#include "transforms/sqlite.c"         /* SQLite database pages (codec 53, format 2; core/compress.c, core/decode.c) */
+#include "algo/snappy.c"            /* Snappy: decoder and the reference compressor, for exact page rebuilds */
+#include "codecs/kcol.c"            /* codec 57: columnar files (Parquet), whole-file layout (format 2)*/
 #include "codecs/planes_leaf.c"
 #include "codecs/zrun_leaf.c"
 #include "codecs/nplane.c"
 #include "transforms/graph.c"
 
 /* core, plan, api */
+/* PDF frames call the JPEG codec's entry points (codecs/kjpg.c, codec 52, included above) for DCTDecode streams. */
+#include "algo/pdfflate.h"          /* PDF frames (plan type 12, tflag 15): compiled on its own, like the coders above */
+/* PDF frames also call the font table transform (transforms/font.c, included above) for FontFile2 and FontFile3 programs. */
+/* A DCTDecode stream keeps the JPEG coder's stream only when the JPEG coder's own direct-path test holds
+ * (kjpg_direct, codecs/kjpg.c, with the numbers behind it): the stream through the quick reference (the fast LZ
+ * coder, KJPG_REF_CODEC at KJPG_REF_LEVEL) must stay at 95% of its size or more, and the JPEG coder's output must be
+ * at most 78% of that reference. It is the test of that coder's block route, applied to a stored stream. Nothing
+ * else compares the coder with what the general model would make of the same bytes: a smooth synthetic JPEG came
+ * out 25% larger through it. Where the test fails the stream stays as it is in the layout and the nested frame's
+ * general model codes it; a block route would code both ways and keep the smaller, which a stream inside a layout
+ * cannot do. The reference is run first, so a stream it shortens never reaches the JPEG coder, and the bound is the
+ * coder's output limit, so a stream over it stops early. A function of the stream only (one thread). */
+/* The explicit memory limit of the call whose PDF route is running on this thread (0: none), set around the route's
+ * forward pass (core/compress.c). The JPEG coder's working memory follows the picture's blocks, which the size of the
+ * stream bounds only loosely: the coder is given the figure its own lane counts for a stream of this size
+ * (KJPG_ENC_NEED), and under a limit no more than half of it (the other half is the route's own: the input, the
+ * layout, the nested coding). A picture that needs more stays as it is. A function of the stream and the limit. */
+static _Thread_local uint64_t pdf_jpeg_xcap;
+static uint64_t pdf_jpeg_mem(size_t n) { const uint64_t m = KJPG_ENC_NEED(n); return pdf_jpeg_xcap && pdf_jpeg_xcap / 2 < m ? pdf_jpeg_xcap / 2 : m; }
+static size_t pdf_jpeg_enc(const uint8_t *in, size_t n, uint8_t *out, size_t cap) {
+#ifdef KOLMO_PDF_TUNE
+    if (getenv("KOLMO_PDF_NOBAR")) return kjpg_compress(in, n, out, cap, pdf_jpeg_mem(n));   /* research build: the coder unchecked */
+#endif
+    const size_t rcap = kolmo_klzh_bound(n); uint8_t *r = malloc(rcap); if (!r) return 0;
+    size_t ref = codec_compress(NULL, KJPG_REF_CODEC, KJPG_REF_LEVEL, in, n, r, rcap); free(r);
+    if (!ref || ref > n) ref = n;
+    const uint64_t top = (uint64_t)ref * KJPG_DIRECT_BAR_PCT / 100;   /* the largest output kjpg_direct accepts */
+    if (!kjpg_direct(0, ref, n) || !top) return 0;
+    if (top < cap) cap = (size_t)top;
+    const size_t kz = kjpg_compress(in, n, out, cap, pdf_jpeg_mem(n));
+    return kz && kjpg_direct(kz, ref, n) ? kz : 0;
+}
+static const kolmo_pdfd_codecs pdf_codecs = {pdf_jpeg_enc, kjpg_decompress, kjpg_need, kfont_sniff, kfont_fwd, kfont_inv, kjpg_has_restart};   /* the codecs of a PDF frame's layout */
 #include "core/pool.c"
 #include "core/container.h"
 #include "transforms/lines.c"

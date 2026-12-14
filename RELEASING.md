@@ -18,6 +18,26 @@ environment, the crates.io owner, and the tap repo. The steps below are what eac
 - **A version can be uploaded only once** to PyPI and to crates.io. To fix a published release, bump
   to a new version.
 
+## 0.0.3 freeze gates (owner, 2026-12-13)
+
+Before the 0.0.3 release candidate is frozen (details: `docs/ACCEPTANCE.md` section 8):
+
+- [ ] **Gate 1:** Codex's per-item conclusions on the eight SQLite (codec 53) and GIF (codec 58) experiments of
+      2026-12-10 are recorded on issue #57.
+- [ ] **Gate 2:** the native independence programme is complete and qualified: KSA, KBWT (CPU forward and inverse),
+      KLZP, KQLFC and models, KRange (rANS and others evaluated) replace the libsais- and libbsc-derived code; each
+      passed `docs/ACCEPTANCE.md` section 8c against its baseline; any deferral has the owner's explicit approval on
+      #57.
+- [ ] The derived code is removed and **verified absent** from the source, `bindings/python/native/src`,
+      `bindings/rust/native/src` and the distribution artifacts; provenance reviewed; only then are the third-party
+      notices (`NOTICE`, `src/algo/sais/LICENSE` and its copies under `bindings/{python,rust}/native/src/algo/sais/LICENSE`)
+      changed, with the package-contents check (sdist, wheel, crate file lists) added or updated in that PR.
+- [ ] Format changes: every changed byte has a new format version or codec id claimed in `FORMAT.md`; historical
+      formats are rejected safely and explicitly; historical source, binaries, fixtures and benchmarks are preserved.
+- [ ] One integrated performance and compatibility assessment, on the exact RC SHA.
+- [ ] The same gate items go into `RELEASE-0.0.3-CHECKLIST.md` when #47 is rebuilt.
+- [ ] No tag, final-RC merge, registry publication or announcement without the owner's explicit approval.
+
 ## 1. Bump the version
 
 Set the new version in all four places, then commit:

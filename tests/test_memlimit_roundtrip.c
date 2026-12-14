@@ -36,6 +36,20 @@ static uint8_t *y4m_input(size_t *n) {
 }
 
 /* the cap the format decisions read: the largest declarable figure within the limit */
+/* a tar of two 1.5 MiB binary members that repeat each other: -9e merges them into one block (KOLMO_T_REBUILD) */
+static size_t tar_hdr(uint8_t *h, const char *name, size_t size) {
+    memset(h, 0, 512); snprintf((char *)h, 100, "%s", name); memcpy(h + 100, "0000644", 7);
+    snprintf((char *)h + 124, 12, "%011zo", size); h[156] = '0'; memcpy(h + 257, "ustar\0" "00", 8);
+    memset(h + 148, ' ', 8); unsigned sum = 0; for (int i = 0; i < 512; i++) sum += h[i];
+    snprintf((char *)h + 148, 8, "%06o", sum); h[155] = ' ';
+    return 512 + (size + 511) / 512 * 512;
+}
+static uint8_t *tar_input(size_t *n) {
+    const size_t m = 3u << 19; uint8_t *t = calloc(2 * (m + 1024) + 1024, 1), *mem = malloc(m); uint64_t x = 88172645463325252ull;
+    for (size_t i = 0; i < m; i++) { x ^= x << 13; x ^= x >> 7; x ^= x << 17; mem[i] = (uint8_t)(x >> 59); }
+    size_t o = 0; for (int i = 0; i < 2; i++) { char nm[16]; snprintf(nm, sizeof nm, "m%d", i); size_t at = o + 512; o += tar_hdr(t + o, nm, m); memcpy(t + at, mem, m); }
+    free(mem); *n = o + 1024; return t;
+}
 static void cap_step(void) {
     for (int v = 1; v < 255; v++) {
         uint64_t d = kmem_declared((uint8_t)v), up = kmem_declared((uint8_t)(v + 1));
@@ -124,6 +138,42 @@ static int level_sweep(const char *name, const uint8_t *in, size_t n, kolmo_para
     free(out); free(back); return shaped;
 }
 
+/* The columnar route (-Ue, codec 57; core/compress.c kc_compress_frame) under an explicit limit: it reads the limit
+ * rounded down to a step (kmem_cap_step), so a routed frame declares at most the limit and decodes under it; where the
+ * route cannot fit (its own buffers, or the nested coding under what they leave), it declines and the frame is
+ * byte for byte the one the same call writes without the bit (-U -M). Limits: one byte under each step from the
+ * unlimited declaration down to the ultra floor, the floor itself, and round figures. */
+static uint8_t *slurp_file(const char *path, size_t *n) {
+    FILE *f = fopen(path, "rb"); if (!f) return NULL;
+    fseek(f, 0, SEEK_END); long l = ftell(f); fseek(f, 0, SEEK_SET);
+    uint8_t *b = malloc(l > 0 ? (size_t)l : 1); if (b && fread(b, 1, (size_t)l, f) != (size_t)l) { free(b); b = NULL; }
+    fclose(f); *n = (size_t)l; return b;
+}
+static void columnar_route(const char *path) {
+    size_t n; uint8_t *in = slurp_file(path, &n); CHECK(in && n > 1000);
+    kolmo_params e; CHECK(!kolmo_params_for_level(KOLMO_LEVEL_ULTRA, &e)); e.threads = 1; e.transforms |= KOLMO_T_REBUILD;
+    kolmo_params u = e; u.transforms &= ~KOLMO_T_REBUILD;
+    const size_t cap = kolmo_bound(n, &e); uint8_t *out = malloc(cap), *ref = malloc(cap), *back = malloc(n); CHECK(out && ref && back);
+    e.mem_limit = 0; int64_t r = kolmo_compress(in, n, out, cap, &e); CHECK(r > 0 && out[HDR + 12] == C_KCOL);
+    const uint8_t c0 = out[11]; const uint64_t floor = kmem_floor(KOLMO_ULTRA);
+    uint64_t lims[64]; int nl = 0;
+    for (int v = c0; nl < 40 && kmem_declared((uint8_t)v) - 1 >= floor; v--) lims[nl++] = kmem_declared((uint8_t)v) - 1;
+    lims[nl++] = floor; lims[nl++] = floor + 1; lims[nl++] = 300 * MiB; lims[nl++] = 512 * MiB; lims[nl++] = 1100 * MiB;
+    int routed = 0, declined = 0;
+    for (int k = 0; k < nl; k++) {
+        const int64_t need = round_trip(in, n, e, lims[k], 1 + 3 * (k & 1), out, cap, back);
+        kolmo_params x = e; x.mem_limit = lims[k]; r = kolmo_compress(in, n, out, cap, &x);
+        CHECK(r > 0 && (uint64_t)need <= lims[k]);
+        u.mem_limit = lims[k]; const int64_t ru = kolmo_compress(in, n, ref, cap, &u); CHECK(ru > 0);
+        if (out[HDR + 12] == C_KCOL) { routed++; CHECK(r < ru); }
+        else { declined++; CHECK(r == ru && !memcmp(out, ref, (size_t)r)); }   /* declined: -U -M's frame */
+    }
+    printf("columnar route (%s, %zu bytes): declares %.1f MiB without a limit; %d limits round-trip under themselves, %d routed, "
+           "%d declined to the -U frame: ok\n", path, n, kmem_declared(c0) / (double)MiB, nl, routed, declined);
+    CHECK(routed > 0);
+    free(in); free(out); free(ref); free(back);
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     static const uint64_t one[] = {300, 0}, two[] = {300, 1100, 0}, big[] = {1100, 1234, 1555, 0};
@@ -145,7 +195,21 @@ int main(void) {
         level_sweep(lv == 8 ? "level 8" : "level 9", in, MiB, p, 0, big, -1);
         if (lv == 9) level_sweep("level 9, Y4M", vid, vn, p, 0, big, C_VID);
     }
-    free(in); free(vid);
+    /* -8e and -9e (KOLMO_T_REBUILD): the segment merge and its sizing pass under a limit; -9e takes this input */
+    size_t tn; uint8_t *tar = tar_input(&tn);
+    for (int lv = 8; lv <= 9; lv++) {
+        kolmo_params p = {0}; CHECK(!kolmo_params_for_level(lv, &p)); p.threads = 4; p.transforms |= KOLMO_T_REBUILD;
+        if (lv == 9) {
+            kolmo_params q = p; q.transforms &= ~KOLMO_T_REBUILD; size_t cap = kolmo_bound(tn, &p); uint8_t *a = malloc(cap), *b = malloc(cap);
+            CHECK(a && b && kolmo_compress(tar, tn, a, cap, &p) < kolmo_compress(tar, tn, b, cap, &q));   /* the merge applies */
+            free(a); free(b);
+        }
+        level_sweep(lv == 8 ? "level 8e" : "level 9e (merged)", tar, tn, p, 0, big, -1);
+    }
+    free(in); free(vid); free(tar);
+    columnar_route("tests/kcol/seed_snappy.parquet");
+    columnar_route("tests/kcol/seed_v2.parquet");
+    columnar_route("tests/kcol/seed_arrow.feather");
     puts("memlimit round trip: all ok");
     return 0;
 }

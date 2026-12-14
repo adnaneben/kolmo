@@ -81,6 +81,10 @@ stays on when a later option changes the level (`-9e -5` = `-5e`). `KOLMO_REBUIL
 - Otherwise the output is never larger than the plain level, stays within the level's memory cap and `-M`, and does
   not depend on the thread count. Rebuilt parts may decode more slowly, and decoding them needs 0.0.3 or later.
 - The routes land one by one (`CHANGELOG.md`). Until a route takes a file, `-Ne` writes exactly what `-N` writes.
+- What the first route costs (PDFs at `-Ue`, 13 routed files timed against `-U`): 0.30 to 0.79 of the size; encode
+  2.4 to 4.0 times slower; decode with one thread at 0.14 to 0.62 of the speed on 12 of them (29 s against 4 s at
+  worst), closer with more threads; peak memory with ten threads up to 3.8 times to encode and 5.8 times to decode
+  (about 1 GiB at most), since the route's blocks decode side by side. `-M` bounds the memory in both directions.
 
 This is an intentional change. The development builds after 0.0.2 accepted `-e` and `--extreme` with no effect
 (`-9e` was `-9`). 0.0.2 itself refused `-e`. A script written for xz that passes `-9e` now gets level 9 plus

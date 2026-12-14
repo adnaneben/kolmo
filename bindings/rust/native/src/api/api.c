@@ -102,7 +102,7 @@ int kolmo_check_frame(const uint8_t *src, size_t n, const kolmo_decode_limits *l
 static int cost_class(int codec, const uint8_t *s, size_t sn) {
     switch (codec) {
         case C_BWT: case C_BSC5: case C_KLZMA: return KOLMO_COST_SORT;
-        case C_CM: case C_CMI: case C_CMP: case C_FQ: case C_GR6: case C_KIMG: case C_MP3: return KOLMO_COST_MODEL;
+        case C_CM: case C_CMI: case C_CMP: case C_FQ: case C_GR6: case C_KIMG: case C_KJPG: case C_MP3: return KOLMO_COST_MODEL;
         case C_AUD: return sn > 5 && s[5] == 0 ? KOLMO_COST_SORT : KOLMO_COST_MODEL;
     }
     return KOLMO_COST_FAST;                                     /* store, KLZ, KLZH2, khuf, rANS, native planes */
@@ -113,6 +113,7 @@ static void cost_add(kolmo_decode_cost *c, int cls, uint64_t bytes) {
 /* a graph leaf of rl decoded bytes: planes (21) and zero-run (23) leaves name a codec per sub-stream */
 static int cost_leaf(int cc, const uint8_t *s, size_t sn, uint64_t rl, int deny_cm, kolmo_decode_cost *c) {
     size_t i = 0; uint64_t z, k, r;
+    if (codec_is_whole_frame(cc)) return -1;   /* a whole-frame codec, never a leaf: registered without a decoder, refused here too */
     if (cc == C_PLANES) {
         if (sn < 1 || s[0] < 2 || s[0] > 8) return -1;
         int np = s[0]; i = 1;
@@ -171,9 +172,27 @@ static int frame_cost(const uint8_t *src, size_t n, kolmo_decode_cost *c, int ne
         size_t cl = get32(e + 4); uint64_t raw = get32(e); int codec = e[12];
         offset += cl;
         if (cl < 4) { r = KOLMO_ERR_CORRUPT; break; }
-        if (codec == C_VID) {                                   /* a video frame: the nested frame, then a linear inverse */
-            if (nested || P.nb != 1) { r = KOLMO_ERR_CORRUPT; break; }
-            r = frame_cost(pay + 4, cl - 4, c, 1); cost_add(c, KOLMO_COST_FAST, raw);
+        if (nested && codec_is_whole_frame(codec)) { r = KOLMO_ERR_CORRUPT; break; }   /* no recursion */
+        if (codec_is_whole_frame(codec)) {                      /* a whole frame: the nested frame, then its inverse */
+            if (P.nb != 1) { r = KOLMO_ERR_CORRUPT; break; }
+            if (codec != C_FONT) r = frame_cost(pay + 4, cl - 4, c, 1);
+            else {                                              /* the font layout's frames, one after the other */
+                size_t at = 0; int np = 0;
+                while (!r && at < cl - 4) {
+                    uint64_t o, en;
+                    if (np++ == KFN_NS + 1 || frame_head(pay + 4 + at, cl - 4 - at, &o, &en) || !en || en > cl - 4 - at) {
+                        r = KOLMO_ERR_CORRUPT; break;   /* the nested frame ends inside this block */
+                    }
+                    r = frame_cost(pay + 4 + at, (size_t)en, c, 1); at += (size_t)en;
+                }
+                if (!np) r = KOLMO_ERR_CORRUPT;
+            }
+            if (codec == C_VID && e[13] == TF_PDF) {            /* a PDF frame: zlib's deflate runs again over the layout */
+                int64_t tn = r ? 0 : kolmo_original_size(pay + 4, cl - 4);
+                cost_add(c, KOLMO_COST_SORT, tn > 0 && (uint64_t)tn > raw ? (uint64_t)tn : raw);
+                if (pay[1] & PDFD_HAS_JPEG) cost_add(c, KOLMO_COST_MODEL, raw);   /* JPEG streams: the image codec's model, at most the whole file */
+            } else   /* the stream rebuild re-encodes its streams (bzip2 sorts blocks): counted as sort over the original */
+                cost_add(c, codec == C_SRB ? KOLMO_COST_SORT : KOLMO_COST_FAST, raw);
         } else if (codec == C_GRAPH) {
             if (cost_graph(pay + 4, cl - 4, raw, P.mode != KOLMO_ULTRA, c)) r = KOLMO_ERR_CORRUPT;
         } else cost_add(c, cost_class(codec, pay + 4, cl - 4), raw);

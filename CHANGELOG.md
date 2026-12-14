@@ -2,6 +2,98 @@
 
 ## Unreleased
 
+### Added
+
+- **SQLite databases and write-ahead logs (route R14, codec 53).** A file that starts with `SQLite format 3` (or a WAL
+  header) is split by page: b-tree headers and cell pointers, each table's and index's records cut into per-column
+  type codes, integers, floats, text and blobs, the unused bytes, overflow and other pages. The layout is coded as a
+  nested frame in two parts, structure and values (FORMAT.md §7.5). Only behind the `e` switch at ultra (`-Ue`,
+  `KOLMO_T_REBUILD`; ultra+ includes it): every level without `e`, `-U` included, writes the same bytes as before, and
+  `-1e` to `-9e` write their plain level's. With `-Ue`, a size probe sends a database to the route when its
+  layout probes at most 0.90 of the file, the normal path is coded first and the route's frame kept only when smaller
+  (a database never comes out larger than without the route), and the encoder checks that the layout rebuilds the
+  file byte for byte; reserved bytes per page, partial pages and odd page sizes keep the normal path. Coding both
+  paths costs encode time (0.50-0.65x the speed of `-U` on the measured corpus), which is why it is not plain `-U`.
+  Under `-M` the route runs only when the cap covers it beside ultra's floor, codes its layout under the cap less what
+  it holds (the governor's budget leaves those bytes out too), and keeps the normal frame when its rounded decode
+  figure would exceed the cap, so a frame decodes under the `-M` it was written with. The decoder refuses a codec-53
+  frame that needs more than it declares. Codec 53 has no function in the codec table: only the frame decoder runs
+  it, so a graph leaf naming it is refused. The nested frame decodes on one thread (one context-mixing model in memory at a
+  time). `tests/sqlite_reference.py`, an independent Python decoder written from FORMAT.md §7.5, rebuilds the frozen
+  codec-53 frames (`tests/v12/codecs/sqlite/`) in `make check`. Sizes, time and memory on a generated corpus
+  (benchmark/sqlite): see the pull request.
+- **PDF frames with `-Ue`: a PDF's compressed streams held in a form the coder can model and re-created byte for
+  byte on decode.** A route behind the rebuild switch `e` (`KOLMO_T_REBUILD`, docs/ACCEPTANCE.md 3c), at
+  ultra: `kolmo -Ue file.pdf`. Without `e` every level, ultra included, writes the bytes it wrote before; with it,
+  levels 1-9 and every input that is not such a PDF do too. Why behind the switch and not in `-U` itself: timed at
+  ultra, 12 of the route's 13 routed development PDFs failed ultra's speed and memory rules (decode at 0.14 to
+  0.72 of the ordinary frame's speed, encode at 0.13 to 0.48, peak memory up to 2.8 times), and an earlier state
+  that also routed levels 4-9 failed every level. What the route does: a PDF's
+  content streams are already deflated, so a compressor sees noise. For a PDF of 64 KiB and more whose bytes are
+  mostly in Flate streams (or JPEG streams the JPEG coder takes), the encoder codes the file with its streams
+  (1 KiB and more) rewritten, as a nested frame (the PDX1 layout, `src/algo/pdfflate.c`):
+  - *FlateDecode, written by zlib*: the inflated bytes plus the zlib setting (level, strategy, memLevel, window; or
+    stored blocks) that reproduces the stream exactly with a transcription of zlib 1.2.12's deflate.
+  - *FlateDecode, any other encoder*: the inflated bytes plus a diff against a reference encoder (kreflate,
+    `src/algo/kreflate.c`), tried after the zlib setting and kept when the diff is small.
+  - *Type 1 font programs*: the eexec section and the charstrings decrypted, when re-encryption gives the same bytes.
+  - *TrueType, OpenType and CFF font programs*: the font transform's layout (`src/transforms/font.c`).
+  - *DCTDecode (JPEG)*, only a stream whose headers define a restart interval (the JPEG coder's own gate): the
+    JPEG coder's stream (`src/codecs/kjpg.c`), kept only under that coder's own direct-path test (`kjpg_direct`):
+    the fast LZ coder leaves the stream at 95% of its size or more, and the JPEG coder's output is at most 78% of
+    what the LZ coder made. On such streams the general model was never under 85% of the LZ size, so the kept
+    stream is the smaller one; a smooth synthetic JPEG, which the general model codes far better, fails the test
+    and stays as it is.
+  - *LZWDecode*: the decoded bytes plus the LZW variant (`src/algo/klzw.c`).
+  Anything else stays verbatim. Which PDFs the route works on is decided before any coding: a census of the
+  stream dictionaries, then the share of the file the rewritten streams held. **Never larger than `-U`**: a PDF
+  frame is compared with the frame ultra writes without the switch, and the smaller is written, so a routed PDF
+  costs ultra's own coding time once more; when the comparison cannot be made (no memory for it, or an error), the
+  ordinary frame is written. Under an explicit memory limit (`-M`) a PDF frame that would declare
+  more than the limit is not written. With `e`, 29 development PDFs at ultra: 30,439,381 to
+  21,930,406 bytes (-28.0%; 13 files routed, each 21% to 70% smaller, the others unchanged); 6 held-out PDFs:
+  11,489,622 to 8,448,685 (-26.5%; 4 routed). (An earlier count of 7 held-out PDFs, -25.4%, included
+  d18_cups_letter.pdf, which is a gzip file around a PDF: the route never sees a PDF there, so it is kept as a wrapper
+  control of the ordinary path, unchanged at 476,656 bytes, and no longer counted with the PDFs.) The nested frame is coded in 2 MiB blocks under a 256 MiB limit,
+  which shapes the frame; how many blocks are in work at once is left to the caller's threads and memory limit.
+  **Both directions use the threads they are given**: the encoder codes the nested frame's blocks side by side,
+  the decoder decodes them side by side and then rebuilds the streams (deflate, the JPEG coder, fonts) on the same
+  workers, a batch at a time, written in order. The frame and the output are the same at any thread count.
+  **What a routed PDF costs** (timed against `-U`: 13 routed development PDFs, five rounds, 1, 4 and 10 threads;
+  the 16 PDFs the route does not take, and every level without `e`, gave the plain bytes at the plain speed and
+  memory):
+  - *Size*: 0.30 to 0.79 of `-U` per file, 0.685 in total (27.0 MB to 18.5 MB). No file larger.
+  - *Encode*: 2.4 to 4.0 times slower in total (per file 0.13 to 0.56 of `-U`'s speed): the forward pass, the
+    nested coding, and `-U`'s own coding once more for the comparison.
+  - *Decode*: slower on 12 of the 13 files. With one thread 0.14 to 0.62 of `-U`'s speed: the worst, a 4.5 MB
+    PDF, takes 29 s where its `-U` frame takes 4 s; small PDFs take two to three times as long. More threads help
+    the PDFs whose layout is several blocks (the same file: 0.45 with four threads, 0.71 with ten). One 16 MB PDF
+    of JPEG pages decodes 2.7 to 14 times faster than its `-U` frame.
+  - *Memory*: encode 1.1 to 2.0 times `-U`'s peak with one thread and up to 3.8 times with ten (1.05 GiB on the
+    4.5 MB PDF); decode up to 5.8 times with ten threads (927 MiB on the same file, where its `-U` frame takes
+    160 MiB at any count). Decode memory grows with the thread count because the nested frame's blocks decode side
+    by side, each with its own model tables; with one thread it is near or under `-U`'s. A memory limit (`-M`,
+    `max_memory`) bounds it: the decoder then runs fewer blocks and rebuild workers at once and stays within the
+    limit; under the figure the frame declares (one worker's working set) it refuses the frame before writing any
+    output (`KOLMO_ERR_MEMORY`; the command line exits 1 and names what it needs). This decode memory is accepted
+    for 0.0.3 (owner, 2026-12-13); lowering it is tracked in [#146](https://github.com/adnaneben/kolmo/issues/146).
+    Peak memory and decode time under `-M 256M`, `512M` and `1G` on the worst-case PDFs are measured before release
+    (benchmark/pdf/RESULTS.md).
+  - *With `KOLMO_T_COLUMNS`* (the library's column-split bit) the route stands aside and the columns path writes its own frame.
+  Format: plan type 12 and tflag 15 on a codec-20 block (FORMAT.md 7.8); 0.0.1 and 0.0.2 refuse such a frame, and
+  every earlier frame decodes as before. The route's output does not depend on the thread count.
+  `tests/test_pdfroute.c` pins five frames (the committed frames of `fuzz/corpus/pdf` must be the bytes the
+  encoder writes, and decode to their fixtures) and checks that no level takes the route without the switch;
+  `tests/test_rebuild_switch.py` lists the route's input in its `ROUTED` table; `tests/test_pdfroute.c` and
+  `tests/test_cli.py` check decoding under limits at and below the declared figure at 1, 4 and 10 threads (refused
+  cleanly, nothing written), and that a nested frame holding a whole frame of any kind, or ending short of its
+  block, is corrupt; `benchmark/pdf/sweep.py` reports raw and guarded totals (the guarded one, per file the smaller
+  of the PDF frame and the ordinary frame, is what the library writes); the
+  fuzz target (`fuzz_pdfflate`) covers the frames and the threaded rebuild. `tests/format_reference.py` reads the
+  five layouts from FORMAT.md 7.8 alone and writes the zlib-setting and stored-block streams again with Python's
+  zlib; the frame's declared working set is checked before the decoder allocates from the nested header. The
+  determinism set and the size ledger hold the PDF fixtures as ordinary frames.
+
 ### Fixed
 
 - **A frame written under `--memlimit X` now always decodes under `--memlimit X`.** 37 MB of text compressed with
@@ -136,8 +228,8 @@
     does not depend on the thread count; rebuilt parts may decode more slowly;
   - ultra+ always includes `e`.
 
-  The switch itself changes no frame and needs no format change: no route reads the bit yet, so `-Ne` writes exactly
-  what `-N` writes. `tests/test_rebuild_switch.py` (in `make check`) checks this for every level on 25 inputs (the
+  The switch itself needs no format change, and on inputs no route takes `-Ne` writes exactly what `-N` writes.
+  `tests/test_rebuild_switch.py` (in `make check`) checks this for every level on 25 inputs (the
   tests/v12 originals, three MP3 files, a tar, and gzip, bzip2, zlib, PDF, tar, zip and SQLite files made for the
   routes) and 25 spellings; its `ROUTED` table is where each route declares the inputs it may change. Because the
   frames are the same either way, it also reads the parameters the command line parsed (`-vvv` prints them; `-v` and
@@ -149,11 +241,170 @@
 
   **Intentional change:** `-e` and `--extreme` were first accepted with no effect (`-9e` was `-9`, for scripts written
   for xz). They now turn on rebuilds. No release shipped the old meaning: 0.0.2 refused `-e`.
+- **JPEG files with restart markers are recompressed at ultra (kjpg, codec 52).** A block that starts a JPEG file
+  whose headers define a restart interval is decoded to its quantised DCT coefficients, which are coded with a context
+  model (edge-continuity predictions from the blocks above and to the left, the co-located block of the component
+  before, mixed counters at two rates); the decoder writes the Huffman-coded scans again and gives the file back byte
+  for byte. It replaces the context-mixing attempt on those blocks. Covered: baseline, extended and progressive
+  Huffman JPEG, 8-bit, grey/YCbCr/CMYK, any sampling, multiple scans, trailing bytes, several images in one file;
+  truncated or damaged files are coded up to the damage. Anything the codec cannot reproduce exactly takes the normal
+  path as before: the encoder checks the exact bytes before it keeps a kjpg block. The codec is used only where it
+  is sure to be smaller without the general model being run as well: a block the planner stores at once stays
+  stored; a fast LZ pass must find under 5% in the block, or the codec is not run; and the kjpg stream must be at
+  most 78% of that pass (on the 174 such files measured the general model was never below 85%), or it is dropped.
+  Every other block is coded exactly as before, so no file is larger. One kind of block pays for two coders: one
+  that passes the LZ test and whose kjpg stream then comes out above the bar. The codec's pass is given up where the
+  stream passes the bar, but that is near its end (no stream measured was above 85% of the LZ pass), so most of the
+  pass is paid before the block is coded as before. No corpus file with a restart interval is such a block. A
+  generated quality-100 4:4:4 file of 57 KB was (stream at 80.8% of the LZ pass, given up 96.6% of the way through:
+  main's bytes at 0.72 to 0.75 times main's encode speed, timings jpeg-kjpg4 and jpeg-kjpg5). The bar was not moved
+  for it. Instead **a JPEG whose quantisation tables are all ones (quality 100) is left to the normal path**, read
+  from the headers before anything is run. That is a carve-out for the one kind of file seen on this path, not a
+  rule about quality 100: the 57 corpus files with such tables (none has a restart interval, so none was routed and
+  no corpus frame changes) span 61% to 84% of the LZ pass, and of the 34 that pass the LZ test 18 are at or under
+  the bar and 16 above it. A damaged file can still pay for the codec's pass
+  (`tests/jpeg/damaged_rst_number.jpg`, 5.9 KB: 0.87 to 0.89 times main's encode speed in jpeg-kjpg5). Of the 48 corpus
+  files with a restart interval, 34 (17.3 of 18.1 MB) are coded by kjpg; 12 that the LZ pass shortens (logos, icons,
+  near-empty pages; 0.7 MB) and 2 that were stored keep their old bytes. The 12 pay for the LZ pass on the way to
+  their old bytes: 0.4 to 0.5% of their encode time, timed inside the encoder. On a block of 64 KiB or more the
+  first quarter goes through the LZ coder alone first, and where that already settles the test the whole pass is
+  not run: on the six logos (85 to 115 KB) the route's extra work falls from 0.35-0.41% to 0.09-0.11% of the
+  instructions main spends on the file. Coding those 14 with kjpg as well would
+  take 22% and 26% off them, for twice the encode time and more memory than the general model, or several times
+  the time of storing: that is left for a mode beyond ultra.
+  **Why only restart markers, and only ultra:** timed on 16 files, the codec is about 26% smaller than main but codes
+  about 1 MB/s. Main stores most JPEG files in milliseconds (level 9, and ultra on files without restart markers), so
+  there the codec is 50 to 100 times slower and does not belong in a level; it would fit an archive mode. On the files
+  with a restart interval main's ultra already runs its general model, and against that the codec was smaller and
+  about 2.5 times faster to decode. Run in place of that model, and timed again (1, 4 and 10 threads) on 9 files of
+  0.4 to 0.8 MB that the route sends to the codec: frames 0.62 to 0.76 times main's ultra (0.735 in total), encode
+  0.98 to 1.27 times as fast, decode 2.1 to 2.4 times as fast, peak memory 0.45 to 0.80 times (encode) and 0.57 to
+  0.74 times (decode). With the LZ pass in front, on 3 routed files of 39 to 791 KB: encode 0.93 to 1.23 times as
+  fast, decode 1.8 to 2.3 times, memory 0.52 to 0.92 and 0.57 to 0.72 times. Without the gate the same build fails
+  on the JPEG files main stores (100 times slower) and passes the memory rule on only 6 of the 8 others, so the gate
+  stays. The restart interval is the header property that separated the two groups on the 16 timed files (8 and 8);
+  in the whole corpus main's ultra ends in context mixing on 46 of the 48 files that have one, and the two it stores
+  stay stored. Frame bytes at -U, one thread, 296 JPEG files in a fixed split (`benchmark/jpeg`):
+
+  | | dev (145 files, 24,263,261 B) | held-out (151 files, 14,100,839 B) |
+  |---|---:|---:|
+  | Kolmo -U before | 22,855,662 | 13,245,866 |
+  | **Kolmo -U now** | **18,912,289** | **12,836,179** |
+  | files routed to kjpg | 31 (16,081,396 B: 15,294,578 -> 11,351,205) | 3 (1,246,288 B: 1,161,236 -> 751,549) |
+
+  No file is larger than before, and levels 1-9 write the same bytes as before on all 296. With the gate off, the codec
+  alone takes the corpus to 69.6% / 69.4% (`cjxl --lossless_jpeg=1` 78.8% / 76.7%, paq8px -8 66.6% / 64.6%). Format:
+  codec id 52 is new; 0.0.1 and 0.0.2 refuse a frame that holds it (FORMAT.md section 26 gives the model bit by
+  bit; `tests/kjpg_reference.py`, an independent Python decoder written from it, decodes ten pinned frames,
+  `tests/v12/codecs/kjpg`, and twelve vectors, `tests/vectors/kjpg`, in `make check`).
+  Decoder memory is known from the block header (`kolmo_frame_cost` counts kjpg as model bytes): 132 bytes per 8x8
+  block of the picture, the metadata and 11.9 MB, whatever the size of the file. Two consequences are handled.
+  A large picture in a small file (2822x2822 in 0.5 MB) peaked 6.6 MiB above main's encode on one thread (timing
+  jpeg-kjpg4): the codec's large arrays are now mapped and given back to the system when freed, so the arrays of the
+  check decode no longer come on top of the encoder's, and the metadata tables (3.4 MiB) are freed before the
+  coefficients are coded, in the decoder too. And under an explicit memory limit (`-M`), where the frame must decode
+  within the limit, a block whose picture needs more than the limit is not given to the codec (asked from the JPEG
+  headers before the codec runs, and again for the stream written): before this a generated 16.8 MB JPEG of 20000x17440
+  compressed with `-U -M 256M` gave a frame that needed 724 MiB and did not decode with `-M 256M`. Frames written
+  without a limit are the same bytes as before. A safety review of the codec before it merged found three more
+  things, fixed here with no frame changed. The decoder took its arrays from the frame in a part's metadata before
+  it compared that frame with the block count in the part's header, the count the declared figure is computed from:
+  a 93-byte stream that declared one block over the metadata of a 4096x4096 picture made it take 42.7 MB against
+  11.97 MB declared before it refused the part (2.2 GiB against 20 MB with a larger frame). The count is now compared
+  first, a part of no blocks is not a stream, and `tests/test_decoder_hardening.c` counts every allocation of the
+  codec against the declared figure (`fuzz/regressions/fuzz_kjpg`). The encoder's arrays follow the picture's blocks
+  too, while the block coder's planner counts 24 n + 32 MiB for the codec: a flat 8.4 MB JPEG of 2^24 blocks would
+  have taken 2.2 GiB. The codec is now given that figure (or what `-M` leaves) and leaves a picture that needs more
+  to the general coder, from its headers and before it allocates; a second picture in the same block is counted
+  beside the first, which is still held while it is read. The photographs routed to the codec take up to 0.84 of the
+  figure. And the parts of one stream (one per picture of the file) are bounded together as one part is: at most
+  `16 + n / 4096` parts, `2 n + 65536` blocks and `64 n + 2^20` MCUs of scans for n bytes of file (FORMAT.md 26.1).
+  Each part is decoded with 11.8 MB of tables of its own and could be 30 bytes long and still declare 65536 blocks,
+  20 ms and more of decoding. Entry points for a
+  container route (PDF `DCTDecode`): `kjpg_compress`, `kjpg_decompress`, `kjpg_need` in `src/codecs/kjpg.c`.
+- **Fonts behind `-Ue`: the font table transform (codec 54, route R19)** (owner decision, 2026-12-10). At ultra with
+  the rebuild switch (`-Ue`, `-U --rebuild`, `KOLMO_REBUILD=1`), a TrueType font (`.ttf`, a `.ttc` whose first font is
+  TrueType, a TrueType program taken from a PDF) is also coded as a WOFF2-style layout: glyf split into its streams,
+  loca rebuilt from glyf, hmtx side bearings derived from the glyph boxes, every other table its own stream, each
+  large stream its own nested frame (`FORMAT.md` §7.6). The file is coded the normal way as well and the smaller
+  frame is written, so the output is never larger than `-U`. On 419 dev fonts (231.9 MB) `-Ue` is 5.7% smaller than
+  `-U`, on 98 holdout fonts 9.5% (`benchmark/fonts/RESULTS.md`). Encoding takes about twice `-U`'s time on these
+  files; on 14 timing fonts the encode peak is 0.97-1.05x `-U`'s and the decode peak 0.52-1.00x. Under a memory limit
+  too tight for both codings and the route's buffers (`-M`), the font takes the plain `-U` path. Plain `-U`, `-9e` and
+  below, OpenType/CFF fonts and every other file write the bytes they wrote before. The decoder bounds the layout's
+  tables by the frame's declared memory figure. Frames with codec 54 need 0.0.3 or later to decode.
+- **Stream rebuilds of bzip2 and LZW (codec 58, FORMAT.md §7.7; `-8e`, `-9e`, `-Ue`).** A route behind the
+  `e` switch (`KOLMO_T_REBUILD`): without `e` every level writes the bytes it wrote before. With it, a file that
+  holds bzip2 streams (`.bz2`, and inside tar or zip), GIF images or TIFF strips and tiles coded with LZW is coded as its decoded data plus the few parameters that rebuild every stream
+  byte for byte (`src/algo/srb.c`, `kbz2.c`, `klzw.c`).
+  bzip2 streams are rebuilt when libbzip2 wrote them (block sizes 1-9, `bzip2`, Python's `bz2`); LZW in its GIF,
+  TIFF and PDF (EarlyChange 0 and 1) forms from any encoder, by listing the codes where it differs from a greedy one.
+  A stream that cannot be rebuilt stays as it is, and the frame is written only when it is smaller than the normal
+  one. A bzip2 stream whose first block bzip2 already codes to more than 65% of its length (60% for a stream that
+  does not start the file, such as a tar or zip member; ultra: 80% for every stream) is left as it is after a count of
+  that block's symbols (`kbz2_probe`: no buffers, no move-to-front), before any analysis, and no layout is made when
+  the streams kept hold less than an eighth of the file: a file the route declines costs the normal frame and that
+  count. On files of incompressible bzip2 members that count is the whole cost: `corpus-holdout.members-bz2.tar`
+  encodes at -9e at 0.65 of -9's speed with identical bytes, an exception the owner accepted for `e` only
+  (docs/ACCEPTANCE.md §3c). The route's memory is bounded: its buffers and the nested frame stay within the mode's floor (levels 8-9:
+  1 GiB, also the nested frame's explicit cap; ultra: the nested frame under a 256 MiB cap, the buffers within 64 MiB),
+  the layout is limited to what fits (about 35 MiB at levels 8-9, 24 MiB at ultra) and streams past it stay as they
+  are (the limit counts the layout itself: the file with each kept stream's decoded bytes and recipe in its place).
+  The phases run one after another, the normal frame first, and freed memory is handed back between them where the
+  allocator allows it (glibc; macOS 27 keeps freed large blocks, which the nested frames' smaller tables then reuse).
+  Under an explicit `-M` the route's budget is what the cap leaves beside the normal frame's encode estimate (one
+  block's, as the governor reserves it; the whole cap when the input spans several blocks), so the phases fit the cap
+  together even where the allocator keeps one phase's memory during the next; when nothing is left the route declines
+  and the file gets the plain level's frame; the cap is read rounded down to a step, as the normal path reads it
+  (#139), and a frame whose declaration (rounded up) would pass the cap is not written: the normal frame is. With
+  `KOLMO_T_COLUMNS` the route steps aside and the file gets the columns frame. At ultra the level-9 nested frame is also made, on one thread, when its
+  estimate fits beside the buffers (layouts up to 16 MiB), and kept when smaller.
+  Decoding is bounded by the frame's declared figure (byte 11: the nested frame's, twice the original, the layout and
+  32 MiB for the re-encoders, `SRB_DEC_WORK`): a frame that needs more than it declares is corrupt, and the checks
+  against the declaration and the caller's limit come before any allocation sized by the stream; the rebuilt output
+  never grows past the original size, and each stream's re-encoding stops at what is left of it.
+  PackBits and PSD RLE rebuilds (`kpackbits.c`, kinds 4 and 5) are decoded but not written by default
+  (`KOLMO_SRB_KINDS`): they gained 0-2%. Levels 1-7 ignore the bit (`KOLMO_SRB_MODES`). Codec-58 frames are read
+  with or without the bit; 0.0.2 cannot read them. New fuzz target `fuzz_srb`.
+- **Level 2 on tensor files: a float route for 16-bit floats and PyTorch float32 (route R12, #133).** At level 2 the
+  float16 and bfloat16 parts of safetensors, GGUF, TFLite and PyTorch files, and the float32 parts of PyTorch files,
+  are coded with the existing FLOAT graph node (exponents in a plane of their own) and Huffman or stored leaves, on
+  main's block grid; each block is checked against the plain block where a probe says it may be close, and the
+  smaller is kept. PyTorch `data.pkl` is read by a bounded opcode reader and never executed. Every other level, and
+  every file with no such part, is coded as before (the owner's no-regression condition for level 2). No format
+  change: only existing node and leaf ids are written. The size ledger's `gen/weights-bf16.st -2` goes from 7,366,179
+  to 6,281,545 bytes. `tests/test_weights.c` (in `make check`) and the new fuzz target `fuzz_weights`.
 - **`kolmo_frame_cost`: decode work before decoding** (`kolmo.h`, SECURITY.md *Decode work*). Decoding time follows
   the decoded bytes of each coder family, not the compressed size: a valid 5,978-byte context-mixing frame decodes
   16 MiB in about 21 s. The function walks one frame (graph leaves and video frames included) and reports its decoded
   bytes as fast (LZ, Huffman, rANS, store), sort (BWT, KLZMA, audio profile 0) and model (context mixing, FASTQ
   family, GR6+, kimg, audio profile 1). A service bounds work by refusing frames over its model-byte budget.
+
+### `-8e` and `-9e`: neighbouring segments that share content are merged (rebuild tier)
+
+Without `e` nothing changes: levels 1-9 and ultra write the same bytes as before at every thread count (1,400 frames
+checked by SHA-256 on the review corpora and six real tars, `benchmark/segments/RESULTS.md`).
+
+- With `e` (`KOLMO_T_REBUILD`, docs/ACCEPTANCE.md 3c), levels 8 and 9 merge neighbouring segments with equal plans,
+  as levels 3-7 already do: two neighbours merge when both are at most 8 MiB, or when a sampled 32-byte repeat probe
+  finds at least 0.4% of the later one in the earlier one; at level 8 a merged unit stays at most 2 MiB. -9e against
+  -9: mozilla -3.85%, samba -1.48%, mix2g.tar -1.71%. A merge counts only if it joins two parts of at least 1 KiB;
+  otherwise (silesia.tar: runs of tar headers) the file is not taken and gives the -9 bytes at -9's speed (R03 #10/#34).
+- Never larger than the plain level: when the merge changes the layout, the plain layout is also sized (a count-only
+  pass, nothing written) and kept if it is smaller. Frames do not depend on the thread count.
+- Cost where it merges: more encode time and memory, slower decode of the merged blocks (mozilla -9e: encode +31% at
+  `-T 1`, +149% at `-T 10`; decode +344% at `-T 10`; peak memory under `-M 1G` 583 MiB against 360 at `-T 1`, 797 against
+  769 at `-T 10`), always within the level's cap and `-M`: a frame written under `-M X` decodes under `-M X` (accepted by the
+  owner, 2026-12-10; docs/ACCEPTANCE.md 3c). If the sizing pass fails, the plain frame is written.
+
+### KLZMA parse: composite path (review40 #93)
+
+- **`-9` is smaller on x86 code** (ooffice -0.52%). KLZMA has a strong parse, an encoder-only opt-in
+  (`KOLMO_KLZMA_STRONG`) for levels 6-9. After the longest match it also prices "match, literal, rep 0", as
+  LZMA-class optimisers do. `-9` uses it only in the coding a block keeps, never in trials and probes, and only on x86
+  code streams, the one type where it gained at least 0.5% and never made a file larger. Every other input runs the
+  same code as before, both bytes and instructions. The payload format is unchanged, and 0.0.1 and 0.0.2 decode the
+  new frames. Results are in `benchmark/klzma/RESULTS.md`; the timing is queued (`R19-93c`).
 
 ### Encoder routing: nine planner and coder fixes from the 40-reviewer review (and two more)
 
@@ -270,6 +521,37 @@ size ledger. Every frame keeps version 12, and 0.0.1 and 0.0.2 decode it.
   three kmp3 frames. Codec folders (`tests/v12/codecs/<name>/`, own `MANIFEST` and `frames.json`) freeze a new codec's
   frames before its release; the corpus tests read them. `tests/make_v12_frames.py --codec NAME --add FILE:LEVELS`
   writes them.
+
+- **Codec 57, kcol: Parquet and Arrow IPC files as a column layout, with `-Ue` only (FORMAT.md section 27).** The
+  A route behind the rebuild switch. With `e` at ultra, a whole Parquet file (data pages uncompressed or Snappy,
+  V1 and V2) or uncompressed Arrow IPC file is coded as one block: its pages and buffers regrouped per column (values,
+  lengths, bytes, levels, headers, the footer), Snappy pages stored uncompressed with the one of eight compressor
+  variants that writes the original page byte for byte, and pages no variant re-creates kept as they are. The layout
+  is then a nested Kolmo frame. The route's frame is written only when it is smaller than the frame `-U` writes for
+  the same input and flags, which is coded for the comparison: `-Ue` is never larger than `-U`, and a file the footer
+  check declines (gzip, zstd, LZ4, encrypted, damaged, ORC) costs two 6-byte reads and gets `-U`'s bytes. If any
+  coding inside the route fails, the frame is `-U`'s; if the comparison frame cannot be coded, its error is returned.
+  Without `e`, and with `e` at levels 1-9, every frame is as before. On the columnar lane corpus (78 files, 633 MB:
+  Parquet, Feather and ORC written by pyarrow 20 in ten settings) `-Ue` takes 21 files, none is larger and the other
+  57 are byte-identical to `-U`; sizes against `-U`: Snappy Parquet V1 81.1% (8 files), Snappy V2 without
+  dictionaries 68.0% (8 files), uncompressed Feather 98.2% (5 of 8 taken); all 78 files 94.5%.
+  Encoding costs more time and memory than `-U`, because the layout (the file's uncompressed content, up to 8 times
+  the file on this corpus) is what ultra codes: a 2.0 MB Snappy V2 file with a 15.9 MB layout peaked at 947 MB against
+  109 MB for `-U`. Timings are queued (`benchmark/columnar/timing_e.py`).
+  Memory: the frame declares the nested frame's figure plus the layout, twice the file and the scratch of its largest
+  Snappy page, and the decoder checks the layout's size and each page's scratch against that figure before it
+  allocates (a frame whose figure does not cover them is corrupt). Under `-M` the route is taken only when the figure
+  it would declare, rounded as the header rounds it, is within the cap; otherwise the frame is `-U -M`'s.
+  A frame written under `-M X` decodes under `-M X` (`tests/test_memlimit_roundtrip.c`). The encoder's own peak is
+  not bounded by `-M`, as for `-U` on main: a 2.0 MB Snappy V2 file peaks at 724-791 MiB under `-M 512M` (T1-T10;
+  main's `-U -M 512M` on its 16.8 MB uncompressed sibling: 715-732 MiB) and within 1 GiB under `-M 1G`.
+  A whole frame (video, SQLite, font, columnar, stream rebuild) whose payload holds bytes after the nested frame is
+  corrupt, and the decoder checks a page's level and value lengths each against the layout before adding them.
+  Codec 57 is a block codec of single-block frames only: a graph leaf naming it and a nested whole frame of any kind
+  are refused. Earlier releases refuse the codec id. `tests/kcol_reference.py` is an independent decoder (layout
+  inverse and the Snappy compressor), `tests/v12/codecs/kcol/` holds four frames (Parquet V1, V2, mixed codecs with
+  kept pages, Arrow IPC), `tests/test_kcol.py` checks the switch, the levels, thread counts, `-M` and damaged files
+  through the CLI, `tests/kolmoresource.c` the forced failures, `fuzz/fuzz_kcol.c` the transform and its inverse.
 
 - **Files of several members (FORMAT.md 10.1), and the `CZNS` header's reserved bytes (section 10).** A file is
   one or more CZNS streams and CZN1 frames, decoded in order; other bytes after a member are an error. The stream
@@ -443,8 +725,11 @@ change keeps the decoded bytes, and what it accepts or refuses, exactly as befor
   read), pipes, exit statuses, SIGPIPE and SIGTERM. README section "Use with tar".
 - **Bounded memory for large pipes.** Standard input that is not a file is read up to 256 MiB. A pipe that ends within
   that is one frame (the same bytes as before and as the same data in a file). A longer pipe is now compressed as a
-  stream of 256 MiB segments, so `tar -I kolmo` of a large tree no longer holds the whole archive in memory. On
-  424 MB, these segments cost no ratio (102,265,009 bytes against 102,867,009 for one frame, level 6). `kolmo -d` and
+  stream of 256 MiB segments, so `tar -I kolmo` of a large tree no longer holds the whole archive in memory. The
+  segments are not free in general: on that change's 424 MB input they cost nothing (102,265,009 bytes against
+  102,867,009 for one frame, level 6), but on a tar of mixed members the fixed cuts cost 3.9-6.3% (two copies of
+  Silesia, -3: 121,988,744 against 115,175,630 B), because a later segment starts inside a member and is not planned
+  as a tar (review 40, R08 #36). `kolmo -d` and
   `-t` read a stream from a pipe segment by segment; before, they read the whole pipe into memory first.
 - **xz and gzip spellings** (`docs/XZ-COMPAT.md`): `-0` and `--fast` are level 1, `--best` is level 9, `-e` and
   `--extreme` are the rebuild switch (`-9e` is level 9 plus rebuilds; see "`e`" under Added), `--uncompress`,

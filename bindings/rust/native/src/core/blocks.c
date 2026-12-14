@@ -10,14 +10,15 @@ static uint32_t make_blocks(const uint8_t *s, size_t n, uint32_t B, plan_t pl, u
     if (pl.t == T_A64) B = B >= 4096 ? B & ~4095u : 4;             /* ARM64 code: instruction words stay aligned in every block */
     if (pl.t == T_REC) { B = B / pl.rec->P * pl.rec->P; if (!B) B = pl.rec->P; }
     int kgnum = pl.t == T_KG && pl.a == 0;                     /* integer graph: width-aligned blocks after the head */
-    if (kgnum) {
+    const int kgal = kgnum && !pl.fastf;                       /* (level 2, a part for the tensor route: main's blocks) */
+    if (kgal) {
         uint32_t kw = pl.b & 96 ? pl.kgw : (uint32_t)(pl.b & 15);     /* IMG8, DEC64: whole rows; INT/FLOAT: whole words */
         B = B / kw * kw; if (!B) B = kw;
     }
     while (pos < n) {
         size_t end = B < n - pos ? pos + B : n;
         if (pl.t == T_REC && pos == 0) end = (size_t)pl.rec->h + B < n ? (size_t)pl.rec->h + B : n;
-        if (kgnum && pos == 0) end = (size_t)pl.c + B < n ? (size_t)pl.c + B : n;
+        if (kgal && pos == 0) end = (size_t)pl.c + B < n ? (size_t)pl.c + B : n;
         if ((pl.t == T_TP || pl.t == T_TBL || pl.t == T_LOG || pl.t == T_LINES || (pl.t == T_KG && !kgnum) || pl.experimental_table || (pl.lines && !kgnum)) && end < n) {
             size_t lo = pos + B / 2, e = end;
             if (fd >= 0 && (pl.wide || pl.experimental_table)) {
@@ -90,8 +91,11 @@ typedef struct {
     int mp3_on;                                                /* kmp3 (codec 56): the input holds MPEG Layer III frames */
     uint8_t *mp3_blk;                                          /* per block: kmp3 is tried (gate R6 passed, 4 KiB or more) */
     int img_on; uint32_t img_w, img_ch; uint64_t img_off, img_end;   /* kimg (codec 31): 8-bit image rows of img_w bytes, pixels [off, end) */
+    int jpg_on;             /* kjpg (codec 52, ultra): a block that starts a JPEG file with a restart interval is coded by it */
       /* format 2: 16-bit PCM WAV (kaud profile, channels, sample bytes [off, end)); aud_prof < 0: none */
     uint64_t memcap;        /* the call's limit for the governor (explicit, auto or unlimited) */
+    int cmmap;              /* the caller's kmem_tls_cmmap, for the workers */
+    int cm_only;            /* font route parts (core/compress.c): no trials beside context mixing, LZMA2 after it only on poor parts */
     uint64_t xcap;          /* the explicit cap only (0: none): the one memory figure format decisions may read */
     _Atomic uint64_t dneed; /* the largest block decode figure (blk_dec_need), declared in header byte 11 */
     int cm_leaves;          /* ultra level 2: graph leaves may be context mixing */
@@ -103,6 +107,7 @@ typedef struct {
     kolmo_budget *bud;      /* the call's elastic thread budget: threads a worker gives back when it runs out of blocks */
     int threads;            /* the call's thread count */
 } job_t;
+#define KOLMO_FD_COUNT (-2)   /* output_fd of a sizing pass (compress.c, the `e` tier): count the frame's bytes, write nothing */
 static void job_note_need(job_t *j, uint64_t v) {
     uint64_t cur = atomic_load_explicit(&j->dneed, memory_order_relaxed);
     while (v > cur && !atomic_compare_exchange_weak_explicit(&j->dneed, &cur, v, memory_order_relaxed, memory_order_relaxed)) {}
@@ -111,7 +116,7 @@ static void append_bytes(job_t *j, const uint8_t *bytes, size_t size) {
     if (j->werr) return;
     if (size > j->cap - j->wpos) { j->werr = KOLMO_ERR_DSTSIZE; return; }
     if (j->output_fd >= 0) j->werr = write_block(j->output_fd, bytes, size, j->wpos);
-    else memcpy(j->dst + j->wpos, bytes, size);
+    else if (j->output_fd != KOLMO_FD_COUNT) memcpy(j->dst + j->wpos, bytes, size);   /* KOLMO_FD_COUNT: size only */
     j->wpos += size;
 }
 
@@ -179,7 +184,156 @@ static int64_t claim_block(job_t *J, int own) {
     return got;
 }
 
+static inline uint64_t kw_rd64(const uint8_t *q) { uint64_t v; memcpy(&v, q, 8); return v; }
+/* The bytes of p[0, n) inside repeats of earlier bytes in p[0, n), at any distance and offset, found greedily at
+ * content-defined anchors (kw_anchors64: a hash of two bytes, one position in 32 on varied data), so that equal data has
+ * equal anchors wherever it lies. A 64-byte chunk with no anchor (runs, low-entropy periodic data) takes its first
+ * position instead: such content then repeats at a whole number of chunks back. The 16 bytes at each anchor are looked
+ * up in a table of earlier anchors (2^15 entries) and added to it; a hit is checked and extended forward, and one of 48
+ * bytes or more counts (anchors inside it are skipped). Plain LZ codes these bytes almost for free where the route's
+ * planes (Huffman or stored) cannot. A repeat is missed when it is shorter than about 80 bytes (no anchor with 48 bytes
+ * of it after), or when its source's anchors have left the table (overwritten by later anchors with the same hash:
+ * about half are gone after 2^15 anchors, ~1 MiB of varied data). Deterministic; about 1.5 instructions and 0.7 cycles
+ * per byte. A table entry holds the anchor's position (PB bits: n is under 2 MiB, the windows of kw_part_repeats are
+ * 1 MiB) and 11 more bits of its hash, so that an earlier anchor's bytes are read only when those bits match too (one in
+ * 2048 otherwise): the read was a cache miss into the block on nearly every anchor. The repeats found are the same. */
+/* Bit k: whether p + k is an anchor of kw_long_repeats, for k < 64 (reads p[0, 65)): a hash of p[k] and p[k + 1] is
+ * under 8 (one position in 32 on varied data). The NEON kernel gives the same bits as the C loop. */
+#if KOLMO_NEON
+#include <arm_neon.h>
+#endif
+static inline uint64_t kw_anchors64(const uint8_t *p) {
+    if (KOLMO_NEON && !kolmo_force_c) {
+#if KOLMO_NEON
+        const uint8x16_t ka = vdupq_n_u8(0x9D), kb = vdupq_n_u8(0x3B), ko = vdupq_n_u8(0x5A), k8 = vdupq_n_u8(8);
+        static const uint8_t bw[16] = {1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128};
+        const uint8x16_t bits = vld1q_u8(bw);
+        uint8x16_t v[4];
+        for (int j = 0; j < 4; j++)
+            v[j] = vandq_u8(vcltq_u8(vaddq_u8(veorq_u8(vmulq_u8(vld1q_u8(p + 16 * j), ka), vmulq_u8(vld1q_u8(p + 16 * j + 1), kb)), ko), k8), bits);
+        const uint8x16_t s = vpaddq_u8(vpaddq_u8(v[0], v[1]), vpaddq_u8(v[2], v[3]));
+        return vgetq_lane_u64(vreinterpretq_u64_u8(vpaddq_u8(s, s)), 0);
+#endif
+    }
+    uint8_t a[64]; uint64_t m = 0;
+    for (int k = 0; k < 64; k++) a[k] = (uint8_t)((uint8_t)(((uint8_t)(p[k] * 0x9Du) ^ (uint8_t)(p[k + 1] * 0x3Bu)) + 0x5Au) >> 3 == 0);
+    for (int k = 0; k < 64; k += 8) m |= ((kw_rd64(a + k) * 0x0102040810204080ULL) >> 56) << k;
+    return m;
+}
+enum { KW_HB = 15 };   /* the anchor table: 2^15 entries */
+/* T: a table of 2^KW_HB entries (cleared here) */
+static size_t kw_repeats_in(const uint8_t *p, size_t n, uint32_t *T) {
+    enum { HB = KW_HB, PB = 21 }; size_t cov = 0, skip = 0;
+    if (n < 128 || n >= ((size_t)1 << PB)) return 0;
+    memset(T, 0, sizeof *T << HB);
+    for (size_t c = 0; c + 64 + 16 <= n; c += 64) {
+        if (c + 64 <= skip) continue;
+        uint64_t m = kw_anchors64(p + c);
+        if (!m) m = 1;
+        for (; m; m &= m - 1) {
+            const size_t i = c + (size_t)__builtin_ctzll(m);
+            if (i < skip) continue;
+            const uint64_t a = kw_rd64(p + i), b = kw_rd64(p + i + 8), hv = (a * 0x9E3779B97F4A7C15ULL) ^ (b * 0xC2B2AE3D27D4EB4FULL);
+            const uint32_t h = (uint32_t)(hv >> (64 - HB)), tag = (uint32_t)(hv >> (64 - HB - (32 - PB))) & ((1u << (32 - PB)) - 1), e = T[h], j = e & ((1u << PB) - 1);
+            T[h] = (uint32_t)(i + 1) | tag << PB;
+            if (j && e >> PB == tag && kw_rd64(p + j - 1) == a && kw_rd64(p + j + 7) == b) {
+                size_t L = 16; const size_t s = j - 1;
+                while (i + L + 8 <= n && kw_rd64(p + s + L) == kw_rd64(p + i + L)) L += 8;
+                while (i + L < n && p[s + L] == p[i + L]) L++;
+                if (L >= 48) { cov += L; skip = i + L; }
+            }
+        }
+    }
+    return cov;
+}
+static size_t kw_long_repeats(const uint8_t *p, size_t n) {
+    uint32_t *T = malloc(sizeof *T << KW_HB); const size_t r = T ? kw_repeats_in(p, n, T) : 0; free(T); return r;
+}
+/* Level 2, a block of a part for the tensor route: 1 when any 1 MiB window of it has over 1/64 of its bytes in long
+ * repeats (kw_long_repeats). Run on the block, by the block workers: the plain coding the route is weighed against
+ * finds repeats inside the block only. */
+static int kw_part_repeats(const uint8_t *p, size_t n, uint32_t *T) {   /* T: as kw_repeats_in */
+    for (size_t o = 0; o < n; o += 1u << 20) { const size_t l = n - o < (1u << 20) ? n - o : 1u << 20; if (kw_repeats_in(p + o, l, T) * 64 > l) return 1; }
+    return 0;
+}
+/* Level 2, a block of a part for the tensor route (plan/parallel.c, fastf 1; the part is cut into main's blocks,
+ * make_blocks): the block as FLOAT planes with Huffman or stored leaves (kg_encode_fast), into sl. 0 when it does not
+ * apply or the plain block of the level's coder is smaller (plain, it is main's block): level 2's plain coder may still
+ * win (repeats: zero padding, weights widened from a shorter type). The whole plain block is coded, and the smaller
+ * kept, when the block is under 256 KiB, when it has long repeats (kw_part_repeats: any distance and offset), or when
+ * three 32 KiB slices (start, middle, end) coded plainly come within 2% of the route's rate. Otherwise the route is kept
+ * without the plain coding: a corpus result, not a bound (what the probe misses, kw_long_repeats). A generated float16
+ * tensor with varied slices and one 4 KiB block repeated between them was 7.5x main's level 2 when the slices alone
+ * decided (#133 review, round 12); with the probe, generated repeats at distances 1 to 1 MiB + 7, of units of 48 bytes
+ * to 64 KiB, zeros and runs, are not larger than main (round 14).
+ * The probe runs here, in the block workers, on every thread: run when the plan was made (round 13) it ran before the
+ * workers started (2.1 cores busy at 10 threads on a 91 MB float32 file, main 4.2; verdict s43).
+ * Out of line: compress_worker, every other level's hot path, keeps main's code but for one branch. */
+static __attribute__((noinline)) size_t kw_route_block(codec_ctx *xp, const plan_t *pl, const uint8_t *raw, size_t len, uint64_t rs,
+                                                       uint8_t *sl, size_t cap, int codec, int level, tls_t *S) {
+    const size_t w = (size_t)(pl->b & 15) > 1 ? (size_t)(pl->b & 15) : 0, hd = w ? ((size_t)pl->c + w - (size_t)(rs % w)) % w : 0;   /* this block's first element */
+    uint8_t *scr = S->rbuf = grow(S->rbuf, &S->rbcap, cap + 4);
+    size_t cl = kg_encode_fast(xp, raw, len, (int)w, hd, sl, cap, scr, scr ? cap : 0);
+    if (cl) {
+        /* alt: the probe's table first (len >= 256 KiB here, so the block's buffer holds its 128 KiB: no allocation and no
+         * fresh pages per block), then the plain coding */
+        uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, cap + 4);
+        /* no buffer for the comparison (an allocation failed; scr was the same buffer, so this covers a route frame made
+         * without scratch too): the plain block, never a route frame that was not weighed against it. grow does not go
+         * through the KOLMO_TESTING allocation counter, so no test forces this path. */
+        if (!alt) return 0;
+        int full = len < (256u << 10) || (cap >= sizeof(uint32_t) << KW_HB && kw_part_repeats(raw, len, (uint32_t *)(void *)alt));
+        if (!full) {
+            const size_t sn = 16u << 10; size_t cs = 0;
+            for (int k = 0; k < 3; k++) {
+                size_t z = codec_compress(xp, codec, level, raw + (k == 0 ? 0 : k == 1 ? ((len - sn) / 2) & ~(size_t)63 : len - sn), sn, alt, cap);
+                cs += z && z < sn ? z : sn;
+            }
+            full = (double)cs / (double)(3 * sn) < 1.02 * (double)cl / (double)len;
+        }
+        size_t pc = full ? codec_compress(xp, codec, level, raw, len, alt, cap) : 0;
+        if (pc && pc < cl) cl = 0;
+    }
+    return cl;
+}
 
+#ifndef KOLMO_KJPG_GATE
+#define KOLMO_KJPG_GATE 1   /* 1: kjpg only on JPEG files with a restart interval and quantisation tables that are not all ones; 0 (measurement builds): on every JPEG file */
+#endif
+#ifndef KOLMO_KJPG_BOTH
+#define KOLMO_KJPG_BOTH 0   /* 1 (measurement builds, benchmark/jpeg/bar.py): a block off the direct path, a stored one too, is coded both ways and the smaller kept */
+#endif
+/* An explicit memory limit (the call's mem_limit, xcap here; 0: none) covers a kjpg block like any other: the frame
+ * must decode within it (kolmo.h). The block size chosen for the limit (kmem_block_for_cap) does not see to that,
+ * because the codec's working set follows the picture's 8x8 blocks and not the bytes of the block: 8 MiB of a
+ * 20000x17440 picture need 724 MiB. So, under a limit:
+ * - before the codec runs, the figure for the picture its headers describe must fit (kjpg_frame_need: the decoder's
+ *   figure and the encoder's two copies of the block), or the codec is not run;
+ * - a stream is kept only when the figure the decoder will compute from it fits (the block's buffers and
+ *   kjpg_need, as in blk_dec_need; it differs from the first only for a file of several pictures);
+ * - the codec is told what is left of the limit beside the block's buffers (kjpg_cap_mem), and holds every picture
+ *   of the block to it: a second picture in the block is read while the first is still held.
+ * With or without a limit the codec takes no more than the planner counts for it (KJPG_ENC_NEED, core/memneed.c): a
+ * picture whose blocks need more is left to the general coder, before anything is allocated for it.
+ * A figure fits when the step the frame header rounds it up to (kmem_code, 9% apart) is within the limit: that is
+ * the figure a decoder holds against its own limit.
+ * Both read the block and the limit, the one memory figure a format decision may read, so the bytes are the same
+ * on every thread count. Without a limit neither changes anything. */
+static int kjpg_cap_fits(uint64_t need, uint64_t xcap) { return need <= xcap && kmem_declared(kmem_code(need)) <= xcap; }
+static int kjpg_cap_before(const uint8_t *raw, size_t len, uint64_t xcap) {
+    if (!xcap) return 1;
+    const uint64_t u = kjpg_frame_need(raw, len);
+    return u && kjpg_cap_fits(kmem_buffers(len) + u, xcap);
+}
+static uint64_t kjpg_cap_mem(size_t len, uint64_t xcap) {
+    const uint64_t e = KJPG_ENC_NEED(len), b = kmem_buffers(len);
+    return !xcap ? e : xcap <= b ? 0 : xcap - b < e ? xcap - b : e;
+}
+static int kjpg_cap_after(const uint8_t *z, size_t kz, size_t len, uint64_t xcap) {
+    if (!xcap) return 1;
+    const uint64_t u = kjpg_need(z, kz, len);
+    return u && kjpg_cap_fits(kmem_buffers(len) + u, xcap);
+}
 static void *compress_worker(void *arg) {
     job_t *J = arg; tls_t *S = tls_begin();
     if (!S) { atomic_store(&J->err, KOLMO_ERR_ALLOC); return NULL; }
@@ -194,7 +348,7 @@ static void *compress_worker(void *arg) {
         pthread_mutex_lock(&J->wmu); if (J->wcv_ready) pthread_cond_broadcast(&J->wcv); pthread_mutex_unlock(&J->wmu);
         kolmo_budget_give(J->bud, J->fqthreads); tls_end(S); return NULL;
     }
-    uint64_t held = 0;
+    uint64_t held = 0; const int cmm0 = kmem_tls_cmmap; kmem_tls_cmmap = J->cmmap;   /* restored on the way out */
     for (;;) {
 #ifdef KOLMO_GPU
         uint32_t nx = atomic_load(&J->next);
@@ -316,7 +470,75 @@ static void *compress_worker(void *arg) {
                 slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0; goto coded;
             }
         }
+#if KOLMO_KJPG_BOTH
+        uint8_t *jpgz = NULL; size_t jpgn = 0, jpgref = 0;
+#else
         if (pl.packed && meta_incompressible(raw, len)) { cl = 0; goto coded; }   /* compressed content: stored */
+#endif
+        if (J->jpg_on && J->default_level && len >= KJPG_MIN && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF
+            && (!KOLMO_KJPG_GATE || (kjpg_has_restart(raw, len) && !kjpg_q_ones(raw, len))) && kjpg_cap_before(raw, len, J->xcap)) {
+            /* kjpg (codec 52, ultra): a block that starts a JPEG file with a restart interval is coded as one (the
+             * coefficients under a context model) when that is sure to be the smaller frame; any other block is
+             * coded exactly as if the codec did not exist. The codec keeps a stream only when it has reproduced
+             * the block exactly.
+             * Three tests, each cheaper than the next step, and none reads anything but the block and the
+             * planner's result, so the bytes do not depend on the thread count:
+             * - a block the planner stores at once (the line above) stays stored: storing takes milliseconds, and
+             *   against that the codec is several times slower both ways (four to nine times on the two such
+             *   files of the corpus), which ultra's rates do not allow whatever the bytes saved. JPEG files
+             *   without a restart interval are left out for the same reason: most are stored at once;
+             * - a quick reference, the block through the fast LZ coder, must find almost nothing in it
+             *   (kjpg_try, codecs/kjpg.c). A block that LZ shortens (a flat or synthetic image, whose Huffman data
+             *   repeats; a very small file) is one the general model may code better, so the codec is not run.
+             *   That pass is the route's whole cost on such a block: 0.45% of the general coder's time (0.3 ms on
+             *   a 90 KB logo). On a block of 64 KiB or more its first quarter goes through the reference alone
+             *   first, and when that already settles the test (kjpg_lost) the whole pass is not run;
+             * - the kjpg stream must be well below the reference (kjpg_direct, with the numbers): then it is
+             *   smaller than what the general attempt below (context mixing and its trials) would have written,
+             *   and that attempt is not run. The codec gets no more room than that, so a stream that would be
+             *   larger is given up where it gets there. That is late in the pass (no stream measured was above
+             *   85% of the reference, so at 92% of the way or later): a block that passes the second test and
+             *   fails this one has paid for most of the codec's pass before the general attempt runs. No corpus
+             *   file is such a block. A generated quality-100 4:4:4 file with a restart interval was (stream at
+             *   80.8% of the reference: main's bytes at 0.72 to 0.75 times main's encode speed, timings
+             *   jpeg-kjpg4 and jpeg-kjpg5), and the bar was not moved for it (82% would leave 3 points to the
+             *   lowest general-coder result measured, in place of 7). Instead the gate above leaves a file
+             *   whose quantisation tables are all ones (kjpg_q_ones) to the normal path. That is a carve-out
+             *   for the one kind of file seen on this path, not a law: the 57 corpus files with such tables
+             *   (none has a restart interval, so none was routed and no corpus frame changes) span 61% to 84%
+             *   of the reference, and of the 34 that pass the second test 18 are at or under the bar. A damaged
+             *   file can still pay (tests/jpeg/damaged_rst_number.jpg, 5.9 KB).
+             * Under an explicit memory limit the block's working set must fit it as well (kjpg_cap_before, above).
+             * Running both and keeping the smaller was measured (jpeg-kjpg3): 22 to 25% smaller on 12 files that
+             * LZ shortens, for twice the encode time and more memory than the general coder alone. That, like
+             * the codec on stored JPEG files, is for a mode beyond ultra. */
+            uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);   /* (sl may hold a transform's lengths) */
+            size_t kcap = len - 1 < J->slot ? len - 1 : J->slot;
+            /* a large block whose first quarter already shows that the reference test is lost: no whole pass */
+            const int lost = alt && !KOLMO_KJPG_BOTH && len >= KJPG_QUICK_MIN
+                             && kjpg_lost(codec_compress(xp, KJPG_REF_CODEC, KJPG_REF_LEVEL, raw, len / 4, alt, J->slot), len / 4, len);
+            size_t ref = alt && !lost ? codec_compress(xp, KJPG_REF_CODEC, KJPG_REF_LEVEL, raw, len, alt, J->slot) : 0;
+            if (!ref || ref > len) ref = len;
+            if (!KOLMO_KJPG_BOTH && kjpg_direct_room(ref) < kcap) kcap = kjpg_direct_room(ref);   /* no room above the bar */
+            size_t kz = alt && !lost && (KOLMO_KJPG_BOTH || kjpg_try(ref, len)) ? kjpg_compress(raw, len, alt, kcap, kjpg_cap_mem(len, J->xcap)) : 0;
+            if (kz && !kjpg_cap_after(alt, kz, len, J->xcap)) kz = 0;            /* more memory to decode than the call's limit */
+            if (kz && kjpg_direct(kz, ref, len)) {
+#ifdef KOLMO_KJPG_LOG
+                fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu direct\n", i, len, kz, ref);
+#endif
+                memcpy(sl, alt, kz); cl = kz; codec = C_KJPG; tflag = 0; meta = 0; modes = 128; in = raw; inlen = len;
+                slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
+                goto coded;
+            }
+#if KOLMO_KJPG_BOTH
+            if (kz && (jpgz = malloc(kz))) { memcpy(jpgz, alt, kz); jpgn = kz; jpgref = ref; }
+#elif defined(KOLMO_KJPG_LOG)
+            fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu general%s\n", i, len, kz, lost ? 0 : ref, lost ? " (lost on the first quarter)" : kjpg_try(ref, len) ? " (codec run)" : "");
+#endif
+        }
+#if KOLMO_KJPG_BOTH
+        if (pl.packed && meta_incompressible(raw, len)) { cl = 0; goto coded; }   /* compressed content: stored */
+#endif
         if (xfq && len >= (64u << 10)) {
             /* ultra, a FASTQ block: the family coder first, with every thread the block has. It has beaten context
              * mixing on every FASTQ input measured (by 10 to 20%), so when it applies the context-mixing, LZMA2 and
@@ -329,6 +551,11 @@ static void *compress_worker(void *arg) {
             }
             free(fq);
         }
+        if (pl.fastf && pl.t == T_KG && len) {                            /* level 2, a part for the tensor route */
+            cl = kw_route_block(xp, &pl, raw, len, rs, sl, J->slot, codec, level, S);
+            if (cl) { codec = C_GRAPH; tflag = 0; meta = 0; modes |= 8; goto coded; }
+            slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;               /* did not apply: plain block */
+        } else
         if (pl.t == T_KG && len) {                                          /* kolmo graph: the block is a program + leaves */
             /* max, wide table: the column leaves are text, so they take BWT like any text block at max (LZMA2 on the
              * leaves was 3% smaller and ten times slower to encode). Float and decimal arrays too: on float planes
@@ -473,7 +700,7 @@ static void *compress_worker(void *arg) {
             if (cl) { tflag = 13; meta = 0; goto coded; }
         }
         /* ultra with threads to spare: the alternative coders start now, beside context mixing (core/trials.c) */
-        if (codec == C_CM && level != 1 && !cl && J->fqthreads > 1) {
+        if (codec == C_CM && level != 1 && !cl && J->fqthreads > 1 && !J->cm_only) {
             const int text = !tflag && looks_text(in, inlen), ak = text ? C_BWT : R_LZMA;
             xtrial_start(&xt[XT_ALT], ak, 9, in, inlen, J->slot - meta, 1);
             if (inlen > (2u << 20) && ak == R_LZMA) xtrial_start(&xt[XT_ALTS], ak, 9, in + (inlen - (1u << 20)) / 2, 1u << 20, J->slot - meta, 1);   /* only LZMA2 is gated by a slice */
@@ -513,7 +740,16 @@ static void *compress_worker(void *arg) {
             if (!sb || !slz || (uint64_t)sb * 100 > (uint64_t)slz * 103) slice_verdict = -1;
             else if ((uint64_t)sb * 100 <= (uint64_t)slz * KOLMO_BWT_SKIP_LZMA_PCT && (uint64_t)slz * 100 <= (uint64_t)sn * KOLMO_BWT_REACH_PCT) { codec = C_BWT; level = 9; slice_verdict = 1; }
         }
-        if (!cl) cl = codec_compress(xp, codec, level, in, inlen, sl + meta, J->slot - meta);
+        if (!cl) {
+            /* the block's own coding: the strong KLZMA parse (composite paths, nice 273) here only, never in a trial or a
+             * probe (review40 #93, gate C03-1), and only on x86 code (tflag 8): the one stream type where it gained at
+             * least 0.5% (ooffice -0.8%) and never lost. Tables, records and 16-bit images gained under 0.3% and a
+             * table lost 4 B (ragged.csv); plain blocks, word, shuffle and log streams gained on most files but lost on
+             * some (canterbury.tar +1.07%, bgl-1m +1.25%, 3 KB FASTQ +2.9%), with no cheap feature telling them apart
+             * (benchmark/klzma/RESULTS.md) */
+            xp->final_coding = tflag == 8;
+            cl = codec_compress(xp, codec, level, in, inlen, sl + meta, J->slot - meta); xp->final_coding = 0;
+        }
         if (pl.verify && tflag == 1 && pl.t == T_SHUF && cl && len >= (64u << 10)) {   /* marked plan: this block may not suit the shuffle */
             uint8_t *alt = S->rbuf = grow(S->rbuf, &S->rbcap, J->slot + 4);
             size_t a1 = alt ? codec_compress(xp, codec, level, raw, len, alt, J->slot) : 0;
@@ -563,6 +799,9 @@ static void *compress_worker(void *arg) {
                 int alts[2] = {R_LZMA, C_BWT};
                 for (int k = 0; k < 2; k++) {
                     int text = !tflag && looks_text(in, inlen);
+                    /* font route parts (J->cm_only): LZMA2 alone, and only where context mixing left more than 30% of the
+                     * part (the parts where it won, by 3-5% on the fonts traced; block sorting never won on a font part) */
+                    if (J->cm_only && (alts[k] != R_LZMA || (uint64_t)cl * 10 <= (uint64_t)inlen * 3)) continue;
                     if (alts[k] == R_LZMA && text) continue;  /* text: BWT always beat LZMA2 in tests; saves ~25% of the time */
                     int hit;
                     /* large block: LZMA2 (1-2 MB/s, a tenth of CM's time) is coded in full only when a 1 MiB slice from
@@ -612,7 +851,7 @@ static void *compress_worker(void *arg) {
                 }
                 /* GR6+ (codec 26: fields as decisions, column predictors and formulas, CM over 6-bit units) on the
                  * plain block, kept when smaller than the best so far (codecs/gr6.c; benchmark/rc3/gr6/RESULTS.md) */
-                if (gr6_applies(raw, len)) {
+                if (!J->cm_only && gr6_applies(raw, len)) {
                     size_t g = codec_compress(xp, C_GR6, level, raw, len, alt, J->slot);
                     if (g && (!cl || g < cl + meta)) {
                         memcpy(sl, alt, g); cl = g; codec = C_GR6; in = raw; inlen = len; tflag = 0; meta = 0; modes = 128;
@@ -624,6 +863,17 @@ static void *compress_worker(void *arg) {
         /* the payload is still codec 25's when no later trial replaced it (they clear cmp_used or change codec) */
         if (cmp_used && codec == C_CM) { codec = C_CMP; modes |= 128; }
 coded:;
+#if KOLMO_KJPG_BOTH
+        if (jpgz) {                                                   /* measurement builds: both sizes, the smaller kept */
+            const size_t cur = cl && cl + meta < len ? cl + meta : len;
+            fprintf(stderr, "kjpg block %u: len %zu kjpg %zu ref %zu stock %zu\n", i, len, jpgn, jpgref, cur);
+            if (jpgn < cur) {
+                memcpy(sl, jpgz, jpgn); cl = jpgn; codec = C_KJPG; tflag = 0; meta = 0; modes = 128;
+                slot[0] = T_NONE; slot[1] = slot[2] = slot[3] = 0;
+            }
+            free(jpgz); jpgz = NULL;
+        }
+#endif
         if (xfq && codec != C_FQ) {
             /* ultra (not level 1), a block of complete FASTQ records: the family coder (codec 16: layout, names,
              * bases, base exceptions and qualities, each with its own model) when it is smaller than the block as
@@ -702,6 +952,7 @@ coded:;
         pthread_mutex_lock(&J->wmu); if (J->wcv_ready) pthread_cond_broadcast(&J->wcv); pthread_mutex_unlock(&J->wmu);
     }
     kolmo_budget_give(J->bud, J->fqthreads);                  /* no block left: this worker's threads help the others */
+    kmem_tls_cmmap = cmm0;
     tls_end(S);
     return NULL;
 }

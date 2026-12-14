@@ -1,0 +1,102 @@
+{
+ "codec": "sqlite",
+ "release": "0.0.3",
+ "frames": [
+  {
+   "file": "sq-log.wal.LU.kolmo",
+   "input": "in/sq-log.wal",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (codec 53 (SQLite route R14, ultra): small databases and a write-ahead log made by tests/sqlite/make_cases.py with the standard library's sqlite3 (SQLite 3.54.1), from seeded random data)",
+   "frame_sha256": "cdc348946a909ffb06335658503d261e0b9e100415fff2cc5c233cade539b1bc",
+   "frame_bytes": 7004,
+   "decoded_sha256": "1b39663ea830fcf4499411ac738e4300d1a8234581f56f26c1b4b073d7ab1ff7",
+   "decoded_bytes": 54528,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 41,
+    "orig": 54528,
+    "blocks": [
+     [
+      53,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "sq-mixed-p1k.db.LU.kolmo",
+   "input": "in/sq-mixed-p1k.db",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (codec 53 (SQLite route R14, ultra): small databases and a write-ahead log made by tests/sqlite/make_cases.py with the standard library's sqlite3 (SQLite 3.54.1), from seeded random data)",
+   "frame_sha256": "acc44db3c6dfba00e9eb77c603c01cebcb40bb44cfbd3f140056bbc3180ff4d1",
+   "frame_bytes": 11198,
+   "decoded_sha256": "04cf8d4ce50edfbdbc539206321633581e7d6b570fd895445a6d90cbf0a4b8c6",
+   "decoded_bytes": 49152,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 41,
+    "orig": 49152,
+    "blocks": [
+     [
+      53,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "sq-tiny-p512.db.LU.kolmo",
+   "input": "in/sq-tiny-p512.db",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (codec 53 (SQLite route R14, ultra): small databases and a write-ahead log made by tests/sqlite/make_cases.py with the standard library's sqlite3 (SQLite 3.54.1), from seeded random data)",
+   "frame_sha256": "eb2243e23175a9f852de8b7f5056b2a623d18607aa0359b22ac909f58f1112da",
+   "frame_bytes": 1733,
+   "decoded_sha256": "b3f41f592cbc78b3ffc14153289b409e4f7c83d7cc24a4bd97e94eeab279a668",
+   "decoded_bytes": 8192,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 41,
+    "orig": 8192,
+    "blocks": [
+     [
+      53,
+      0,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "file": "sq-users-p512.db.LU.kolmo",
+   "input": "in/sq-users-p512.db",
+   "options": "-U",
+   "written_by": "kolmo 0.0.2 (container version 12, Kolmo-native codecs) (codec 53 (SQLite route R14, ultra): small databases and a write-ahead log made by tests/sqlite/make_cases.py with the standard library's sqlite3 (SQLite 3.54.1), from seeded random data)",
+   "frame_sha256": "08207fe461d4a653d06268ecb8812a03d11a9f27400df1e00d240e1e3cdfc315",
+   "frame_bytes": 5596,
+   "decoded_sha256": "cd36ef728eff47f4445797c6439cd2b52d63feca4b6ad0954c6e9c197e4bc8a1",
+   "decoded_bytes": 34304,
+   "summary": {
+    "version": 12,
+    "mode": 5,
+    "flags": 0,
+    "memd": 41,
+    "orig": 34304,
+    "blocks": [
+     [
+      53,
+      0,
+      0
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -95,9 +95,16 @@ and the move mechanical:
   bwt.c (block sorting: codec 18, and codec 5 read for rc2 frames; streams in bwt_stream.c, compiled on its own) lzma.c cm.c cm_image.c (codec 17) huf.c rans.c nplane.c (codec 15, a graph leaf codec, so
   in codecs/ rather than transforms/) fastq.c (was kfam.inc, codec 16)`, `graph_leaf.c` (plane-aligned leaves), and
   `codec.c`, the registry and `codec_bound`/`codec_compress`/`codec_decompress`. `audio.c` and `video.c` come with
-  the format2 lane.
+  the format2 lane; `kcol.c` (codec 57, Parquet files as a column layout) with the columnar lane, and `algo/snappy.c`
+  (Snappy decoder and the reference compressor's variants) for it.
 - **algo/**: `decimal.c` (decimal parse and format: the references of the decimal kernels), `hist.c` (byte
-  histogram), `varint.h`; `lzp.c`, `qlfc.c` (+ `qlfc_model.h`, `qlfc_tables.h`, `rangecoder.h`), `par.c` (fork-join and the thread crew) and `sais/` (the libsais subset): ported from libbsc and libsais by the bwt lane, compiled on their own.
+  histogram), `varint.h`; `pdfflate.c` (the PDX1 layout of PDF frames, plan type 12 and tflag 15, FORMAT.md 7.8: Flate
+  streams re-created byte for byte by zlib's deflate at a found setting or by `kreflate.c` from a diff, LZW streams
+  by `klzw.c`, Type 1 font programs decrypted, JPEG streams through `codecs/kjpg.c`; compiled on its own, called by
+  `core/compress.c` and `core/decode.c`); `lzp.c`, `qlfc.c` (+ `qlfc_model.h`, `qlfc_tables.h`, `rangecoder.h`), `par.c` (fork-join and the thread crew) and `sais/` (the libsais subset): ported from libbsc and libsais by the bwt lane, compiled on their own.
+  `kreflate.c` (exact reconstruction of deflate streams from their content plus a diff, PR #132; compiled on its
+  own, called by `pdfflate.c`: `make check-kreflate`, tools in `research/reflate/`); `klzw.c` (LZW code streams
+  decoded and written again exactly, from PR #128; called by `pdfflate.c`).
 - **arch/**: `cpu.h` (CPUID dispatch, target attributes, host byte order), `crc32c.c` (reference and dispatch),
   `decimal.c` (dispatch of the formatters), `xxh3.c` (was `vendor/xxhash/kolmo_xxh3.c`), `asm.h`;
   `x86_64/`: `crc32c_sse42.c decimal_avx2.c int_inv_sse2.c int_inv_avx2.c hist_x86_64.S`;

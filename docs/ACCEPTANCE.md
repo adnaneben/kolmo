@@ -161,6 +161,21 @@ same level without `e`:
 - **On, otherwise:** never larger than the plain level; peak memory within the level's declared cap and within `-M`;
   decoding of the rebuilt parts may be slower; no output byte depends on the thread count (or on a GPU).
 - **Ultra+ always includes `e`.**
+- **Memory where a route applies (owner, 2026-12-10, on #117):** "within the level's cap and `-M`" is meant as
+  `docs/MEMORY-MODEL.md` defines them: every block's encoder estimate fits the cap (the level's block size under `-M`,
+  `kmem_block_for_cap`), and the frame's declared decode figure is at most `-M`, so a frame written under `-M X`
+  decodes under `-M X`. It is not a ratio to the plain level: -9e's segment merge may use about twice plain -9's peak
+  where it merges (mozilla, one thread: 583 against 285 MiB), which is what plain -9 uses for one block of that size.
+
+**Exception: probe cost on genuine embedded streams (owner, 2026-12-13, PR #128).** Under the `e` switch only, an
+input whose embedded bzip2, LZW or PackBits streams must be probed before the route can reject them may take that probe
+time even when the route then declines and the output is the plain level's bytes. The measured case:
+`corpus-holdout.members-bz2.tar` at -9e encodes at 0.65-0.66 of -9's speed with identical bytes (verdict s38). Each
+of its eight image and audio members' first block is probed and rejected, and the file is declined because the streams
+kept hold under an eighth of it. This is not a general waiver for performance regressions. Every other requirement is
+unchanged: no measurable regression on ordinary inputs (no embedded compressed data) or in default modes (no `e`),
+never larger, memory within the level's cap and `-M`, and determinism. Making the probe cheaper while keeping every
+decision identical is a retained future task.
 
 A route PR lists the inputs it may change in the `ROUTED` table of `tests/test_rebuild_switch.py`. Every other level
 and input stays byte-identical there; the routed ones are checked for size, round trip and thread count. Memory and
@@ -235,3 +250,78 @@ existing leader point on every type is rejected.
 | `benchmark/perfgraph/` | ratio vs combined speed charts against the world leaders, A/A and bisect (PR #114) |
 | `benchmark/ledger/` | CI size ledger and level-order exceptions |
 | `benchmark/determinism/` | frame hashes, to show bytes unchanged |
+
+## 8. 0.0.3 freeze gates and format freedom (owner, 2026-12-13)
+
+Two owner decisions. Neither weakens any criterion in sections 1-7: they add gates and say where one older rule is
+superseded (section 8c).
+
+### 8a. Native algorithm independence (mandatory for 0.0.3)
+
+Every libsais- and libbsc-derived production implementation is **independently replaced, qualified and removed before
+the 0.0.3 release candidate is frozen**. The scope is the code `NOTICE` lists: `src/algo/sais/`, `src/algo/lzp.c`,
+`src/algo/qlfc.c`, `qlfc_model.h`, `qlfc_tables.h`, `rangecoder.h`, `src/codecs/bwt.c` and `bwt_stream.c`, and the
+copies of them under `bindings/python/native/src` and `bindings/rust/native/src`.
+
+- **Owner of the replacements: Codex.** KSA (suffix sorting), KBWT (including the CPU forward and inverse transforms),
+  KLZP, KQLFC and new models, KRange. rANS and other coders are evaluated as candidates.
+- **No silent deferral.** An item may be deferred past the freeze only with the owner's explicit approval, recorded on
+  issue #57. A replacement that fails qualification is improved and tested again; it is not quietly reverted to the
+  derived code.
+- **Baselines stay until the replacement qualifies.** The existing implementations remain in the tree as benchmark
+  baselines (section 1 paired runs, A = baseline) until their replacement passes section 8d. They are then removed.
+- **Notices stay until removal is verified**: across the source, the bindings (`bindings/python/native/src`,
+  `bindings/rust/native/src`) and the distribution artifacts (sdist, wheels, crate package, Homebrew source), with the
+  provenance of every replacement reviewed. Only then are the third-party notices (`NOTICE`, `src/algo/sais/LICENSE` and its copies under
+  `bindings/{python,rust}/native/src/algo/sais/LICENSE`) changed. The package-contents check (sdist, wheel and crate
+  file lists) must be added or updated in the notice-removal PR, and `tests/check_release_docs.py` kept passing.
+- **One final integrated assessment**, on the exact SHA of the release candidate: performance (section 1 dimensions,
+  every tier of section 3) and compatibility (section 8c), as one report (section 5).
+
+### 8b. Performance-first format freedom
+
+Backward compatibility with 0.0.1 and 0.0.2 is a low priority. A breaking format change is authorised where it
+delivers a demonstrable benefit in performance, compression, memory, architecture or independence. Every breaking
+change must **earn its place**: the PR shows the measured benefit (section 5) or the architectural improvement.
+
+- **Codec 5 is retired** unless a production purpose is shown. **Codec 18 may be redesigned.**
+- **Wherever bytes change, the format version or the codec id changes.** An existing id is never silently
+  reinterpreted, and no archive is ambiguous: a decoder reads a frame by one id and one meaning. New ids are claimed
+  in `FORMAT.md` and coordinated with the Ultra+ v13 research and the other pending format changes, so two lanes never
+  take the same id.
+- **Unsupported historical formats are rejected safely and explicitly** (a clear error, no crash, no partial output).
+- **Legacy archives stay recoverable with the original tools.** Historical source, release binaries, fixtures
+  (`tests/v12/`) and benchmarks are preserved (tags, release assets, the tree); nothing is deleted to make a break.
+
+### 8c. Acceptance for new implementations, and what is superseded
+
+Every new implementation (8a replacements, 8b format changes) must meet all of:
+
+- **100% lossless reconstruction** of all new archives (section 1: every output decoded and compared).
+- **Deterministic output** across thread counts and across supported architectures (Apple M5, x86-64 AMD and Intel).
+- **No known undefined behaviour and no unresolved data race** (sanitizer and fuzzing runs on the changed code).
+- **No unjustified performance or memory regression** (section 3 rates and the section 3 "never allowed" list).
+- **Independent measurements** of ratio, encode, decode, latency and memory (section 1 dimensions), not one derived
+  from another.
+- **Full provenance and licensing verification** of the new code (author, origin, licence, and that no derived code
+  remains).
+
+The existing benchmark and regression standards (sections 1-7, the size ledger, `benchmark/determinism/`) all stay.
+**Superseded only by an approved format change:** historical byte-identity, meaning the v12 pin rule
+(`tests/check_v12_pinned.py`, `tests/v12/`, `COMPATIBILITY.md`) and "frames unchanged" checks. For such a change, the
+PR names the owner approval, the new format version or codec ids, and regenerates the ledger and determinism
+references in that PR. Without that approval, byte-identity applies as before.
+
+### 8d. 0.0.3 release-candidate freeze gates
+
+Both gates must hold before the 0.0.3 RC is frozen. Development and integration continue in parallel until the final
+RC is prepared.
+
+1. **Experiment conclusions.** Codex's per-item conclusions on the eight SQLite (codec 53) and GIF (codec 58)
+   experiments of 2026-12-10 are recorded on issue #57.
+2. **Independence programme.** Section 8a is complete and every replacement is qualified: sections 1-3 and 8c pass
+   against the baseline, the baseline code and notices are removed and verified, and the integrated assessment is
+   done on the RC SHA.
+
+No tagging, no merge of the final RC, no registry publication (PyPI, crates.io, Homebrew) and no public announcement
+(including the security advisory) without the owner's explicit approval.

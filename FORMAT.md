@@ -5,7 +5,7 @@ Kolmo 0.0.1 and 0.0.2.
 Compatibility promise: [COMPATIBILITY.md](COMPATIBILITY.md). Detailed history of versions 1 to 11 and design notes:
 [SPEC.md](SPEC.md).
 
-This document has four parts.
+This document has these parts.
 
 - **Container layer** (sections 1 to 12): complete. A decoder can be written from this text alone up to the point
   where it hands a block payload to a coder. It covers the header, the block index, the checksums, the plan prefix,
@@ -21,6 +21,8 @@ This document has four parts.
   every block and graph leaf of the frozen corpus that uses them.
 - **Block sorting, kimg and context mixing** (sections 22 to 24): codecs 18, 31, 7, 17 and 25, each with its own
   independent Python decoder (`tests/bwt_reference.py`, `tests/kimg_reference.py`, `tests/cm_reference.py`).
+- **Columnar frames** (section 27): codec 57, written from 0.0.3 on and only with the rebuild switch at ultra
+  (`-Ue`). `tests/kcol_reference.py` is its independent Python decoder.
 
 Throughout, *must* and *must not* are requirements on a conforming decoder or encoder.
 
@@ -181,7 +183,7 @@ parameters. Unless a codec in §7 says otherwise, the rest of the payload is:
 meta (0, 4, 8 or 4·(c+1) bytes, by tflag) | coded stream
 ```
 
-A decoder must refuse `t > 11`, and plan type 11 with `b > 15` or `c ≠ 0`.
+A decoder must refuse `t > 12`, plan type 11 with `b > 15` or `c ≠ 0`, and plan type 12 outside a PDF frame (§7.8).
 
 | t | Plan | Allowed tflag | Meta | Transformed length bound |
 |---|---|---|---|---|
@@ -197,6 +199,7 @@ A decoder must refuse `t > 11`, and plan type 11 with `b > 15` or `c ≠ 0`.
 | 9 | kolmo graph (codec 12 only, §7.4) | 0 | — | — |
 | 10 | line classes | 0, 12 | 4 | raw + 16384 |
 | 11 | ARM64 branch filter (a, b: page phase) | 0, 14 | — | in place |
+| 12 | PDF frame (codec 20 only, §7.8) | 15 | — | §7.8 |
 
 **Rules for tflag.**
 - tflag 0 means the plan was chosen but no transform was applied. The coded stream decodes to the block itself.
@@ -233,13 +236,19 @@ The plan must be `0,0,0,0`, tflag 0 and `comp = raw + 4`. The payload after the 
 ### 7.3 Video frame (codec 20)
 
 A frame whose single block has codec 20 is a video frame. It is subject to these rules:
-- `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0;
+- `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0 (tflag 15 makes it a PDF frame, §7.8; any other tflag is corrupt);
 - the plan is `0,0,0,0`;
-- the rest of the payload is a complete nested version-12 frame;
-- that nested frame must not itself be a video frame.
+- the rest of the payload is a complete nested version-12 frame, whose last payload ends exactly at the end of the
+  block;
+- no block of that nested frame may name a whole-frame codec: 20, 53, 54, 57 or 58 (no recursion; ids 57 and 58 are
+  refused there even by a decoder that does not read them).
 
 The nested frame decodes to the kvid layout, which the kvid inverse turns back into the original Y4M bytes (SPEC.md,
 *Video frames*). The outer block's checksum covers the original. Codec 20 anywhere else is corrupt.
+
+A frame whose single block has codec 57 (columnar) follows the same rules, with the columnar layout in place of the
+kvid layout (section 27); its nested frame is neither a video nor a columnar frame, and the frame must declare its
+working set (section 27.4). Codec 57 anywhere else is corrupt.
 
 ### 7.4 Graph block (codec 12)
 
@@ -251,6 +260,364 @@ Context-mixing leaves (codecs 7, 17 and 25, also as a sub-stream codec of a PLAN
 ultra level 2, whose header mode is 5. In a frame whose header mode is not 5 a decoder must refuse them. Decoders
 before the Unreleased fix accepted them under any mode, so a frame's mode said nothing about its decode cost; no
 encoder wrote such a frame. With this rule a frame of modes 0 to 4 never runs a context-mixing coder.
+
+### 7.5 SQLite frame (codec 53)
+
+A frame whose single block has codec 53 is a SQLite frame (Unreleased). It follows the rules of §7.3 (one block,
+`raw = orig`, flag bit 0 clear, tflag 0, plan `0,0,0,0`, the rest a nested version-12 frame, ending at the end of
+the block and holding no whole-frame codec). It decodes to the **layout** below, at most `3·raw + 2^20` bytes, which the
+inverse turns back into the database; the outer block's checksum covers the database. Codec 53 anywhere else is
+corrupt, a graph leaf (§7.4) included: the codec table has no function for it, and only the frame decoder runs it.
+The encoder (`src/transforms/sqlite.c`) writes it only behind the `e` switch at ultra (`-Ue`, the opt-in bit
+`KOLMO_T_REBUILD`; ultra+ includes it); without it no level writes codec 53. It does so when the
+inverse of its layout gives back the input exactly, a size probe of the layout is at most 0.90 of the database's, and
+the frame is smaller than the frame of the normal path, which is coded first: a database never comes out larger than
+on the normal path. A decoder accepts it under any mode.
+
+`tests/sqlite_reference.py` is an independent Python decoder written from this section. It rebuilds every codec-53
+frame of the frozen corpus (`tests/v12/codecs/sqlite/`) byte for byte, and checks that damaged layouts are refused.
+
+**Layout.** Integers of the header are little-endian. `uv` is LEB128: 7 bits a byte from the lowest, at most 10
+bytes, the value modulo 2^64. A read past its bound fails, and so does the layout.
+
+| Offset | Size | Field |
+|---:|---:|---|
+| 0 | 4 | `KSQL` |
+| 4 | 1 | version 1 |
+| 5 | 1 | flags, 0 to 3: bit 0 `f4`, integers 0 and 1 take serial types 8 and 9 (schema format 4); bit 1 `wal`, the original is a write-ahead log |
+| 6 | 1 | `log2(P)`, 9 to 16: the page size `P` |
+| 7 | 1 | 8: the number of classes |
+| 8 | 4 | `hn`, 80 ≤ `hn` ≤ the layout length: bytes of header, group table and directory; the streams start here |
+| 12 | 4 | `npages` ≥ 1, with `npages · P = raw`, or with `wal` `32 + npages · (P + 24) = raw` |
+| 16 | 64 | 8 × `u64`: bytes of each class, in order; each at most the layout length, and they sum to the layout length − `hn` |
+| 80 | | the group table: `ng uv` (≤ 1024), then `ng` keys `uv` |
+| | | the directory: `ns uv`, then `ns` entries `id uv`, `mode u8`, `len uv` |
+
+Every `uv` of the group table and the directory lies before `hn`.
+
+- **Group table.** A key is at most `0x107FF`: `kind = key >> 16` (0 table, 1 index) and `ncols = key & 0xFFFF` ≤
+  2047. No (`kind`, `ncols`) appears twice, and Σ(`ncols` + 1) ≤ 262144. Group `g` is the `g`-th key.
+- **Directory.** `ns` is at most a third of the bytes between the end of `ns` and `hn`. In an entry, `mode` lies before
+  `hn`, and `1 ≤ len` ≤ the layout bytes not yet given to earlier streams. The streams lie back to back from `hn`, in
+  directory order, and end exactly at the end of the layout. After the last entry the offset is exactly `hn`. An
+  `id` below 23 names a global stream. Ids 23 to 63 are refused. An `id` of 64 or more is `64 + (g·2048 + c)·8 + k`:
+  stream `k` (≤ 5) of column `c − 1` of group `g` (`g < ng`, `c ≤ ncols`). `c = 0` is the rowid and has `k = 1`
+  only. No `id` appears twice, and a float stream (`k = 2`) has a length that is a multiple of 8.
+- **Order and modes.** Each stream has the class of the table below. The directory is ordered by class, and within a
+  class by strictly increasing `id`. Its lengths summed per class equal the header's. A value stream has `mode` 0 or 1,
+  and a byte stream has `mode` 0.
+
+| id / k | Stream | Class | Kind |
+|---|---|---|---|
+| 0 | page kind: 0 bytes, 1 b-tree, 2 overflow, 3 overflow filled by a record | 0 | bytes |
+| 1, 6 | b-tree flag (2, 5, 10, 13); fragmented bytes | 0 | bytes |
+| 2, 3, 4, 5 | cell count; cell offset − predicted; content start − lowest cell offset; first freeblock | 0 | values |
+| 7, 8 | child page numbers (each page's right child before its cells' children); table interior keys | 0 | values |
+| 9, 10 | per table / index cell: column count + 1, or 0 for a cell kept as bytes | 0 | values |
+| 11, 12, 13, 14 | payload length, rowid (cells kept as bytes); serial types of type code 6; overflow pointers | 0, 2, 0, 0 | values |
+| 15, 16, 17, 18 | payload bytes of cells kept as bytes; the 100-byte header; residue; pages kept as bytes | 5, 0, 6, 7 | bytes |
+| 19, 20 | overflow page: next pointer − (page index + 2); its other `P − 4` bytes | 0, 7 | values, bytes |
+| 21 | `wal`: the log's 32-byte header, then each frame's 24-byte header | 0 | bytes |
+| 22 | the unused bytes of the last page of each chain filled by a record | 6 | bytes |
+| k 0 | type codes, one byte per column value | 1 | bytes |
+| k 1 | integers (and rowids for `c = 0`) | 2 | values |
+| k 2, 3, 5 | floats (8 big-endian bytes); text; blobs | 3, 4, 5 | bytes |
+| k 4 | text and blob lengths | 2 | values |
+
+**Reading a stream.** Every stream is read from its start, in the order the rebuild below asks for its contents.
+- A byte read of `k` bytes fails when fewer than `k` are left.
+- A value read takes one `uv` `u` (failing at the stream's end), and `v = (u >> 1) xor −(u & 1)` as a signed 64-bit
+  number. In mode 1 the value is the stream's previous value plus `v`, modulo 2^64, read as signed; the previous
+  value starts at 0.
+- A global stream that is not in the directory is empty: a read of 0 bytes succeeds and any other read fails. A
+  group stream that is not in the directory fails every read, of 0 bytes too.
+- Each value read below has a range, and a value outside it is refused.
+
+**Records** (SQLite file format §2.1). A SQLite varint holds an unsigned 64-bit value in 1 to 9 bytes: the smallest
+number of big-endian 7-bit groups with the high bit set on all but the last, and when 9 bytes are needed, 8 groups
+of 7 bits then one whole byte. The record of group `g` is built column by column. For each column, one byte from the
+column's stream `k 0` is its type code:
+
+| Type code | Serial type | Body |
+|---|---|---|
+| 0 | 0 (NULL) | none |
+| 1 | an integer `v` from `k 1`: `8 + v` when `f4` and `v` is 0 or 1; else 1, 2, 3, 4 or 5 when −2^7 ≤ `v` < 2^7, −2^15 ≤ `v` < 2^15, −2^23 ≤ `v` < 2^23, −2^31 ≤ `v` < 2^31 or −2^47 ≤ `v` < 2^47, else 6 | the low `w` bytes of `v` (two's complement), big-endian; `w` is 1, 2, 3, 4, 6, 8 for serial types 1 to 6 and 0 for 8 and 9 |
+| 2 | 7 | 8 bytes from `k 2` |
+| 3 | 13 + 2·`L` | the bytes of `k 3` up to its next newline (0x0A), `L` of them; the newline is read and not kept. It fails when `k 3` is at its end or has no newline left |
+| 4 | 13 + 2·`L` | a length `L` from `k 4` (0 ≤ `L` ≤ `raw`), then `L` bytes of `k 3` |
+| 5 | 12 + 2·`L` | a length `L` from `k 4` (0 ≤ `L` ≤ `raw`), then `L` bytes of `k 5` |
+| 6 | `s` from global stream 13, 1 ≤ `s` ≤ 11 and `s` ≠ 7 | for `s` ≤ 6 an integer from `k 1`, coded as for type code 1 with the width of `s`; none for 8 to 11 |
+| other | refused | |
+
+`H` is the total length of the serial-type varints. The header size `hs` is `H + l` for the smallest `l` in 1 to 9
+whose varint `H + l` takes `l` bytes. The record is the varint of `hs`, then the serial-type varints in column order,
+then the bodies in column order. A record longer than `raw` is refused, and so is any part of it that is longer
+than `raw`.
+
+**Local part** (SQLite file format §1.6, with usable size `U = P`). `X = U − 35` for table b-trees and
+`⌊(U − 12)·64/255⌋ − 23` for index b-trees. `M = ⌊(U − 12)·32/255⌋ − 23`. A payload of `p` bytes keeps
+`local(p) = p` locally when `p ≤ X`. Otherwise it keeps `K = M + (p − M) mod (U − 4)` when `K ≤ X`, else `M`.
+
+**Rebuild.** The output is `raw` bytes. With `wal`, its first 32 bytes come from stream 21. Page `pg` (from 0) lies at
+`pg·P`, or with `wal` at `32 + pg·(P + 24) + 24`, after its frame header.
+
+*Pass A.* For each page in order:
+- With `wal`, first its frame header: 24 bytes from stream 21.
+- Then a kind byte from stream 0:
+  - **Kind 0:** the page is `P` bytes from stream 18.
+  - **Kinds 2 and 3:** refused on page 0 and with `wal`. Otherwise a value `d` from stream 19, in [−2^33, 2^33];
+    the next pointer `d + pg + 2` must lie in [0, 2^32 − 1] and is written as a big-endian `u32` at the page's
+    start. For kind 2, the other `P − 4` bytes come from stream 20. A kind-3 page gets its other bytes in pass B.
+  - **Kind 1:** nothing in this pass.
+  - **Any other kind** is refused.
+
+*Pass B.* For each page of kind 1, in order:
+1. **Header offset.** The b-tree header starts at `h = 100` on page 0, else at `h = 0`. With `wal` the rule is
+   different: `h = 100` when the first `u32` (big-endian) of the frame header is 1. When `h = 100`, the page's first
+   100 bytes come from stream 16.
+2. **B-tree header.**
+   - Read the flag `f`, one byte from stream 1, which must be 2, 5, 10 or 13. Interior pages are 2 and 5, index
+     pages are 2 and 10. The header takes 12 bytes on interior pages and 8 on leaves.
+   - Read the cell count `nc` from stream 2 (0 to 65535), the fragmented bytes (one byte from stream 6) and the
+     first freeblock from stream 5 (0 to 65535).
+   - Write, big-endian: `f` at `h`, the freeblock at `h + 1`, `nc` at `h + 3` and the fragmented bytes at `h + 7`.
+   - Interior pages also take a right child from stream 7 (0 to 2^32 − 1), written at `h + 8`.
+   - The cell pointer array ends at `pe = h + 12 or 8 + 2·nc`, and `pe` ≤ `P`. Bytes `[0, pe)` count as covered.
+   - Set `prev = P` and `low = P`.
+3. **Cell bytes.** Each cell `i`, from 0, is built first:
+   - On interior pages it starts with a child page number from stream 7 (0 to 2^32 − 1), 4 bytes big-endian.
+   - On `f = 5` the cell then holds the varint of a key from stream 8, taken as unsigned 64-bit.
+   - Any other page reads a count `k` from stream 9 (table) or 10 (index), 0 to 2048.
+     - **`k` > 0.** Group (index ? 1 : 0, `k − 1`) must exist. On `f = 13`, first read a rowid from that group's
+       stream (`c = 0`, `k 1`). Then build the record, of `pl` bytes.
+     - The cell takes `varint(pl)`, then on `f = 13` `varint(rowid)`, then the first `local(pl)` bytes of the
+       record.
+     - When `local(pl) < pl` a pointer `q` from stream 14 (0 to 2^32 − 1) follows as 4 bytes big-endian. The
+       local bytes plus that pointer must fit in `P` minus the cell's bytes so far.
+     - The rest of the record then fills the chain from page `q` (counted from 1), repeating while bytes remain:
+       - page `q` must lie in 2 to `npages` and be a kind-3 page not yet filled;
+       - its bytes from offset 4 get the next `m = min(rest, P − 4)` bytes, and the page counts as filled;
+       - when the rest is used up, the page's other `P − 4 − m` bytes come from stream 22;
+       - the next `q` is the page's next pointer.
+     - **`k` = 0.** The payload length `pl` comes from stream 11 (0 to 2^40). The cell takes `varint(pl)`, then on
+       `f = 13` the varint of a rowid from stream 12, then `local(pl)` bytes from stream 15 (the same fit rule), then
+       when `local(pl) < pl` a pointer from stream 14 (0 to 2^32 − 1). No chain is filled.
+4. **Cell placement.** `z` is the cell's length, at most `P`. `pred = prev − max(z, 4)`, or 0 when that is
+   negative.
+   - A delta from stream 3 (−65536 to 65536) gives `off = pred + delta`, with `pe ≤ off < P` and `off + z ≤ P`. No
+     byte of `[off, off + z)` may already be covered.
+   - The cell is written at `off` and its bytes count as covered. `off` is written big-endian at `h + 12 or 8 + 2i`.
+   - Then `prev = off` and `low = min(low, off)`.
+5. **Content start.** A value from stream 4 (−65535 to 65535), plus `low mod 65536`, must lie in 0 to 65535. It is
+   written at `h + 5`.
+6. **Residue.** The bytes of `[pe, P)` not covered, taken in order, come from stream 17.
+
+At the end no kind-3 page may be left unfilled, and every stream in the directory must be consumed exactly.
+
+### 7.6 Font frame (codec 54)
+
+A frame whose single block has codec 54 is a font frame (route R19, `src/transforms/font.c`; written only at ultra with the
+rebuild switch `e`, KOLMO_T_REBUILD: `-Ue`; read always). The rules of §7.3 apply,
+with one difference: after the plan the payload is one or more complete nested version-12 frames, one directly after
+the other (at most 24), each ending inside the block and none holding a whole-frame codec (§7.3). Their decoded bytes, concatenated, are the font layout; the
+font inverse turns it back into the original file. The outer block's checksum covers the original.
+
+The layout is `"KFT1"`, uv `n` (the original size), uv `23` (the stream count), uv lengths of the 23 streams, then the
+streams in that order (uv: LEB128, at most 10 bytes). Streams: 0 structure, 1 gaps, 2 stored tables, 3-13 glyf (kind
+byte per glyph; contour counts; contour point counts; flag bytes; coordinate bytes point by point; instruction
+lengths; instruction bytes; composite records; stored bounding boxes; stored padding; stored glyphs and the bytes
+after the last glyph), 14-15 hmtx (advance widths; side-bearing mode and exceptions), 16-21 CFF (INDEX regions;
+element kind; operand counts and operators; operand bytes; hint masks; stored bytes), 22 patches. The structure stream
+gives the kind (sfnt, TTC, bare CFF), every table extent with its length and transform (0 stored, 1 glyf with its loca
+extent, format, glyph count and alignment, 2 loca rebuilt from glyf, 3 hmtx with its glyf extent, metric and glyph
+counts, 4 CFF, 5 head with a computed checksum adjustment), the TTC header, each table directory (version, tags,
+extent ids) and the file order of headers, directories and extents with the gap before each (zero padding to 4 bytes,
+or stored bytes). The decoder writes every table, then the directories with computed searchRange fields, offsets,
+lengths and checksums, then head.checkSumAdjustment, and applies the patch list (uv count, then uv skip, uv length and
+bytes per patch) last. Any count, length or offset that does not fit the output or its stream makes the frame corrupt.
+
+Memory: the header's declared figure (byte 11) covers the nested frames' largest figure plus the frame's own buffers,
+the layout and twice the original size. A decoder refuses a font frame whose own buffers exceed the declared figure,
+decodes the nested frames within what the figure leaves beside them, and builds the layout's tables of extents, fonts,
+records and items within what it leaves beside the layout and the output (each count is also bounded by the bytes the
+structure stream has left). A frame that breaks any of these is corrupt.
+
+### 7.7 Stream-rebuild frame (codec 58)
+
+*Written by the R17 lane build at levels 8, 9 and ultra when the opt-in bit `KOLMO_T_REBUILD` is set (no level sets it);
+not written by 0.0.2.* A frame whose single block has codec 58
+follows the rules of a video frame (§7.3): `nblocks = 1`, `raw = orig`, flag bit 0 clear, tflag 0, plan `0,0,0,0`, and
+the rest of the payload is a complete nested version-12 frame, ending at the end of the block and holding no
+whole-frame codec (§7.3). The nested frame decodes to an *SRB1 layout* of at most `64 · raw + 2 MiB`
+bytes (a larger one is corrupt); the outer block's checksum covers the original. The outer header's memory figure
+(byte 11) is at least the nested frame's figure + `2 · raw` + the layout's length + `4 · recipe_length` (one stream's
+parameters) + 32 MiB (the rebuilding coders); a frame declaring less is corrupt. A decoder checks this sum without the
+recipe's share against the figure and its own limit before allocating the layout, and with it once the layout is
+decoded, before the rebuild.
+
+```
+layout  := "SRB1" uvarint(recipe_length) recipe body
+recipe  := uvarint(count) record{count}           (exactly recipe_length bytes)
+record  := uvarint(gap) uvarint(decoded_length) kind u8 parameters
+body    := ( gap bytes, decoded_length bytes ){count} tail
+```
+
+uvarints are little-endian base 128 in their shortest form. The original is, for each record, its gap bytes, then the
+stream that the record's kind and parameters make from its decoded bytes; then the tail. Any record that does not
+fit (a count, length or parameter out of range, a stream that cannot be made, an output longer than `raw`) is corrupt.
+
+| kind | stream | parameters |
+|---|---|---|
+| 1 | bzip2 stream | `level | flags << 4` (level 1-9; flag 1: code lengths up to 20, flag 2: input given with `BZ_FINISH`), uvarint(n), n × (uvarint(block − previous block), uvarint(original pointer)) |
+| 2 | GIF image data: sub-blocks and their 0 terminator | form u8 (0: 255-byte sub-blocks, the last one shorter; 1: uvarint(k) and k sizes 1-255), then LZW parameters |
+| 3 | LZW stream (TIFF strip or tile) | LZW parameters |
+| 4 | PackBits stream (TIFF strip or tile) | PackBits parameters |
+| 5 | PSD/PSB RLE image data: the row byte-count table (big-endian, `width` 2 or 4 bytes per row), then the rows | uvarint(rows), uvarint(row length), width u8, PackBits parameters (rows are coded one by one) |
+
+**bzip2 (kind 1).** The stream is what libbzip2 1.0.x (1.0.3 and later; 1.0.0-1.0.2 with flag 1) writes for the
+decoded bytes with `blockSize100k = level`, given as one `BZ_RUN` input followed by `BZ_FINISH` (flag 2: the whole input
+given with `BZ_FINISH`, as `BZ2_bzBuffToBuffCompress` does, so that a block filled by the last byte also takes the
+pending run). Every choice is libbzip2's: blocks of `100000 · level − 19` bytes after the first run-length stage, the
+move-to-front and RUNA/RUNB stage, 2-6 tables chosen by the number of symbols, the initial partition, four refinement
+passes over 50-symbol groups, code lengths by `BZ2_hbMakeCodeLengths` with maximum 17 (20 with flag 1), canonical codes,
+and the bit layout. The rotations of a block are sorted exactly; among equal rotations the order is that of the
+suffixes of the block written twice, and the listed blocks (counted from 0) take the listed original pointer instead.
+`src/algo/kbz2.c` is the reference.
+
+**LZW (kinds 2 and 3).** Parameters: `variant | mcs << 4` (variant 0: GIF, codes packed from the least significant
+bit; 1: most significant bit first with early change, TIFF and PDF EarlyChange 1; 2: most significant bit first, PDF
+EarlyChange 0; mcs 2-8, 8 unless GIF), flags u8 (1: an end code follows, 2: literal base), pad u8, uvarint(c) and c
+uvarint clear counts, uvarint(e) and e × (uvarint(index − previous index), uvarint(code)), uvarint(t) and t tail bytes.
+With `clear = 2^mcs`, codes `clear` and `clear + 1` are the clear and end codes and the dictionary starts at
+`clear + 2`; it gains one entry per data code after the first since the last clear, up to 4096 entries. A code is
+written with `w` bits, the smallest `w ≥ mcs + 1` (at most 12) with `next + e < 2^w`, where `next` is the next free
+entry before the code and `e` is 1 for variant 1, else 0. Before each data code, and after the last, a clear code is
+written while the number of data codes since the previous clear (or the start) equals the next clear count. The data
+code is the longest dictionary string that matches the input (literal base: the input byte), unless the next exception
+has this code's index (all data codes counted from 0), in which case it is the exception's code. Then the end code if
+flag 1, then the bits left in the last byte set to `pad`, then the tail. `src/algo/klzw.c` is the reference.
+
+**PackBits (kinds 4 and 5).** Parameters: mode u8. Modes 2 and 3 are the reference encoder with minimum run `m`: at
+each position, a run of at least `m` equal bytes (at most 128) is written as `257 − r` and the byte; otherwise a
+literal of the following bytes up to the next such run, at most 128, as `length − 1` and the bytes. Mode 0 is followed
+by uvarint(h) and the h header bytes in order: each header is written with the data it implies (h < 128: h + 1 literal
+bytes; h > 128: one byte repeated 257 − h times; 128: nothing). For kind 4, headers of 128 left after the last data are
+written at the end. `src/algo/kpackbits.c` is the reference.
+### 7.8 PDF frame (codec 20 with tflag 15, plan type 12)
+
+*Written at ultra with the rebuild switch only (`-Ue`, `KOLMO_T_REBUILD`; docs/ACCEPTANCE.md 3c), and only when it is
+no larger than the frame ultra writes without the switch; not written by 0.0.2.* A frame whose single block has codec 20 and tflag 15 is a PDF frame (0.0.3; earlier version-12 decoders refuse codec 20
+with a tflag). It is subject to these rules:
+- `nblocks = 1`, `raw = orig`, flag bit 0 clear;
+- the plan is `12,a,0,0`, where `a` names what the recipe holds: bit 0 set exactly when a record has kind 2, bit 1
+  exactly when a record has kind 3, the other bits zero (a reader counts the decoding work from it without decoding the layout; a plan that
+  disagrees with the recipe is corrupt). Plan type 12 and tflag 15 occur nowhere else: any other block with either
+  is corrupt;
+- the rest of the payload is a complete nested version-12 frame whose payloads end exactly at the end of the outer
+  block (no byte after them, none missing), and which has no block of a whole-frame codec: not codec 20, and not the
+  ids 53, 54, 57 and 58 held for other routes that write whole frames (`codec_is_whole_frame`, `src/codecs/codec.h`);
+- the nested frame's original, the **PDX1 layout**, is at least 6 and at most `16·orig + 2097152` bytes long.
+
+The nested frame decodes to the layout, and the layout's inverse (below) gives the original, which must be exactly
+`orig` bytes. The outer block's checksum covers the original. The declared working set (§11) counts the nested
+frame's figure plus `orig`, the layout's length and the recipe's scratch figure (below; 2 MiB at least). A decoder
+checks this before it allocates: a frame that declares nothing, or less than the nested frame's figure plus `orig`,
+the layout's length and the scratch figure, is corrupt.
+
+**Decode memory, threads and limits** (not part of the format: what this decoder does; issue
+[#146](https://github.com/adnaneben/kolmo/issues/146) tracks lowering it). The declared figure is the working set of
+one worker: one nested block at a time, the layout, the output and one rebuild of the recipe's largest stream. With
+more threads the decoder runs more at once, as far as its memory limit allows: the nested frame's blocks decode side
+by side (each with its own model tables, as in any frame of several blocks), and the streams are then rebuilt by up to
+one worker per thread, each needing the scratch figure again, in batches held in buffers until they are written in
+order. So peak memory grows with the thread count, up to the limit: without `-M` the limit is the default (`auto`,
+half of RAM), and a 4.5 MB PDF whose ordinary ultra frame decodes in about 160 MiB at any thread count took 927 MiB
+with ten threads (timing verdict s35). Under an explicit limit (`-M`, `kolmo_decode_limits.max_memory`) at or above
+the declared figure the decoder takes fewer blocks and workers at once and stays within it; under the declared figure
+it refuses the frame before allocating anything or writing output (`KOLMO_ERR_MEMORY`; the command line exits 1 and
+names the figure it needs). Frames, and the output, are the same at any thread count and limit.
+
+**PDX1 layout.** `uvarint` is a little-endian base-128 integer of at most 64 bits in its shortest form (no final zero
+group except for the value 0); any other encoding is corrupt.
+
+```
+"PDX1" | uvarint R (≥ 1) | recipe (R bytes) | body
+recipe = uvarint count | count records, which fill the recipe exactly
+record = uvarint gap | uvarint ulen | kind u8 | parameters | L1, L2 (flag 16 only) | flen (flag 32 only)
+```
+
+The inverse walks the body once. For each record in order it copies `gap` body bytes to the output, then takes the
+next `ulen` body bytes (the *content*; `ulen ≤ 25165824`) and writes the stream the record describes. The low four
+bits of the kind byte are the kind; bit 4 (16) is the Type 1 flag and bit 5 (32) the font flag (below; never both,
+and neither with kinds 3 and 4); bits 6-7 are zero. After the last
+record the rest of the body is copied. A record that reaches past the body, or an output that is not `orig` bytes, is
+corrupt.
+
+| kind | Parameters | Stream written |
+|---|---|---|
+| 0 | `level \| strategy << 4` (u8), `memLevel` (u8), `windowBits` (u8) | the bytes zlib 1.2.12 `deflate()` writes for the content in one call with `Z_FINISH`, after `deflateInit2(level, Z_DEFLATED, windowBits, memLevel, strategy)`: zlib header, deflate blocks, Adler-32 |
+| 1 | `windowBits \| FLEVEL << 4 \| extra << 6` (u8, bit 7 clear), uvarint `B` | a zlib stream of stored blocks of `B` bytes (below) |
+| 2 | uvarint `D` (≥ 3), then `D` bytes, the *diff* | the zlib stream that the reconstruction of `src/algo/kreflate.c` (`kolmo_reflate_zlib_rebuild`) gives for the content and the diff: any encoder's deflate stream, described as its differences from a reference encoder |
+| 3 | uvarint `olen` (64 ≤ `olen` ≤ 25165824, `ulen < olen`) | the `olen` bytes that the JPEG codec (kjpg, `src/codecs/kjpg.c`) decodes from the content: a DCTDecode stream, that is, a JPEG file. The Type 1 flag is not allowed |
+| 4 | uvarint `P` (≥ 3), then `P` bytes, the *parameters* | the LZW code stream (LZWDecode) that `klzw_encode` of `src/algo/klzw.c` writes for the content under the parameters. The Type 1 flag is not allowed |
+| 5-15 | — | reserved (other descriptions of a stream, each with its own parameters); corrupt today |
+
+Kind 0: `level` 1-9, `memLevel` 1-9, `windowBits` 9-15, `strategy` 0 (default), 1 (`Z_FILTERED`, levels 4-9 only),
+2 (`Z_HUFFMAN_ONLY`, level 1 only), 3 (`Z_RLE`, level 1 only) or 4 (`Z_FIXED`); anything else is corrupt. The stream
+is a function of the content and these four values: `deflate.c` and `trees.c` of zlib 1.2.12 are the normative
+definition, and `src/algo/pdfflate.c` is a transcription of them that links no zlib (`tests/pdfflate/` holds streams
+written by zlib 1.2.12 at each strategy).
+
+Kind 1: `windowBits` 8-15, `B` 1-65535. The stream is the two-byte zlib header with `CINFO = windowBits − 8`, the
+given `FLEVEL`, no dictionary and the `FCHECK` that makes it a multiple of 31; then stored blocks, each
+`BFINAL` (one byte, 0 or 1), `LEN` and `~LEN` (`u16` little-endian) and `LEN` content bytes, where `LEN` is the lesser
+of `B` and the content left; then the content's Adler-32, big-endian. The final block is the first one that leaves no
+content (`extra = 0`), or the first one with `LEN < B` (`extra = 1`: an empty final block follows a content that is a
+multiple of `B`).
+
+Kind 2: the diff is `CMF`, `FLG` (the stream's two header bytes), a byte 0 or 1, four Adler-32 bytes when that byte
+is 1 (else the checksum is the content's own), then the deflate diff, whose layout the head of `src/algo/kreflate.c`
+defines (magic `0xD1`, the reference parameters, the deflate length, a range-coded body). The stream is the header,
+the reconstructed deflate bytes and the checksum; it is at most `2·ulen + 4096` bytes, and a diff that names more, or
+that does not rebuild, is corrupt.
+
+**Type 1 flag (16).** After the kind's parameters come two uvarints `L1` and `L2`, with `ulen ≤ 4194304`,
+`L1 ≤ ulen` and `L2 ≤ ulen − L1`. The content is a Type 1 font program whose eexec section, bytes `[L1, L1 + L2)`, is
+held decrypted. Before the stream is written, the inverse restores it in a copy of the content, in two steps. With
+`P` the section:
+1. *Charstrings.* Scan `P` from `pos = 0` for the first index `j ≥ pos` where `P[j..j+4)` is `" RD "` or `" -| "`.
+   Let `k` be the start of the run of decimal digits that ends at `j` (at most 7 digits, none before `pos`). If the
+   run is empty, or `k = pos`, or `P[k−1]` is not a space, continue the scan at `j + 1`. Otherwise the digits give
+   `len`; if `len` exceeds the bytes after `j + 4` the scan ends; else encrypt `P[j+4 .. j+4+len)` with key 4330 and
+   continue with `pos = j + 4 + len`.
+2. *eexec.* Encrypt all of `P` with key 55665.
+
+Encrypting bytes `p₀ p₁ …` with key `r`: `c = p XOR (r >> 8)`, then `r = ((c + r)·52845 + 22719) mod 65536`, for each
+byte in order (Adobe Type 1 Font Format, chapter 7). Every byte string is valid: the step is a bijection.
+
+Kind 3: the content is a kjpg stream as the head of `src/codecs/kjpg.c` defines it (parts of version, flags, counts
+and range-coded metadata and coefficients; the same stream is the payload of a codec-52 block where that codec is
+registered). A content that does not decode to exactly `olen` bytes is corrupt.
+
+Kind 4: the parameters are the record `src/algo/klzw.h` defines: `variant | mcs << 4` (variant 1: codes from the most
+significant bit with the early width change of TIFF and PDF; 2: the same without it, PDF's `/EarlyChange 0`; any
+other variant is corrupt here), flags, the padding bits, the positions of the clear codes, the codes that depart from
+the greedy encoder, and the bytes after the code stream. They must fill the `P` bytes exactly and fit the content.
+
+**Font flag (32).** After the kind's parameters comes uvarint `flen` (12 ≤ `flen` ≤ 25165824). The content is the
+layout (`"KFT1"`) that the font table transform of `src/transforms/font.c` gives for an sfnt, TTC or bare CFF font
+program of `flen` bytes. The inverse rebuilds the program (`kfont_inv`; a layout that does not give exactly `flen`
+bytes is corrupt) and the kind then writes the stream for the program in place of the content: wherever a kind
+above says `ulen` for the size of what it compresses, read `flen`.
+
+**Scratch figure.** 2 MiB; plus, when any record has kind 2, 2 MiB and 12 bytes per byte of (the largest kind-2
+`ulen` + 1); plus the largest `ulen` of a record with the Type 1 flag; plus the largest, over the kind-3 records, of
+the codec's working memory for the content (`kjpg_need`) plus `olen`. A kind-3 content with no valid stream header
+is corrupt. Plus the largest, over the kind-4 records, of 1 MiB + `5·ulen` + `4·P`. Plus the largest, over the records with the
+font flag, of 1 MiB + `4·flen` (and for a kind-2 record with the flag, `flen` stands for `ulen` in its term).
+
+An encoder may describe a stream only when the inverse reproduces it byte for byte; which streams it describes (the
+gate on stream size, the levels and the kinds of PDF it routes, which fonts it decrypts) is its own choice and does not affect decoding.
 
 ## 8. Codec registry
 
@@ -272,7 +639,7 @@ refused (corrupt).
 | 17 | CMI (context mixing, image model) | block | written (ultra) | **§24** |
 | 18 | BWT (Kolmo block sorting) | block, leaf | written | **§22** |
 | 19 | AUD (kaud, 16-bit PCM) | block | written | SPEC.md *Audio blocks*; `src/codecs/audio.c` |
-| 20 | VID (kvid layout + nested frame) | block | written | §7.3; SPEC.md *Video frames*; `src/codecs/video.c` |
+| 20 | VID (a layout + nested frame: kvid, or PDX1 with tflag 15) | block | written | §7.3, §7.8; SPEC.md *Video frames*; `src/codecs/video.c`, `src/algo/pdfflate.c` |
 | 21 | PLANES | leaf | written | SPEC.md *Format 2*; `src/codecs/planes_leaf.c` |
 | 23 | ZRUN | leaf | written | SPEC.md *Format 2*; `src/codecs/zrun_leaf.c` |
 | 24 | KLZMA | block, leaf | written | **§21** |
@@ -283,14 +650,19 @@ refused (corrupt).
 | 29 | KLZH (LZ77 + Huffman) | block, leaf | read only | **§18.5** |
 | 31 | KIMG (8-bit images) | block | written (levels 8, 9, ultra) | **§23** |
 | 32 | KLZH2 (LZ77 + Huffman or static rANS per stream) | block, leaf | written (levels 2-7) | **§18**, with krans §16 and khuf §15 |
+| 52 | KJPG (JPEG files and streams) | block | written from 0.0.3 (ultra, JPEG files with a restart interval); 0.0.1 and 0.0.2 refuse it | **§26** |
+| 53 | SQLITE (SQLite database frame) | frame | written (`-Ue`: ultra with `KOLMO_T_REBUILD`; Unreleased) | **§7.5**; `src/transforms/sqlite.c` |
+| 54 | FONT (font layout + nested frames) | block | written (Unreleased: `-Ue`, the rebuild switch KOLMO_T_REBUILD, TrueType fonts only) | §7.6; `src/transforms/font.c` |
 | 56 | KMP3 (MPEG audio Layer III recoding) | block | written (ultra) | **§25**; `src/codecs/mp3.c` |
+| 58 | SRB (stream-rebuild frame: bzip2, LZW, PackBits) | block | written (`e`, `KOLMO_T_REBUILD`, at levels 8, 9, ultra; kinds 1-3, 4-5 read) | **§7.7** |
+| 57 | KCOL (Parquet and Arrow IPC files: a column layout in a nested frame) | the only block of a frame | written (ultra with the rebuild switch, `-Ue`) | **§27**; `src/codecs/kcol.c`, `src/algo/snappy.c` |
 
 **Retired ids, never valid in version 12:**
 - 1-4, 6, 13 and 22 were library codecs of versions 1 to 11;
 - 8-11 are experimental codecs of builds made with `-DKOLMO_FRONTIER`, outside this format;
 - 30 is held for a later khuf.
 
-Ids 14, 15, 21, 23 and 27 are valid only as graph leaves, and 20 only as in §7.3. (Decoders before the Unreleased fix
+Ids 14, 15, 21, 23 and 27 are valid only as graph leaves, 20 only as in §7.3, 53 only as in §7.5, 54 only as in §7.6, 57 only as in §27 and 58 only as in §7.7; a graph leaf naming any of them is corrupt in every mode. (Decoders before the Unreleased fix
 also accepted 14 and 27 as block codecs; no encoder writes them there.)
 
 ### 8.2 Other identifiers
@@ -377,7 +749,8 @@ This gives about 2^(memd/8) MiB.
 - **Codec working set.** A decoder may also refuse a block whose codec working set exceeds the declaration (SPEC.md,
   *Decode working set*), and should refuse before allocating it.
 - **Mode byte.** The declaration covers the context-mixing graph leaves only in frames whose mode byte is 5 (ultra).
-- **Declared memory is never needed for correctness.** A decoder that ignores `memd` decodes correctly.
+- **Declared memory is never needed for correctness.** A decoder that ignores `memd` decodes every valid frame
+  correctly. (A columnar frame must declare it and a decoder refuses one that does not: section 27.4.)
 - **Encoders.** The encoder writes the smallest `memd` whose declared bytes are at least the largest per-block figure.
 
 ## 12. Conformance
@@ -401,11 +774,12 @@ Errors fall into five classes:
 
 | File | Contents |
 |---|---|
-| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and codec folders `codecs/<name>/` (frames of a new codec frozen before the release that ships it: `codecs/kmp3/`, 3 kmp3 frames, section 25.7), each with its original. `r*/frames.json` and `codecs/*/frames.json` give each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks; `MANIFEST` and `codecs/*/MANIFEST` list the frame and original pairs |
+| `tests/v12/` | 84 frames written in the six modes of 0.0.1 (top level), 274 frames written by 0.0.2 (`r0.0.2/`) and codec folders `codecs/<name>/` (frames of a new codec frozen before the release that ships it: `codecs/kmp3/`, 3 kmp3 frames, section 25.7; `codecs/kjpg/`, 10 kjpg frames, section 26.13; `codecs/kcol/`, 4 columnar frames, section 27.5), each with its original. `r*/frames.json` and `codecs/*/frames.json` give each frame's options and SHA-256, the original's SHA-256 and a summary of its blocks; `MANIFEST` and `codecs/*/MANIFEST` list the frame and original pairs |
 | `tests/khash64_vectors.txt` | the khash64 vectors |
 | `tests/format_reference.py` | the container layer in Python, checked against both of the above |
 | `tests/coder_reference.py` | the coders and transforms of sections 14 to 21 in Python, decoding every corpus block and leaf that uses them |
-| `tests/bwt_reference.py`, `tests/kimg_reference.py`, `tests/cm_reference.py` | the coders of sections 22, 23 and 24 in Python; `tests/vectors/` holds encoder-written streams for variants the corpus lacks |
+| `tests/bwt_reference.py`, `tests/kimg_reference.py`, `tests/cm_reference.py`, `tests/kjpg_reference.py` | the coders of sections 22, 23, 24 and 26 in Python; `tests/vectors/` holds encoder-written streams for variants the corpus lacks |
+| `tests/kcol_reference.py` | the columnar layout and its Snappy compressor (section 27) in Python, rebuilding every codec-57 frame of the corpus from its layout |
 
 ## 13. What is not yet written out
 
@@ -417,7 +791,8 @@ Every payload that section 13 used to list now has its own section:
 - section 21: KLZMA (24);
 - section 22: the BWT stream (18): LZP, inverse BWT and QLFC with libbsc's tables as normative data;
 - section 23: kimg (31);
-- section 24: context mixing: CM (7), CMI (17) and CMP (25), with the mixer priors as normative data.
+- section 24: context mixing: CM (7), CMI (17) and CMP (25), with the mixer priors as normative data;
+- section 26: kjpg (52), with its priming header as normative data.
 
 The other ids of the registry (section 8.1) are specified in SPEC.md, as their rows say. Where SPEC.md leaves a detail
 open, the reference implementation at tag `v0.0.2` decides it, and a change to such a decoder that changes the decoded
@@ -2430,3 +2805,594 @@ kmp3 block under ultra's block size in the header. The frames stay valid and are
   opaque. Junk sits between frames, and APEv2 and ID3v1 tags follow the last frame.
 
 The corpus does not cover mixed blocks or intensity stereo, because no encoder at hand writes them.
+
+## 26. kjpg (codec 52)
+
+A kjpg block holds a JPEG file (or the bytes of a PDF `DCTDecode` stream): the decoder gives back the block's `raw_len`
+bytes exactly. The 0.0.3 encoder writes it at ultra for a block that starts with `FF D8 FF` and whose headers define a
+restart interval (`DRI` before the first scan) and quantisation tables that are not all ones, when the block is covered (26.12), the encoder would not store it at
+once as compressed content, a fast LZ pass over the block saves less than 5%, and the kjpg stream is at most 78% of
+that pass's output (so smaller than the block coded the general way would be, which is then not tried). Under an
+explicit memory limit the block's working set (below) must also fit the limit. Any other
+block is coded as if the codec did not exist. The gate and these tests are the encoder's (it is where the codec
+passed the speed and memory rules of ultra); a decoder accepts a kjpg block for any JPEG file. The block has no transform
+(tflag 0). 52 is a block codec only: a graph leaf (section 8) that names it must be refused. 0.0.1 and 0.0.2 decoders
+refuse the id.
+
+The codec working set of a kjpg block (section 11), which the reference encoder counts on top of the block's buffer
+floor when it writes `memd`, is that of its largest part: `132 × nblocks + nmeta + 11873640` bytes (26.1 for the two
+fields). It follows the picture's blocks, not the bytes of the block.
+
+All arithmetic is on integers, so the bytes do not depend on the platform, the compiler or the thread count. `>>` on a
+negative value is an arithmetic shift (it rounds toward minus infinity). "Divide" means C division, which truncates
+toward zero; `rdiv(a, b)` (b > 0) is division rounded to the nearest integer, halves away from zero:
+`(a + b/2) / b` for `a ≥ 0` and `−((−a + b/2) / b)` otherwise. `clamp(v, lo, hi)` limits `v` to `lo..hi`.
+`tests/kjpg_reference.py` is the independent decoder, written from this section.
+
+### 26.1 Layout
+
+```
+kjpg := part+
+part := version u8 (1) | flags u8 | nmeta v | nscan v | nblocks v | [stop v] | [raw v | coded v] | coded bytes
+```
+
+`v` is a LEB128 varint (7 bits per byte, low group first, at most 9 bytes). Flags: bit 0 is the value of the pad bits
+that end each entropy-coded segment; bit 1: the last coded scan stops early, after `stop` MCUs (`stop` is present);
+bit 2: another part follows, and `raw` (the bytes of the file this part gives back) and `coded` (the bytes of its
+coded data) are present. Bits 3-7 must be 0. The last part covers the rest of the block and of the stream. A file that
+holds several images one after the other is one part per image. Each part is decoded on its own: all of the state
+below starts afresh.
+
+A decoder must refuse a part when: `version` is not 1; `nscan` is 0, or `nscan` or `stop` is 2^32 − 1 or more; `nmeta` is less than 4 or more than the part's
+file bytes; `nblocks` is 0, more than `2 × file bytes + 65536` or more than 2^24; `raw` or `coded` reach the end of the
+block or of the stream or pass it (a part that is followed by another is strictly smaller than what is left); the
+frame the metadata describes has a block count other than `nblocks`; a value that cannot occur is decoded; or the bytes
+produced are not exactly the part's file bytes.
+
+The frame's block count is known once the metadata is decoded, as far as its first scan header (26.3). A decoder
+must compare it with `nblocks` then, before it allocates anything whose size follows the frame: the working set a
+frame header declares (above) is computed from `nblocks`, and a part whose metadata describes a larger picture than
+its header says must not get the memory of that picture.
+
+The parts of one stream together are bounded as one part is. With `n` the file bytes of the whole stream (the block),
+a decoder must refuse the stream when it has more than `16 + n / 4096` parts (integer division), when the `nblocks`
+of its parts sum to more than `2 × n + 65536`, or when the MCU counts of the scans of its parts (26.3) sum to more than
+`64 × n + 2^20`. Each part is decoded with tables of its own and may be a few bytes long, and the per-part bounds
+allow each a fixed 65536 blocks and 2^20 MCUs, so without these a stream of many small parts could cost a decoder far
+more time than its size suggests. An encoder that reaches one of them stops cutting: the bytes after the picture of
+its last part are carried in that part as they are.
+
+### 26.2 What the coded bytes hold
+
+One binary range coder (26.7) codes, in order:
+
+1. **The metadata**, `nmeta` bytes (26.4): every byte of the file that is not entropy-coded data of one of the first
+   `nscan` scans. That is the marker segments (tables, frame and scan headers, application segments), and everything
+   after the point where the coded scans end: the end marker, trailing bytes, or the rest of a truncated or damaged
+   file.
+2. **The quantised DCT coefficients** of the frame the metadata describes (26.8 to 26.10): component by component in
+   frame order, blocks in raster order over the component's padded block grid. Per block, the 63 AC coefficients in
+   zigzag order, then the DC as a residual against a prediction.
+
+The file is then rebuilt from the two (26.11).
+
+### 26.3 The frame, read from the metadata
+
+The metadata must be at least 4 bytes and start with `FF D8`. The decoder reads marker segments from byte 2 until it
+has seen `nscan` scan headers. At position `p`: reading stops when fewer than 4 bytes are left or byte `p` is not
+`FF`; when byte `p + 1` is `FF` (a fill byte), `p` moves on by one; reading stops at the markers `D8`, `D9`, `D0`-`D7`,
+`00` and `01`; otherwise the two bytes after the marker are the segment length `L` (big-endian, counting itself), and
+reading stops when `L < 2` or the segment passes the end of the metadata. Refuse when reading stops before `nscan`
+scan headers were seen. Segments are handled by marker:
+
+- `DB` (DQT): zero or more tables, each `Pq Tq` in one byte (`Pq` 0 or 1, `Tq` 0-3) and 64 values of 1 or 2 bytes
+  (big-endian), in zigzag order. Refuse a table that does not fit or has other `Pq`/`Tq`.
+- `C4` (DHT): zero or more tables, each `Tc Th` in one byte (`Tc` 0 or 1, `Th` 0-3), 16 counts and the symbols; refuse
+  other `Tc`/`Th`, more than 256 symbols, or a table that does not fit. Codes are assigned in the canonical way of ITU T.81 Annex C;
+  refuse when the codes of some length do not fit in that length. A symbol listed twice keeps its first code.
+- `DD` (DRI): the restart interval `Ri`, 2 bytes; refuse a payload of another length.
+- `C0`, `C1`, `C2` (SOF): refuse a second one, a sample precision other than 8, a zero width `X` or height `Y`, a
+  component count `Nc` outside 1-4, a payload other than `6 + 3 × Nc` bytes, a sampling factor outside 1-4, a
+  quantisation table number above 3, or two components with one id. With `hmax` and `vmax` the largest factors, the
+  frame is `mcux = ceil(X / (8 × hmax))` by `mcuy = ceil(Y / (8 × vmax))` MCUs. Component `c` has a padded grid of
+  `bw = mcux × h` by `bh = mcuy × v` blocks, and `nbw = ceil(ceil(X × h / hmax) / 8)` by
+  `nbh = ceil(ceil(Y × v / vmax) / 8)` blocks that scans of this component alone code. The frame's block count is
+  the sum of `bw × bh`; refuse when it is more than `2 × file bytes + 65536` or 2^24.
+- `DA` (SOS, a scan header): refuse before the frame header; `Ns` outside 1-4 or a payload other than `4 + 2 × Ns`
+  bytes; a component id not in the frame or named twice; a table number above 3. In a sequential frame (`C0`, `C1`):
+  refuse unless `Ss = 0`, `Se = 63`, `Ah = Al = 0` and the DC and AC tables of every scan component are defined. In a
+  progressive frame (`C2`): refuse unless `Ss ≤ Se ≤ 63` and `Ah, Al ≤ 13`; with `Ss = 0` refuse unless `Se = 0`, and,
+  when `Ah = 0`, unless each component's DC table is defined; with `Ss > 0` refuse unless `Ns = 1` and the AC table is
+  defined. The scan has `nbw × nbh` MCUs of one block when `Ns = 1`, else `mcux × mcuy` MCUs. Refuse when the MCU
+  counts of the scans read so far add up to more than `64 × file bytes + 2^20`.
+- `C3`, `C5`-`C7`, `C8`-`CB`, `CD`-`CF` (other frame types), `CC` (arithmetic conditioning), `DC` (DNL), `DE`, `DF`:
+  refuse.
+- Every other segment is skipped.
+
+Here "file bytes" is the part's (`raw`, or what is left of the block for the last part). The coefficients are coded
+with the quantisation tables in force at the first scan header (`q[k]`, `k` the zigzag index, for each component's
+table; a table never defined is all zeros).
+
+### 26.4 Metadata
+
+A byte is coded most significant bit first, as a walk down a binary tree: `node` starts at 1 and becomes
+`2 × node + bit`. With `c1`, `c2` and `c3` the last one, two and three bytes before it (as numbers, the newest byte
+lowest; bytes before the start are 0) and
+
+```
+hmix(a, b) = h xor (h >> 15),  h = (a × 0x9E3779B1 + b × 0x85EBCA6B) mod 2^32
+```
+
+each bit is coded by the mixer (26.7) under three counters:
+
+- table `h1` (65536 counters), index `c1 × 256 + node`;
+- table `h2` (2^18 counters), index `hmix(c2, node) mod 2^18`;
+- table `h3` (2^18 counters), index `hmix(c3 + 2^24, node) mod 2^18`.
+
+The six inputs use the weights `hw[4 × node .. 4 × node + 5]` and the bias `hw[4 × node + 6]` of one array `hw` of 1028
+cells: neighbouring nodes share three cells. This is the format; a decoder that gives each node seven cells of its own
+does not decode the stream. No second weight set and no map are used.
+
+**Priming.** Before the part's metadata, the three counter tables are trained on a fixed header of 623 bytes
+(`src/codecs/kjpg_prime.inc`, normative data: a JPEG header with common tables): for each of its bytes in order, with
+the history starting at 0, every counter that the eight bits would be coded under is updated with the bit (26.6).
+Nothing is read from the stream and `hw` is not touched. The history is then set back to 0 for the first metadata
+byte.
+
+### 26.5 Fixed tables
+
+- `ZZ[k]`: the natural position (row × 8 + column) of zigzag index `k`, as in ITU T.81 Figure A.6. `IZ` is its inverse.
+- `B[v][x] = round(4096 × c(v) × cos((2x + 1) × v × π / 16))` with `c(0) = 1/√2`, `c(v) = 1`. The eight rows:
+
+```
+ 2896  2896  2896  2896  2896  2896  2896  2896
+ 4017  3406  2276   799  −799 −2276 −3406 −4017
+ 3784  1567 −1567 −3784 −3784 −1567  1567  3784
+ 3406  −799 −4017 −2276  2276  4017   799 −3406
+ 2896 −2896 −2896  2896  2896 −2896 −2896  2896
+ 2276 −4017   799  3406 −3406  −799  4017 −2276
+ 1567 −3784  3784 −1567 −1567  3784 −3784  1567
+  799 −2276  3406 −4017  4017 −3406  2276  −799
+```
+
+- `SQ[0..4095]`, the logistic function on the domain −2048..2047 in 12 bits, from the 33 points
+
+```
+T = 1 2 3 6 10 16 27 45 73 120 194 310 488 747 1101 1546 2047 2549 2994 3348 3607 3785 3901 3975 4024 4050 4068 4079
+    4085 4089 4092 4093 4094
+```
+
+  With `d = i − 2048`, `w = d mod 128` (0..127) and `j = floor(d / 128) + 16`:
+  `SQ[i] = (T[j] × (128 − w) + T[j+1] × w + 64) >> 7`.
+- `ST[0..4095]`, its inverse: `ST[p]` is the smallest `x` in −2047..2047 with `SQ[x + 2048] ≥ p`, and 2047 when there
+  is none.
+- `DT[n] = 131072 / (2n + 3)` for `n` = 0..255.
+- The buckets, for `m ≥ 0`:
+  - `bk(m, cap)`: `m` when `m < 4`; otherwise, with `l` the bit length of `m`, `2l − 2` plus the bit of `m` below its
+    top bit; never more than `cap`. (4-5 → 4, 6-7 → 5, 8-11 → 6, 12-15 → 7, ...)
+  - `b8(m)`: 0 for 0, otherwise the bit length of `m − 1` plus 1, never more than 7. (1 → 1, 2 → 2, 3-4 → 3, 5-8 → 4, ...)
+  - `sgn(v)`: 0 for zero, 1 for positive, 2 for negative.
+  - `sbk(v)`: 0 for zero, `bk(v, 16)` for positive `v`, `16 + bk(−v, 16)` for negative `v`.
+
+### 26.6 Counters
+
+A counter holds two probabilities of a 1 in 1/65536, `p` (slow) and `f` (fast), both 32768 at the start, and a count
+`n`, 0 at the start. After a bit, with `t` = 65535 for a 1 and 0 for a 0:
+
+```
+p += ((t − p) × DT[n]) >> 16;   if n < 250: n += 1;   f += (t − f) >> 4
+```
+
+The counter tables, with their dimensions (the index lists below give one index per dimension, in this order):
+
+| Use | Tables |
+|---|---|
+| metadata | `h1` 65536; `h2`, `h3` 2^18 |
+| AC "more" flag | `zm0` 2×64×12×8; `zm1` 2×64×8×8; `zm2` 2×64×12; `zm3` 3×64×8; `zm4` 2×64×65 |
+| AC magnitude | `z0` 2×64×12×12×12; `z1` 2×64×8×8×12; `z2` 2×64×8×6×12; `z3` 2×64×8×8×12; `z4` 2×12×4×8×12; `z5` 2×64×12×12; `z6` 3×64×12; `z7`, `z8` 2×64×33×4×12; `z9` 2×64×16×3×12; `z10` 2×64×32×4×12 |
+| AC magnitude bits | `zma` 2×64×16×16 |
+| AC sign | `zs0`, `zs1` 2×64×33×4; `zs2` 2×64×3×3×3; `zsg` 2×64×3×3×6 |
+| DC | `d0` 2×20×18; `d1` 2×12×12×18; `d2` 2×12×6×18; `d3` 3×12×18; `d4` 2×33×18; `dma` 2×18×18; `dsg` 2×33×3 |
+
+The last dimension of the AC magnitude tables (12) and of `d0`-`d4` (18) is the step of the magnitude code, written
+`node` below.
+
+### 26.7 Coding a bit
+
+**Range decoder.** `x1 = 0`, `x2 = 2^32 − 1`, and `x` is the first four coded bytes, big-endian. To decode a bit with
+the 12-bit probability `P` of a 1: `xm = x1 + ((x2 − x1) >> 12) × P`; the bit is 1 when `x ≤ xm`; then `x2 = xm` for a
+1 and `x1 = xm + 1` for a 0. While the top bytes of `x1` and `x2` are equal: `x1 = x1 << 8`, `x2 = (x2 << 8) | 255`,
+`x = (x << 8) | next byte` (all mod 2^32). Bytes past the end of the part's coded data read as 0. Refuse the part when, at the end of a block row of a component
+(26.8), more than 8 such bytes have been read since the first four (those read for the metadata count).
+
+**One counter.** `P = clamp(p >> 4, 1, 4094)`; decode; update the counter.
+
+**Mixer.** A bit under counters `c_1..c_m` has `2m` inputs: `s[2i−2] = ST[p_i >> 4]`, `s[2i−1] = ST[f_i >> 4]`. A
+weight set is `2m` weights and a bias, all 0 at the start (a weight `w` stands for `w + 8000`):
+
+```
+dot = bias × 256 + Σ (w[i] + 8000) × s[i]          d = clamp(dot >> 16, −2047, 2047)          p1 = SQ[d + 2048]
+```
+
+With a second weight set, `d2` and `p2` come from it in the same way, and `d = (d + d2) >> 1`. The mixed probability
+is `P = SQ[d + 2048]`. With a map (33 values, starting at `16 × SQ[128 × j]` for `j` = 0..31 and `16 × SQ[4095]` for
+`j` = 32): `x = d + 2048`, `j = x >> 7`, `w = x & 127`, and
+
+```
+P = (P + ((map[j] × (128 − w) + map[j+1] × w) >> 11) + 1) >> 1
+```
+
+The bit is decoded with `clamp(P, 1, 4094)`. Then, with `err = ((bit << 12) − p1) × 12`:
+
+```
+w[i] += (s[i] × err + 16384) >> 15          bias += (256 × err + 16384) >> 15
+```
+
+and the same for the second set with `p2` in place of `p1`; every counter is updated (26.6); and with a map and
+`t` = 65535 for a 1, 0 for a 0: `map[j] += (t − map[j]) >> 6` and `map[j+1] += (t − map[j+1]) >> 6` (`j` as above).
+
+The weight sets and maps, each all 0 (maps: the start values) at the start of a part:
+
+| Use | Weight set | Second set | Map |
+|---|---|---|---|
+| metadata | cells of `hw` (26.4) | none | none |
+| AC "more" flag | `zmw[cls][k]` | `zmw2[cls][bk(sofar, 11)]` | none |
+| AC magnitude | `zw[cls][m1][node]` | `zw2[cls][k][node]` | `zap[cls][k][node]` |
+| AC sign | `zsw[cls][k]` | none | none |
+| DC | `dw[cls][ub][node]` | none | `dap[cls][node]` |
+
+### 26.8 Blocks and their neighbours
+
+Components are coded in frame order; component number `ci` (from 0) has `cls = min(ci, 1)` and `c3 = min(ci, 2)`. The
+blocks of a component are coded row by row over its padded grid (`bw × bh`). Each block is 64 quantised coefficients
+`z[0..63]` in zigzag order (`z[0]` the DC). For the block at column `bx`, row `by`:
+
+- `A` is the block above (when `by > 0`), `L` the block to the left (when `bx > 0`), `AL` the block above left (when
+  both exist), `AR` the block above right (when `A` exists and `bx + 1 < bw`).
+- `X`, for `ci > 0`, is the block of component `ci − 1` at column `min(bx × h' / h, bw' − 1)` and row
+  `min(by × v' / v, bh' − 1)`, where the primed values are that component's.
+- `nA`, `nL`: the number of non-zero AC coefficients of `A` and `L`. `navg` is `(nA + nL + 1) / 2` when both exist,
+  the one that exists otherwise, and 64 when neither does.
+- `cA[k]`, `cL[k]`, `cX[k]`: the number of non-zero coefficients of `A`, `L`, `X` at zigzag indexes `k..63` (0 for a
+  missing block).
+- `rA`, `rL`, `rX`: the DC residual (26.10) of `A`, `L`, `X` (0 for a missing block).
+- The dequantised form of a block: `F[ZZ[k]] = clamp(z[k] × q[k], −2^20, 2^20)`, an 8×8 array `F[v × 8 + u]` (row
+  frequency `v`, column frequency `u`), with the component's table `q`.
+
+### 26.9 AC coefficients
+
+**Edge sums.** With `e(0) = 2896`, `e(w) = 4096` for even `w > 0` and `−4096` for odd `w`:
+`RA[u] = Σ_v F_A[v × 8 + u] × e(v)` for `u` = 0..7 when `A` exists (all 0 otherwise), and
+`RL[v] = Σ_u F_L[v × 8 + u] × e(u)` when `L` exists. `F_A` and `F_L` include the DC. With `g(0) = 2896` and
+`g(w) = 4096` for `w > 0`: after a coefficient of value `val` is decoded at row `v`, column `u`, with
+`fq = clamp(val × q[k], −2^20, 2^20)`, `RA[u] −= fq × g(v)` when `A` exists and `RL[v] −= fq × g(u)` when `L` exists.
+
+**The loop.** The state is `zrun = 0`, `prev = 0`, `esum = 0`, `sofar = 0`, `klast = 0`, and a flag `ask = 1`. For
+`k` = 1 to 63, with `(v, u)` the row and column of `ZZ[k]`:
+
+1. When `ask` is 1, one bit is decoded by the mixer: 0 means that every coefficient from `k` on is zero, and the block
+   ends; 1 clears `ask`. Counters:
+   `zm0[cls][klast][bk(sofar, 11)][b8(prev)]`, `zm1[cls][k][b8(cA[k])][b8(cL[k])]`, `zm2[cls][k][bk(esum, 11)]`,
+   `zm3[c3][k][b8(cX[k])]`, `zm4[cls][klast][navg]`.
+2. The contexts of the coefficient. `a`, `l`, `al`, `ar`, `x` are the absolute values of coefficient `k` of `A`, `L`,
+   `AL`, `AR`, `X` (0 for a missing block), and:
+   - `s = 3 × (a + l) + al + ar` when `A` and `L` exist, `6 × a + 2 × ar` when only `A` does, `8 × l` otherwise;
+     `m1 = bk((s + 1) >> 2, 11)`;
+   - `up`, `lf`, `dg`: the absolute values of this block's coefficients at natural positions `ZZ[k] − 8` (when
+     `ZZ[k] > 8`), `ZZ[k] − 1` (when `u > 0` and `ZZ[k] > 1`) and `ZZ[k] − 9` (when `u > 0`, `v > 0` and `ZZ[k] > 9`),
+     0 otherwise;
+   - `lb = bk(cA[k] + cL[k], 11)`; `zr = min(zrun, 3)`; `qk = q[k]`, or 1 when that is 0;
+   - `hA` is true when `A` exists and `u > 0`; `hL` when `L` exists and `v > 0`;
+   - `pA = clamp(rdiv(RA[u], g(v) × qk), −2047, 2047)` when `hA`, else 0;
+     `pL = clamp(rdiv(RL[v], g(u) × qk), −2047, 2047)` when `hL`, else 0;
+   - `uA`, when `hA`: with `t` the sum of the absolute values of `A`'s coefficients at rows `v + 1..7` of column `u`,
+     0 for `t = 0`, 1 for `t ≤ 2`, 2 for `t ≤ 7`, else 3. `uL`, when `hL`: the same over `L`'s coefficients at
+     columns `u + 1..7` of row `v`. Both are 0 otherwise;
+   - `pc = (pA + pL) / 2` (C division) when `hA` and `hL`, `pA` when only `hA`, else `pL`;
+   - `pat`: bits 0-4 are set when `a`, `l`, `al`, `ar`, `x` are non-zero;
+   - `agree`: 0 unless `hA` and `hL`; then 1 when `sgn(pA) = sgn(pL)`, else 2;
+   - `tA = sbk(pA)` when `hA`, else 0; `tL = sbk(pL)` when `hL`, else 0.
+
+   The eleven magnitude counters, each with `node` as its last index:
+   `z0[cls][k][m1][lb]`, `z1[cls][k][b8(up)][b8(lf)]`, `z2[cls][k][b8(x)][min(m1, 5)]`, `z3[cls][k][b8(a)][b8(l)]`,
+   `z4[cls][lb][zr][b8(prev)]`, `z5[cls][k][bk(esum + dg, 11)]`, `z6[c3][k]`, `z7[cls][k][tA][uA]`,
+   `z8[cls][k][tL][uL]`, `z9[cls][k][bk(|pc|, 15)][agree]`, `z10[cls][k][pat][zr]`.
+3. Unless `k = 63`, one bit with `node = 0`: 0 means the coefficient is zero; then `zrun += 1`, `prev = 0`, and the
+   loop goes on with the next `k`. (At `k = 63` the coefficient is not zero: step 1 promised one.)
+4. The bit length `e` of the magnitude, from 1: while `e < 15`, one bit with `node = min(e, 11)`; a 1 adds 1 to `e`,
+   a 0 ends the count.
+5. The magnitude `mag` starts at 1 and takes `e − 1` more bits, high to low; the bit of weight `2^i` is coded under the
+   one counter `zma[cls][k][e][i]`.
+6. The sign, by the mixer (1 is negative), under `zs0[cls][k][tA][uA]`, `zs1[cls][k][tL][uL]`,
+   `zs2[cls][k][sA][sL][sgn(pc)]` (`sA`, `sL`: `sgn` of coefficient `k` of `A` and of `L`, 0 for a missing block) and
+   `zsg[cls][k][sgn(pA)][sgn(pL)][bk(|pc|, 5)]`.
+7. `z[k]` is set, the edge sums are updated, and `zrun = 0`, `prev = mag`, `esum += mag`, `sofar += 1`, `klast = k`,
+   `ask = 1`.
+
+`sofar` at the end is the block's count of non-zero AC coefficients.
+
+### 26.10 DC
+
+The DC is decoded after the block's AC coefficients. `F` is the block's dequantised form with `F[0] = 0`. A pixel line
+of a block (scaled by 2^24): for the row `y`, `R_y[x] = Σ_u (Σ_v F[v × 8 + u] × B[v][y]) × B[u][x]`; for
+the column `y`, `C_y[x] = Σ_v (Σ_u F[v × 8 + u] × B[u][y]) × B[v][x]`.
+
+For each neighbour that exists, eight differences `d[x] = 3 × a1[x] − a0[x] − 3 × b0[x] + b1[x]`, `x` = 0..7: for `A`,
+`a0` and `a1` are rows 6 and 7 of `A` (with its DC) and `b0`, `b1` rows 0 and 1 of this block; for `L`, columns 6 and
+7 of `L` and columns 0 and 1 of this block. With `cnt` their number (8 or 16), `total` their sum, `mn` and `mx` the
+smallest and largest, `q0 = q[0]` (1 when that is 0) and `unit = 2 × q0 × 8386816`:
+
+- `pred = clamp(rdiv(total, unit × cnt), −32767, 32767)`;
+- `unc = bk(min(65535, (mx − mn) × 2 / unit), 18)`;
+- `alt = M − pred`, where, with `da` the DC of `A` (of `L` when `A` is missing), `dl` the DC of `L` (of `A` when `L`
+  is missing) and `dal` the DC of `AL` (`da` when `AL` is missing): `M = min(da, dl)` when `dal ≥ max(da, dl)`,
+  `max(da, dl)` when `dal ≤ min(da, dl)`, else `da + dl − dal`.
+
+With no neighbour: `pred = 0`, `unc = 19`, `alt = 0`. `ub` is 7 when `unc > 18`, else `min(unc / 3, 6)`.
+
+The residual is coded like an AC magnitude, by the mixer with the map, under five counters with `node` as the last
+index: `d0[cls][unc]`, `d1[cls][bk(|rA|, 11)][bk(|rL|, 11)]`, `d2[cls][bk(n, 11)][min(ub, 5)]` (`n`: the block's
+non-zero AC count), `d3[c3][bk(|rX|, 11)]`, `d4[cls][sbk(alt)]`. One bit with `node = 0`: 0 means the residual is 0.
+Otherwise the bit length `e` from 1: while `e < 17`, one bit with `node = e`, a 1 adds 1. The magnitude starts at 1 and
+takes `e − 1` more bits, high to low, the bit of weight `2^i` under the one counter `dma[cls][e][i]`. The sign (1 is
+negative) is coded under the one counter `dsg[cls][sbk(alt)][j]`, `j = sgn(rL)` when `alt = 0`, else 0.
+
+The DC is `pred + residual`; refuse a value outside −32767..32767. The block's DC residual, for later blocks, is the
+residual limited to −32767..32767.
+
+### 26.11 Rebuilding the file
+
+The decoder walks the metadata again as in 26.3. The bytes up to and including each of the first `nscan` scan headers
+are copied to the output, and after each the scan's entropy-coded data is written from the coefficients, with the
+Huffman tables and the restart interval `Ri` in force at that header (a `DRI` between scans changes it). Each scan
+starts with no pending bits, no pending end-of-band run or correction bits, DC predictions of 0 and a restart count
+of 0. The metadata after the last of these scan headers follows. Refuse when the result is
+not exactly the part's file bytes.
+
+**Bits.** Codes and values are written most significant bit first; after each whole `FF` byte a `00` byte is written.
+"Pad" fills the current byte with bits of the value of flags bit 0 (nothing when no bit is pending). Refuse when a
+symbol to write has no code in its table.
+
+**MCUs.** A scan of one component codes its `nbw × nbh` blocks row by row (block `m` is at row `m / nbw`, column
+`m mod nbw` of the padded grid). A scan of several components codes `mcux × mcuy` MCUs row by row; in each, for each
+scan component in scan order, its `v` rows of `h` blocks. With `Ri > 0`, before each MCU whose number is a non-zero
+multiple of `Ri`: in a progressive AC scan the pending end-of-band run is written; pad; the marker `FF D0+j` is written
+(`j` counts restarts in this scan mod 8); the DC predictions are set to 0. After the last MCU: the pending run in a
+progressive AC scan, then pad. When flags bit 1 is set, the last of the `nscan` scans is written for its first `stop`
+MCUs only (refuse `stop` above the scan's MCU count), and nothing is written after them: no pending run, no pad, and
+the bits of an unfinished byte are dropped.
+
+**A block**, with `Al` the scan's point transform (ITU T.81 Annexes F and G):
+
+- DC, sequential or first progressive pass (`Ss = 0`, `Ah = 0`): `v = z[0] >> Al`; `d = v − prediction`; the prediction
+  of that component becomes `v`; the symbol is the bit length `s` of `|d|`, followed by the low `s` bits of `d`
+  (of `d − 1` when `d < 0`).
+- DC refinement (`Ss = 0`, `Ah > 0`): the one bit `(z[0] >> Al) & 1`.
+- AC, sequential: for each non-zero `z[k]`, `k` = 1..63: a symbol `F0` for each 16 of the zeros before it, then the
+  symbol `run × 16 + s` (`s` the bit length of `|z[k]|`) and the low `s` bits of `z[k]` (of `z[k] − 1` when negative).
+  When the block ends in zeros, the symbol `00`.
+- AC, first progressive pass (`Ah = 0`): with `a = |z[k]| >> Al` for `k = Ss..Se`: for each non-zero `a`, the pending
+  end-of-band run is written first, then `F0` symbols and `run × 16 + s` as above, with the low `s` bits of `a` (of
+  the complement of `a` when `z[k] < 0`). When the band ends in zeros, the end-of-band run grows by one, and is
+  written when it reaches 32767.
+- AC refinement (`Ah > 0`): with `a = |z[k]| >> Al`, and `last` the largest `k` in the band with `a = 1` (0 when
+  none). A list of correction bits starts empty. For `k = Ss..Se`: a zero `a` adds to the run. Otherwise: while the
+  run is above 15 and `k ≤ last`, the pending end-of-band run is written, then `F0`, then the list (which is
+  emptied), and the run drops by 16. Then, when `a > 1`, the bit `a & 1` joins the list; when `a = 1`, the pending
+  end-of-band run is written, then the symbol `run × 16 + 1`, one bit (0 when `z[k] < 0`, else 1), and the list (which
+  is emptied), and the run is 0. At the end, when the run is above 0 or the list is not empty: the end-of-band run
+  grows by one, the list joins the pending correction bits, and the run is written when it has reached 32767 or more
+  than 937 correction bits are pending.
+- Writing an end-of-band run `r > 0`: the symbol `n × 16` with `n` the bit length of `r` minus 1, the low `n` bits of
+  `r`, then the pending correction bits (which are emptied); the run is 0 again.
+
+This is what the IJG encoder writes.
+
+### 26.12 What the encoder covers
+
+The encoder decodes the scans, writes them again as 26.11 says, and uses kjpg only when that gives the file's own
+bytes (it also decodes its own stream before keeping it). Covered: baseline, extended sequential and progressive
+Huffman JPEG, 8-bit samples, 1 to 4 components (grey, YCbCr, CMYK and Adobe YCCK), any sampling factors, restart
+intervals, several scans, spectral selection and successive approximation, 8- and 16-bit quantisation tables, fill
+bytes, trailing bytes, several images in one file. A file that is truncated or damaged inside its scans is coded up to
+the last whole MCU before the damage, and the rest is metadata. Not covered, and left to the block's normal coding:
+arithmetic-coded, lossless, hierarchical and 12-bit JPEG, a `DNL` segment, a file with no whole MCU of scan data,
+and a file whose Huffman-coded data another encoder wrote in a way 26.11 does not reproduce.
+
+### 26.13 Test coverage
+
+`tests/v12/codecs/kjpg/` holds ten frames with a kjpg block (written at -U by the build `frames.json` names, from
+files of `tests/jpeg` with a restart interval: baseline and progressive, restart intervals of one MCU and of rows,
+optimised tables, CMYK, a truncated file, a wrong restart number, a missing end marker; the encoder has since coded
+three of them the general way, the CMYK file, the progressive file with a marker every five blocks and the file with
+a wrong restart number, which fail its tests above, and their frames stay as decoder tests) and `tests/vectors/kjpg/` twelve bare kjpg streams for variants the
+encoder's gate does not route (grey, 4:2:0, 4:4:4, 4:1:1, mixed factors, two images in two parts, deep successive
+approximation, a 1×1 image, 16-bit quantisation tables, a truncated progressive file, fill bytes, trailing bytes).
+`tests/kjpg_reference.py` decodes all of them to their originals (in `make check`), and `tests/check_v12_frames.py`
+decodes the frames through the command line. `tests/make_kjpg_frames.py` wrote both sets.
+
+`tests/test_kjpg.c` and `tests/test_kjpg.sh` (in `make check`; `make check-kjpg` under ASan/UBSan) code 48 JPEG
+variants of one generated picture and one picture of flat tiles (`tests/jpeg`, made by
+`benchmark/jpeg/make_variants.sh`) directly and through the command line at -U (and -9, which does not use the codec)
+with 1 and 4 threads, and decode cut and damaged streams. Five files with a restart interval that fail the encoder's
+tests (the flat tiles, the CMYK file and a progressive file, which a fast LZ pass shortens; a damaged file, whose
+stream is above the bar; a file with optimised tables, which is stored) must not come out as kjpg frames, nor larger
+than they did before the codec existed. `tests/test_decoder_hardening.c` checks that a graph leaf naming codec 52 is refused, counts
+every allocation of the codec against the declared figures (a part whose header declares fewer blocks than its frame
+has, `fuzz/regressions/fuzz_kjpg`, must be refused before the frame's memory is taken), and decodes streams at and
+past the bounds on the parts of a stream (26.1).
+`fuzz/fuzz_kjpg.c` runs the decoder on arbitrary streams and the round trip on arbitrary files.
+`benchmark/determinism` pins two kjpg frames.
+
+## 27. Columnar frames (codec 57): Parquet and Arrow IPC files
+
+A frame whose single block has codec 57 holds a whole Parquet file or Arrow IPC file as a **layout**: the file's bytes
+sorted into streams (page headers, levels, each column's values), with the Snappy-compressed pages of a Parquet file
+replaced by their uncompressed content. The decoder rebuilds the file byte for byte, compressing those pages again
+with the compressor of section 27.3 (`src/codecs/kcol.c`, `src/algo/snappy.c`). The decoder needs no knowledge of
+Parquet, Thrift or Arrow: the layout says where every byte goes. The encoder decodes every layout it writes and
+compares it with the input; a file that does not come back is coded normally. Written at ultra with the rebuild
+switch only (`-Ue`). `tests/kcol_reference.py` is the independent decoder of this section; it decodes the frames
+`tests/v12/codecs/kcol/` (section 27.5). All integers are unsigned; varints are as in section 14.1 (7 bits per byte,
+low first, at most 10 bytes).
+
+### 27.1 Frame
+
+The rules of a video frame (section 7.3) apply:
+- `nblocks = 1`, `raw = orig`, flag bit 0 clear and tflag 0;
+- the plan is `0,0,0,0`;
+- the rest of the payload is a complete nested version-12 frame whose last payload ends exactly at the end of the
+  block, and which holds no whole-frame codec (section 7.3);
+- the outer block's checksum (section 5.1) covers the original file.
+
+The nested frame decodes to the layout. With `tn` its original size (its header's `orig`), refuse the frame when
+`tn = 0` or `tn > 10·raw + 2^20`, before decoding the nested frame. Refuse it when `memd` is 0 or below the figure of
+section 27.4. Codec 57 anywhere else is corrupt: as one of several blocks, inside a nested frame, or as a graph leaf
+(section 7.4) in any mode.
+
+### 27.2 Layout
+
+```
+layout  := "KCL1" | varint ncol | ns x varint length | the ns streams, in order, each of its length
+streams := CTRL | HDR | LEV | GAP | FOOT | KEEP | then for each column c < ncol: VAL c | LEN c | BYT c | OTH c
+```
+
+`ns = 6 + 4·ncol`. Refuse when the layout is shorter than 5 bytes, the magic differs, `ncol > 4096`, a length exceeds
+`tn`, or the lengths do not add up to exactly the bytes after them. Every stream is read from its start, each read
+taking the next bytes; a read past a stream's end is refused.
+
+The file is written from its first byte by the ops of CTRL, each a varint and its arguments (varints), until op 2.
+`n` is the file's size (`raw`) and `pos` the bytes written so far; an op that would write past `n` is refused.
+
+| op | arguments | writes |
+|---|---|---|
+| 0 | `len` | `len` bytes of GAP |
+| 1 | `hlen`, `form`, ... | `hlen` bytes of HDR (a page header), then the page body by `form` (below) |
+| 2 | | ends the ops: the whole FOOT stream follows, and must end the file exactly (`pos + |FOOT| = n`) |
+| 3 | `col`, `len` | `len` bytes of VAL `col` (`col < ncol`) |
+
+Any other op is refused. The page body of op 1:
+
+| form | arguments | writes |
+|---|---|---|
+| 0 | `len` | `len` bytes of KEEP |
+| 1 | `col`, `pre`, `lev`, `kind`, `cnt` | `pre` bytes of LEV, then the page content `U` |
+| 2 | `var`, `col`, `pre`, `lev`, `kind`, `cnt` | `pre` bytes of LEV, then `snappy(var, U)` (section 27.3) |
+
+Refuse `form > 2`, `var ≥ 8`, `col ≥ ncol` and `kind > 2`. The page content `U` is `lev` bytes of LEV followed by the
+values:
+- `kind` 0: `cnt` bytes of OTH `col`;
+- `kind` 1: `cnt` bytes of VAL `col`;
+- `kind` 2: `cnt` values; each is 4 bytes of LEN `col`, written as they are, then as many bytes of BYT `col` as those
+  4 bytes say (a little-endian 32-bit number). Refuse when LEN `col` holds fewer than `4·cnt` bytes or BYT `col` fewer
+  than the sum of the lengths.
+
+With `ulen` the length of `U`, refuse `ulen > tn`. For form 2, refuse a page whose scratch (section 27.4) exceeds
+what the frame declares, before any buffer for it is allocated.
+
+After op 2 and FOOT, every stream must be used up exactly and `pos = n`; otherwise the frame is refused. The block
+checksum is then checked over the file.
+
+### 27.3 The Snappy compressor
+
+`snappy(var, U)` must give exactly these bytes; it is the block compressor of google/snappy (`CompressFragment`), whose
+output differs between releases and builds, so `var` names one of 8 variants. `ld32(i)` is the little-endian 32-bit
+number at byte `i` of the fragment; all products are modulo 2^32.
+
+The output is the length of `U` as a varint (7 bits per byte, low first), then each **fragment** of `U` in turn: 65536
+bytes, the last one shorter. A fragment of `f` bytes is coded on its own with a table of `ts = 2^tb` entries, all 0,
+where `tb` is the least number with `2^tb ≥ f`, at least 8 and at most `maxb`: 14 when `var & 3 ≥ 2`, else 15.
+Positions are relative to the fragment's start. The table index of a 32-bit number `w`:
+
+| `var & 3` | index |
+|---|---|
+| 0 | `(((w × 0x1e35a7bd) >> 16) & (2·(ts − 1))) >> 1` |
+| 1 | `(crc(w xor 2·(ts − 1)) & (2·(ts − 1))) >> 1` |
+| 2 | `((w × 0x1e35a7bd) >> 18) & (ts − 1)` |
+| 3 | `(w × 0x1e35a7bd) >> (32 − tb)` |
+
+`crc(c)` is four steps of `c = T[c & 255] xor (c >> 8)`, with `T` the CRC-32C table (reflected polynomial 0x82F63B78:
+`T[i]` is `i` after 8 steps of `x = (x >> 1) xor 0x82F63B78` when `x` is odd, else `x >> 1`); no inversion before or
+after.
+
+```
+ip = 0; end = f
+if f >= 15:
+    limit = end - 15
+    loop:
+        next_emit = ip; ip = ip + 1; skip = 32
+        loop:                                         # find a position whose 4 bytes were seen
+            w = ld32(ip); h = index(w)
+            if var & 4: step = skip >> 5; skip = skip + 1
+            else:       step = skip >> 5; skip = skip + step
+            next = ip + step
+            if next > limit: ip = next_emit; go to rest
+            cand = table[h]; table[h] = ip
+            if ld32(cand) = w: leave this loop
+            ip = next
+        literal(next_emit, ip)
+        loop:                                         # copies, while the next position matches too
+            b = ip; q = the first position >= ip + 4 with q = end or byte[cand + (q - ip)] != byte[q]
+            ip = q; copy(b - cand, q - b)
+            if ip >= limit: go to rest
+            table[index(ld32(ip - 1))] = ip - 1
+            h = index(ld32(ip)); cand = table[h]; table[h] = ip
+            if ld32(ip) != ld32(cand): leave this loop
+rest:
+if ip < end: literal(ip, end)
+```
+
+- `literal(a, b)` writes the bytes `[a, b)`. With `m = b − a − 1`: one byte `m << 2` when `m < 60`; otherwise one byte
+  `(59 + c) << 2` and `m` in `c` bytes, low first, where `c` is 1 for `m < 2^8`, 2 for `m < 2^16`, 3 for `m < 2^24`,
+  else 4. The bytes follow.
+- `copy(off, len)` (`len ≥ 4`): when `len ≥ 12`, first `copy1(off, 64)` while `len ≥ 68` (each takes 64 off `len`),
+  then `copy1(off, 60)` once if `len > 64` (taking 60 off); then `copy1(off, len)`.
+- `copy1(off, len)` (`4 ≤ len ≤ 64`): two bytes `1 | (len − 4) << 2 | (off >> 8) << 5`, `off & 255` when `len < 12`
+  and `off < 2048`; otherwise three bytes `2 | (len − 1) << 2`, `off & 255`, `off >> 8`.
+
+The output is at most `32 + ulen + ⌊ulen / 6⌋` bytes. Every variant is a function of `U` alone.
+
+### 27.4 Declared working set
+
+A columnar frame must declare its working set (`memd ≠ 0`, section 11). The declared bytes must be at least
+
+```
+nested + 2·raw + tn + scratch
+```
+
+where `nested` is the bytes the nested frame declares (0 if it declares none) and `scratch` is the largest, over the
+form-2 pages, of `ulen + 1 + 32 + ulen + ⌊ulen / 6⌋` (0 with no such page): the page and its compressed form, the two
+buffers a decoder needs beside the layout and the output. A decoder refuses a frame whose declared bytes are below
+`nested + 2·raw + tn` before it allocates the layout, and a page whose scratch exceeds what is left. A decoder that
+holds these sizes to the declared figure therefore never allocates more than the frame's header says, whatever the
+layout claims. The encoder writes the smallest `memd` that covers the sum.
+
+### 27.5 What the encoder does (not needed to decode), and test coverage
+
+The reference encoder takes this route for a whole file of at most 2^32 − 1 bytes that starts and ends with `PAR1`
+and whose footer lists at least one Snappy column chunk, or that starts and ends with `ARROW1` and whose first record
+batch is not compressed. From a Parquet file it writes each page header to HDR, the levels to LEV, PLAIN values of
+fixed width and dictionary pages to VAL, PLAIN BYTE_ARRAY values to LEN and BYT, other encodings to OTH, bytes
+outside the column chunks to GAP, the footer to FOOT, and pages it cannot split (other codecs, or a Snappy page that
+no variant re-creates) to KEEP. From an Arrow IPC file it writes each uncompressed body buffer to the VAL stream of
+its position in the record batch (op 3) and the rest to GAP. It keeps the frame only when it is smaller than the frame
+the level writes without the route, so `-Ue` is never larger than `-U`. Under an explicit memory limit it keeps the
+frame only when the figure of section 27.4, rounded as `memd` rounds it, is within the limit. None of this binds a
+decoder: any layout that passes section 27.2 is valid.
+
+`tests/v12/codecs/kcol/` holds four frames, written before 0.0.3 by the branch build that added the codec
+(`frames.json` names it), from the small files of `tests/kcol/` (made by `tests/kcol/make_seeds.py` with pyarrow 20):
+- `seed_snappy.parquet`: data page V1, Snappy, with dictionary pages, nullable and nested columns: 51 pages of form
+  2, kinds 0, 1 and 2, levels inside the compressed part (`lev`);
+- `seed_v2.parquet`: data page V2 without dictionaries: 23 pages of form 2 and 4 of form 1 (pages V2 leaves
+  uncompressed), levels before the compressed part (`pre`);
+- `seed_mixed.parquet`: Snappy, gzip and uncompressed column chunks in one file: 24 pages of form 2, 15 of form 1
+  and 12 of form 0 (the gzip pages, in KEEP);
+- `seed_arrow.feather`: an uncompressed Arrow IPC file: 56 buffers (op 3) between gaps (op 0).
+
+`tests/kcol_reference.py` rebuilds each from its layout and checks the declared figure, then damages each layout and
+checks refusals of section 27.2. The frames' 98 Snappy pages all use variant 2 (the Snappy bundled with pyarrow 20),
+so that is the variant the reference's compressor is checked on byte for byte; for the other seven it is checked only
+to write valid Snappy streams.
+`tests/test_decoder_hardening.c` checks the declared-figure rules and that a graph leaf naming codec 57 is refused;
+`fuzz/fuzz_kcol.c` runs the layout decoder, the encoder's transform and the Snappy coder on arbitrary bytes.

@@ -24,6 +24,17 @@ static void kh_hist4(const uint8_t *p, size_t n, size_t seg, uint32_t h[4][256])
     memset(h, 0, 4 * 256 * sizeof(uint32_t));
     size_t m[4]; for (int q = 0; q < 4; q++) { size_t a = (size_t)q * seg < n ? (size_t)q * seg : n, e = a + seg < n ? a + seg : n; m[q] = e - a; }
     const uint8_t *p1 = p + seg, *p2 = p + 2 * seg, *p3 = p + 3 * seg; size_t i = 0;
+    /* eight bytes of each quarter per load, into two tables per quarter (even and odd bytes): a run of one value then
+     * waits on every second increment, not on each (skewed planes: the exponent plane of a tensor) */
+    uint32_t g[8][256]; memset(g, 0, sizeof g);
+    for (; i + 8 <= m[3]; i += 8) {
+        uint64_t v0 = kh_rd64(p + i), v1 = kh_rd64(p1 + i), v2 = kh_rd64(p2 + i), v3 = kh_rd64(p3 + i);
+        for (int k = 0; k < 8; k += 2) {
+            g[0][(v0 >> (8 * k)) & 255]++; g[2][(v1 >> (8 * k)) & 255]++; g[4][(v2 >> (8 * k)) & 255]++; g[6][(v3 >> (8 * k)) & 255]++;
+            g[1][(v0 >> (8 * k + 8)) & 255]++; g[3][(v1 >> (8 * k + 8)) & 255]++; g[5][(v2 >> (8 * k + 8)) & 255]++; g[7][(v3 >> (8 * k + 8)) & 255]++;
+        }
+    }
+    for (int q = 0; q < 4; q++) for (int s = 0; s < 256; s++) h[q][s] = g[2 * q][s] + g[2 * q + 1][s];
     for (; i < m[3]; i++) { h[0][p[i]]++; h[1][p1[i]]++; h[2][p2[i]]++; h[3][p3[i]]++; }   /* m[3] <= m[2] <= m[1] <= m[0] */
     for (int q = 0; q < 3; q++) for (size_t k = i; k < m[q]; k++) h[q][p[(size_t)q * seg + k]]++;
 }
@@ -160,14 +171,23 @@ size_t kolmo_khuf_compress(const uint8_t *in, size_t n, uint8_t *out, size_t cap
     }
     size_t i = 0;
     if (e[3] - a[3] >= 72) {   /* every stream has 72 symbols or more (stream 3 is the shortest) */
+        /* the four writers in locals (registers): in w[] they were kept on the stack, loaded and stored each step */
         const uint8_t *s0 = in + a[0], *s1 = in + a[1], *s2 = in + a[2], *s3 = in + a[3];
+        uint64_t b0 = 0, b1 = 0, b2 = 0, b3 = 0; unsigned c0 = 0, c1 = 0, c2 = 0, c3 = 0;
+        uint8_t *p0 = w[0].p, *p1 = w[1].p, *p2 = w[2].p, *p3 = w[3].p;
+#define KH_P(B, C, S) do { const uint32_t e_ = ce[S]; (B) |= (uint64_t)(e_ & 0xFFFF) << (C); (C) += e_ >> 16; __asm__("" : "+r"(B), "+r"(C)); } while (0)
+#define KH_F(B, C, P) do { kh_wr64((P), (B)); (P) += (C) >> 3; (B) >>= (C) & ~7u; (C) &= 7; } while (0)
         for (const size_t lim = e[3] - a[3] - 72; i + 4 <= lim; i += 4) {
-            KH_PUT4(w[0], s0[i]); KH_PUT4(w[1], s1[i]); KH_PUT4(w[2], s2[i]); KH_PUT4(w[3], s3[i]);
-            KH_PUT4(w[0], s0[i + 1]); KH_PUT4(w[1], s1[i + 1]); KH_PUT4(w[2], s2[i + 1]); KH_PUT4(w[3], s3[i + 1]);
-            KH_PUT4(w[0], s0[i + 2]); KH_PUT4(w[1], s1[i + 2]); KH_PUT4(w[2], s2[i + 2]); KH_PUT4(w[3], s3[i + 2]);
-            KH_PUT4(w[0], s0[i + 3]); KH_PUT4(w[1], s1[i + 3]); KH_PUT4(w[2], s2[i + 3]); KH_PUT4(w[3], s3[i + 3]);
-            KH_FLUSH4(w[0]); KH_FLUSH4(w[1]); KH_FLUSH4(w[2]); KH_FLUSH4(w[3]);
+            KH_P(b0, c0, s0[i]); KH_P(b1, c1, s1[i]); KH_P(b2, c2, s2[i]); KH_P(b3, c3, s3[i]);
+            KH_P(b0, c0, s0[i + 1]); KH_P(b1, c1, s1[i + 1]); KH_P(b2, c2, s2[i + 1]); KH_P(b3, c3, s3[i + 1]);
+            KH_P(b0, c0, s0[i + 2]); KH_P(b1, c1, s1[i + 2]); KH_P(b2, c2, s2[i + 2]); KH_P(b3, c3, s3[i + 2]);
+            KH_P(b0, c0, s0[i + 3]); KH_P(b1, c1, s1[i + 3]); KH_P(b2, c2, s2[i + 3]); KH_P(b3, c3, s3[i + 3]);
+            KH_F(b0, c0, p0); KH_F(b1, c1, p1); KH_F(b2, c2, p2); KH_F(b3, c3, p3);
         }
+#undef KH_P
+#undef KH_F
+        w[0].b = b0; w[0].c = (int)c0; w[0].p = p0; w[1].b = b1; w[1].c = (int)c1; w[1].p = p1;
+        w[2].b = b2; w[2].c = (int)c2; w[2].p = p2; w[3].b = b3; w[3].c = (int)c3; w[3].p = p3;
     }
     for (int q = 3; q >= 0; q--) {   /* the rest of each stream, the last first */
         uint8_t keep[8]; memcpy(keep, qe[q], 8);   /* inside cap: o + 8 <= cap (checked above) */
@@ -271,6 +291,15 @@ size_t kolmo_khuf_compress_chunks(const uint8_t *in, size_t n, uint8_t *out, siz
         i += m;
     }
     free(tmp); return o;
+}
+int kolmo_khuf_chunk_next(const uint8_t *in, size_t cn, size_t *ip, uint8_t *out, size_t room, size_t *mp) {
+    size_t i = *ip; uint64_t m, z; if (i >= cn) return -1;
+    uint8_t mode = in[i++]; if (kh_get_uv(in, cn, &i, &m) || m == 0 || m > KHUF_BLOCK_MAX || m > room) return -1;
+    if (mode == 0) { if (m > cn - i) return -1; memcpy(out, in + i, m); i += m; }
+    else if (mode == 1) { if (i >= cn) return -1; memset(out, in[i++], m); }
+    else if (mode == 2) { if (kh_get_uv(in, cn, &i, &z) || z > cn - i || kolmo_khuf_decompress(in + i, (size_t)z, out, (size_t)m)) return -1; i += z; }
+    else return -1;
+    *ip = i; *mp = (size_t)m; return 0;
 }
 int kolmo_khuf_decompress_chunks(const uint8_t *in, size_t cn, uint8_t *out, size_t n) {
     size_t i = 0, o = 0;
