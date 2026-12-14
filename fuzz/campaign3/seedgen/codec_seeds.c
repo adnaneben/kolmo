@@ -20,12 +20,15 @@ int main(int argc, char **argv) {
         fclose(f);
         const char *tag = strrchr(argv[a], '/'); tag = tag ? tag + 1 : argv[a];
         if (L > 10 && !memcmp(s, "YUV4MPEG2 ", 10)) {
-            size_t tn; uint8_t *t = kv_transform(s, (size_t)L, &tn);
+            size_t tn; uint8_t *t = kv_transform(s, (size_t)L, &tn, 1);
             if (t) emit(argv[1], tag, 0, 2, t, tn, (size_t)L);
             free(t); free(s); continue;
         }
         parsed_t P;
-        if (parse(s, (size_t)L, &P, NULL)) { free(s); continue; }
+        if (scan_whole_frame(s, (size_t)L, &P) ||
+            frame_prepare(&P, NULL, frame_codec_budget(kmem_limit_of(0), frame_offset_bytes(P.nb)))) {
+            free(s); continue;
+        }
         for (uint32_t i = 0; i < P.nb; i++) {
             const uint8_t *e = P.idx + (size_t)i * IDX; size_t len = get32(e); int codec = e[12];
             const uint8_t *pay = s + P.poff[i]; size_t cl = (size_t)(P.poff[i + 1] - P.poff[i]);
