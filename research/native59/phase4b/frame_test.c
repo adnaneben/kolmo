@@ -11,6 +11,12 @@ static const int team[]={1,2,4,8,10,16};
 static void check(const char *spec,int p,int full) {
     int n;
     uint8_t *x=indep_make_input(spec,&n);
+    if(!strcmp(spec,"smooth")) {
+        n=32768; x=malloc(n);
+        assert(x);
+        uint64_t seed=31415;
+        for(int i=0;i<n;i++) x[i]=(uint8_t)(20+(i>>6)%200+indep_splitmix(&seed)%17);
+    }
     size_t b=b4_bound(n);
     uint8_t *f=malloc(b),*d=malloc(n+1);
     assert(x && f && d);
@@ -49,8 +55,9 @@ int main(int argc,char **argv) {
     const char *cases[]={"zero:0","zero:1","ramp:63","period:4096:9","random:4096:9",
         "binary:16384:14","text:16384:4","runs:8192:16","skew:8192:20","lzp:196608:19"};
     for(unsigned i=0;i<sizeof cases/sizeof *cases;i++)
-        for(int p=0;p<=4;p++) check(cases[i],p,0);
+        for(int p=0;p<=5;p++) check(cases[i],p,0);
     check("ramp:65535",4,0);
+    check("smooth",5,0);
     check("text:131072:17",3,1);
     check("period:4194305:19",3,1);
     check("binary:1048577:14",0,1);
@@ -59,5 +66,5 @@ int main(int argc,char **argv) {
         check("zero:134217728",3,1);
     }
     fprintf(stderr,"team round trips %u, short-capacity refusals %u, changed frames refused %u, mode mask %x\n",passed,caps,flips,modes);
-    assert(modes==255);
+    assert(modes==511);
 }

@@ -26,18 +26,28 @@ enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
 /* Sample adjacent pairs and a small dyadic lag grid. Compare the number
  * of equal-adjacent bytes to the count expected under independence.
  * Probe positions are staggered across byte lanes to avoid stride aliasing. */
+static uint8_t avg(const uint8_t *p) {
+    return (uint8_t)((p[-3]+p[-2]+p[-1]+1)/3);
+}
 static unsigned choose(const uint8_t *x,unsigned n,unsigned *lag,int predict) {
     if(n<64) return RAW;
     unsigned joint[16][16]={{0}},left[16]={0},right[16]={0};
     unsigned h[256]={0},near[6]={0},close[6]={0};
     unsigned distance=0;
+    uint64_t sq[2]={0};
     unsigned samples=n-32<4096?n-32:4096;
     for(unsigned i=0;i<samples;i++) {
         unsigned at=32+(unsigned)((uint64_t)i*(n-32)/samples);
         if(at+31<n && n-32>=samples*32) at+=i&31;
         h[x[at]]++;
         uint8_t delta=(uint8_t)(x[at]-x[at-1]);
-        distance+=delta<128?delta:256-delta;
+        unsigned mag=delta<128?delta:256-delta;
+        distance+=mag;
+        if(predict>=4) {
+            uint8_t diff=(uint8_t)(x[at]-avg(x+at));
+            unsigned alt=diff<128?diff:256-diff;
+            sq[0]+=mag*mag; sq[1]+=alt*alt;
+        }
         unsigned a=x[at-1]&15,b=x[at]&15;
         joint[a][b]++; left[a]++; right[b]++;
         for(int j=0;j<6;j++) {
@@ -55,7 +65,8 @@ static unsigned choose(const uint8_t *x,unsigned n,unsigned *lag,int predict) {
         *lag=1u<<best;
         return DIFFERENCE;
     }
-    if(predict && live>=96 && samples>=1024 && distance<=12*samples) return DELTA;
+    if(predict>=3 && live>=96 && samples>=1024 && distance<=12*samples)
+        return sq[1]<sq[0]?MEAN:DELTA;
     if(live<64 && samples>=1024) {
         uint64_t variation=0;
         for(unsigned a=0;a<16;a++) for(unsigned b=0;b<16;b++) {
@@ -76,13 +87,16 @@ static void encode(void *ctx,int id,int worker) {
     (void)worker;
     Block *b=(Block *)ctx+id;
     unsigned n=b->n;
-    b->method=b->auto_mode?choose(b->in,n,&b->lag,b->auto_mode==3):COLUMN;
-    if(b->method==STATIC || b->method==DELTA) {
+    b->method=b->auto_mode?choose(b->in,n,&b->lag,b->auto_mode):COLUMN;
+    if(b->method==STATIC || b->method==DELTA || b->method==MEAN) {
         size_t bound=kolmo_krans_bound(n);
         uint8_t *scratch=malloc(bound);
         if(!scratch) { b->failed=1; return; }
         const uint8_t *stream=b->in;
-        if(b->method==DELTA) {
+        if(b->method==MEAN) {
+            for(unsigned i=0;i<n;i++) b->out[i]=(uint8_t)(stream[i]-(i<3?0:avg(stream+i)));
+            stream=b->out;
+        } else if(b->method==DELTA) {
             b->out[0]=stream[0];
             for(unsigned i=1;i<n;i++) b->out[i]=(uint8_t)(stream[i]-stream[i-1]);
             stream=b->out;
@@ -108,7 +122,7 @@ static void encode(void *ctx,int id,int worker) {
                 m=z;
                 memcpy(b->out,u,m);
                 src=b->out;
-                if(b->auto_mode==3 && diffuse(src,m)) {
+                if(b->auto_mode>=3 && diffuse(src,m)) {
                     free(order); free(u);
                     b->method=COPIED; b->z=m;
                     return;
@@ -154,8 +168,10 @@ static void decode(void *ctx,int id,int worker) {
     Block *b=(Block *)ctx+id;
     unsigned n=b->n;
     if(b->method==RAW) { memcpy(b->out,b->in,n); return; }
-    if(b->method==STATIC || b->method==DELTA) {
+    if(b->method==STATIC || b->method==DELTA || b->method==MEAN) {
         b->failed=kolmo_krans_decompress(b->in,b->z,b->out,n)!=0;
+        if(!b->failed && b->method==MEAN)
+            for(unsigned i=3;i<n;i++) b->out[i]=(uint8_t)(b->out[i]+avg(b->out+i));
         if(!b->failed && b->method==DELTA)
             for(unsigned i=1;i<n;i++) b->out[i]=(uint8_t)(b->out[i]+b->out[i-1]);
         return;
@@ -198,7 +214,7 @@ static uint32_t check(const uint8_t *p,size_t z) {
     return kolmo_crc32c(kolmo_crc32c(0,p,12),p+HEADER,z-HEADER);
 }
 size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads) {
-    if(!src || !out || n>B4_MAX || cap<HEADER || (unsigned)policy>B4_PREDICT || threads<1 || threads>16) return 0;
+    if(!src || !out || n>B4_MAX || cap<HEADER || (unsigned)policy>B4_MEAN || threads<1 || threads>16) return 0;
     unsigned block=policy==B4_SMALL?SMALL:LARGE;
     unsigned count=(unsigned)((n+block-1)/block);
     size_t start=HEADER+count*ENTRY;
@@ -241,7 +257,7 @@ int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads) {
         const uint8_t *p=src+HEADER+i*ENTRY;
         unsigned at=i*block,raw=n-at<block?(unsigned)n-at:block;
         unsigned len=read32(p)&0xffffff,mode=p[3],row=read32(p+4)&0xffffff,lag=p[7];
-        if(!len || len>z-pos || mode>DELTA || (mode==COPIED_COLUMN && len<9) || (mode==RAW?len!=raw:len>=raw)) return -1;
+        if(!len || len>z-pos || mode>MEAN || (mode==COPIED_COLUMN && len<9) || (mode==RAW?len!=raw:len>=raw)) return -1;
         if((mode==COLUMN || mode==DIFFERENCE || mode==COPIED_COLUMN)?(!row || row>raw):row!=0) return -1;
         if(mode==DIFFERENCE?(!lag || lag>32 || (lag&(lag-1))):lag!=0) return -1;
         jobs[i]=(Block){.in=src+pos,.out=out+at,.n=raw,.z=len,.method=mode,.lag=lag,.primary=row};
