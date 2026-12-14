@@ -1,0 +1,4 @@
+strict
+selector checks=4101 sample_cap=4096 probe_cap=1024
+asan-ubsan
+selector checks=4101 sample_cap=4096 probe_cap=1024

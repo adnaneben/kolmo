@@ -1,0 +1,25 @@
+arch,backend,function,selected_mnemonics
+arm64,scalar,delta,-
+arm64,scalar,restore,-
+arm64,scalar,prefix,-
+arm64,auto,delta,sub.16b sub.8b
+arm64,auto,restore,-
+arm64,auto,prefix,-
+arm64,neon,delta,sub.16b sub.8b
+arm64,neon,restore,add.16b dup.16b ext.16b
+arm64,neon,prefix,eor.16b umaxv.16b
+x86_64,scalar,delta,-
+x86_64,scalar,restore,-
+x86_64,scalar,prefix,-
+x86_64,avx2,delta,vpsubb
+x86_64,avx2,restore,vpaddb vpermq vpshufb vpslldq
+x86_64,avx2,prefix,vpcmpeqb vpmovmskb
+x86_64,avx512bw,delta,vpsubb
+x86_64,avx512bw,restore,vpaddb vpshufb vpslldq
+x86_64,avx512bw,prefix,kmovq vpcmpneqb
+x86_64,auto,delta,psubb
+x86_64,auto,restore,-
+x86_64,auto,prefix,-
+x86_64,sse2,delta,psubb
+x86_64,sse2,restore,paddb pslldq
+x86_64,sse2,prefix,pcmpeqb pmovmskb

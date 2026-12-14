@@ -1,0 +1,6 @@
+id,entry,source,source_sha256,source_commit,contract,control,disposition
+single,c4_single,transform/inverse.c,d97d8b14a2ca65dc3ea09e808d359fe9533b021c59d01920f2a02cb7ad8fc47f,d4214f1984c231e722070cc48b1e7c827f48f6d1,P4B1 one primary through 4 MiB,b4_inverse,retain endpoint control
+pairs,c4_inverse,transform/inverse.c,d97d8b14a2ca65dc3ea09e808d359fe9533b021c59d01920f2a02cb7ad8fc47f,d4214f1984c231e722070cc48b1e7c827f48f6d1,P4B1 one primary through 4 MiB,c4_single,compare in column path
+forward,c4_sa and c4_forward,transform/forward.c,126717514e5a0d8f23a71540afa9ead5f0f1e790a073e7415c2623d3708971c7,9fe1d5f62a0afdb4b5012a3771330ab5fc6d007b,P4B1 order and samples through 4 MiB,b4_forward,separate ablation
+backoff,m4_pack_variant mode 1,model/model.c,35364bd0b10575ddcefcc1bc68df69b02807086c0e78a46a24623135b2cbd663,88049caaaad298019e3be4d135e27e255d8e7405,M4C1 through 128 MiB,codec 18 default,retain count control
+mix,m4_pack mode 2,model/model.c,35364bd0b10575ddcefcc1bc68df69b02807086c0e78a46a24623135b2cbd663,88049caaaad298019e3be4d135e27e255d8e7405,M4C1 through 128 MiB,backoff and codec 18 default,compare as optional model
