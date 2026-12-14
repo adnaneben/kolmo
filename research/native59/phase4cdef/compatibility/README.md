@@ -1,0 +1,38 @@
+# Nested codec 18 recovery through the codec 58 rebuild route
+
+**Both 9e fixtures recovered byte for byte** on pinned main `8e2d15029a09eebb9060f473a774c944774304c8` at T1, T4 and T10. [All six rows and hashes](recovery.tsv). These are exposed test fixtures. No timing or independent corpus was involved.
+
+## What the original bytes should be
+
+The [earlier readback](../qualification/recovery.tsv) had output hashes but no historical plaintext in its manifest for these two files. The Ue siblings contain inner codec 7 in place of 18. Their decoded bzip2 members revealed the vocabulary, the compressed levels and the split. Matching the initial words against the deterministic Python generator gave seed 5 and the word ordering in [originals()](check.py). This is a reconstruction inferred from the siblings. No original author script was located.
+
+The resulting 8,000 words occupy 45,582 bytes. Python bz2 regenerates t1 as one level-9 member (3,852 bytes) and t2 as a level-1 member for the first 20,000 bytes followed by a level-9 member for the remainder (4,040 bytes). Both match the earlier SHA-256s. The main CLI then **re-creates all four archived frames exactly** at T1, including both Ue controls. The last two columns in the TSV are those per-file T1 writer checks repeated alongside the decoder rows. These independent bzip2 calculations and exact archive comparisons increase confidence without establishing an independent author provenance chain.
+
+The fixture directory has Git tree `b67bacbd9ea93fd6339fc93f76dcdcb0c2f8e044` from introduction `48ae28eb` through main, the integrated research base and [the scanner change at 890c3f3a](https://github.com/adnaneben/kolmo/pull/156). That change walks v12 children from the end of the four-byte plan prefix, checks whole-frame placement and extent, handles multiple font children and covers the prior 44 hits plus these two. It is a diagnostic inventory. It grants no decode support or migration waiver.
+
+## Migration matrix
+
+| Reader or operation | Result and decision |
+|---|---|
+| Installed 0.0.2 | The earlier CLI check returned 1 and wrote no stdout for either file. Do not recommend 0.0.2 for these rebuilds. |
+| Current main C API | The [test](check.c) checks header size, nested frame size, exact-capacity buffer, regular-file and memory-to-fd outputs, bounded CZN1 stream reads and a 129-byte range. Each matches its generated reference. Preserve an exact pre-retirement reader with both rebuild and codec 18. |
+| Memory and output limits | Both frames declare 39,903,200 B. The declared amount passed. One byte below failed with KOLMO_ERR_MEMORY and no stream output. Buffer destination and output limits one byte below returned KOLMO_ERR_DSTSIZE and KOLMO_ERR_LIMIT respectively. This tests admission, not process footprint or concurrent #150 compliance. |
+| Query | The unindexed whole-line query returned 11 rows and appended a final LF to both inputs. Use the binary decode APIs for recovery. |
+| Python and [Rust](binding.rs) | Each source binding recovered full and partial bytes and refused both short limits using the same pinned main C core. Distributed wheels and crates still need separate inspection and runtime verification. |
+| Future retirement | Before removing either route, preserve a reproducible reader, identify the required version explicitly on unsupported input and check all APIs for consistent refusal without committed output. Test every nested context, graph and fallback path separately. Two successful cases cannot establish general compatibility. |
+
+## Repeat on Apple arm64
+
+The replay used Apple Clang 21, Python 3.9.6, Rust 1.99.1, static library SHA-256 `bf2ca9739b9172ea5e9b1b956ad8bb603853283cb7b5c71c626e6ab2ecccda88` and CLI SHA-256 `8430bac19c436566a77be2e599f4350f42075dbcd74d1fcb0e98ba5b88699ec1`. The tool checks source blobs against the pinned Git tree and prints local binary hashes. Both bindings are built directly from Git sources against that library. The shared Python library is relinked from those same objects.
+
+From the repository root with both commits available, use the fresh directory below or reuse the already built main tree from the control check. The Mac refused the nice adjustment on the original check. The C test and Python runner confirmed background thread QoS. No compiler priority or inherited worker priority is assumed.
+
+```sh
+set -eu
+p=research/native59/phase4cdef
+d=$(mktemp -d)
+git archive 8e2d15029a09eebb9060f473a774c944774304c8 src Makefile experimental.mk | tar xf - -C "$d"
+python3 "$p/guard.py" nice -n 19 make -C "$d" -j1 CC=cc build/kolmo
+python3 "$p/guard.py" nice -n 19 python3 -B "$p/compatibility/check.py" "$d" > "$d/recovery.tsv"
+cmp "$d/recovery.tsv" "$p/compatibility/recovery.tsv"
+```
