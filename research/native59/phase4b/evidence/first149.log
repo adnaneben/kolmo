@@ -1,0 +1,8 @@
+candidate: Phase 4B transform
+vectors: 856 records; encoder outputs equal to the reference: 0, different: 0
+random: 40 cases, 0 failures
+hostile: 0 mutated streams, 0 failures
+check-independence: 1426 passed, 0 failed, 1336 skipped (stage not provided), seed 20261213
+==process==LeakSanitizer has encountered a fatal error.
+==process==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1
+==process==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)

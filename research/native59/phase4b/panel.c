@@ -33,13 +33,13 @@ int main(int argc,char **argv) {
         else assert(ref==-3);
         int price=ref>0 && ref<n?ref:n;
         printf("%d,%016llx,%d,%d",n,(unsigned long long)indep_fnv(x,n),ref,price);
-        for(int p=0;p<3;p++) {
+        for(int p=0;p<4;p++) {
             size_t z=b4_pack(x,n,frame,cap,p,4);
             assert(z && z<=cap && !b4_unpack(frame,z,d,n,2) && !memcmp(d,x,n));
             printf(",%zu,%zu,%016llx,",z,z<(size_t)n?z:(size_t)n,(unsigned long long)indep_fnv(frame,z));
             for(int j=0;j<n;j+=p?4194304:1048576) {
                 int k=16+(j/(p?4194304:1048576))*8;
-                printf("%c","RBDKL"[frame[k+3]]);
+                printf("%c","RBDKLCH"[frame[k+3]]);
             }
         }
         puts(",1");

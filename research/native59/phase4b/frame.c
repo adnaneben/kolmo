@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "frame.h"
 #include "runs.h"
+#include "copy.h"
 #include "algo/par.h"
 #include "algo/krans.h"
 #include <pthread.h>
@@ -27,12 +28,15 @@ enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
  * Probe positions are staggered across byte lanes to avoid stride aliasing. */
 static unsigned choose(const uint8_t *x,unsigned n,unsigned *lag) {
     if(n<64) return RAW;
+    unsigned joint[16][16]={{0}},left[16]={0},right[16]={0};
     unsigned h[256]={0},near[6]={0},close[6]={0};
     unsigned samples=n-32<4096?n-32:4096;
     for(unsigned i=0;i<samples;i++) {
         unsigned at=32+(unsigned)((uint64_t)i*(n-32)/samples);
         if(at+31<n && n-32>=samples*32) at+=i&31;
         h[x[at]]++;
+        unsigned a=x[at-1]&15,b=x[at]&15;
+        joint[a][b]++; left[a]++; right[b]++;
         for(int j=0;j<6;j++) {
             uint8_t d=(uint8_t)(x[at]-x[at-(1u<<j)]);
             near[j]+=!d;
@@ -48,8 +52,14 @@ static unsigned choose(const uint8_t *x,unsigned n,unsigned *lag) {
         *lag=1u<<best;
         return DIFFERENCE;
     }
-    if(live<64 && near[0]*samples<collisions+samples*samples/32 &&
-        near[best]*samples<collisions+samples*samples/32) return STATIC;
+    if(live<64 && samples>=1024) {
+        uint64_t variation=0;
+        for(unsigned a=0;a<16;a++) for(unsigned b=0;b<16;b++) {
+            unsigned observed=samples*joint[a][b],expected=left[a]*right[b];
+            variation+=observed>expected?observed-expected:expected-observed;
+        }
+        if(variation*5<(uint64_t)samples*samples) return STATIC;
+    }
     return COLUMN;
 }
 static void encode(void *ctx,int id,int worker) {
@@ -58,7 +68,13 @@ static void encode(void *ctx,int id,int worker) {
     unsigned n=b->n;
     b->method=b->auto_mode?choose(b->in,n,&b->lag):COLUMN;
     if(b->method==STATIC) {
-        b->z=(unsigned)kolmo_krans_compress(b->in,n,b->out,n);
+        size_t bound=kolmo_krans_bound(n);
+        uint8_t *scratch=malloc(bound);
+        if(!scratch) { b->failed=1; return; }
+        size_t wrote=kolmo_krans_compress(b->in,n,scratch,bound);
+        if(!wrote) b->failed=1;
+        if(wrote<n) { memcpy(b->out,scratch,wrote); b->z=(unsigned)wrote; }
+        free(scratch);
     } else if(b->method==DIRECT_RUN) {
         b->z=(unsigned)runs(b->in,NULL,n,b->out,NULL,n);
     } else if(b->method!=RAW) {
@@ -66,6 +82,18 @@ static void encode(void *ctx,int id,int worker) {
         uint8_t *u=malloc(n);
         if(!order || !u) { free(order); free(u); b->failed=1; return; }
         const uint8_t *src=b->in;
+        unsigned m=n;
+        if(b->auto_mode==2 && !b->lag && n>=1024) {
+            uint32_t *dict=calloc(DICT,sizeof *dict);
+            if(!dict) { b->failed=1; free(order); free(u); return; }
+            unsigned z=reduce(src,n,u,dict);
+            free(dict);
+            if(z && z+4<=n*7/8) {
+                m=z;
+                memcpy(b->out,u,m);
+                src=b->out;
+            }
+        }
         if(b->lag) {
             unsigned k=0;
             for(unsigned lane=0;lane<b->lag;lane++)
@@ -73,9 +101,24 @@ static void encode(void *ctx,int id,int worker) {
             src=u;
         }
         int32_t primary=0;
-        if(b4_forward(src,u,order,(int)n,LARGE,&primary,1)) b->failed=1;
+        if(b4_forward(src,u,order,(int)m,LARGE,&primary,1)) b->failed=1;
         free(order);
-        if(!b->failed) b->z=(unsigned)runs(u,NULL,n,b->out,NULL,n);
+        if(!b->failed && m!=n) {
+            /* Keep the reduced bytes in out while trying the entropy stage
+             * once in separate storage. The fallback never sorts again. */
+            uint8_t *alt=malloc(m);
+            if(!alt) { b->failed=1; free(u); return; }
+            unsigned coded=(unsigned)runs(u,NULL,m,alt,NULL,m);
+            if(coded && coded+4<m) {
+                b->method=COPIED_COLUMN;
+                write32(b->out,m);
+                memcpy(b->out+4,alt,coded);
+                b->z=coded+4;
+            } else {
+                b->method=COPIED; b->z=m; primary=0;
+            }
+            free(alt);
+        } else if(!b->failed) b->z=(unsigned)runs(u,NULL,n,b->out,NULL,n);
         b->primary=(unsigned)primary;
         free(u);
     }
@@ -92,6 +135,24 @@ static void decode(void *ctx,int id,int worker) {
     if(b->method==RAW) { memcpy(b->out,b->in,n); return; }
     if(b->method==STATIC) {
         b->failed=kolmo_krans_decompress(b->in,b->z,b->out,n)!=0;
+        return;
+    }
+    if(b->method==COPIED || b->method==COPIED_COLUMN) {
+        unsigned m=b->method==COPIED?b->z:read32(b->in);
+        uint8_t *t=NULL;
+        const uint8_t *z=b->in;
+        if(!m || m+4>n*7/8 || m>n) { b->failed=1; return; }
+        if(b->method==COPIED_COLUMN) {
+            int32_t row=(int32_t)b->primary,*a=malloc(4*((size_t)m+1));
+            t=malloc(m);
+            if(!a || !t || !runs(NULL,t,m,NULL,z+4,b->z-4) ||
+               b4_inverse(t,t,a,(int)m,LARGE,&row,1)) b->failed=1;
+            free(a);
+            z=t;
+        }
+        uint32_t *dict=calloc(DICT,sizeof *dict);
+        if(b->failed || !dict || expand(z,m,b->out,n,dict)) b->failed=1;
+        free(dict); free(t);
         return;
     }
     if(!runs(NULL,b->out,n,NULL,b->in,b->z)) { b->failed=1; return; }
@@ -114,7 +175,7 @@ static uint32_t check(const uint8_t *p,size_t z) {
     return kolmo_crc32c(kolmo_crc32c(0,p,12),p+HEADER,z-HEADER);
 }
 size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads) {
-    if(!src || !out || n>B4_MAX || cap<HEADER || (unsigned)policy>B4_AUTO || threads<1 || threads>16) return 0;
+    if(!src || !out || n>B4_MAX || cap<HEADER || (unsigned)policy>B4_COPY || threads<1 || threads>16) return 0;
     unsigned block=policy==B4_SMALL?SMALL:LARGE;
     unsigned count=(unsigned)((n+block-1)/block);
     size_t start=HEADER+count*ENTRY;
@@ -124,7 +185,7 @@ size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,in
     Block jobs[MAX_BLOCKS]={0};
     for(unsigned i=0;i<count;i++) {
         unsigned at=i*block;
-        jobs[i]=(Block){.in=src+at,.out=tmp+at,.n=n-at<block?(unsigned)n-at:block,.auto_mode=policy==B4_AUTO};
+        jobs[i]=(Block){.in=src+at,.out=tmp+at,.n=n-at<block?(unsigned)n-at:block,.auto_mode=policy==B4_COPY?2:policy==B4_AUTO};
     }
     kolmo_par_for(threads,(int)count,encode,jobs);
     size_t z=start;
@@ -157,8 +218,8 @@ int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads) {
         const uint8_t *p=src+HEADER+i*ENTRY;
         unsigned at=i*block,raw=n-at<block?(unsigned)n-at:block;
         unsigned len=read32(p)&0xffffff,mode=p[3],row=read32(p+4)&0xffffff,lag=p[7];
-        if(!len || len>z-pos || mode>DIFFERENCE || (mode==RAW?len!=raw:len>=raw)) return -1;
-        if((mode==COLUMN || mode==DIFFERENCE)?(!row || row>raw):row!=0) return -1;
+        if(!len || len>z-pos || mode>COPIED_COLUMN || (mode==COPIED_COLUMN && len<9) || (mode==RAW?len!=raw:len>=raw)) return -1;
+        if((mode==COLUMN || mode==DIFFERENCE || mode==COPIED_COLUMN)?(!row || row>raw):row!=0) return -1;
         if(mode==DIFFERENCE?(!lag || lag>32 || (lag&(lag-1))):lag!=0) return -1;
         jobs[i]=(Block){.in=src+pos,.out=out+at,.n=raw,.z=len,.method=mode,.lag=lag,.primary=row};
         pos+=len;

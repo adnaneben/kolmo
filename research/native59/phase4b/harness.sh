@@ -7,4 +7,4 @@ make -s -B INDEP_IMPL="$b/adapter.c" INDEP_SRC="$src" CC=cc CFLAGS="-O3 -std=c11
     SANFLAGS="-O1 -g -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie" \
     build/indep-conform build/indep-conform-asan
 ./build/indep-conform --random 40
-./build/indep-conform-asan --quick --random 25 --hostile 6
+ASAN_OPTIONS=detect_leaks=0 ./build/indep-conform-asan --quick --random 25 --hostile 6
