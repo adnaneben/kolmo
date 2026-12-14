@@ -1,0 +1,5 @@
+check,script,script_sha256,fixture_or_source,requested_threads,scope,timed,evidence,evidence_sha256,rows,passes,unavailable
+checks,check.sh,2f4131b8eb53df628e154fbfba0bead903ab72228b91a430112a0b472b13aff1,test.c,1|4|10,direct dispatch and shards,no,evidence/checks.csv,96f0d4d845ed3fd83c2fb9f090bc440deff265e6f41b97d552ee2ac0929cd95e,54,34,20
+frames,frames.sh,ffb0adeeddecbfaf296e4e28474eff6207cc0edd3286627c705e652135fee4ec,frame_test.c,1|4|10,complete P4B1 development frame,no,evidence/frames.csv,6f1fc686aca9763d9f077aa56c2b6230b8fa3d9961ca61a284242aaa6f3fb054,9,9,0
+assembly,assembly.sh,13a113662664f5afbba81bb46b33f62478eb8b9b9e18c4deb75a5e624b10f1d2,kernels.c,,static compiler output,no,evidence/assembly.csv,2d6a312612ecf75ca81aab1bcddb1d4db1efce71722c7f599be9fc98f2754bd1,24,,
+metal,metal.sh,d72e174534adaf7abb1dd43f5dfad0f2594c7d2d437895eb474da127a8fff76a,metal_test.m,,device probe and transform checks,no,evidence/metal.csv,50d1e69e07f2ef088e5f27db2b0e85465c7313fbe66294f73bd6a54c0759671c,1,0,1

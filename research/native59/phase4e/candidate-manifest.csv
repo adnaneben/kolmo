@@ -1,0 +1,9 @@
+candidate,source,source_sha256,build_or_selector,operations,coverage,evidence
+scalar,kernels.c,a2f1fe9541b46d00a0fea905426d637cedd667d20d4634e2ac0a9ef739b8eaa4,E4_PORTABLE with vectorisation disabled,delta|restore|prefix,native-pass,evidence/checks.csv
+auto,kernels.c,a2f1fe9541b46d00a0fea905426d637cedd667d20d4634e2ac0a9ef739b8eaa4,E4_PORTABLE -O3,delta|restore|prefix,native-pass,evidence/checks.csv
+neon,kernels.c,a2f1fe9541b46d00a0fea905426d637cedd667d20d4634e2ac0a9ef739b8eaa4,E4_NEON,delta|restore|prefix,native-pass,evidence/checks.csv
+sse2,kernels.c,a2f1fe9541b46d00a0fea905426d637cedd667d20d4634e2ac0a9ef739b8eaa4,E4_SSE2,delta|restore|prefix,translated-pass,evidence/checks.csv
+avx2,kernels.c,a2f1fe9541b46d00a0fea905426d637cedd667d20d4634e2ac0a9ef739b8eaa4,E4_AVX2,delta|restore|prefix,compiled-only,evidence/assembly.csv
+avx512bw,kernels.c,a2f1fe9541b46d00a0fea905426d637cedd667d20d4634e2ac0a9ef739b8eaa4,E4_AVX512BW,delta|restore|prefix,compiled-only,evidence/assembly.csv
+dispatch,kernels.c,a2f1fe9541b46d00a0fea905426d637cedd667d20d4634e2ac0a9ef739b8eaa4,E4_BEST,delta|restore|prefix,native-neon-frame-pass,evidence/frames.csv
+metal,delta.metal,bffba591adddf5a4351d5364d36c2f140dbc8e1e2d1c7a7dc583fe53e2a6724b,metal_test.m,delta|restore,device-unavailable,evidence/metal.csv

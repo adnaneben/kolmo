@@ -1,0 +1,75 @@
+name: Phase 4C–4F research correctness
+on:
+  pull_request:
+    paths:
+      - 'research/native59/phase4[cdef]*/**'
+      - '.github/workflows/phase4cdef.yml'
+permissions:
+  contents: read
+concurrency:
+  group: p4x-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  CC: clang
+  P: research/native59/phase4cdef
+jobs:
+  produce:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 569061161275d4bf40fb8d5a78e2804c9eec4867
+          path: n4-base
+          persist-credentials: false
+      - name: Generate P4X1 fixtures and compare pinned digests
+        run: |
+          sh "$P/build.sh"
+          python3 "$P/peers.py" produce "$RUNNER_TEMP/fixtures/x4"
+          cmp "$P/evidence/peers.csv" "$RUNNER_TEMP/fixtures/x4/frames.csv"
+      - name: Native feature and kernel parity
+        run: |
+          sh "$P/architecture/check.sh" > "$RUNNER_TEMP/fixtures/features.csv"
+          cat "$RUNNER_TEMP/fixtures/features.csv"
+      - name: Generate separate N4 native and scalar streams
+        run: sh "$P/n4/exchange.sh" produce "$GITHUB_WORKSPACE/n4-base" "$RUNNER_TEMP/fixtures/n4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase4-${{ matrix.os }}
+          path: ${{ runner.temp }}/fixtures/
+          if-no-files-found: error
+          retention-days: 5
+  consume:
+    needs: produce
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 569061161275d4bf40fb8d5a78e2804c9eec4867
+          path: n4-base
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: phase4-*
+          path: ${{ runner.temp }}/peers
+      - name: Decode and reproduce all P4X1 producer frames
+        run: |
+          sh "$P/build.sh"
+          python3 "$P/peers.py" consume "$RUNNER_TEMP/peers"/*/x4
+      - name: Decode and reproduce all N4 producer frames
+        run: sh "$P/n4/exchange.sh" consume "$GITHUB_WORKSPACE/n4-base" "$RUNNER_TEMP/peers"/*/n4

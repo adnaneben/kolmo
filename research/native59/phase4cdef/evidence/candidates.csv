@@ -1,0 +1,10 @@
+id,format,frame_unit,inverse,policy,model,role
+A,P4X1,reference,B4,4,no,control
+B,P4X1,reference,none,6,forced,new model
+C,P4X1,scalar,B4,4,no,storage ablation
+D,P4X1,SIMD,B4,4,no,delta kernels
+E,P4X1,reference,B4,v1,off,B4 adaptive
+F,P4X1,reference,B4,v1,on,model adaptive
+G,P4X1,SIMD,C4,v1,on,rejected diffuse bypass
+H,P4X1,SIMD,C4,v2,on,candidate for independent review
+portfolio,P4X1,SIMD,C4,4+6,forced,optional sequential comparison

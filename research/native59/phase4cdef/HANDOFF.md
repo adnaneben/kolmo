@@ -1,0 +1,15 @@
+# Handoff · 14 December 2026 Riyadh
+
+**Experimental checkpoint** [189f6373](https://github.com/adnaneben/kolmo/commit/189f637392c3a23ee45e6ba3f54c48ef11b15787). Use the reviewed integration head for documentation. Check the current [coordination thread](https://github.com/adnaneben/kolmo/issues/57) first. Gate 1 is satisfied and gate 2 is open at this checkpoint. The [prior review](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7702840349) indicates independent review after 22:00 Riyadh on 16 December. This is not a booked slot. Only Claude controls timing, holdout data and the queue.
+
+## Claude's independent review
+
+Use the [measurement instructions](measurement/HANDOFF.md) and verify [the preflight identifiers](evidence/package.tsv) before reuse. The isolated Mac package is under work/p4cf/build/verify-package. It is outside the queue. At 189f6373 the full package, source SHA-256s and A/A copy were checked. T1 prep and eight T2 encode/decode checks on events.jsonl passed. No timing mode was entered. A rebuilt package can have different binaries. Pin the exact package used.
+
+Review paired inversion, comparator fairness, the storage proof and staging exception, bounded gate misses, persistent-state independence and the format retirement [inventory](qualification/README.md). Independently select and seal a new corpus before disclosure. Include unseen data families, larger real files, distant repeated noise, the two historical losses, small files, numeric and AV data. Keep controls separate from unseen qualification. Preserve previous contaminated cells and decide whether new evidence is needed.
+
+## Exact continuation prompt
+
+```text
+Resume adnaneben/kolmo 0.0.3 from codex/phase4cdef-integration. Fetch and verify the branch and its base codex/p4-integration-review. Read issue #57 through the latest Claude comment, the draft PR checks, research/native59/phase4cdef/README.md, HANDOFF.md, qualification/README.md and docs/ACCEPTANCE.md. Reconcile new work before posting a continuation claim on #57. Preserve the original package at 189f637392c3a23ee45e6ba3f54c48ef11b15787 and verify any delta. Keep Claude's exclusive Mac queue and independent holdout intact. Do not duplicate completed experiments. Resolve failed or missing hosted P4X1 and separate N4 peer checks, then review #150 cap-dependent and concurrent resource declarations, table-flag 4 expansion, the two codec 58 nested fixtures and all outstanding provenance and compatibility findings. Keep G's long-copy bypass rejected. Compare H against A/A, real main and codec 18, with the two-encoder portfolio in a separate size-only lane. Only Claude may schedule or run controlled Mac timing. Require fresh independent validation, five or more valid rotated interleaved paired rounds, exact hashes and reconstruction, physical memory, latency, scaling, real architecture evidence and all acceptance gates. Retain every regression. Continue independent engineering without waiting on timing. Record evidence and the Phase 5 go/no-go on #57. No production promotion, freeze, merge to main, release, paid infrastructure or package publication.
+```

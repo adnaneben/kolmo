@@ -1,0 +1,6 @@
+id,candidates,driver,evidence,evidence_sha256,unit,count,split,timed,checks
+inverse,single|pairs,transform/check.sh,transform/checks.csv,3756d0c7981aa9f8e86f29f257124b045ec58f6403d3f52a61391b3ea94ed153,fixture rows,28,generated development,no,13 exhaustive lengths plus 15 boundary cases
+forward,forward,TEST=forward_test transform/check.sh,transform/forward.csv,772133c0ff8baca5bbab745c4350b0262cf32a1a70d87a236500800157c95f78,comparisons,33422,generated development,no,suffix order and column and samples plus restores
+api,backoff|mix,model/selftest.sh,model/evidence/selftest.log,46860a72e0bb00e192ead34f2dba0e11ce4de1eba63a2171aee6cb44e602d4da,valid cases per build,368,generated development,no,exact and short capacity plus malformed frames and allocation failures
+panel,backoff|mix,model/panel.sh,model/evidence/panel.csv,a4ba79272e33383f5ab2b95d10cb4efd0ceb44bf047c66749b1e86c9e5b20819,inputs,38,exposed development,no,sizes and SHA-256 restores against default codec 18
+summary,backoff|mix,model/report.py,model/evidence/summary.csv,0f4837acd7a73b9792ba78c02b9cab87330bbda55a39f9b56c002eaacbba07d6,panel and arm rows,10,exposed development,no,derived from panel with raw prices and worst file

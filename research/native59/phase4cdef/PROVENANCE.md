@@ -1,0 +1,9 @@
+# Audit trail
+
+[Integration parent](https://github.com/adnaneben/kolmo/commit/78866c3dffe8de98220fe35a55bf26867d3a7978) preserves the existing stream retry, BZip2 graph, comparison-base and Phase 4B drafts. Main remained at 8e2d1502 at launch. [The opening post](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7709742286) preceded implementation. [The second post](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7709937522) records checkpoint preservation and completion of the cancelled P4B1 check.
+
+The initial historical push was declined by automatic approval review because of possible workstation metadata. No full unpublished history was transferred. Each [archive row](evidence/archive-map.tsv) lists remote branch, original local commit, new snapshot, original tree, remote tree and published parent. Reviewed snapshots exclude local identity metadata and replace machine paths in handoff text. All source bodies match the corresponding originals. The frozen 3e56814c tree matches exactly. Original histories remain local. Remote refetch verified each new commit and tree.
+
+The [component map](evidence/components.tsv) lists branch, reviewed snapshot, tree and local source tips. Use GitHub snapshot IDs for retrieval and manifests to compare with local source references. Both 4C parts are combined. The component branches are review snapshots. The complete candidate, tests and instructions live together in this integration branch. All new research sources are separate from format registration, bindings and release packaging.
+
+[4C lineage](../phase4c/PROVENANCE.md) · [4D lineage](../phase4d/PROVENANCE.md) · [4E lineage](../phase4e/PROVENANCE.md) · [4F lineage](../phase4f/PROVENANCE.md) · [Packaging inventory](qualification/README.md). Earlier Kolmo entropy helpers, CRC and threading remain dependencies. Existing historical models have unresolved provenance questions. Independent review is mandatory.

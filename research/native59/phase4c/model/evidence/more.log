@@ -1,0 +1,5 @@
+tests/v12/r0.0.2/in/derived.csv 298724 89398
+tests/v12/r0.0.2/in/text.txt 100012 22121
+text:1048576:17 1048576 98030
+tests/v12/r0.0.2/in/bundle.tar 409600 70510
+tests/v12/r0.0.2/in/gray-big.pgm 786448 350048

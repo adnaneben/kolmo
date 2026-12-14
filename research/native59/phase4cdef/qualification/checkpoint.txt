@@ -1,0 +1,94 @@
+commit 78866c3dffe8de98220fe35a55bf26867d3a7978
+source 219 binding subset 192
+bindings/python/native/src/ 192 exact blob matches
+bindings/rust/native/src/ 192 exact blob matches
+src/ review paths 12 sais licence True
+bindings/python/native/src/ review paths 12 sais licence True
+bindings/rust/native/src/ review paths 12 sais licence True
+blob algo/kbz2.c 901f038739835ae55255afb6c763c3654ac3de2d
+blob algo/lzp.c 1264475c4d3b87339ba1d24ad3a1c11c13ae0d5b
+blob algo/lzp.h 2c8407e6e97b07882e3aafdf7411564bfb754c74
+blob algo/qlfc.c 3eea15e3c4a30d6786fe0cb58451698f83fd35b6
+blob algo/qlfc.h b438f4a905c33e22d8d09d899a7835a6f9400ee9
+blob algo/qlfc_model.h 16dff5ac0bcb079e61e4e7c581584a8585f27528
+blob algo/qlfc_tables.h ccc12b84bb58730311a7979d37a3f0f65b9efb49
+blob algo/rangecoder.h 7fc5d0942e40011ad9065a04dcc69c0614e7901f
+blob algo/sais/LICENSE 04ec610d9bfbaf64f75e52dae766654648480e0b
+blob algo/sais/sais.c 4bc72c7767ad2b3332a4ce4dc29f417960881b0a
+blob algo/sais/sais.h 2507161fe00fa6e3a048ca4d46c991d7e1a1dd25
+blob codecs/bwt.c 51473fb76ad21d4dba50cde685b304f684115181
+blob codecs/bwt_stream.c 352915fd88c01387840ca04006003a02390fd181
+blob codecs/bwt_stream.h 8b84c36649ec6fa749df12dc5495e2a1b80b7ba5
+review src/algo/kbz2.c kolmo_sais_bwt_aux( 174
+review src/algo/srb.c kbz2_encode( 259
+review Makefile src/algo/sais/ 67,79,452,454,456
+review bindings/python/setup.py "sais" 32
+review bindings/rust/build.rs "algo/sais" 58
+review NOTICE libsais 10
+version 0.0.2
+formula source https://github.com/adnaneben/kolmo/archive/refs/tags/v0.0.2.tar.gz fab2a448988068c6755755af56415bb92de4f52c14f02ef10d52cd7781c12fec
+registry 5 present
+registry 18 present
+registry 59 unlisted
+fixtures 485 manifest sha256 621bdc1a17dd0bf3c1c47c4db9edb24bd69e2fb7fb1c8f315717f0224d1bd350
+affected fuzz/corpus/srbframe/t1.9e.kolmo 18 rebuild/block=1
+affected fuzz/corpus/srbframe/t2.9e.kolmo 18 rebuild/block=1
+affected fuzz/corpus/v12/fastq.max.kolmo 18 block=1
+affected fuzz/corpus/v12/fastq.max1.kolmo 18 block=1
+affected fuzz/corpus/v12/image.max1.kolmo 18 block=1
+affected fuzz/corpus/v12/jsonl.max1.kolmo 18 block=1
+affected fuzz/corpus/v12/log.max1.kolmo 18 block=1
+affected fuzz/corpus/v12/table.max1.kolmo 18 block=1
+affected fuzz/corpus/v12/text.max.kolmo 18 block=1
+affected fuzz/corpus/v12/text.max1.kolmo 18 block=1
+affected fuzz/corpus/v12/video.max1.kolmo 18 video/block=1
+affected fuzz/corpus/v12/zeros.max1.kolmo 18 block=1
+affected tests/v12/doc.json.max.kolmo 18 block=1
+affected tests/v12/log.log.max.kolmo 18 block=1
+affected tests/v12/pic.ppm.max.kolmo 18 leaf=1
+affected tests/v12/r0.0.2/bigprog-x86_64.L9.kolmo 18 block=1
+affected tests/v12/r0.0.2/bundle.tar.L9.kolmo 18 block=1
+affected tests/v12/r0.0.2/clip.y4m.L8.kolmo 18 video/block=1
+affected tests/v12/r0.0.2/clip.y4m.L9.kolmo 18 video/block=1
+affected tests/v12/r0.0.2/events.jsonl.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/events.jsonl.L9.kolmo 18 block=1
+affected tests/v12/r0.0.2/genome.fa.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/genome.fa.L9.kolmo 18 block=1
+affected tests/v12/r0.0.2/gray.pgm.L8.kolmo 18 leaf=1
+affected tests/v12/r0.0.2/gray.pgm.L9.kolmo 18 leaf=1
+affected tests/v12/r0.0.2/gray.pgm.LU.kolmo 18 leaf=1
+affected tests/v12/r0.0.2/gray12.pgm.L9.kolmo 18 block=1
+affected tests/v12/r0.0.2/gray16.pgm.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/minified.json.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/minified.json.L9.kolmo 18 block=1
+affected tests/v12/r0.0.2/prog-arm64.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/prog-x86_64.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/reads.fastq.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/reads.fastq.L9.kolmo 18 block=1
+affected tests/v12/r0.0.2/records.bin.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/service.log.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/stamps.i64.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/table.csv.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/text.txt.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/text.txt.L9.kolmo 18 block=1
+affected tests/v12/r0.0.2/zeros.bin.L8.kolmo 18 block=1
+affected tests/v12/r0.0.2/zeros.bin.L9.kolmo 18 block=1
+affected tests/v12/r0.0.2/zeros.bin.LU.kolmo 18 block=1
+affected tests/v12/reads.fastq.max.kolmo 18 block=1
+affected tests/v12/table.csv.max.kolmo 18 block=1
+affected tests/v12/text.txt.max.kolmo 18 block=1
+files with codec 5 0
+files with codec 18 46
+files with codec 59 0
+contexts block=495 columnar/block=4 leaf=222 leaf/literals=24 leaf/plane=76 leaf/plane/literals=12 leaf/plane/runs=12 leaf/runs=24 rebuild/block=5 segment=54 sqlite/block=4 video/block=51 video/leaf=2
+unparsed 0
+golden v1 codec 0 tflag 0
+golden v2 codec 0 tflag 0
+golden v3 codec 0 tflag 0
+golden v4 codec 3 tflag 4
+golden v5 codec 3 tflag 4
+heap rows 154 above_old_enc_estimate=15 lower=53 observed_heap_above_old_enc_estimate=0 positive_decode=80
+encode largest bound minus observed heap zero:16777217 policy 0 workers 16 bound 239105425 peak 102793217
+decode largest bound minus observed heap zero:16777217 policy 0 workers 16 bound 67108928 peak 46137388
+tflag4 max raw guaranteed to fit 119290084 at next raw 134217729 at raw limit 151011328
+Inventory only. Qualification remains open.

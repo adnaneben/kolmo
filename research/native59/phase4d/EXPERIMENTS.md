@@ -1,0 +1,11 @@
+# Untimed comparisons
+
+The primary comparison holds the P4B1 recipe and transform code fixed. The frame allocator, transform lifetimes and payload placement change together. No individual speed effect can be assigned to any one of them. A second check forces overlap between two independent calls, covering encode/encode, both mixed orders and decode/decode. For the mixed pairs only the combined runtime admission has operational meaning.
+
+The [audit](audit.c) links renamed baseline entry points against the same transform and KRANS sources as 4D. The [probe](probe.c) redirects allocation calls at compile time and checks every measured balance and bound. Wide capacity is the Phase 4B bound plus 23. Exact means the baseline frame length. Each case checks both, one byte short, and exact decode recovery. A partial-slot fixture checks compaction when one raw block initially fits. Positive short-budget refusals precede all allocations and leave the output untouched. Fault injection covers every allocation position at exact capacity in cases through 65,535 raw bytes.
+
+[Check records](evidence/checks.csv) include SHA-256 over the header and LF-terminated rows. For the audit use columns 1–7, for pairs omit column 4, and for large and compatibility use all columns. The compatibility digest is the first 66 lines of the pinned CSV. A first compatibility pass used O3 and the final rerun used O2. The regular and concurrent suites passed O2, AddressSanitizer with UndefinedBehaviorSanitizer, and ThreadSanitizer.
+
+The regular run checked all nine modes, 51 positive encode and 35 positive decode budget refusals and 230 injected allocation failures. The compatibility run used the Phase 4B test with zero-budget assumptions adjusted in a temporary file. It matched 65 pinned rows and passed 142 team round trips, 62 short-capacity refusals and 4,960 altered-frame rejections. The separate large run matched the archived zero-input frame. The old 16 MiB + 1 forced-sort stress fixture was excluded.
+
+The capacity, allocation and overlap checks are reproducible from the [handoff](HANDOFF.md). For a diagnostic timing proposal see the [benchmark manifest](benchmark-manifest.csv). Those timings remain unrun.
