@@ -1,0 +1,9 @@
+panel,inputs,split,identity,coverage
+synthetic,8,exposed,panel.csv,A-H and portfolio
+repository,9,exposed,panel.csv,A-H and portfolio
+archive,1,exposed,panel.csv,A-H and portfolio
+transfer,20,selector transfer now exposed,panel.csv,A-H
+stress,3,regression diagnostic,panel.csv,A-H
+peers,12,correctness,peers.csv,T1 T2 T4 T8 T10 T16
+ceiling,1,correctness,large.csv,ref and optimized
+holdout,0,Claude controlled,pending,unavailable
