@@ -191,6 +191,14 @@ CLI / API (src/api/api.c: level table; KOLMO_COST_SORT for codecs 5, 18, 24)
       └─ codecs/video.c nested frame (codec 20), transforms/sqlite.c nested frame (codec 53)
 ```
 
+**Additional consumer of suffix sorting in codec 58.** The BZip2 rebuild path in
+`src/algo/kbz2.c` also requires the sorter. During encoding, `srb_forward` calls
+`try_bz2`, then `kbz2_analyse` and `bz_encode_run`. During decoding, `srb_inverse`
+calls `rebuild`, then `kbz2_encode` and `bz_encode_run`. Both reach
+`bz_compress_block`, `bz_send_block`, `bz_sort` and `kolmo_sais_bwt_aux`.
+Include the doubled block's rotation order and the original pointer for periodic
+ties in replacement checks. Preserve exact BZip2 reconstruction in both bindings.
+
 ### 1.5 Where codec 18 is written (routes and levels)
 
 Default block size: 128 MiB at max and ultra, 32 MiB at level 8 (`KOLMO_MAX_FAST_BLOCK`), 16 MiB at eco/hc
@@ -634,6 +642,9 @@ sdist, wheel and crate:
 - **Derived source files:** `src/algo/lzp.c`, `src/algo/qlfc.c`, `src/algo/qlfc_model.h`, `src/algo/qlfc_tables.h`,
   `src/algo/rangecoder.h`, `src/codecs/bwt.c`, `src/codecs/bwt_stream.c`, `src/algo/sais/` (with its `LICENSE`,
   `README.md`, `CHANGES`).
+- **Additional caller:** replace the rotation helper in `src/algo/kbz2.c` and
+  both mirrors. Review the provenance of the encoder choices and test exact stream
+  reconstruction and peak memory before removing the sorter.
 - **Provenance review (not known to be derived):** `src/arch/metal/cubwt_metal.c` (mirrors libcubwt's API; dead
   code, includes a header that no longer exists), `src/arch/metal/sa.metal`, `src/arch/metal/sa_metal.m`,
   `src/core/hetero.c`.
