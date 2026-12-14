@@ -31,6 +31,49 @@ static int collect(void *ctx, const uint8_t *p, size_t n) {
     return 0;
 }
 
+static void write_all(int fd, const uint8_t *p, size_t n) {
+    while (n) {
+        ssize_t z = write(fd, p, n);
+        TEST(z > 0);
+        p += z;
+        n -= (size_t)z;
+    }
+}
+
+static size_t read_all(int fd, uint8_t *p, size_t cap) {
+    size_t n = 0;
+    for (;;) {
+        ssize_t z = read(fd, p + n, cap - n);
+        TEST(z >= 0);
+        if (!z) return n;
+        n += (size_t)z;
+        TEST(n < cap);
+    }
+}
+
+/* Exercise the stream API with genuinely non-seekable endpoints. Failure at
+ * either outer limit must happen before a byte is committed to the output. */
+static void pipes(const uint8_t *f, size_t n, int t, const kolmo_decode_limits *lim,
+                  const uint8_t *raw, size_t z) {
+    for (int k = 0; k < 3; ++k) {
+        int in[2], out[2];
+        TEST(!pipe(in) && !pipe(out));
+        write_all(in[1], f, n);
+        TEST(!close(in[1]));
+        kolmo_decode_limits use = *lim;
+        if (k == 1) use.max_memory--;
+        if (k == 2) use.max_output_bytes--;
+        int64_t rc = kolmo_stream_decompress_limited(in[0], out[1], t, &use);
+        TEST(!close(in[0]) && !close(out[1]));
+        uint8_t b[MAX];
+        size_t nr = read_all(out[0], b, sizeof(b));
+        TEST(!close(out[0]));
+        TEST(rc == (k == 0 ? (int64_t)z : k == 1 ? KOLMO_ERR_MEMORY : KOLMO_ERR_LIMIT));
+        TEST(nr == (k == 0 ? z : 0));
+        TEST(k || !memcmp(b, raw, z));
+    }
+}
+
 static void files(const char *name, const uint8_t *f, size_t n, int t, const kolmo_decode_limits *lim,
                   const uint8_t *raw, size_t z) {
     for (int k = 0; k < 4; ++k) {
@@ -84,6 +127,7 @@ int main(int argc, char **argv) {
         TEST(kolmo_decompress_limited(f, n, b, z, t, &below) == KOLMO_ERR_LIMIT);
         TEST(kolmo_read_range(f, n, 121, 129, b, t) == 129 && !memcmp(b, raw + 121, 129));
         files(argv[1], f, n, t, &lim, raw, z);
+        pipes(f, n, t, &lim, raw, z);
         kolmo_query q = { .flags = KOLMO_Q_NOINDEX, .threads = t };
         struct output o = {0};
         int64_t lines = (raw[z - 1] != '\n');

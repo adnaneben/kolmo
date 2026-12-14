@@ -15,11 +15,13 @@ The fixture directory has Git tree `b67bacbd9ea93fd6339fc93f76dcdcb0c2f8e044` fr
 | Reader or operation | Result and decision |
 |---|---|
 | Installed 0.0.2 | The earlier CLI check returned 1 and wrote no stdout for either file. Do not recommend 0.0.2 for these rebuilds. |
-| Current main C API | The [test](check.c) checks header size, nested frame size, exact-capacity buffer, regular-file and memory-to-fd outputs, bounded CZN1 stream reads and a 129-byte range. Each matches its generated reference. Preserve an exact pre-retirement reader with both rebuild and codec 18. |
-| Memory and output limits | Both frames declare 39,903,200 B. The declared amount passed. One byte below failed with KOLMO_ERR_MEMORY and no stream output. Buffer destination and output limits one byte below returned KOLMO_ERR_DSTSIZE and KOLMO_ERR_LIMIT respectively. This tests admission, not process footprint or concurrent #150 compliance. |
+| Current main C API | The [test](check.c) checks header size, nested frame size, exact-capacity buffer, regular-file and memory-to-fd outputs, bounded CZN1 stream reads, genuinely non-seekable pipe input and output, and a 129-byte range. Each matches its generated reference. Preserve an exact pre-retirement reader with both rebuild and codec 18. |
+| Memory and output limits | Both frames declare 39,903,200 B. The declared amount passed. One byte below failed with KOLMO_ERR_MEMORY and no regular-file or pipe stream output. A pipe output limit one byte below likewise failed with KOLMO_ERR_LIMIT before committing output. Buffer destination and output limits one byte below returned KOLMO_ERR_DSTSIZE and KOLMO_ERR_LIMIT respectively. This tests admission, not process footprint or concurrent #150 compliance. |
 | Query | The unindexed whole-line query returned 11 rows and appended a final LF to both inputs. Use the binary decode APIs for recovery. |
 | Python and [Rust](binding.rs) | Each source binding recovered full and partial bytes and refused both short limits using the same pinned main C core. Distributed wheels and crates still need separate inspection and runtime verification. |
 | Future retirement | Before removing either route, preserve a reproducible reader, identify the required version explicitly on unsupported input and check all APIs for consistent refusal without committed output. Test every nested context, graph and fallback path separately. Two successful cases cannot establish general compatibility. |
+
+The non-seekable extension was run on Linux x86-64 against a fresh archive of pinned main. Both fixtures passed at T1, T4 and T10 in optimized and ASan/UBSan builds. LeakSanitizer could not start under ptrace and was disabled for the successful sanitizer replay. The new cases still require independent review and an Apple replay. They do not change the earlier source-binding or distributed-package limits.
 
 ## Repeat on Apple arm64
 
