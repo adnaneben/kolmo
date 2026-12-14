@@ -13,3 +13,7 @@
 ## Second iteration
 
 First replay 53771b3 exposed a capacity error in the static trial. Kolmo's KRANS requires its full bound up front. Correct the reservation, then use adjacent-pair dependence rather than the marginal alphabet alone. For an additional policy, build a causal copy stream before any suffix sorting. Accept prefiltering only if at least 1/8 of the bytes are saved, including its signalling. Compare the unfiltered and filtered algorithms in separate executions. No encode may sort a block twice. Retain the same development cases. These are exposed inputs and cannot establish generalisation.
+
+## Third iteration
+
+The corrected selector lost on every repository file. Test a general byte-difference branch for dense alphabets with small neighbour differences. No format or filename tests. Require at least 96 distinct sampled values, 1,024 samples and mean modular distance at most 12. Use the existing KRANS backend. Keep an unaltered copy policy as a control. Also test a no-sort shortcut only after copy reduction, when 4,096 stratified bytes have a squared frequency sum below 74,000 (uniform expectation about 69,616). Store the reduced stream directly in this case. Compare exact bytes with and without this shortcut. This is an exposed-development ablation.
