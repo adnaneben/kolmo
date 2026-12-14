@@ -107,6 +107,21 @@ static void check_dense(unsigned blocks) {
             CHECK(!memcmp(raw, decoded, n));
         }
         free(decoded);
+
+        /* The first stream window borrows from the undeclared KLZH2 budget.
+         * A memory refusal must retry the same block with the full budget,
+         * without losing data or writing the failed window twice. */
+        FILE *member = tmpfile();
+        CHECK(member && fwrite(frame, 1, (size_t)len, member) == (size_t)len && !fflush(member));
+        for (int threads = 1; threads <= 4; threads += 3) {
+            FILE *output = tmpfile();
+            CHECK(output && lseek(fileno(member), 0, SEEK_SET) == 0);
+            CHECK(kolmo_stream_decompress_limited(fileno(member), fileno(output), threads, &limits) == (int64_t)n);
+            CHECK(lseek(fileno(output), 0, SEEK_END) == (off_t)n);
+            verify_file(output, raw, n, 1);
+            fclose(output);
+        }
+        fclose(member);
     }
     free(frame);
     free(raw);
