@@ -32,11 +32,26 @@ The [probe](check.c) checks the exact and one-byte-short heap and caller budgets
 
 Four two-thread tests force concurrent M4 scratch lifetimes for pack/pack, read/pack, pack/read and read/read. Each invocation is T1. The [D allocation tracer](../../phase4d/probe.c) and a second barrier at the model's single scratch request hold all relevant allocations simultaneously. The resulting codec peaks reach the full sum of both per-call bounds. The caller-side tests include an arbitrary 12,345 B extra charge and the rounded unused capacity of retained reader frames. In these rows the capacity column is the common backing capacity. A zero declaration means only the mixed live schedule was checked.
 
+## Conservative batch admission
+
+[batch.c](batch.c) extends the same admission calculation to 1, 2, 4 and 10 simultaneous T1 model 6 jobs over the real expanding table sample. Every job is charged its own raw block, padded transform bound, frame storage and codec heap. The 12,345 B outside charge appears once per schedule. Exact-cap and one-byte-short assertions pass. Selected results from [batch.csv](evidence/batch.csv) are:
+
+| Schedule | Jobs | Buffers | Codec heap | Exact need | Rounded declaration |
+|---|---:|---:|---:|---:|---:|
+| pack | 1 | 1,175,744 | 44,440,702 | 45,628,791 | 47,453,152 |
+| mixed | 2 | 1,959,824 | 88,488,064 | 90,460,233 | 94,906,304 |
+| mixed | 4 | 3,919,648 | 176,976,128 | 180,908,121 | 189,812,608 |
+| pack | 10 | 11,757,440 | 444,407,020 | 456,176,805 | 492,312,832 |
+| read | 10 | 7,840,800 | 440,473,620 | 448,326,765 | 451,452,928 |
+| mixed | 10 | 9,799,120 | 442,440,320 | 452,251,785 | 492,312,832 |
+
+This is admission arithmetic, not a physical allocation run. It deliberately preserves separate caller buffers even when jobs refer to the same immutable sample, so it does not infer sharing that a production scheduler has not proved. It also has no atomic global reservation, timing, RSS, allocator overhead or worker-stack measurement. The batch evidence therefore supports conservative cap declarations only. It cannot establish a safe concurrency level on a real machine.
+
 This is a checked plan for a specified schedule. It has no global arbitration. Before production, include all actual transform workspaces, retained worker caches, overallocated slots, index, nested wrappers, buffered I/O, stacks, allocator and runtime charges. Admit extra workers separately, record physical peaks, check capped restoration through production files and streams and resolve the legacy static QLFC capacity issue. No speed or RSS measurement was taken.
 
 ## Reproduce
 
-On Apple arm64 all three builds produced identical evidence, including four concurrent pairs. Run from this directory while Claude's Mac queue is clear. The default compares both CSVs. The optional `save` argument regenerates them. The guard stops the process group on a logged timing start. On the test Mac the sandbox denied nice, so compiler priority was unverified. Both probes and the second worker verify Darwin background QoS. Apple Clang emitted two existing warnings in the production translation unit about an ignored attribute and a constant logical operand. These tests apply sanitizer flags to the isolated P4X1 and trace code. The production comparator stays at O2 with unused sections discarded.
+On Apple arm64 all three earlier builds produced identical production and admission evidence, including four concurrent pairs. The new batch evidence was generated on Linux x86-64. Optimized, ASan/UBSan with leak detection disabled and TSan builds reproduced all three CSV files there. LeakSanitizer was not run. Independent hosted peer review is still required. Run from this directory while Claude's Mac queue is clear. The default compares all three CSVs. The optional `save` argument regenerates them. The guard stops the process group on a logged timing start. On the test Mac the sandbox denied nice, so compiler priority was unverified. Both probes and the second worker verify Darwin background QoS. Apple Clang emitted two existing warnings in the production translation unit about an ignored attribute and a constant logical operand. These tests apply sanitizer flags to the isolated P4X1 and trace code. The production comparator stays at O2 with unused sections discarded.
 
 ```sh
 sh check.sh
