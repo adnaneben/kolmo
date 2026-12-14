@@ -695,7 +695,9 @@ static void graph_leaf_srb(void) {
     size_t cap = kolmo_bound(vn * 8, &p); uint8_t *z = malloc(cap), *out = NULL; assert(z);
     int64_t zn = kolmo_compress(v, vn * 8, z, cap, &p); assert(zn > 0);
     int64_t r = decode_n(z, (size_t)zn, &out, 1, 0); assert(r == (int64_t)(vn * 8) && !memcmp(out, v, vn * 8)); free(out);
-    parsed_t P; assert(!parse(z, (size_t)zn, &P, NULL));
+    parsed_t P;
+    assert(!scan_whole_frame(z, (size_t)zn, &P));
+    assert(!frame_prepare(&P, NULL, frame_codec_budget(kmem_limit_of(0), frame_offset_bytes(P.nb))));
     int leaves = 0;
     for (uint32_t b = 0; b < P.nb; b++) {
         if (P.idx[(size_t)b * IDX + 12] != C_GRAPH) continue;
