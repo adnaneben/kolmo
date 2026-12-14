@@ -10,7 +10,7 @@ enum { RAW, COLUMN, DIRECT_RUN, STATIC, DIFFERENCE, COPIED, COPIED_COLUMN, DELTA
 size_t b4_bound(size_t n);
 /* Explicit live heap bytes excluding caller buffers, stack, thread runtime
  * and allocator overhead. SIZE_MAX signals invalid query arguments. */
-size_t b4_encode_heap(size_t n,int policy,int threads);
+size_t b4_encode_heap(const uint8_t *src,size_t n,int policy,int threads);
 size_t b4_decode_heap(const uint8_t *src,size_t z,size_t n,int threads);
 size_t b4_pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads,size_t budget);
 int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget);

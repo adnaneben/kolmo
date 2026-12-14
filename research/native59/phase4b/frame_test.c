@@ -48,7 +48,7 @@ static void check(const char *spec,int p,int full) {
     }
     for(unsigned j=0;j<(full?6u:2u);j++) {
         int enc=team[j],dec=team[5-j];
-        size_t eh=b4_encode_heap(n,p,enc),dh=b4_decode_heap(f,z,n,dec);
+        size_t eh=b4_encode_heap(x,n,p,enc),dh=b4_decode_heap(f,z,n,dec);
         assert(eh && eh!=SIZE_MAX && dh!=SIZE_MAX);
         begin_probe();
         assert(!b4_pack_limited(x,n,exact,z,p,enc,eh-1));
@@ -74,9 +74,10 @@ static void check(const char *spec,int p,int full) {
 int main(int argc,char **argv) {
     (void)argv;
     assert(!b4_bound(B4_MAX+1));
-    assert(b4_encode_heap(B4_MAX+1,0,1)==SIZE_MAX);
-    assert(b4_encode_heap(0,-1,1)==SIZE_MAX);
-    assert(b4_encode_heap(1,0,17)==SIZE_MAX);
+    const uint8_t one=0;
+    assert(b4_encode_heap(&one,B4_MAX+1,0,1)==SIZE_MAX);
+    assert(b4_encode_heap(&one,0,-1,1)==SIZE_MAX);
+    assert(b4_encode_heap(&one,1,0,17)==SIZE_MAX);
     assert(b4_decode_heap(NULL,0,0,1)==SIZE_MAX);
     puts("input,policy,bytes,fnv,team_checks");
     const char *cases[]={"zero:0","zero:1","ramp:63","period:4096:9","random:4096:9",

@@ -62,4 +62,14 @@ for f,count in [("max-only",38),("ultra-only",16)]:
             require(int(r["trial_B"])<=int(price9),r["name"])
     print(f,len(trials),"checked rows")
 require(sum(int(r["team_checks"]) for r in table("evidence/final-threads.csv"))==154,"thread checks")
+previous=table("evidence/heap-agnostic.csv")
+planned=table("evidence/heap-planned.csv")
+require(len(planned)==len(previous)==154,"heap cases")
+for old,new in zip(previous,planned):
+    for key in ("input","policy","encode_threads","decode_threads","decode_bound"):
+        require(old[key]==new[key],key)
+    for run in (old,new):
+        for op in ("encode","decode"):
+            require(0<=int(run[op+"_peak"])<=int(run[op+"_bound"]),run["input"])
+    require(int(new["encode_bound"])<=int(old["encode_bound"]),new["input"])
 print("Evidence verified")
