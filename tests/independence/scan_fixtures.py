@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Lists every stored frame that contains codec 5 or codec 18 (docs/independence/BASELINE.md part 9).
+"""Lists every stored frame that contains codec 5 or codec 18 (docs/independence/BASELINE.md part 8).
 
 usage: python3 tests/independence/scan_fixtures.py [--markdown] [DIR ...]   (default: tests fuzz/corpus)
 
 Walks every *.kolmo file (CZN1 frames and CZNS streams) with the container walk of tests/coder_reference.py and
-reports, per file, the codec-5 and codec-18 uses: as a block, as a graph leaf (codec 12), inside a nested video
-frame (codec 20), and inside the sub-leaves of PLANES (21) and ZRUN (23) leaves. These are the fixtures that become
-rejection tests (or are regenerated) when codecs 5 and 18 retire. Files that do not parse (the fuzz corpus holds
-mutated frames on purpose) are counted, not listed.
+reports, per file, the codec-5 and codec-18 uses: as a block, as a graph leaf (codec 12), inside a whole-frame
+wrapper (20, 53, 54, 57, 58), and inside the sub-leaves of PLANES (21) and ZRUN (23) leaves. These fixtures become
+rejection tests when codecs 5 and 18 retire. This is a structural inventory, not decoder validation. Files that
+do not parse (the fuzz corpus holds mutated frames on purpose) are counted, not listed.
 """
 import os, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import coder_reference as R  # noqa: E402
+import format_reference as F  # noqa: E402
 
 TARGET = (5, 18)
 
@@ -52,13 +53,18 @@ def scan_frame(g, hits, depth=0):
                         if sc in TARGET: hits.append(("sub-leaf of %d" % cc, sc, rl))
             except (R.Corrupt, IndexError, struct.error):
                 hits.append(("graph not parsed", -1, raw))
-        if codec == 20 and len(pay) > 52:     # kvid: a nested Kolmo frame behind the layout header
-            try:
-                ln = struct.unpack_from("<I", pay, 36)[0]
-                nested = pay[52:48 + ln] if ln else b""
-                if nested[:4] == b"CZN1": scan_frame(nested, hits, depth + 1)
-            except (R.Corrupt, IndexError, struct.error):
-                pass
+        if codec in F.WHOLE:
+            # FORMAT §§7.3, 7.5–7.8, 27. The plan precedes the nested frame.
+            # Only fonts can contain several, and none can wrap another.
+            R.need(depth == 0 and F.r32(g, 20) == 1, "invalid whole-frame placement")
+            pos = 4
+            for _ in range(24 if codec == 54 else 1):
+                R.need(pay[pos:pos + 5] == b"CZN1\x0c", "expected nested v12 frame")
+                end = pos + F.frame_extent(pay, pos)
+                scan_frame(pay[pos:end], hits, 1)
+                pos = end
+                if pos == len(pay): break
+            R.need(pos == len(pay), "trailing nested payload")
 
 
 def main():
@@ -74,11 +80,8 @@ def main():
                 data = open(path, "rb").read(); hits = []
                 try:
                     for g in R.frames_of(data):
-                        if struct.unpack_from("<I", g, 20)[0] == 1 and len(g) > 52 and g[44] == 20:
-                            g2 = g[52:48 + struct.unpack_from("<I", g, 36)[0]]
-                            if g2[:4] == b"CZN1": scan_frame(g2, hits, 1)
                         scan_frame(g, hits)
-                except (R.Corrupt, IndexError, struct.error):
+                except (F.Bad, R.Corrupt, IndexError, struct.error):
                     unparsed += 1; continue
                 hits = [h for h in hits if h[1] in TARGET]
                 if hits: rows.append((path, hits))
