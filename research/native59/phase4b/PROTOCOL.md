@@ -17,3 +17,7 @@ First replay 53771b3 exposed a capacity error in the static trial. Kolmo's KRANS
 ## Third iteration
 
 The corrected selector lost on every repository file. Test a general byte-difference branch for dense alphabets with small neighbour differences. No format or filename tests. Require at least 96 distinct sampled values, 1,024 samples and mean modular distance at most 12. Use the existing KRANS backend. Keep an unaltered copy policy as a control. Also test a no-sort shortcut only after copy reduction, when 4,096 stratified bytes have a squared frequency sum below 74,000 (uniform expectation about 69,616). Store the reduced stream directly in this case. Compare exact bytes with and without this shortcut. This is an exposed-development ablation.
+
+## Final diagnostic controls
+
+The max-only GIF experiment made four of five default GIF frames larger. Try the opposite single nested pass (ultra-only) with normal fallback, recording exact bytes and comparing against stock -9e. Do not assume level ordering outside these cases. Preserve both patches. For dense, smooth byte streams compare the sum of squared modular residuals of the existing left neighbour with a causal mean of the previous three samples. Keep the first three literals in the mean scheme and select from the input sample alone. Check every byte against historical v1 vectors for the two known synthetic inputs using all five reference settings. No new thresholds based on unseen data.
