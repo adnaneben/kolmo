@@ -1,0 +1,2 @@
+variant	input_B	filtered_B	verified_literal_B	frame_B	enc_arena_B	dec_arena_B	enc_live_B	dec_live_B	maxrss_after_enc_B	maxrss_after_dec_B	relocation	short_arenas_refused	exact_roundtrip
+compare	134217728	117374991	NA	59161114	853540888	587202560	1121976368	989855768	1123794944	1123794944	NA	1	1

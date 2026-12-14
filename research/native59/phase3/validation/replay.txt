@@ -1,0 +1,46 @@
+arm64
+Reference 517254  Phase 2 557664
+plain_mixed 557881  8W/7L/15T
+copies_rank2 523084  7W/8L/15T
+copies_mixed 514657  13W/2L/15T
+copies_fast 523176  7W/8L/15T
+copies_ans 659203  3W/12L/15T
+copies_raw 839223  4W/11L/15T
+klzp_mixed 571208  6W/9L/15T
+lanes_ans 982214  5W/10L/15T
+lanes_mixed 543113  9W/6L/15T
+auto_mixed 497883  14W/1L/15T
+auto_fast 502210  9W/6L/15T
+auto_16k 499159  14W/1L/15T
+auto_64k 498099  14W/1L/15T
+adaptive 496895  15W/0L/15T
+sampled 498263  14W/1L/15T
+best 496784  15W/0L/15T
+Large vectors: raw=32514401, reference=2723202, adaptive=2412663
+a05eeff478c0cbf07882d2774445cb77bb48731026001fc5bdfee4f53a26c616  ./arm64.tsv
+1715590adf1301aee84ac5c5f4b094da952c62caf72bd21d98f82fb1db63c0a6  ./arm64-scale.tsv
+./test: Mach-O 64-bit executable arm64
+4844 trials, modes 5f, filters 0f, hash 77b99701
+x86_64
+Reference 517254  Phase 2 557664
+plain_mixed 557881  8W/7L/15T
+copies_rank2 523084  7W/8L/15T
+copies_mixed 514657  13W/2L/15T
+copies_fast 523176  7W/8L/15T
+copies_ans 659203  3W/12L/15T
+copies_raw 839223  4W/11L/15T
+klzp_mixed 571208  6W/9L/15T
+lanes_ans 982214  5W/10L/15T
+lanes_mixed 543113  9W/6L/15T
+auto_mixed 497883  14W/1L/15T
+auto_fast 502210  9W/6L/15T
+auto_16k 499159  14W/1L/15T
+auto_64k 498099  14W/1L/15T
+adaptive 496895  15W/0L/15T
+sampled 498263  14W/1L/15T
+best 496784  15W/0L/15T
+Large vectors: raw=32514401, reference=2723202, adaptive=2412663
+a05eeff478c0cbf07882d2774445cb77bb48731026001fc5bdfee4f53a26c616  ./x86_64.tsv
+1715590adf1301aee84ac5c5f4b094da952c62caf72bd21d98f82fb1db63c0a6  ./x86_64-scale.tsv
+./test: Mach-O 64-bit executable x86_64
+4844 trials, modes 5f, filters 0f, hash 77b99701

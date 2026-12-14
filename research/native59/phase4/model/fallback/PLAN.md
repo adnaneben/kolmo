@@ -1,0 +1,5 @@
+# M4 sparse fallback ablation
+
+Fixed hypothesis before measurement on the open development screen. Hold the M4 pipeline at 138df7a2 and change only the automatic long-copy admission path. Try sparse first. Accept its transform if and only if 0 < m ≤ floor(7n/8). Otherwise invoke the original P3 long-copy filter on the same raw input, using the same buffer and hash table. Apply the same automatic admission check to that result. Only when both fail does the pipeline consider record lanes or identity. No choice by measured frame size and no encoder or decoder change elsewhere.
+
+Use all nine inputs and byte hashes from iteration3.tsv only. No transfer, holdout or campaign timing work. Preserve all results, including regressions, declines and ties. Verify each candidate frame against raw through the existing M4 decoder. Compare full envelope cost with external raw fallback to saved P3, M4 and codec 18 costs. Record candidate length at each copy stage and original byte volume subjected to the extra matcher. This volume is a work proxy and does not measure bytes touched or time. This ablation is for research only.

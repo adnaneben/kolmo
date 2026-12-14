@@ -1,0 +1,12 @@
+README.md
+FORMAT.md
+Makefile
+src/cli/cli.c
+tests/check_v12_frames.py
+docs/paper/data/archivers.jsonl
+docs/paper/data/holdout-panel.json
+benchmark/effectmap/validation/pr121/cells.csv
+benchmark/ledger/sizes.tsv
+benchmark/electricity/decision.png
+tests/jpeg/base444.jpg
+tests/khash64_vectors.txt

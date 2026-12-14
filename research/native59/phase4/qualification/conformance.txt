@@ -1,0 +1,6 @@
+candidate: KSA + KBWT (<=128 MiB), N3 sampled via c18 slot, serial (no live reference)
+vectors: 199 records (--quick: inputs above 1.1 MB skipped); encoder outputs equal to the reference: 0, different: 33
+  A/B c18    33 streams: candidate 1079698 bytes, reference 1263992 bytes (-14.580%)
+random: 12 cases, 0 failures
+hostile: 400 mutated streams, 0 failures
+check-independence: 1330 passed, 0 failed, 3 skipped (stage not provided), seed 20261213

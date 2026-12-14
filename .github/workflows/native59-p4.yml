@@ -1,0 +1,62 @@
+name: Native 59 research correctness
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/native59-p4.yml'
+      - 'research/native59/**'
+      - 'src/algo/klzp/**'
+      - 'src/algo/krange/**'
+      - 'src/algo/par.*'
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native and scalar, T1 to T16
+        run: |
+          d=research/native59/phase4
+          uname -sm
+          cc --version
+          "$d/check.sh" "$RUNNER_TEMP/fixtures"
+          "$d/build.sh" "$RUNNER_TEMP/suite" test.c
+          "$RUNNER_TEMP/suite"
+          sh "$d/hardware/check.sh"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: n4-${{ matrix.os }}
+          path: ${{ runner.temp }}/fixtures/*.n4
+          if-no-files-found: error
+          retention-days: 2
+  cross-decode:
+    needs: fixtures
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: n4-*
+          path: ${{ runner.temp }}/peers
+      - name: Require every peer and decode its frames with both implementations
+        run: |
+          d=research/native59/phase4
+          "$d/build.sh" "$RUNNER_TEMP/native" exercise.c
+          "$d/build.sh" "$RUNNER_TEMP/scalar" exercise.c -DP4_SCALAR -DKLZP_NO_SIMD
+          for os in ubuntu-latest ubuntu-24.04-arm macos-latest; do
+            peer="$RUNNER_TEMP/peers/n4-$os"
+            cmp "$peer/native.n4" "$peer/scalar.n4"
+            "$RUNNER_TEMP/native" read "$peer/scalar.n4"
+            "$RUNNER_TEMP/scalar" read "$peer/native.n4"
+          done

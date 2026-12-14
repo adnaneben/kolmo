@@ -1,0 +1,18 @@
+Frozen model: 158 checks, workspace 729544, hash 3fe5aea4
+native neon 65792 queue comparisons passed
+model: 158 checks, workspace 729544, hash 3fe5aea4
+204 exact frames and round trips passed
+min32 neon 65792 queue comparisons passed
+model: 158 checks, workspace 729544, hash 3fe5aea4
+204 exact frames and round trips passed
+portable scalar 65792 queue comparisons passed
+model: 158 checks, workspace 729544, hash 3fe5aea4
+204 exact frames and round trips passed
+sanitized neon 65792 queue comparisons passed
+model: 158 checks, workspace 729544, hash 3fe5aea4
+204 exact frames and round trips passed
+translated sse2 65792 queue comparisons passed
+model: 158 checks, workspace 729544, hash 3fe5aea4
+204 exact frames and round trips passed
+avx2 compile only
+avx512bw compile only

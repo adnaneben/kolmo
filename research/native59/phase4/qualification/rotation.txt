@@ -1,0 +1,6 @@
+rotation cases=1040 encoded streams=72
+rotation cases=1040 encoded streams=72
+identical origin, rotations and complete bzip2 output on this sample
+df44c9ee29d78e29a78c9a5593bf745fa80bf9324f303b81ebc30768aab8f4eb  -
+rotation cases=1040 encoded streams=72
+ASan + UBSan candidate matches reference

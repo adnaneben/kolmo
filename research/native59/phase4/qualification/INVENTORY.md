@@ -1,0 +1,28 @@
+# Independence inventory, 14 December 2026
+
+This read-only audit is pinned to main `8e2d15029a09eebb9060f473a774c944774304c8`, after #151. Removal is incomplete. Preserve notices, histories and licences.
+
+## Findings
+
+1. [Tracked paths](source.tsv) match the two binding sync rules byte for byte. Of 219 files under src, 192 are included by each binding. Both mirrors carry all seven libbsc files listed by NOTICE, three **additional attributed headers** (`algo/lzp.h`, `algo/qlfc.h`, `codecs/bwt_stream.h`) and the five files under `algo/sais`. This is 12 C source/header files per tree, or 36 instances in the three trees, plus the libsais records.
+2. **Additional integration dependency after #149.** At this commit `src/algo/kbz2.c` includes the libsais interface at line 13 and calls `kolmo_sais_bwt_aux` at line 174. The bzip2 rebuild path in codec 58 is affected even after removing codecs 5 and 18. The consumer itself is classified separately from derived files. Its current helper reconstructs suffix order via BWT and LF. A direct KSA of the doubled byte string could instead supply sorted starts below n, using the same suffix tie order. Before retiring the old call, check every emitted byte, original pointer, periodic/tied rotations, maximum workspace, same-cap decoding and the rebuild regression suite. Update both mirrors in the same change.
+3. The Metal authors describe prefix doubling, comparisons against libsais and an API adapter for libcubwt. The five Metal/dispatch paths in the inventory require provenance sign-off. String matches or a common interface alone cannot establish code copying. Likewise, the entries marked reference include comments and interface descriptions. Preserve the history and review each link target.
+4. The ledger's #149 Part 9 checklist still applies to the build, packaging, test-only external comparisons and release documentation. This audit covers current source, source mirrors and available package samples only. At the exact future RC, repeat the inventory, verify the actual compiler/link inputs, inspect built sdist, wheels and crate, and rerun package checks before changing attributions.
+
+## Package samples
+
+[Observed contents](artifacts.tsv) cover 17 local archive copies (14 distinct filename/SHA-256 combinations) found under the project and Kolmo-Reviews, including old review worktrees. **No exact v0.0.3 distribution was present in that set.** Six distinct 0.0.1/0.0.2 crate samples each contain the 12 listed source/header paths and a libsais licence. All five wheel samples have compiled members containing a marker, requiring review against build provenance. The historical 1.x samples use different layouts. A zero count in the path column cannot certify independence. No archive was extracted, modified or run.
+
+## Reproduce
+
+Run `python3 inventory.py --rev 8e2d1502` for the tracked inventory. Pass the desired archive paths instead to audit local packages, for example `python3 inventory.py /path/to/*.whl /path/to/*.crate /path/to/*.tar.gz`. Pass only trusted build artifacts. The script lists tracked objects, compares relative paths and blob IDs with the sync rules, and checks names from #149 plus cubwt and kolmo_sais. Line hits are 1-based and pinned to the given commit. The package mode counts matching members, including binary data, and reports only filenames and hashes so a local checkout path is unnecessary. It counts the SHA-distinct artifact copies once per filename.
+
+## Additional BZip2 migration experiment
+
+[rotation.h](rotation.h) supplies an isolated KSA replacement for the rotation helper in the rebuild encoder. It uses no libsais call. For a block b of n bytes, sort the suffixes of b concatenated with b. Retain starts below n and record the index of start 0. Each compared pair includes at least n bytes, so the first mismatch orders the corresponding rotations. Equal rotations have identical periodic continuations and the shorter suffix wins the tie, preserving the original suffix order. The original-pointer exceptions used by the upstream encoder remain unchanged.
+
+KSA plus one scan takes O(n) time. Let N = 2n. The original visible helper buffers, including the temporary column, request 10N + 8 bytes at peak for a fresh block. Direct KSA requests 5N + 4 max(256, floor(N/4)) + ceil(N/8) bytes. At n = 900,000 this changes 18,000,008 to 11,025,000 bytes (38.75% less) for that helper only. This is allocation arithmetic, not a measured RSS or speed change. Both helpers retain their last maximum working buffers until cleanup.
+
+Run `./rotation.sh` from this directory. It builds two separate processes from disposable copies of pinned source. Only the reference links the original sorter. In the candidate, the script replaces the helper and removes the obsolete include, links the research KSA from this branch and leaves the rest of the encoder unchanged. It compares every origin and rotation offset, every encoded length and all emitted bytes using cmp, then reruns the candidate under ASan and UBSan. The SHA-256 is a fingerprint of that concatenated test record on this host, which uses native integer widths and endianness.
+
+[Observed result](rotation.txt) is exact equality on 1,040 sort cases (all binary words of lengths 1–9, plus constant, period-three and pseudorandom blocks at six sizes up to 900,000) and 72 complete encodes (levels 1 and 9 across the four flag combinations). This does not test the complete codec-58 rebuild pipeline, exception overrides, timed acceptance, production memory admission or every BZip2 level. It remains a prototype. The named dependency and all notices are still present on main.

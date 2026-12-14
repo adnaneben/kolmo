@@ -1,0 +1,5 @@
+# Independent validation protocol
+
+Use the twelve whole files named in inputs.txt at historical repository commit c89c88f26e4998b1166c3957dfc8df06e790a025. These represent mixed repository content and were selected before running the candidates on them. No concatenation, slicing, tuning or exclusion of poor results. These are additional development cases, separate from the frozen synthetic vectors. They are not a sealed production holdout.
+
+The adaptive recipe is fixed at 3e56814c. Price each complete frame including the 24-byte header against raw. Compare with the default codec 18 return from the frozen reference preparation command or raw on decline. The default differs from the synthetic screen's best of five parameter sets. Include the real frame sizes and every raw fallback. For every input require independent encodes, exact frame equality, and decoding both ways for adaptive, mixed, fast, split and sampled. Report the translated x86-64 run separately from physical hardware testing. No timing. Keep prior losses visible. Use the frozen binary and A/A manifest from native59-phase3-window1 for validation.

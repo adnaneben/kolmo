@@ -1,0 +1,12 @@
+date	machine	compiler	candidate	check	configuration	comparisons	expected_refusals	mismatches	result
+2026-12-14	arm64	AppleClang21.0.0	single	exhaustive_binary	O3	109824	NA	0	pass
+2026-12-14	arm64	AppleClang21.0.0	pair	exhaustive_binary	O3	109824	NA	0	pass
+2026-12-14	arm64	AppleClang21.0.0	single	exhaustive_binary	ASan+UBSan_forcewide	109824	NA	0	pass
+2026-12-14	arm64	AppleClang21.0.0	single	exhaustive_binary	TSan	109824	NA	0	pass
+2026-12-14	arm64	AppleClang21.0.0	both	differential	O3	740	560	0	pass
+2026-12-14	arm64	AppleClang21.0.0	both	differential	ASan+UBSan_forcewide	740	560	0	pass
+2026-12-14	arm64	AppleClang21.0.0	both	differential	TSan	740	560	0	pass
+2026-12-14	x86_64_Rosetta	AppleClang21.0.0	both	differential	O3	740	560	0	pass
+2026-12-14	arm64	AppleClang21.0.0	both	differential_with_16MiB+1	O3	750	568	0	pass
+2026-12-14	arm64	AppleClang21.0.0	single	single_symbol_128MiB	O3_T16	1	0	0	pass
+2026-12-14	arm64	AppleClang21.0.0	pair	single_symbol_128MiB	O3_T16	1	0	0	pass
