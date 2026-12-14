@@ -28,11 +28,16 @@ trace "$d/frame.c" -Dkolmo_krans_compress=kp_frame_route -o "$out/frame.o"
 trace "$b/sort.c" -o "$out/sort.o"
 trace "$b/inverse.c" -o "$out/inverse.o"
 trace src/algo/par.c -o "$out/par.o"
-build -Wno-missing-field-initializers -c src/algo/klz.c -Dkolmo_krans_compress_lim=kp_klz_route -o "$out/klz.o"
+build -Wno-missing-field-initializers -Wno-misleading-indentation -c src/algo/klz.c \
+    -Dkolmo_krans_compress_lim=kp_klz_route -o "$out/klz.o"
 build "$k/test.c" "$d/probe.c" tests/independence/inputs.c src/algo/khuf.c \
     "$out/stock.o" "$out/packed.o" "$out/frame.o" "$out/sort.o" "$out/inverse.o" \
     "$out/par.o" "$out/klz.o" -lpthread -o "$out/check"
 "$out/check" > "$out/results.csv"
+build "$k/concurrent.c" "$d/probe.c" tests/independence/inputs.c \
+    "$out/stock.o" "$out/packed.o" -lpthread -o "$out/concurrent"
+"$out/concurrent" > "$out/concurrent.csv"
+cmp "$k/concurrent.csv" "$out/concurrent.csv"
 python3 -B - "$out" <<'PY'
 from pathlib import Path
 import csv, hashlib, sys

@@ -1,0 +1,4 @@
+threads,exact_outputs,exact_decodes,packed_internal_peak,caller_capacity_sum,stock_scratch_sum
+2,2,2,0,84544,147520
+4,4,4,0,307328,540800
+10,10,10,0,901953,1589568

@@ -3,7 +3,8 @@
 Research only. This removes one heap allocation in Kolmo's static rANS encoder.
 It changes the order in which the eight independent states are visited.
 There is no new codec ID, candidate H change, decoder change or production hook.
-These are untimed, single-worker, generated development cases.
+These are untimed generated development cases. The differential frame checks
+are single-worker. A separate check covers simultaneous disjoint calls.
 
 ## Method and origin
 
@@ -66,6 +67,15 @@ scope measures stack, allocator overhead, RSS, physical footprint or test copies
   data and three were in a refused random frame. Both encoders returned zero
   for random and alpha at all three levels. The CSV marks missing frames with
   a dash. No successful frame changed size. No timing or speed conclusion.
+- [Concurrent checks](concurrent.csv) release 2, 4 and 10 generated calls from
+  one barrier. Every call has a disjoint immutable input, bounded output and
+  decode buffer. All outputs equal stock and all stock decodes restore exactly.
+  The packed encoder requested zero internal heap while the calls were active.
+  At 10 calls, caller output capacities total 901,953 B. The stock encoder's
+  per-call scratch formula totals 1,589,568 B. These sums exclude input, output,
+  decode, thread stack, allocator and runtime costs. Barrier release proves
+  thread-safe concurrent correctness in this harness, not physical overlap or
+  a global reservation policy.
 
 ## Replay
 
@@ -87,14 +97,29 @@ cmp "$k/evidence.csv" build/krans-pack/opt.csv
 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer' \
     python3 -B "$d/guard.py" sh "$k/check.sh" > build/krans-pack/san.csv
 cmp "$k/evidence.csv" build/krans-pack/san.csv
+CFLAGS='-O1 -g -fsanitize=thread -fno-omit-frame-pointer' \
+    python3 -B "$d/guard.py" sh "$k/check.sh" > build/krans-pack/tsan.csv
+cmp "$k/evidence.csv" build/krans-pack/tsan.csv
+cmp "$k/concurrent.csv" build/krans-pack/concurrent.csv
 ```
 
 ## Open risks
 
 Use disjoint input and output and a real writable capacity. Bytes beyond the
-returned payload can change, including on failure. Overlapping buffers, oversized
-counts beyond stock's representable domain and simultaneous calls are unqualified.
+returned payload can change, including on failure. Overlapping buffers and
+oversized counts beyond stock's representable domain remain unqualified.
+Simultaneous disjoint calls now have generated correctness and internal-request
+evidence, while their complete physical memory, scheduling and admission remain
+unqualified.
 A strided pass per lane may lose instruction parallelism or increase cache traffic.
 Admission declarations and allocation-failure semantics need separate review.
 Keep this isolated pending independent validation, architecture and physical
 memory evidence, and controlled timing by Claude. No holdout was accessed.
+
+The concurrent addition was also replayed on Linux x86-64 with GCC. Optimised,
+ASan/UBSan and TSan runs produced the checked-in evidence. LeakSanitizer itself
+could not start in that executor because it runs under ptrace, so the successful
+ASan/UBSan replay used `ASAN_OPTIONS=detect_leaks=0`. This does not establish a
+leak check. GCC also diagnoses two existing misleading-indentation lines in
+`klz.c`; the replay suppresses that warning only for the unmodified KLZH2
+translation unit, as it already does for its partial initialisers.
