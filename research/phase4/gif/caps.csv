@@ -1,0 +1,13 @@
+input,arm,T,MiB,raw,frame,codec,declaration,frame_sha256,exact,cross_decode,trials
+labels.interlaced.gif,plain,1,256,20013,19770,7,40,86db8830b29de91131b5353de9ed1e51539052f029bb19b06ebbf09f34e3f3c6,1,,
+labels.interlaced.gif,stock,1,256,20013,19770,7,40,86db8830b29de91131b5353de9ed1e51539052f029bb19b06ebbf09f34e3f3c6,1,,
+labels.interlaced.gif,all,1,256,20013,19770,7,40,86db8830b29de91131b5353de9ed1e51539052f029bb19b06ebbf09f34e3f3c6,1,,
+labels.interlaced.gif,plain,1,320,20013,19770,7,40,a6bdf789e877bbc38be85fc1edd1f926b864249e073ba7351e6e3d9d3d3e6044,1,,
+labels.interlaced.gif,stock,1,320,20013,19770,7,40,a6bdf789e877bbc38be85fc1edd1f926b864249e073ba7351e6e3d9d3d3e6044,1,,
+labels.interlaced.gif,all,1,320,20013,19770,7,40,a6bdf789e877bbc38be85fc1edd1f926b864249e073ba7351e6e3d9d3d3e6044,1,,
+motion-control.gif,plain,1,256,64151,61675,7,40,e6e7214c202430420954cb13edde6baaff8dd3ef1d54e5bbfef38672e5cbde55,1,,
+motion-control.gif,stock,1,256,64151,61675,7,40,e6e7214c202430420954cb13edde6baaff8dd3ef1d54e5bbfef38672e5cbde55,1,,
+motion-control.gif,all,1,256,64151,61675,7,40,e6e7214c202430420954cb13edde6baaff8dd3ef1d54e5bbfef38672e5cbde55,1,,
+motion-control.gif,plain,1,320,64151,61675,7,40,32e10a1dc1440169f73e435bf5b37eecb6e63e6e5e3ecd8c2082544aa498d626,1,,
+motion-control.gif,stock,1,320,64151,61675,7,40,32e10a1dc1440169f73e435bf5b37eecb6e63e6e5e3ecd8c2082544aa498d626,1,,
+motion-control.gif,all,1,320,64151,61675,7,40,32e10a1dc1440169f73e435bf5b37eecb6e63e6e5e3ecd8c2082544aa498d626,1,,

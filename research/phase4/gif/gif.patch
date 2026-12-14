@@ -1,0 +1,811 @@
+diff --git a/src/algo/srb.c b/src/algo/srb.c
+index 3042f257..d1203af1 100644
+--- a/src/algo/srb.c
++++ b/src/algo/srb.c
+@@ -249,7 +249,7 @@ static int ob_put(obuf *o, const uint8_t *s, size_t k) {
+     o->n += k; return 0;
+ }
+ /* append the stream of kind with parameters par[*pos..) and content raw[0..rawn) to o */
+-static int rebuild(int kind, const uint8_t *par, size_t pn, size_t *pos, const uint8_t *raw, size_t rawn, obuf *o) {
++static int rebuild(int kind, const uint8_t *par, size_t pn, size_t *pos, const uint8_t *raw, size_t rawn, obuf *o, int mask, size_t extra) {
+     uint8_t *s = NULL; size_t sn = 0; int r = -1;
+     const size_t left = o->lim - o->n;   /* the stream, as it is appended, fits in what is left of the output */
+     if (!left) return -1;
+@@ -263,6 +263,9 @@ static int rebuild(int kind, const uint8_t *par, size_t pn, size_t *pos, const u
+         if (kind == SRB_K_GIF) {
+             if (*pos >= pn) return -1;
+             form = par[(*pos)++];
++            if (extra > pn - *pos) return -1;
++            *pos += extra;
++            if (mask) form &= 1;
+             if (form > 1) return -1;
+             if (form == 1) { if (uv_get(par, pn, pos, &nsub) || nsub == 0 || nsub > pn - *pos) return -1; sizes = *pos; *pos += (size_t)nsub; }
+         }
+@@ -395,19 +398,395 @@ int srb_forward(const uint8_t *in, size_t n, const srb_opts *opts, uint8_t **out
+     return 0;
+ }
+
++static const int srb_motion_axis[7] = {0, -1, 1, -2, 2, -4, 4};
++
++static uint8_t srb_motion_pixel(const uint8_t *previous, size_t n, unsigned width,
++                                size_t pos, int x, int y) {
++    const int col = (int)(pos % width) + x, row = (int)(pos / width) + y;
++    if (col < 0 || col >= (int)width || row < 0 || row >= (int)(n / width)) return 0;
++    return previous[(size_t)row * width + (unsigned)col];
++}
++
++unsigned srb_gif_motion_score(const uint8_t *current, const uint8_t *previous, size_t n,
++                              unsigned width, unsigned id) {
++    unsigned equal = 0;
++    const size_t stride = n / 256 + 1;
++    const int x = id ? srb_motion_axis[(id - 1) % 7] : 0;
++    const int y = id ? srb_motion_axis[(id - 1) / 7] : 0;
++    for (size_t i = 0; i < n; i += stride) {
++        uint8_t ref = id ? srb_motion_pixel(previous, n, width, i, x, y) : previous[i];
++        equal += current[i] == ref;
++    }
++    return equal;
++}
++
++void srb_gif_motion_xor(uint8_t *out, const uint8_t *current, const uint8_t *previous,
++                        size_t n, unsigned width, unsigned id) {
++    const int x = id ? srb_motion_axis[(id - 1) % 7] : 0;
++    const int y = id ? srb_motion_axis[(id - 1) / 7] : 0;
++    for (size_t i = 0; i < n; i++) {
++        uint8_t ref = id ? srb_motion_pixel(previous, n, width, i, x, y) : previous[i];
++        out[i] = current[i] ^ ref;
++    }
++}
++
++static uint32_t srb_gif_width(const uint8_t *gif, size_t n, size_t raster_start, size_t pixels, int allow_interlace, int *is_interlaced, int *global_palette) {
++    if (n < 13 || memcmp(gif, "GIF8", 4) || raster_start > n || !pixels) return 0;
++    size_t p = 13;
++    if (gif[10] & 128) p += (size_t)3 << ((gif[10] & 7) + 1);
++    while (p < raster_start) {
++        if (gif[p] == 0x21) {
++            if (n - p < 3) return 0;
++            p = gif_skip(gif, n, p + 2);
++            if (!p) return 0;
++        } else if (gif[p] == 0x2c && n - p >= 11) {
++            uint32_t width = gif[p + 5] | (uint32_t)gif[p + 6] << 8;
++            uint32_t height = gif[p + 7] | (uint32_t)gif[p + 8] << 8;
++            uint8_t flags = gif[p + 9];
++            p += 11;
++            if (flags & 128) p += (size_t)3 << ((flags & 7) + 1);
++            if (p > n) return 0;
++            if (p == raster_start) {
++                if (is_interlaced) *is_interlaced = !!(flags & 64);
++                if (global_palette) *global_palette = (gif[10] & 128) && !(flags & 128);
++                return (allow_interlace || !(flags & 64)) && width && (uint64_t)width * height == pixels ? width : 0;
++            }
++            p = gif_skip(gif, n, p);
++            if (!p) return 0;
++        } else return 0;
++    }
++    return 0;
++}
++
++unsigned srb_gif_layout_width(const uint8_t *original, size_t n, const uint8_t *layout, size_t ln, size_t *offset, int allow_interlace) {
++    if (ln < 6 || (memcmp(layout,"SRB1",4) && memcmp(layout,"SRB2",4))) return 0;
++    size_t pos = 4;
++    uint64_t recipes, count, gap, pixels;
++    if (uv_get(layout, ln, &pos, &recipes) || recipes > ln - pos) return 0;
++    size_t body = pos + (size_t)recipes;
++    if (uv_get(layout, body, &pos, &count) || count != 1 ||
++        uv_get(layout, body, &pos, &gap) || gap > ln - body ||
++        uv_get(layout, body, &pos, &pixels) || pixels > ln - body - gap ||
++        pos >= body || layout[pos] != SRB_K_GIF) return 0;
++    *offset = body + (size_t)gap;
++    return srb_gif_width(original, n, (size_t)gap, (size_t)pixels, allow_interlace, NULL, NULL);
++}
++
++/* Marker 128/129 describes a single interlaced GIF in display order. Its low bit
++ * retains the ordinary sub-block form. The 132/133 variant also codes the
++ * global palette as channel deltas and substitutes color ranks in the raster.
++ * Temporal markers use bit 1. */
++enum { GIF_DISPLAY_ORDER = 0x80, GIF_DISPLAY_PALETTE = 0x84 };
++
++typedef struct { uint32_t key; unsigned index; } gif_color;
++
++static int gif_color_compare(const void *a, const void *b) {
++    const gif_color *left = a, *right = b;
++    if (left->key != right->key) return left->key < right->key ? -1 : 1;
++    return (left->index > right->index) - (left->index < right->index);
++}
++
++static void gif_color_ranks(const uint8_t *palette, unsigned colors, uint8_t map[256], int inverse) {
++    gif_color order[256];
++    for (unsigned i = 0; i < 256; i++) map[i] = (uint8_t)i;
++    for (unsigned i = 0; i < colors; i++) {
++        unsigned r = palette[3*i], g = palette[3*i+1], b = palette[3*i+2];
++        /* Group by red-blue difference, then order shades by green.
++         * The source index makes the order deterministic for duplicate colors. */
++        uint32_t group = (r + 256 - b) / 8;
++        order[i] = (gif_color){group << 24 | g << 16 | r << 8 | b, i};
++    }
++    qsort(order, colors, sizeof(order[0]), gif_color_compare);
++    for (unsigned i = 0; i < colors; i++) {
++        if (inverse) map[i] = (uint8_t)order[i].index;
++        else map[order[i].index] = (uint8_t)i;
++    }
++}
++
++static void gif_palette_delta(uint8_t *palette, unsigned colors, int inverse) {
++    uint8_t work[3 * 256];
++    for (unsigned channel = 0; channel < 3; channel++) {
++        unsigned previous = 0;
++        for (unsigned i = 0; i < colors; i++) {
++            unsigned rgb = 3*i + channel, plane = channel*colors + i;
++            if (inverse) {
++                unsigned z = palette[plane];
++                previous = (previous + (z & 1 ? 256 - (z + 1) / 2 : z / 2)) & 255;
++                work[rgb] = (uint8_t)previous;
++            } else {
++                unsigned current = palette[rgb], delta = (current + 256 - previous) & 255;
++                work[plane] = (uint8_t)(delta < 128 ? 2*delta : 2*(256-delta)-1);
++                previous = current;
++            }
++        }
++    }
++    memcpy(palette, work, 3*colors);
++}
++
++static void copy_interlace_rows(uint8_t *out, const uint8_t *in, size_t width,
++                                size_t height, int to_display_order) {
++    static const uint8_t first[] = {0, 4, 2, 1}, stride[] = {8, 8, 4, 2};
++    size_t stream_row = 0;
++    for (unsigned pass = 0; pass < 4; pass++) {
++        for (size_t row = first[pass]; row < height; row += stride[pass], stream_row++) {
++            size_t dest = to_display_order ? row : stream_row;
++            size_t src = to_display_order ? stream_row : row;
++            memcpy(out + dest * width, in + src * width, width);
++        }
++    }
++}
++
++int srb_gif_display_order(const uint8_t *gif, size_t n, uint8_t *layout, size_t ln) {
++    size_t pos = 4;
++    uint64_t recipes, count, gap, pixels;
++    if (ln < 6 || memcmp(layout, "SRB1", 4) || uv_get(layout, ln, &pos, &recipes) ||
++        recipes > ln - pos) return 0;
++    size_t body = pos + (size_t)recipes;
++    if (uv_get(layout, body, &pos, &count) || count != 1 ||
++        uv_get(layout, body, &pos, &gap) || gap > ln - body ||
++        uv_get(layout, body, &pos, &pixels) || pixels > ln - body - gap ||
++        pos >= body || layout[pos++] != SRB_K_GIF || pos >= body || layout[pos] > 1) return 0;
++    int interlaced = 0;
++    unsigned width = srb_gif_width(gif, n, (size_t)gap, (size_t)pixels, 1, &interlaced, NULL);
++    if (!width || !interlaced || !pixels || pixels > SRB_GIF_TEMPORAL_MAX) return 0;
++    uint8_t *raw = layout + body + (size_t)gap;
++    uint8_t *work = malloc((size_t)pixels);
++    if (!work) return 0;
++    copy_interlace_rows(work, raw, width, (size_t)pixels / width, 1);
++    memcpy(raw, work, (size_t)pixels);
++    free(work);
++    layout[3] = '2';
++    layout[pos] |= GIF_DISPLAY_ORDER;
++    return 1;
++}
++
++int srb_gif_palette_layout(uint8_t *layout, size_t ln) {
++    size_t pos = 4;
++    uint64_t recipes, count, gap, pixels;
++    if (ln < 6 || memcmp(layout, "SRB2", 4) || uv_get(layout, ln, &pos, &recipes) ||
++        recipes > ln - pos) return 0;
++    size_t body = pos + (size_t)recipes;
++    if (uv_get(layout, body, &pos, &count) || count != 1 ||
++        uv_get(layout, body, &pos, &gap) || gap > ln - body ||
++        uv_get(layout, body, &pos, &pixels) || pixels > ln - body - gap ||
++        pos >= body || layout[pos++] != SRB_K_GIF || pos >= body ||
++        (layout[pos] & ~1u) != GIF_DISPLAY_ORDER) return 0;
++    uint8_t *gif = layout + body;
++    int interlaced, global_palette;
++    if (!srb_gif_width(gif, (size_t)gap, (size_t)gap, (size_t)pixels, 1, &interlaced, &global_palette) ||
++        !interlaced || !global_palette || pixels > SRB_GIF_TEMPORAL_MAX) return 0;
++    unsigned colors = 2u << (gif[10] & 7);
++    uint8_t map[256];
++    gif_color_ranks(gif + 13, colors, map, 0);
++    gif_palette_delta(gif + 13, colors, 0);
++    uint8_t *raster = gif + (size_t)gap;
++    for (size_t i = 0; i < (size_t)pixels; i++) raster[i] = map[raster[i]];
++    layout[pos] |= GIF_DISPLAY_PALETTE ^ GIF_DISPLAY_ORDER;
++    return 1;
++}
++
++/* Inspect only a freshly built SRB1 layout. Preserve all recipe bytes and frame raster orders. */
++size_t srb_gif_layout_spans(const uint8_t *original, size_t n, const uint8_t *layout, size_t ln,
++                            srb_gif_span *spans, size_t capacity) {
++    if (ln < 6 || memcmp(layout, "SRB1", 4)) return 0;
++    size_t pos = 4, original_end = 0;
++    uint64_t recipes, count;
++    if (uv_get(layout, ln, &pos, &recipes) || recipes > ln - pos) return 0;
++    size_t end = pos + (size_t)recipes, body = end;
++    if (uv_get(layout, end, &pos, &count) || count < 2 || count > capacity) return 0;
++    for (size_t i = 0; i < count; i++) {
++        uint64_t gap, pixels;
++        if (uv_get(layout, end, &pos, &gap) || gap > ln - body || gap > n - original_end ||
++            uv_get(layout, end, &pos, &pixels) || pixels > ln - body - gap ||
++            pos >= end || layout[pos++] != SRB_K_GIF || pos >= end) return 0;
++        size_t form_offset = pos;
++        unsigned form = layout[pos++];
++        if (form == 1) {
++            uint64_t nsub;
++            if (uv_get(layout, end, &pos, &nsub) || !nsub || nsub > end - pos) return 0;
++            pos += (size_t)nsub;
++        } else if (form) return 0;
++        klzw_params params;
++        if (klzw_params_get(layout, end, &pos, &params)) return 0;
++        klzw_params_free(&params);
++        size_t start = original_end + (size_t)gap;
++        int interlaced = 0;
++        unsigned width = srb_gif_width(original, n, start, (size_t)pixels, 1, &interlaced, NULL);
++        if (!width || !pixels || !(original_end = gif_skip(original, n, start))) return 0;
++        body += (size_t)gap;
++        spans[i] = (srb_gif_span){body, (size_t)pixels, form_offset, width, interlaced};
++        body += (size_t)pixels;
++    }
++    return pos == end ? (size_t)count : 0;
++}
++
++/* The local experiment uses GIF form marker 63 and keeps exact LZW parameters. */
++#define SRB_LOCAL_MARK 63u
++#define SRB_LOCAL_TILE 16u
++#define SRB_LOCAL_MAX_SIDE (256 * 1024u)
++static const int srb_local_axis[3] = {0, -2, 2};
++
++static size_t srb_local_tiles(size_t n, unsigned width) {
++    return ((width + 15) / 16) * ((n / width + 15) / 16);
++}
++
++static uint8_t srb_local_predict(const uint8_t *previous, size_t n, unsigned width, size_t at,
++                                 unsigned motion, const uint8_t map[256]) {
++    return map[srb_motion_pixel(previous, n, width, at, srb_local_axis[motion % 3], srb_local_axis[motion / 3])];
++}
++
++static unsigned srb_local_score(const uint8_t *cur, const uint8_t *prev, size_t n, unsigned width,
++                                size_t row, size_t col, unsigned move, const uint8_t map[256]) {
++    unsigned same = 0;
++    for (size_t y = row; y < row + SRB_LOCAL_TILE && y < n / width; y += 3)
++        for (size_t x = col; x < col + SRB_LOCAL_TILE && x < width; x += 3) {
++            size_t at = y * width + x;
++            same += cur[at] == srb_local_predict(prev, n, width, at, move, map);
++        }
++    return same;
++}
++
++static void srb_local_apply(uint8_t *dst, const uint8_t *src, const uint8_t *prev, size_t n,
++                            unsigned width, const uint8_t map[256], const uint8_t *moves) {
++    size_t tile_columns = (width + 15) / 16;
++    for (size_t i = 0; i < n; i++) {
++        size_t tile = (i / width / 16) * tile_columns + (i % width / 16);
++        dst[i] = src[i] ^ srb_local_predict(prev, n, width, i, moves ? moves[tile] : 0, map);
++    }
++}
++
++static size_t srb_local_palette(const uint8_t *cur, const uint8_t *prev, size_t n,
++                                uint8_t map[256], uint8_t pairs[512], uint32_t *matches) {
++    memset(matches, 0, 65536 * sizeof *matches);
++    size_t stride = n / 8192 + 1;
++    for (size_t i = 0; i < n; i += stride) matches[256u * prev[i] + cur[i]]++;
++    size_t count = 0;
++    for (unsigned c = 0; c < 256; c++) {
++        const uint32_t *row = matches + 256u * c;
++        unsigned best = c;
++        for (unsigned j = 0; j < 256; j++) if (row[j] > row[best]) best = j;
++        if (row[best] >= row[c] + 4 && best != c) {
++            map[c] = (uint8_t)best;
++            pairs[2 * count] = (uint8_t)c;
++            pairs[2 * count + 1] = (uint8_t)best;
++            count++;
++        }
++    }
++    return count;
++}
++
++/* Side records are inserted immediately after the form byte. Stock recipes and all
++ * original GIF bytes remain intact. Compare complete encoded frames outside this helper. */
++int srb_gif_local_layout(const uint8_t *original, size_t n, const uint8_t *layout, size_t ln,
++                         int palette, int blocks, uint8_t **out, size_t *outn, unsigned *used) {
++    srb_gif_span frames[64];
++    size_t count = srb_gif_layout_spans(original, n, layout, ln, frames, 64);
++    *out = NULL; *outn = 0; *used = 0;
++    if (count < 2) return 0;
++    size_t begin = 4;
++    uint64_t recipes;
++    if (uv_get(layout, ln, &begin, &recipes) || recipes > ln - begin) return 0;
++    size_t old_end = begin + (size_t)recipes;
++    obuf meta = {0}; meta.lim = (size_t)recipes + SRB_LOCAL_MAX_SIDE;
++    uint8_t *body = malloc(ln - old_end);
++    uint32_t *matches = palette ? calloc(65536, sizeof *matches) : NULL;
++    if (!body || (palette && !matches)) { free(body); free(matches); return -1; }
++    memcpy(body, layout + old_end, ln - old_end);
++    size_t last = begin;
++    for (size_t i = 1; i < count; i++) {
++        srb_gif_span a = frames[i], b = frames[i - 1];
++        if (a.pixels < 256 || a.pixels != b.pixels || a.width != b.width ||
++            a.pixels > SRB_GIF_TEMPORAL_MAX || a.interlaced || b.interlaced) continue;
++        const uint8_t *cur = layout + a.offset, *prev = layout + b.offset;
++        uint8_t map[256], pairs[512], side[20];
++        for (unsigned k = 0; k < 256; k++) map[k] = (uint8_t)k;
++        size_t np = palette ? srb_local_palette(cur, prev, a.pixels, map, pairs, matches) : 0;
++        size_t nt = blocks ? srb_local_tiles(a.pixels, a.width) : 0;
++        uint8_t *moves = nt ? calloc(nt, 1) : NULL;
++        if (nt && !moves) goto fail;
++        size_t moved = 0;
++        if (moves) {
++            size_t tile = 0;
++            for (size_t y = 0; y < a.pixels / a.width; y += 16) for (size_t x = 0; x < a.width; x += 16) {
++                unsigned best = srb_local_score(cur, prev, a.pixels, a.width, y, x, 0, map);
++                unsigned threshold = best + 2;
++                for (unsigned id = 1; id < 9; id++) {
++                    unsigned s = srb_local_score(cur, prev, a.pixels, a.width, y, x, id, map);
++                    if (s > best && s >= threshold) { best = s; moves[tile] = (uint8_t)id; }
++                }
++                moved += moves[tile++] != 0;
++            }
++        }
++        if (!np && !moved) { free(moves); continue; }
++        size_t side_n = uv_put(side, np);
++        side_n += uv_put(side + side_n, moved ? nt : 0);
++        if (side_n + 2 * np + (moved ? nt : 0) > SRB_LOCAL_MAX_SIDE ||
++            a.form_offset >= old_end || a.form_offset < last) { free(moves); goto fail; }
++        uint8_t form = (uint8_t)((layout[a.form_offset] & 1) | 2 | SRB_LOCAL_MARK << 2);
++        if (ob_put(&meta, layout + last, a.form_offset - last) || ob_put(&meta, &form, 1) ||
++            ob_put(&meta, side, side_n) || (np && ob_put(&meta, pairs, 2 * np)) ||
++            (moved && ob_put(&meta, moves, nt))) { free(moves); goto fail; }
++        last = a.form_offset + 1;
++        srb_local_apply(body + a.offset - old_end, cur, prev, a.pixels, a.width, map, moved ? moves : NULL);
++        free(moves);
++        (*used)++;
++    }
++    if (!*used) { free(body); free(matches); return 0; }
++    if (ob_put(&meta, layout + last, old_end - last) || meta.n - recipes > SRB_LOCAL_MAX_SIDE) goto fail;
++    uint8_t hdr[14] = {'S','R','B','2'};
++    size_t hn = 4 + uv_put(hdr + 4, meta.n);
++    size_t total = hn + meta.n + ln - old_end;
++    uint8_t *result = malloc(total);
++    if (!result) goto fail;
++    memcpy(result, hdr, hn); memcpy(result + hn, meta.p, meta.n);
++    memcpy(result + hn + meta.n, body, ln - old_end);
++    free(meta.p); free(body); free(matches);
++    *out = result; *outn = total;
++    return 0;
++fail:
++    free(meta.p); free(body); free(matches);
++    return -1;
++}
++
++static int srb_local_read(const uint8_t *in, size_t end, size_t at, size_t pixels, unsigned width,
++                          uint8_t map[256], const uint8_t **moves, size_t *extra) {
++    size_t begin = at;
++    uint64_t np, nt;
++    if (!width || pixels % width || uv_get(in, end, &at, &np) || np > 256 ||
++        uv_get(in, end, &at, &nt) || (nt && nt != srb_local_tiles(pixels, width)) ||
++        2 * np + nt > end - at) return -1;
++    uint8_t seen[256] = {0};
++    for (unsigned i = 0; i < 256; i++) map[i] = (uint8_t)i;
++    for (size_t i = 0; i < np; i++) {
++        unsigned key = in[at++];
++        if (seen[key]++) return -1;
++        map[key] = in[at++];
++    }
++    for (size_t i = 0; i < nt; i++) if (in[at + i] >= 9) return -1;
++    *moves = nt ? in + at : NULL;
++    *extra = at + (size_t)nt - begin;
++    return 0;
++}
++
+ int srb_recipe_len(const uint8_t *in, size_t n, uint64_t *rl) {
+     size_t pos = 4;
+-    if (n < 6 || memcmp(in, "SRB1", 4) || uv_get(in, n, &pos, rl) || *rl > n - pos) return -1;
++    if (n < 6 || (memcmp(in, "SRB1", 4) && memcmp(in, "SRB2", 4)) || uv_get(in, n, &pos, rl) || *rl > n - pos) return -1;
+     return 0;
+ }
+ int srb_inverse(const uint8_t *in, size_t n, size_t cap, uint8_t **out, size_t *outn) {
+     *out = NULL; *outn = 0;
+-    if (n < 6 || memcmp(in, "SRB1", 4)) return -1;
++    if (n < 6 || (memcmp(in, "SRB1", 4) && memcmp(in, "SRB2", 4))) return -1;
++    const int experiment = in[3] == '2';
+     size_t pos = 4; uint64_t rl, cnt;
+     if (uv_get(in, n, &pos, &rl) || rl > n - pos) return -1;
+     size_t rend = pos + (size_t)rl, bp = rend;
+     if (uv_get(in, rend, &pos, &cnt) || cnt > rl) return -1;
+     obuf o = {0}; o.lim = cap; int r = 0;
++    uint8_t *scratch[2] = {NULL, NULL};
++    size_t scratch_cap[2] = {0, 0}, previous_size = 0;
++    unsigned motion_count = 0;
++    const uint8_t *previous = NULL;
++
+     for (uint64_t k = 0; k < cnt && !r; k++) {
+         uint64_t gap, dl;
+         if (uv_get(in, rend, &pos, &gap) || uv_get(in, rend, &pos, &dl) || pos >= rend) { r = -1; break; }
+@@ -417,13 +796,63 @@ int srb_inverse(const uint8_t *in, size_t n, size_t cap, uint8_t **out, size_t *
+         if ((r = ob_put(&o, in + bp, (size_t)gap))) break;
+         bp += (size_t)gap;
+         if (kind < SRB_K_BZ2 || kind > SRB_K_PSD) { r = -1; break; }
+-        r = rebuild(kind, in, rend, &pos, in + bp, (size_t)dl, &o);
++        const uint8_t *raw = in + bp;
++        if (experiment && (kind != SRB_K_GIF || cnt > 64)) { r = -1; break; }
++        int temporal = experiment && kind == SRB_K_GIF && pos < rend && (in[pos] & 2);
++        size_t extra = 0;
++        if (temporal) {
++            if (!previous || dl != previous_size || !dl || dl > SRB_GIF_TEMPORAL_MAX) { r = -1; break; }
++            unsigned motion = in[pos] >> 2, width = 0;
++            if (motion) {
++                if ((motion > SRB_GIF_MOTION_COUNT && motion != SRB_LOCAL_MARK) || ++motion_count > 63) { r = -1; break; }
++                width = srb_gif_width(o.p, o.n, o.n, (size_t)dl, 0, NULL, NULL);
++                if (!width) { r = -1; break; }
++            }
++            /* A shifted predictor may read either side of the output index. */
++            unsigned slot = motion && previous == scratch[0] ? 1 : 0;
++            if (dl > scratch_cap[slot]) {
++                uint8_t *grown = realloc(scratch[slot], (size_t)dl);
++                if (!grown) { r = -2; break; }
++                scratch[slot] = grown;
++                scratch_cap[slot] = (size_t)dl;
++            }
++            if (motion == SRB_LOCAL_MARK) {
++                uint8_t map[256]; const uint8_t *moves;
++                if (srb_local_read(in, rend, pos + 1, (size_t)dl, width, map, &moves, &extra)) { r = -1; break; }
++                srb_local_apply(scratch[slot], raw, previous, (size_t)dl, width, map, moves);
++            } else srb_gif_motion_xor(scratch[slot], raw, previous, (size_t)dl, width, motion);
++            raw = scratch[slot];
++        }
++        int mask_form = temporal;
++        unsigned gif_form = experiment && kind == SRB_K_GIF && cnt == 1 && pos < rend ? in[pos] & ~1u : 0;
++        if (gif_form == GIF_DISPLAY_ORDER || gif_form == GIF_DISPLAY_PALETTE) {
++            int interlaced = 0, global_palette = 0;
++            unsigned width = srb_gif_width(o.p, o.n, o.n, (size_t)dl, 1, &interlaced, &global_palette);
++            if (!width || !interlaced || !dl || dl > SRB_GIF_TEMPORAL_MAX ||
++                (gif_form == GIF_DISPLAY_PALETTE && !global_palette)) { r = -1; break; }
++            scratch[0] = malloc((size_t)dl);
++            if (!scratch[0]) { r = -2; break; }
++            copy_interlace_rows(scratch[0], raw, width, (size_t)dl / width, 0);
++            if (gif_form == GIF_DISPLAY_PALETTE) {
++                unsigned colors = 2u << (o.p[10] & 7);
++                uint8_t map[256];
++                gif_palette_delta(o.p + 13, colors, 1);
++                gif_color_ranks(o.p + 13, colors, map, 1);
++                for (size_t i = 0; i < (size_t)dl; i++) scratch[0][i] = map[scratch[0][i]];
++            }
++            raw = scratch[0];
++            mask_form = 1;
++        }
++        r = rebuild(kind, in, rend, &pos, raw, (size_t)dl, &o, mask_form, extra);
++        previous = kind == SRB_K_GIF ? raw : NULL;
++        previous_size = (size_t)dl;
+         bp += (size_t)dl;
+         if (!r && o.n > cap) r = -1;
+     }
+     if (!r && pos != rend) r = -1;
+     if (!r && n - bp > cap - (o.n < cap ? o.n : cap)) r = -1;
+     if (!r) r = ob_put(&o, in + bp, n - bp);
++    free(scratch[0]); free(scratch[1]);
+     if (r) { free(o.p); return r; }
+     if (!o.p) { o.p = malloc(1); if (!o.p) return -2; }
+     *out = o.p; *outn = o.n;
+diff --git a/src/algo/srb.h b/src/algo/srb.h
+index 277a49d0..c1483008 100644
+--- a/src/algo/srb.h
++++ b/src/algo/srb.h
+@@ -64,6 +64,20 @@ typedef struct {
+  * the streams kept hold fewer than opts->min_comp compressed bytes (no output; stats are filled). The output is a
+  * function of the input and the options. opts and stats may be NULL. */
+ int srb_forward(const uint8_t *in, size_t n, const srb_opts *opts, uint8_t **out, size_t *outn, srb_stats *stats);
++typedef struct { size_t offset, pixels, form_offset; unsigned width; int interlaced; } srb_gif_span;
++/* IDs 1..49 select a displacement on the 7×7 grid. ID 0 is the legacy XOR. */
++#define SRB_GIF_MOTION_COUNT 49u
++unsigned srb_gif_motion_score(const uint8_t *current, const uint8_t *previous, size_t n, unsigned width, unsigned id);
++void srb_gif_motion_xor(uint8_t *out, const uint8_t *current, const uint8_t *previous,
++                        size_t n, unsigned width, unsigned id);
++#define SRB_GIF_TEMPORAL_MAX ((size_t)1 << 20)
++size_t srb_gif_layout_spans(const uint8_t *original, size_t n, const uint8_t *layout, size_t ln,
++                            srb_gif_span *spans, size_t capacity);
++unsigned srb_gif_layout_width(const uint8_t *original, size_t n, const uint8_t *layout, size_t ln, size_t *offset, int allow_interlace);
++int srb_gif_display_order(const uint8_t *gif, size_t n, uint8_t *layout, size_t ln);
++int srb_gif_palette_layout(uint8_t *layout, size_t ln);
++int srb_gif_local_layout(const uint8_t *original, size_t n, const uint8_t *layout, size_t ln,
++                         int palette, int blocks, uint8_t **out, size_t *outn, unsigned *used);
+ /* 0 on success; -1 when the input is not a valid SRB1 layout, or the result would exceed cap bytes; -2 out of memory. */
+ int srb_inverse(const uint8_t *in, size_t n, size_t cap, uint8_t **out, size_t *outn);
+ /* the number of bytes srb_forward would add to the input at most when it rebuilds nothing: 4 + 1 + 1 */
+diff --git a/src/codecs/cm.c b/src/codecs/cm.c
+index 067a8f15..3e0bb48d 100644
+--- a/src/codecs/cm.c
++++ b/src/codecs/cm.c
+@@ -182,7 +182,7 @@ typedef struct {
+                                                            * line, bytes into the token, tokens of the previous line, classes of the last 8 tokens */
+     uint32_t k_st[128], k_pst[128];                       /* token starts (offsets in the line) of this line and the line before */
+ #endif
+-    uint32_t iw, ich, ih, i_pred, i_cls, i_act, i_n, i_med, i_wn;   /* image model: row bytes, channels, head; mixer selectors */
++    uint32_t iw, ich, ih, i_palette, i_pred, i_cls, i_act, i_n, i_med, i_wn;   /* image model: row bytes, channels, head; mixer selectors */
+     uint32_t mc[64];
+     int mci;
+     const kolmo_kernels *kk;                              /* dispatched kernels (src/arch) */
+@@ -1007,6 +1007,67 @@ static inline __attribute__((always_inline)) void cm_update(cm_t *m, int y, cons
+ #undef IB
+ #undef ICL
+             m->i_pred = icp; m->i_cls = ci > 2 ? 2 : ci; m->i_act = act >> 1; m->i_n = N; m->i_med = med; m->i_wn = W << 8 | N;
++            if (m->i_palette && q >= m->ih) {
++                /* Palette numbers are categories. Rank exact neighbours using agreement, past
++                 * horizontal runs and the direction of the local edge. Respect scan-line edges. */
++                const uint64_t at = (uint64_t)(q - m->ih), x = at % (uint64_t)w;
++                const unsigned has_n = at >= (uint64_t)w, has_w = x != 0;
++                const uint32_t l = has_w ? bf[q - 1] : 0;
++                const uint32_t u = has_n ? bf[q - w] : 0;
++                const uint32_t ul = has_n && has_w ? bf[q - w - 1] : 0;
++                const uint32_t ur = has_n && x + 1 < (uint64_t)w ? bf[q - w + 1] : 0;
++                const uint32_t ll = x >= 2 ? bf[q - 2] : 0;
++                const uint32_t uu = at >= 2 * (uint64_t)w ? bf[q - 2 * w] : 0;
++                const uint32_t shape = (l == ll) | (u == ul) << 1 | (u == ur) << 2 |
++                                       (l == u) << 3 | (l == ul) << 4 | (u == uu) << 5;
++                const uint32_t edge = has_w | has_n << 1;
++                uint32_t prediction = !has_w || (has_n && l == ul) ? u : l;
++#define GP(i, value) m->h[i] = cm_hmix((uint32_t)(value) * 0x9E3779B1u + (uint32_t)(i) * 0x85EBCA6Bu)
++                GP(1, l << 8 | u); GP(2, u << 8 | ur); GP(3, l << 8 | ul);
++                GP(4, prediction << 8 | shape << 2 | edge); GP(5, l << 6 | shape);
++                GP(6, l << 16 | u << 8 | ul); GP(7, l << 16 | u << 8 | ur);
++                GP(8, u << 8 | uu); GP(9, l << 8 | ll);
++                GP(10, u << 6 | shape); GP(11, l << 8 | (uint32_t)(x & 7) << 5 | shape >> 1);
++                GP(12, prediction << 10 | ur << 2 | edge); GP(13, prediction << 10 | ul << 2 | edge);
++                GP(14, ul << 8 | ur); GP(15, prediction << 2 | edge);
++                GP(16, l << 16 | u << 8 | ll); GP(17, ll << 8 | uu);
++                GP(18, (l == ul ? u : l) << 6 | shape);
++                GP(19, (u == ur ? u : ur) << 6 | shape);
++                GP(20, l << 16 | u << 8 | uu);
++                switch (m->i_palette) {
++                case 4: {  /* longer two-dimensional neighbourhood */
++                    const uint32_t l4 = x >= 4 ? bf[q-4] : 0;
++                    const uint32_t u4 = at >= 4 * (uint64_t)w ? bf[q-4*w] : 0;
++                    const uint32_t ul2 = has_n && x >= 2 ? bf[q-w-2] : 0;
++                    const uint32_t ur2 = has_n && x + 2 < (uint64_t)w ? bf[q-w+2] : 0;
++                    GP(8, u << 16 | uu << 8 | u4);
++                    GP(9, l << 16 | ll << 8 | l4);
++                    GP(11, ul2 << 16 | u << 8 | ur2);
++                    GP(17, l4 << 16 | u4 << 8 | (uint32_t)(x & 15));
++                    GP(19, ul2 << 16 | ul << 8 | ll);
++                    break;
++                }
++                case 5: {  /* repeated diagonal edges and local agreement confidence */
++                    const uint32_t ur2 = has_n && x + 2 < (uint64_t)w ? bf[q-w+2] : 0;
++                    const uint32_t scores = (l == ll) + 2 * (l == ul) + (l == u);
++                    const uint32_t up_scores = (u == ur) + (u == ul) + 2 * (u == uu);
++                    if (has_n && (!has_w || up_scores > scores)) prediction = u;
++                    else if (has_n && ur == ur2 && u != ur && l == ul) prediction = ur;
++                    else prediction = l;
++                    GP(4, prediction << 8 | scores << 4 | up_scores);
++                    GP(5, l << 8 | scores << 4 | up_scores);
++                    GP(10, u << 8 | scores << 4 | up_scores);
++                    GP(12, prediction << 16 | l << 8 | u);
++                    GP(18, ur2 << 16 | ur << 8 | prediction);
++                    break;
++                }
++                default: break;
++                }
++#undef GP
++                m->i_pred = prediction; m->i_cls = 0;
++                m->i_act = (l != ll) + (u != ul) + (u != ur);
++                m->i_n = u; m->i_med = l == u ? l : prediction; m->i_wn = l << 8 | u;
++            }
+         }
+         if (v2 >= 4) for (int k = 1; k < nm; k++) m->hc[k] = m->h[m->mid[k]];
+         uint32_t hv[CM_NSLOT];
+diff --git a/src/codecs/cm_image.c b/src/codecs/cm_image.c
+index 32ed05d2..c23c41b9 100644
+--- a/src/codecs/cm_image.c
++++ b/src/codecs/cm_image.c
+@@ -1,28 +1,31 @@
+ /* Image model (block codec 17): 8-bit samples in rows of iw bytes, ich interleaved channels, after ih bytes that are
+  * not pixels. Stream: iw u32 | ih u32 | ich u8 | size word as above (always model 2 tables) | coded bytes. */
+-static size_t cm_compress_img(const uint8_t *in, size_t n, uint32_t iw, uint32_t ich, uint32_t ih, uint8_t *out, size_t cap) {
++static size_t cm_compress_img_bits(const uint8_t *in, size_t n, uint32_t iw, uint32_t ich, uint32_t ih, uint8_t *out, size_t cap, int bb, int palette) {
+     if (cap < 20 || n >= ((size_t)1 << 28) || !iw || !ich || ich > 4 || iw < ich || ih > n) return 0;
+-    int bb = cm_bits_for(n);
+     uint8_t *hist = malloc(n + 8); cm_t *m = hist ? cm_new_x(hist, bb, 1, 0, 1) : NULL;
+     if (!m) { free(hist); return 0; }
+-    m->iw = iw; m->ich = ich; m->ih = ih;
+-    memcpy(out, &iw, 4); memcpy(out + 4, &ih, 4); out[8] = (uint8_t)(ich | 0x80);   /* bit 7: exact logistic tables */
++    m->iw = iw; m->ich = ich; m->ih = ih; m->i_palette = (uint32_t)palette;
++    memcpy(out, &iw, 4); memcpy(out + 4, &ih, 4); out[8] = (uint8_t)(ich | 0x80 | (palette ? 0x40 | (palette - 1) << 3 : 0));   /* bit 6: experimental palette model */
+     uint32_t n32 = (uint32_t)n | (uint32_t)((bb - 15) | 8) << 28; memcpy(out + 9, &n32, 4);
+     size_t o = 4;
+     int r = cm_enc_run(m, in, n, out + 9, cap - 9, &o, 2);
+     cm_free(m); free(hist);
+     return r ? 0 : o + 9;
+ }
++static size_t cm_compress_img(const uint8_t *in, size_t n, uint32_t iw, uint32_t ich, uint32_t ih, uint8_t *out, size_t cap) {
++    return cm_compress_img_bits(in, n, iw, ich, ih, out, cap, cm_bits_for(n), 0);
++}
++
+ static int cm_decompress_img(const uint8_t *in, size_t cn, uint8_t *out, size_t n) {
+ #ifdef KOLMO_FUZZ_NO_CM   /* fuzz-only builds: skip context-mixing model setup (~300 ms per call; fuzz/campaign3) */
+     (void)in; (void)cn; (void)out; (void)n; return -1;
+ #endif
+     if (cn < 17 || n >= ((size_t)1 << 28)) return -1;
+-    uint32_t iw, ih, n32; memcpy(&iw, in, 4); memcpy(&ih, in + 4, 4); uint32_t ich = in[8] & 0x7f; int lx = in[8] >> 7; memcpy(&n32, in + 9, 4);
++    uint32_t iw, ih, n32; memcpy(&iw, in, 4); memcpy(&ih, in + 4, 4); uint32_t ich = in[8] & 7; int palette = in[8] & 0x40 ? 1 + ((in[8] >> 3) & 7) : 0; int lx = in[8] >> 7; memcpy(&n32, in + 9, 4);
+     uint32_t f = n32 >> 28; n32 &= 0x0FFFFFFFu; int bb = (int)(f & 7) + 15;
+-    if (n32 != n || !(f & 8) || bb < 16 || bb > 22 || !iw || !ich || ich > 4 || iw < ich || ih > n) return -1;
++    if (n32 != n || !(f & 8) || bb < 16 || bb > 22 || !iw || !ich || ich > 4 || iw < ich || ih > n || (palette && (ich != 1 || !lx || (palette != 1 && palette != 4 && palette != 5))) || (!palette && (in[8] & 0x38))) return -1;
+     cm_t *m = cm_new_x(out, bb, 1, 0, lx); if (!m) return -1;
+-    m->iw = iw; m->ich = ich; m->ih = ih;
++    m->iw = iw; m->ich = ich; m->ih = ih; m->i_palette = (uint32_t)palette;
+     int r = cm_dec_run(m, in + 9, cn - 9, out, n, 2);
+     cm_free(m);
+     return r;
+diff --git a/src/core/compress.c b/src/core/compress.c
+index ce7d8e38..5e49abcb 100644
+--- a/src/core/compress.c
++++ b/src/core/compress.c
+@@ -461,6 +461,159 @@ static void srb_release(void) { malloc_trim(0); }
+ #else
+ static void srb_release(void) {}
+ #endif
++static size_t srb_gif_image_frame(const uint8_t *original, size_t n, const uint8_t *layout, size_t ln,
++                                  uint8_t *out, size_t cap, uint64_t limit, int palette, int allow_interlace) {
++    const size_t overhead = HDR + IDX + 4;
++    if (ln < 6 || ln >= ((size_t)1 << 28) || cap <= overhead) return 0;
++    size_t offset;
++    uint32_t width = srb_gif_layout_width(original, n, layout, ln, &offset, allow_interlace || palette);
++    if (!width) return 0;
++    uint64_t buffers = kmem_buffers(ln);
++    int bits = cm_bits_for(ln);
++    for (; bits >= 16; bits--) {
++        uint64_t model = cm_mem_for(bits, 1);
++        if (model + buffers + ln + 8 <= limit && kmem_declared(kmem_code(model + buffers)) <= limit)
++            break;
++    }
++    if (bits < 16) return 0;
++    memset(out, 0, overhead);
++    size_t coded = cm_compress_img_bits(layout, ln, width, 1, (uint32_t)offset,
++                                       out + overhead, cap - overhead, bits, palette);
++    if (!coded || coded >= ln) return 0;
++    uint64_t need = blk_dec_need(C_CMI, 0, ln, out + HDR + IDX, coded + 4, KOLMO_MAX_VERSION, 0);
++    if (!need) return 0;
++    out[11] = kmem_code(need);
++    if (kmem_declared(out[11]) > limit) return 0;
++    memcpy(out, "CZN1", 4);
++    out[4] = KOLMO_MAX_VERSION; out[5] = KOLMO_ULTRA;
++    put64(out + 12, ln); put32(out + 20, 1); put32(out + 24, (uint32_t)ln);
++    uint8_t *e = out + HDR;
++    put32(e, (uint32_t)ln); put32(e + 4, (uint32_t)(coded + 4));
++    put32(e + 8, blk_sum(layout, ln)); e[12] = C_CMI;
++    uint32_t hc = kolmo_crc32c(0, out, 28);
++    put32(out + 28, kolmo_crc32c(hc, e, IDX));
++    return overhead + coded;
++}
++
++static int srb_gif_temporal(const uint8_t *original, size_t n, uint8_t *layout, size_t ln, int motion_trial, unsigned *moved) {
++    srb_gif_span frames[64];
++    size_t count = srb_gif_layout_spans(original, n, layout, ln, frames, sizeof frames / sizeof frames[0]);
++    int changed = 0;
++    for (size_t i = count; i > 1; i--) {
++        const srb_gif_span *cur = &frames[i - 1], *prev = &frames[i - 2];
++        if (!cur->pixels || cur->pixels != prev->pixels || cur->width != prev->width ||
++            cur->pixels > SRB_GIF_TEMPORAL_MAX) continue;
++        uint8_t *current = layout + cur->offset;
++        const uint8_t *previous = layout + prev->offset;
++        unsigned motion = 0;
++        if (motion_trial && !cur->interlaced && !prev->interlaced) {
++            const unsigned zero_score = srb_gif_motion_score(current, previous, cur->pixels, cur->width, 0);
++            unsigned best = zero_score;
++            for (unsigned id = 2; id <= SRB_GIF_MOTION_COUNT; id++) {
++                unsigned score = srb_gif_motion_score(current, previous, cur->pixels, cur->width, id);
++                if (score > best) { best = score; motion = id; }
++            }
++            if (best - zero_score < 5) motion = 0;
++        }
++        srb_gif_motion_xor(current, current, previous, cur->pixels, cur->width, motion);
++        layout[cur->form_offset] |= (uint8_t)(2 | (motion << 2));
++        *moved += motion != 0;
++        changed = 1;
++    }
++    if (changed) layout[3] = '2';
++    return changed;
++}
++
++/* Compare complete, admissible codec-58 frames. Account for the layout actually
++ * chosen, including local motion side information. The nested payloads compete
++ * directly because the outer overhead is fixed. Unchanged sizes keep the incumbent. */
++typedef struct {
++    const uint8_t *src;
++    size_t n;
++    uint64_t xcap, room, layout_cap;
++    uint8_t *best;
++    int64_t size;
++    size_t ln;
++    uint64_t recipe;
++    const char *winner;
++} gif_best;
++
++static void gif_try(gif_best *b, const uint8_t *layout, size_t ln, const kolmo_params *q,
++                    const char *name, int image, int level) {
++    uint64_t rl;
++    if (!ln || ln > b->layout_cap || ln > (uint64_t)SRB_LAYOUT_FACTOR*b->n + 2*SRB_LAYOUT_SLACK ||
++        srb_recipe_len(layout, ln, &rl)) return;
++    kolmo_params p = *q;
++    if (level && kolmo_params_for_level(level, &p)) return;
++    p.threads = 1;
++    p.mem_limit = KOLMO_SRB_ULTRA_MEM;
++    if (level && (kmem_floor(p.mode) > p.mem_limit || srb_enc_need(&p, ln) > p.mem_limit)) return;
++    size_t capacity = kolmo_bound(ln, &p);
++    if (b->size > 0 && (size_t)b->size < capacity) capacity = (size_t)b->size;
++    uint8_t *trial = malloc(capacity);
++    if (!trial) return;
++    int64_t size = image < 0 ? compress_impl(layout, -1, ln, trial, -1, capacity, &p)
++                             : (int64_t)srb_gif_image_frame(b->src, b->n, layout, ln, trial, capacity,
++                                                          p.mem_limit, image, 1);
++    if (size > 0 && (b->size <= 0 || size < b->size)) {
++        uint64_t declared = kmem_declared(kmem_code(kmem_declared(trial[11]) +
++                                                     srb_dec_need(b->n, ln, rl)));
++        if (!b->xcap || declared <= b->xcap) {
++            free(b->best);
++            b->best = trial; trial = NULL; b->size = size;
++            b->ln = ln; b->recipe = rl; b->winner = name;
++        }
++    }
++    if (getenv("KOLMO_P4_TRACE")) fprintf(stderr,"%s=%lld ", name, (long long)size);
++    free(trial);
++    srb_release();
++}
++
++static void gif_screen(gif_best *b, const uint8_t *s, size_t n, uint8_t *t, size_t tn, const kolmo_params *q) {
++    const char *arm = getenv("KOLMO_P4_GIF");
++    if (!arm || !*arm || 6*(uint64_t)tn + (20u<<20) > b->room) return;
++    int all = !strcmp(arm, "all");
++    int palette = all || !strcmp(arm, "palette");
++    int display = palette || !strcmp(arm, "display");
++    int seq = display || !strcmp(arm, "seq");
++    int motion = all || !strcmp(arm, "motion");
++    size_t offset;
++    unsigned width = srb_gif_layout_width(s, n, t, tn, &offset, 1);
++    if (seq && width) {
++        /* Dec 10 shortlist on the original scan order, then on interlace-reordered rows. */
++        const int models[] = {0,1,4,5};
++        const char *names[] = {"scan0","scan1","scan4","scan5","row0","row1","row4","row5"};
++        for (int pass = 0; pass <= display; pass++) {
++            if (pass && !srb_gif_display_order(s,n,t,tn)) break;
++            for (unsigned i=0; i<4; i++) gif_try(b,t,tn,q,names[4*pass+i],models[i],0);
++            if (pass && palette && srb_gif_palette_layout(t,tn))
++                gif_try(b,t,tn,q,"rank",0,0);
++        }
++    } else if (!width) {
++        if (seq) {
++            /* The stock comparison already includes levels 9 (budget permitting) and 10. */
++            gif_try(b,t,tn,q,"level5",-1,5);
++            gif_try(b,t,tn,q,"level7",-1,7);
++        }
++        if (motion) {
++            for (int shift=0; shift<=1; ++shift) {
++                unsigned moved = 0;
++                uint8_t *delta = malloc(tn);
++                if (!delta) break;
++                memcpy(delta,t,tn);
++                if (srb_gif_temporal(s,n,delta,tn,shift,&moved) && (!shift || moved))
++                    gif_try(b,delta,tn,q,shift?"shift":"xor",-1,0);
++                free(delta);
++            }
++            unsigned used=0; uint8_t *local=NULL; size_t ln=0;
++            if (!srb_gif_local_layout(s,n,t,tn,1,1,&local,&ln,&used) && used)
++                gif_try(b,local,ln,q,"local",-1,0);
++            free(local);
++        }
++    }
++    if (getenv("KOLMO_P4_TRACE")) fprintf(stderr,"nested=%s\n", b->winner);
++}
++
+ /* Stream rebuilds (codec 58): bzip2 streams, GIF and TIFF LZW, TIFF PackBits and PSD RLE (algo/srb.c) become their
+  * decoded content and a recipe that re-encodes them exactly; the SRB1 layout is coded as a nested Kolmo frame with
+  * the caller's parameters, and the whole file becomes one block whose payload is that frame (FORMAT.md 7.7). The
+@@ -522,6 +675,11 @@ static int64_t srb_compress_frame(const uint8_t *s, size_t n, uint8_t *dst, int
+     if (in) z = compress_impl(t, -1, tn, in, -1, ic, &qn);
+     if (in9 && (z <= 0 || z9 < z)) { free(in); in = in9; z = z9; }
+     else { free(in9); if (in && z > 0) { uint8_t *sh = realloc(in, (size_t)z); if (sh) in = sh; } }
++    if (ultra && st.rebuilt[SRB_K_GIF] && !memcmp(s,"GIF8",4)) {
++        gif_best selection = {s,n,xcap,mem,so.max_layout,in,z,tn,rl,"stock"};
++        gif_screen(&selection,s,n,t,tn,&qn);
++        in=selection.best; z=selection.size; tn=selection.ln; rl=selection.recipe;
++    }
+     free(t);
+     srb_release();
+     srb_active = 0;

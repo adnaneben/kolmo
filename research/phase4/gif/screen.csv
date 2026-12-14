@@ -1,0 +1,155 @@
+input,arm,T,MiB,raw,frame,codec,declaration,frame_sha256,exact,cross_decode,trials
+new.gif,all,1,0,390,278,24,13,82a2d582118c186c1dbbc12b3c2390f42e14e767b7330df16766145694c30f46,1,,
+new.gif,seq,1,0,390,278,24,13,82a2d582118c186c1dbbc12b3c2390f42e14e767b7330df16766145694c30f46,1,,
+new.gif,display,1,0,390,278,24,13,82a2d582118c186c1dbbc12b3c2390f42e14e767b7330df16766145694c30f46,1,,
+new.gif,palette,1,0,390,278,24,13,82a2d582118c186c1dbbc12b3c2390f42e14e767b7330df16766145694c30f46,1,,
+new.gif,motion,1,0,390,278,24,13,82a2d582118c186c1dbbc12b3c2390f42e14e767b7330df16766145694c30f46,1,,
+new.gif,off,1,0,390,278,24,13,82a2d582118c186c1dbbc12b3c2390f42e14e767b7330df16766145694c30f46,1,exact,
+new.gif,plain_on,1,0,390,278,24,13,82a2d582118c186c1dbbc12b3c2390f42e14e767b7330df16766145694c30f46,1,,
+orangebox.gif,all,1,0,1938,328,58,49,8e00eff3622ff96c808d51710962a73e54804d294b08fcc57d0b2490971df306,1,,level5=-3 level7=-3 xor=-3 nested=stock
+orangebox.gif,seq,1,0,1938,328,58,49,8e00eff3622ff96c808d51710962a73e54804d294b08fcc57d0b2490971df306,1,,level5=-3 level7=-3 nested=stock
+orangebox.gif,display,1,0,1938,328,58,49,8e00eff3622ff96c808d51710962a73e54804d294b08fcc57d0b2490971df306,1,,level5=-3 level7=-3 nested=stock
+orangebox.gif,palette,1,0,1938,328,58,49,8e00eff3622ff96c808d51710962a73e54804d294b08fcc57d0b2490971df306,1,,level5=-3 level7=-3 nested=stock
+orangebox.gif,motion,1,0,1938,328,58,49,8e00eff3622ff96c808d51710962a73e54804d294b08fcc57d0b2490971df306,1,,xor=-3 nested=stock
+orangebox.gif,off,1,0,1938,328,58,49,8e00eff3622ff96c808d51710962a73e54804d294b08fcc57d0b2490971df306,1,exact,
+orangebox.gif,plain_on,1,0,1938,521,7,40,c60e633ff63d057a94e23619b1486a37087ba4fbb30001caad344f46c4a16ffb,1,,
+bouncing-ball.gif,all,1,0,2145,1374,58,49,6ab709b42d297551c5ad7b707f15ff518b1c0a9528105c3221f9ba5912ff51f7,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+bouncing-ball.gif,seq,1,0,2145,1374,58,49,6ab709b42d297551c5ad7b707f15ff518b1c0a9528105c3221f9ba5912ff51f7,1,,level5=-3 level7=-3 nested=stock
+bouncing-ball.gif,display,1,0,2145,1374,58,49,6ab709b42d297551c5ad7b707f15ff518b1c0a9528105c3221f9ba5912ff51f7,1,,level5=-3 level7=-3 nested=stock
+bouncing-ball.gif,palette,1,0,2145,1374,58,49,6ab709b42d297551c5ad7b707f15ff518b1c0a9528105c3221f9ba5912ff51f7,1,,level5=-3 level7=-3 nested=stock
+bouncing-ball.gif,motion,1,0,2145,1374,58,49,6ab709b42d297551c5ad7b707f15ff518b1c0a9528105c3221f9ba5912ff51f7,1,,xor=-3 local=-3 nested=stock
+bouncing-ball.gif,off,1,0,2145,1374,58,49,6ab709b42d297551c5ad7b707f15ff518b1c0a9528105c3221f9ba5912ff51f7,1,exact,
+bouncing-ball.gif,plain_on,1,0,2145,1794,7,40,89121671ca0476daab34f5a93ffa80ccbfb2231aa4333f76f883fb76e4cb5742,1,,
+stereo.gif,all,1,0,4673,1964,58,49,6b829d9626c19aa7d2ff440afad065d50f256ea32d8f617b044de02212e8007f,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+stereo.gif,seq,1,0,4673,1964,58,49,6b829d9626c19aa7d2ff440afad065d50f256ea32d8f617b044de02212e8007f,1,,level5=-3 level7=-3 nested=stock
+stereo.gif,display,1,0,4673,1964,58,49,6b829d9626c19aa7d2ff440afad065d50f256ea32d8f617b044de02212e8007f,1,,level5=-3 level7=-3 nested=stock
+stereo.gif,palette,1,0,4673,1964,58,49,6b829d9626c19aa7d2ff440afad065d50f256ea32d8f617b044de02212e8007f,1,,level5=-3 level7=-3 nested=stock
+stereo.gif,motion,1,0,4673,1964,58,49,6b829d9626c19aa7d2ff440afad065d50f256ea32d8f617b044de02212e8007f,1,,xor=-3 local=-3 nested=stock
+stereo.gif,off,1,0,4673,1964,58,49,6b829d9626c19aa7d2ff440afad065d50f256ea32d8f617b044de02212e8007f,1,exact,
+stereo.gif,plain_on,1,0,4673,4522,7,40,d435d8c51084abf0bde68c92d4fd327b922772b0c6d7e2442df07140605375d0,1,,
+loading.gif,all,1,0,5802,1791,58,49,2bd1ae064111838d44236f76917e27d9475dca81804faa6413e30d85628f67b0,1,,level5=-3 level7=-3 xor=-3 nested=stock
+loading.gif,seq,1,0,5802,1791,58,49,2bd1ae064111838d44236f76917e27d9475dca81804faa6413e30d85628f67b0,1,,level5=-3 level7=-3 nested=stock
+loading.gif,display,1,0,5802,1791,58,49,2bd1ae064111838d44236f76917e27d9475dca81804faa6413e30d85628f67b0,1,,level5=-3 level7=-3 nested=stock
+loading.gif,palette,1,0,5802,1791,58,49,2bd1ae064111838d44236f76917e27d9475dca81804faa6413e30d85628f67b0,1,,level5=-3 level7=-3 nested=stock
+loading.gif,motion,1,0,5802,1791,58,49,2bd1ae064111838d44236f76917e27d9475dca81804faa6413e30d85628f67b0,1,,xor=-3 nested=stock
+loading.gif,off,1,0,5802,1791,58,49,2bd1ae064111838d44236f76917e27d9475dca81804faa6413e30d85628f67b0,1,exact,
+loading.gif,plain_on,1,0,5802,2639,7,40,c0806116c698a2119fbeb24960bd8dae8adacdc62b85ed442cf61121c5ebf93d,1,,
+loading-slow.gif,all,1,0,8644,4796,58,49,3261851c51db49a07e014e1a4b7d9011b38225af060d20747f38f6390335ce88,1,rejected,level5=-3 level7=-3 xor=-3 local=4744 nested=local
+loading-slow.gif,seq,1,0,8644,5173,58,49,6da3db8f97a3694a4bc5a0c4e3d0cfeb58d16811a4ffdd9e3a32338453833b0f,1,,level5=-3 level7=-3 nested=stock
+loading-slow.gif,display,1,0,8644,5173,58,49,6da3db8f97a3694a4bc5a0c4e3d0cfeb58d16811a4ffdd9e3a32338453833b0f,1,,level5=-3 level7=-3 nested=stock
+loading-slow.gif,palette,1,0,8644,5173,58,49,6da3db8f97a3694a4bc5a0c4e3d0cfeb58d16811a4ffdd9e3a32338453833b0f,1,,level5=-3 level7=-3 nested=stock
+loading-slow.gif,motion,1,0,8644,4796,58,49,3261851c51db49a07e014e1a4b7d9011b38225af060d20747f38f6390335ce88,1,rejected,xor=-3 local=4744 nested=local
+loading-slow.gif,off,1,0,8644,5173,58,49,6da3db8f97a3694a4bc5a0c4e3d0cfeb58d16811a4ffdd9e3a32338453833b0f,1,exact,
+loading-slow.gif,plain_on,1,0,8644,7170,7,40,148e4bfcb15b392405b737760ac27a84fb32e2646a2a4e3df15a5c929b3a0e9f,1,,
+movicon.gif,all,1,0,14925,3272,58,49,5e65f968f7d5a95e8df01467e3b66cadf4635af84f1751b360c6deae774d445c,1,,level5=-3 level7=-3 xor=-3 shift=-3 local=-3 nested=stock
+movicon.gif,seq,1,0,14925,3272,58,49,5e65f968f7d5a95e8df01467e3b66cadf4635af84f1751b360c6deae774d445c,1,,level5=-3 level7=-3 nested=stock
+movicon.gif,display,1,0,14925,3272,58,49,5e65f968f7d5a95e8df01467e3b66cadf4635af84f1751b360c6deae774d445c,1,,level5=-3 level7=-3 nested=stock
+movicon.gif,palette,1,0,14925,3272,58,49,5e65f968f7d5a95e8df01467e3b66cadf4635af84f1751b360c6deae774d445c,1,,level5=-3 level7=-3 nested=stock
+movicon.gif,motion,1,0,14925,3272,58,49,5e65f968f7d5a95e8df01467e3b66cadf4635af84f1751b360c6deae774d445c,1,,xor=-3 shift=-3 local=-3 nested=stock
+movicon.gif,off,1,0,14925,3272,58,49,5e65f968f7d5a95e8df01467e3b66cadf4635af84f1751b360c6deae774d445c,1,exact,
+movicon.gif,plain_on,1,0,14925,5279,7,40,8a3d9bea3345037e21b867719fd84ca21e0c191884410ea4ca1a7aba91dc7be8,1,,
+earth.gif,all,1,0,87668,41771,58,49,3b18dc2676899e79d5f1606c0e74b4d8ac64f21c7bd8508eff6593677599456f,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+earth.gif,seq,1,0,87668,41771,58,49,3b18dc2676899e79d5f1606c0e74b4d8ac64f21c7bd8508eff6593677599456f,1,,level5=-3 level7=-3 nested=stock
+earth.gif,display,1,0,87668,41771,58,49,3b18dc2676899e79d5f1606c0e74b4d8ac64f21c7bd8508eff6593677599456f,1,,level5=-3 level7=-3 nested=stock
+earth.gif,palette,1,0,87668,41771,58,49,3b18dc2676899e79d5f1606c0e74b4d8ac64f21c7bd8508eff6593677599456f,1,,level5=-3 level7=-3 nested=stock
+earth.gif,motion,1,0,87668,41771,58,49,3b18dc2676899e79d5f1606c0e74b4d8ac64f21c7bd8508eff6593677599456f,1,,xor=-3 local=-3 nested=stock
+earth.gif,off,1,0,87668,41771,58,49,3b18dc2676899e79d5f1606c0e74b4d8ac64f21c7bd8508eff6593677599456f,1,exact,
+earth.gif,plain_on,1,0,87668,83077,7,40,3d508c480fec6253678bcec3fa72881b8c399d43698e371df150720c6de39d37,1,,
+marguerite.gif,all,1,0,398155,244560,58,52,e2de9d87c9b9de45ad13008a7f578fb19e11c5d4ffe7c535024cd49901494767,1,,level5=-3 level7=-3 xor=-3 shift=-3 local=-3 nested=stock
+marguerite.gif,seq,1,0,398155,244560,58,52,e2de9d87c9b9de45ad13008a7f578fb19e11c5d4ffe7c535024cd49901494767,1,,level5=-3 level7=-3 nested=stock
+marguerite.gif,display,1,0,398155,244560,58,52,e2de9d87c9b9de45ad13008a7f578fb19e11c5d4ffe7c535024cd49901494767,1,,level5=-3 level7=-3 nested=stock
+marguerite.gif,palette,1,0,398155,244560,58,52,e2de9d87c9b9de45ad13008a7f578fb19e11c5d4ffe7c535024cd49901494767,1,,level5=-3 level7=-3 nested=stock
+marguerite.gif,motion,1,0,398155,244560,58,52,e2de9d87c9b9de45ad13008a7f578fb19e11c5d4ffe7c535024cd49901494767,1,,xor=-3 shift=-3 local=-3 nested=stock
+marguerite.gif,off,1,0,398155,244560,58,52,e2de9d87c9b9de45ad13008a7f578fb19e11c5d4ffe7c535024cd49901494767,1,exact,
+marguerite.gif,plain_on,1,0,398155,394200,7,43,0cb94bf7769451eff5fb30f58bba1579e841e963ab8a6243a0e7853200d2cc24,1,,
+mozilla/loading.gif,all,1,0,288,284,7,40,22dd798bb85f7aaead777a7399e3e17c5cbbdafc44cf2abe51e1e375bc356953,1,,
+mozilla/loading.gif,seq,1,0,288,284,7,40,22dd798bb85f7aaead777a7399e3e17c5cbbdafc44cf2abe51e1e375bc356953,1,,
+mozilla/loading.gif,display,1,0,288,284,7,40,22dd798bb85f7aaead777a7399e3e17c5cbbdafc44cf2abe51e1e375bc356953,1,,
+mozilla/loading.gif,palette,1,0,288,284,7,40,22dd798bb85f7aaead777a7399e3e17c5cbbdafc44cf2abe51e1e375bc356953,1,,
+mozilla/loading.gif,motion,1,0,288,284,7,40,22dd798bb85f7aaead777a7399e3e17c5cbbdafc44cf2abe51e1e375bc356953,1,,
+mozilla/loading.gif,off,1,0,288,284,7,40,22dd798bb85f7aaead777a7399e3e17c5cbbdafc44cf2abe51e1e375bc356953,1,exact,
+mozilla/loading.gif,plain_on,1,0,288,284,7,40,22dd798bb85f7aaead777a7399e3e17c5cbbdafc44cf2abe51e1e375bc356953,1,,
+mozilla/anim.gif,all,1,0,7880,5492,58,49,23d7a4e30d10ffab3aa905ee2e5f8405ac644b753ce3ab42687de9e7614eeac0,1,,level5=-3 level7=-3 xor=-3 shift=-3 local=-3 nested=stock
+mozilla/anim.gif,seq,1,0,7880,5492,58,49,23d7a4e30d10ffab3aa905ee2e5f8405ac644b753ce3ab42687de9e7614eeac0,1,,level5=-3 level7=-3 nested=stock
+mozilla/anim.gif,display,1,0,7880,5492,58,49,23d7a4e30d10ffab3aa905ee2e5f8405ac644b753ce3ab42687de9e7614eeac0,1,,level5=-3 level7=-3 nested=stock
+mozilla/anim.gif,palette,1,0,7880,5492,58,49,23d7a4e30d10ffab3aa905ee2e5f8405ac644b753ce3ab42687de9e7614eeac0,1,,level5=-3 level7=-3 nested=stock
+mozilla/anim.gif,motion,1,0,7880,5492,58,49,23d7a4e30d10ffab3aa905ee2e5f8405ac644b753ce3ab42687de9e7614eeac0,1,,xor=-3 shift=-3 local=-3 nested=stock
+mozilla/anim.gif,off,1,0,7880,5492,58,49,23d7a4e30d10ffab3aa905ee2e5f8405ac644b753ce3ab42687de9e7614eeac0,1,exact,
+mozilla/anim.gif,plain_on,1,0,7880,7276,7,40,34101a9ad073d9377dca2c4ac2617cda11ea216427c9fbb1e9e27c983bfbd99d,1,,
+mozilla/gear1.gif,all,1,0,9492,4870,58,49,fc3b5ff845f0068b223c14bb63da35e92aff8c0e7b9eea9117c72f59cc825088,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+mozilla/gear1.gif,seq,1,0,9492,4870,58,49,fc3b5ff845f0068b223c14bb63da35e92aff8c0e7b9eea9117c72f59cc825088,1,,level5=-3 level7=-3 nested=stock
+mozilla/gear1.gif,display,1,0,9492,4870,58,49,fc3b5ff845f0068b223c14bb63da35e92aff8c0e7b9eea9117c72f59cc825088,1,,level5=-3 level7=-3 nested=stock
+mozilla/gear1.gif,palette,1,0,9492,4870,58,49,fc3b5ff845f0068b223c14bb63da35e92aff8c0e7b9eea9117c72f59cc825088,1,,level5=-3 level7=-3 nested=stock
+mozilla/gear1.gif,motion,1,0,9492,4870,58,49,fc3b5ff845f0068b223c14bb63da35e92aff8c0e7b9eea9117c72f59cc825088,1,,xor=-3 local=-3 nested=stock
+mozilla/gear1.gif,off,1,0,9492,4870,58,49,fc3b5ff845f0068b223c14bb63da35e92aff8c0e7b9eea9117c72f59cc825088,1,exact,
+mozilla/gear1.gif,plain_on,1,0,9492,6566,7,40,fd39e67f84e69e6ef83d0ccd2bf53c2cab740059a7128879cdba651d6d8922f3,1,,
+mozilla/bongo.gif,all,1,0,34779,13966,58,49,452fbfdf1d46e540fdb76723864aa0a0b55f4441330efd2e849de08ec07cf056,1,rejected,level5=-3 level7=-3 xor=13914 local=-3 nested=xor
+mozilla/bongo.gif,seq,1,0,34779,15634,58,49,cbb523c2e487de316c708d47fc995364af12c1cbb3c90fb910c23b2548b610a8,1,,level5=-3 level7=-3 nested=stock
+mozilla/bongo.gif,display,1,0,34779,15634,58,49,cbb523c2e487de316c708d47fc995364af12c1cbb3c90fb910c23b2548b610a8,1,,level5=-3 level7=-3 nested=stock
+mozilla/bongo.gif,palette,1,0,34779,15634,58,49,cbb523c2e487de316c708d47fc995364af12c1cbb3c90fb910c23b2548b610a8,1,,level5=-3 level7=-3 nested=stock
+mozilla/bongo.gif,motion,1,0,34779,13966,58,49,452fbfdf1d46e540fdb76723864aa0a0b55f4441330efd2e849de08ec07cf056,1,rejected,xor=13914 local=-3 nested=xor
+mozilla/bongo.gif,off,1,0,34779,15634,58,49,cbb523c2e487de316c708d47fc995364af12c1cbb3c90fb910c23b2548b610a8,1,exact,
+mozilla/bongo.gif,plain_on,1,0,34779,21752,24,14,e6a565a2eccf7ae42be04c154fe5dd6f12f3676803ea08a2e1e89ade9447cbe3,1,,
+mozilla/Anieyes.gif,all,1,0,13539,5004,58,49,a3122379c2177aa2a0740205b2afc29f424c370a4fed2e8fa3ebab9188ac0e17,1,,level5=-3 level7=-3 xor=-3 nested=stock
+mozilla/Anieyes.gif,seq,1,0,13539,5004,58,49,a3122379c2177aa2a0740205b2afc29f424c370a4fed2e8fa3ebab9188ac0e17,1,,level5=-3 level7=-3 nested=stock
+mozilla/Anieyes.gif,display,1,0,13539,5004,58,49,a3122379c2177aa2a0740205b2afc29f424c370a4fed2e8fa3ebab9188ac0e17,1,,level5=-3 level7=-3 nested=stock
+mozilla/Anieyes.gif,palette,1,0,13539,5004,58,49,a3122379c2177aa2a0740205b2afc29f424c370a4fed2e8fa3ebab9188ac0e17,1,,level5=-3 level7=-3 nested=stock
+mozilla/Anieyes.gif,motion,1,0,13539,5004,58,49,a3122379c2177aa2a0740205b2afc29f424c370a4fed2e8fa3ebab9188ac0e17,1,,xor=-3 nested=stock
+mozilla/Anieyes.gif,off,1,0,13539,5004,58,49,a3122379c2177aa2a0740205b2afc29f424c370a4fed2e8fa3ebab9188ac0e17,1,exact,
+mozilla/Anieyes.gif,plain_on,1,0,13539,7158,7,40,e8a50998382de528d7b2cd70c9090e641ad7a34e3c3708d806ec48f318f644f6,1,,
+logo.giflib.gif,all,1,0,23525,13179,58,60,faaaf6edea1e92a0c42f415894c57ed8a280bf49410f0f7d1c86e4fc7675339b,1,rejected,scan0=13211 scan1=13137 scan4=13127 scan5=0 nested=scan4
+logo.giflib.gif,seq,1,0,23525,13179,58,60,faaaf6edea1e92a0c42f415894c57ed8a280bf49410f0f7d1c86e4fc7675339b,1,rejected,scan0=13211 scan1=13137 scan4=13127 scan5=0 nested=scan4
+logo.giflib.gif,display,1,0,23525,13179,58,60,faaaf6edea1e92a0c42f415894c57ed8a280bf49410f0f7d1c86e4fc7675339b,1,rejected,scan0=13211 scan1=13137 scan4=13127 scan5=0 nested=scan4
+logo.giflib.gif,palette,1,0,23525,13179,58,60,faaaf6edea1e92a0c42f415894c57ed8a280bf49410f0f7d1c86e4fc7675339b,1,rejected,scan0=13211 scan1=13137 scan4=13127 scan5=0 nested=scan4
+logo.giflib.gif,motion,1,0,23525,17000,58,49,0cba9f079d642b1c2d445f726acd2f1998575294ea92d38c5c3f8e951f86cc68,1,,nested=stock
+logo.giflib.gif,off,1,0,23525,17000,58,49,0cba9f079d642b1c2d445f726acd2f1998575294ea92d38c5c3f8e951f86cc68,1,exact,
+logo.giflib.gif,plain_on,1,0,23525,23370,7,40,e1df0ffc7c8d848139393b2cd95b7b7d5d6b2b87ddd9b41eaf8530e2f4f5e6a5,1,,
+test_display_labels_and_colors.giflib.gif,all,1,0,18903,7013,58,64,4e12bbd8441b69d7877fb6974e74a0794d4aedf2adc368f0ee83d85170b959ab,1,exact,scan0=6961 scan1=0 scan4=0 scan5=0 nested=scan0
+test_display_labels_and_colors.giflib.gif,seq,1,0,18903,7013,58,64,4e12bbd8441b69d7877fb6974e74a0794d4aedf2adc368f0ee83d85170b959ab,1,exact,scan0=6961 scan1=0 scan4=0 scan5=0 nested=scan0
+test_display_labels_and_colors.giflib.gif,display,1,0,18903,7013,58,64,4e12bbd8441b69d7877fb6974e74a0794d4aedf2adc368f0ee83d85170b959ab,1,exact,scan0=6961 scan1=0 scan4=0 scan5=0 nested=scan0
+test_display_labels_and_colors.giflib.gif,palette,1,0,18903,7013,58,64,4e12bbd8441b69d7877fb6974e74a0794d4aedf2adc368f0ee83d85170b959ab,1,exact,scan0=6961 scan1=0 scan4=0 scan5=0 nested=scan0
+test_display_labels_and_colors.giflib.gif,motion,1,0,18903,9014,58,50,2e731870a7f0adac391417d68095769a09336acc6f5ad613741235213501993c,1,,nested=stock
+test_display_labels_and_colors.giflib.gif,off,1,0,18903,9014,58,50,2e731870a7f0adac391417d68095769a09336acc6f5ad613741235213501993c,1,exact,
+test_display_labels_and_colors.giflib.gif,plain_on,1,0,18903,18701,7,40,af0eab664bf1b86db65a534883b3d3de3bc13e715241330c60fd66ef2cb6655c,1,,
+Cspeed.giflib.gif,all,1,0,27744,7328,58,64,5b61cf3358557ba149c6a6fc206a2581f2253bc984f289b221fa7db2e26f8207,1,rejected,scan0=7535 scan1=7512 scan4=7276 scan5=0 nested=scan4
+Cspeed.giflib.gif,seq,1,0,27744,7328,58,64,5b61cf3358557ba149c6a6fc206a2581f2253bc984f289b221fa7db2e26f8207,1,rejected,scan0=7535 scan1=7512 scan4=7276 scan5=0 nested=scan4
+Cspeed.giflib.gif,display,1,0,27744,7328,58,64,5b61cf3358557ba149c6a6fc206a2581f2253bc984f289b221fa7db2e26f8207,1,rejected,scan0=7535 scan1=7512 scan4=7276 scan5=0 nested=scan4
+Cspeed.giflib.gif,palette,1,0,27744,7328,58,64,5b61cf3358557ba149c6a6fc206a2581f2253bc984f289b221fa7db2e26f8207,1,rejected,scan0=7535 scan1=7512 scan4=7276 scan5=0 nested=scan4
+Cspeed.giflib.gif,motion,1,0,27744,9043,58,53,4ff5c6c9b64b1e8c51c1f7875871d0682a752667abe825b327c7e51cb71a6df1,1,,nested=stock
+Cspeed.giflib.gif,off,1,0,27744,9043,58,53,4ff5c6c9b64b1e8c51c1f7875871d0682a752667abe825b327c7e51cb71a6df1,1,exact,
+Cspeed.giflib.gif,plain_on,1,0,27744,27144,7,40,bcb30d3bc92a4baeef42dcb9aef2032625428ed7c8c1d2862264c1c36fcdcd36,1,,
+astronaut.sips.gif,all,1,0,149157,73036,58,64,b5b927c1997c812fb7317072420601cfab395abdd421c3ea35a145f003b04cab,1,rejected,scan0=73215 scan1=73127 scan4=0 scan5=72984 nested=scan5
+astronaut.sips.gif,seq,1,0,149157,73036,58,64,b5b927c1997c812fb7317072420601cfab395abdd421c3ea35a145f003b04cab,1,rejected,scan0=73215 scan1=73127 scan4=0 scan5=72984 nested=scan5
+astronaut.sips.gif,display,1,0,149157,73036,58,64,b5b927c1997c812fb7317072420601cfab395abdd421c3ea35a145f003b04cab,1,rejected,scan0=73215 scan1=73127 scan4=0 scan5=72984 nested=scan5
+astronaut.sips.gif,palette,1,0,149157,73036,58,64,b5b927c1997c812fb7317072420601cfab395abdd421c3ea35a145f003b04cab,1,rejected,scan0=73215 scan1=73127 scan4=0 scan5=72984 nested=scan5
+astronaut.sips.gif,motion,1,0,149157,73381,58,60,c9c95f6af7247596968211bc3261bc63250a2d9879535185657dbd5b6ac00882,1,,nested=stock
+astronaut.sips.gif,off,1,0,149157,73381,58,60,c9c95f6af7247596968211bc3261bc63250a2d9879535185657dbd5b6ac00882,1,exact,
+astronaut.sips.gif,plain_on,1,0,149157,146931,7,40,993f0fb0df60dff55c0eca1986f354ae6c2b6ca4eb35bdc7c75edc919b1fa162,1,,
+logo.interlaced.gif,all,1,0,24208,13090,58,60,8e3da6f394cf887f1078e3316f8a9beb8f1e16abecba5ba82361bb44d18bcd9f,1,rejected,scan0=16852 scan1=16743 scan4=16652 scan5=0 row0=13216 row1=13139 row4=13129 row5=0 rank=13038 nested=rank
+logo.interlaced.gif,seq,1,0,24208,16704,58,60,78920c0869c8804006ceb313a33c5e2210ab3e487cc01deb7c4709c77fffbb2e,1,rejected,scan0=16852 scan1=16743 scan4=16652 scan5=0 nested=scan4
+logo.interlaced.gif,display,1,0,24208,13181,58,60,479ad5c69aab6a3fcc66dccc0b89d57015f8d2a84f243d0f1cd4f84a8c070d9b,1,rejected,scan0=16852 scan1=16743 scan4=16652 scan5=0 row0=13216 row1=13139 row4=13129 row5=0 nested=row4
+logo.interlaced.gif,palette,1,0,24208,13090,58,60,8e3da6f394cf887f1078e3316f8a9beb8f1e16abecba5ba82361bb44d18bcd9f,1,rejected,scan0=16852 scan1=16743 scan4=16652 scan5=0 row0=13216 row1=13139 row4=13129 row5=0 rank=13038 nested=rank
+logo.interlaced.gif,motion,1,0,24208,17451,58,49,8312c660209215cc0cc22a85bd0768669cc37c02bdf4224a5597f269923be6c9,1,,nested=stock
+logo.interlaced.gif,off,1,0,24208,17451,58,49,8312c660209215cc0cc22a85bd0768669cc37c02bdf4224a5597f269923be6c9,1,exact,
+logo.interlaced.gif,plain_on,1,0,24208,24038,7,40,818beba7945b5eca06b2b0b0b1f2957b31a2b149f39f1f4a69820d17f67506c4,1,,
+labels.interlaced.gif,all,1,0,20013,6377,58,64,8ec67f60edd693d1e31d5db1c309ab5e4793a4d9f5804c842d39a3568ac9f0ef,1,rejected,scan0=9940 scan1=9727 scan4=9580 scan5=0 row0=6968 row1=0 row4=0 row5=0 rank=6325 nested=rank
+labels.interlaced.gif,seq,1,0,20013,9632,58,64,f64f388ee6aca9ee545b14f62872cbf76d8d10d5d99c323ac2b7dad8ea79a56d,1,rejected,scan0=9940 scan1=9727 scan4=9580 scan5=0 nested=scan4
+labels.interlaced.gif,display,1,0,20013,7020,58,64,09dc97813632d869db96955c23bec5a4969daa6fdd6b4f3adf8dcf4708476d4c,1,rejected,scan0=9940 scan1=9727 scan4=9580 scan5=0 row0=6968 row1=0 row4=0 row5=0 nested=row0
+labels.interlaced.gif,palette,1,0,20013,6377,58,64,8ec67f60edd693d1e31d5db1c309ab5e4793a4d9f5804c842d39a3568ac9f0ef,1,rejected,scan0=9940 scan1=9727 scan4=9580 scan5=0 row0=6968 row1=0 row4=0 row5=0 rank=6325 nested=rank
+labels.interlaced.gif,motion,1,0,20013,10014,58,51,12d5e12463cc23b074b71c53a48a1b3830f1ffe12a0405de4b0ebca87cd0f29e,1,,nested=stock
+labels.interlaced.gif,off,1,0,20013,10014,58,51,12d5e12463cc23b074b71c53a48a1b3830f1ffe12a0405de4b0ebca87cd0f29e,1,exact,
+labels.interlaced.gif,plain_on,1,0,20013,19770,7,40,ddc624f1aad38f71aeb98a8bdeba607c6133f98cc713a7b38e39797a53742f4c,1,,
+lzw-route.gif,all,1,0,22067,10158,58,60,d2cadc2215a8d602cca76c592fe01f2b7cce4923949f35d4b014e162f93698da,1,rejected,scan0=10819 scan1=0 scan4=10106 scan5=0 nested=scan4
+lzw-route.gif,seq,1,0,22067,10158,58,60,d2cadc2215a8d602cca76c592fe01f2b7cce4923949f35d4b014e162f93698da,1,rejected,scan0=10819 scan1=0 scan4=10106 scan5=0 nested=scan4
+lzw-route.gif,display,1,0,22067,10158,58,60,d2cadc2215a8d602cca76c592fe01f2b7cce4923949f35d4b014e162f93698da,1,rejected,scan0=10819 scan1=0 scan4=10106 scan5=0 nested=scan4
+lzw-route.gif,palette,1,0,22067,10158,58,60,d2cadc2215a8d602cca76c592fe01f2b7cce4923949f35d4b014e162f93698da,1,rejected,scan0=10819 scan1=0 scan4=10106 scan5=0 nested=scan4
+lzw-route.gif,motion,1,0,22067,11013,58,49,38504e3f219a7ff572210dcbc06a3c89ff01c8a5edcb1a8ff33e8ab71a5682e8,1,,nested=stock
+lzw-route.gif,off,1,0,22067,11013,58,49,38504e3f219a7ff572210dcbc06a3c89ff01c8a5edcb1a8ff33e8ab71a5682e8,1,exact,
+lzw-route.gif,plain_on,1,0,22067,22109,7,40,58a355ba8d236ebe93e0046ba02187c9aaf246fd161cffd6f035480870b0d788,1,,
+motion-control.gif,all,1,0,64151,13802,58,49,7bb741517d9152ac098c1a981e92f444c8943716401645e5397c2448e2173457,1,rejected,level5=-3 level7=-3 xor=-3 shift=13750 local=-3 nested=shift
+motion-control.gif,seq,1,0,64151,14434,58,42,49d39a88ebad97ce7ab02d725441075a3fddf36f31d821534ac580603f52f8ba,1,,level5=-3 level7=-3 nested=stock
+motion-control.gif,display,1,0,64151,14434,58,42,49d39a88ebad97ce7ab02d725441075a3fddf36f31d821534ac580603f52f8ba,1,,level5=-3 level7=-3 nested=stock
+motion-control.gif,palette,1,0,64151,14434,58,42,49d39a88ebad97ce7ab02d725441075a3fddf36f31d821534ac580603f52f8ba,1,,level5=-3 level7=-3 nested=stock
+motion-control.gif,motion,1,0,64151,13802,58,49,7bb741517d9152ac098c1a981e92f444c8943716401645e5397c2448e2173457,1,rejected,xor=-3 shift=13750 local=-3 nested=shift
+motion-control.gif,off,1,0,64151,14434,58,42,49d39a88ebad97ce7ab02d725441075a3fddf36f31d821534ac580603f52f8ba,1,exact,
+motion-control.gif,plain_on,1,0,64151,61675,7,40,71ea937c174f600c0a173aaf3c12f314bcef581b2943dd307335c87ba58fa93f,1,,

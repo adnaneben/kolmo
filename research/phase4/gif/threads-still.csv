@@ -1,0 +1,7 @@
+input,arm,T,MiB,raw,frame,codec,declaration,frame_sha256,exact,cross_decode,trials
+logo.interlaced.gif,seq,4,0,24208,16704,58,60,78920c0869c8804006ceb313a33c5e2210ab3e487cc01deb7c4709c77fffbb2e,1,,scan0=16852 scan1=16743 scan4=16652 scan5=0 nested=scan4
+logo.interlaced.gif,seq,10,0,24208,16704,58,60,78920c0869c8804006ceb313a33c5e2210ab3e487cc01deb7c4709c77fffbb2e,1,,scan0=16852 scan1=16743 scan4=16652 scan5=0 nested=scan4
+logo.interlaced.gif,display,4,0,24208,13181,58,60,479ad5c69aab6a3fcc66dccc0b89d57015f8d2a84f243d0f1cd4f84a8c070d9b,1,,scan0=16852 scan1=16743 scan4=16652 scan5=0 row0=13216 row1=13139 row4=13129 row5=0 nested=row4
+logo.interlaced.gif,display,10,0,24208,13181,58,60,479ad5c69aab6a3fcc66dccc0b89d57015f8d2a84f243d0f1cd4f84a8c070d9b,1,,scan0=16852 scan1=16743 scan4=16652 scan5=0 row0=13216 row1=13139 row4=13129 row5=0 nested=row4
+logo.interlaced.gif,palette,4,0,24208,13090,58,60,8e3da6f394cf887f1078e3316f8a9beb8f1e16abecba5ba82361bb44d18bcd9f,1,,scan0=16852 scan1=16743 scan4=16652 scan5=0 row0=13216 row1=13139 row4=13129 row5=0 rank=13038 nested=rank
+logo.interlaced.gif,palette,10,0,24208,13090,58,60,8e3da6f394cf887f1078e3316f8a9beb8f1e16abecba5ba82361bb44d18bcd9f,1,,scan0=16852 scan1=16743 scan4=16652 scan5=0 row0=13216 row1=13139 row4=13129 row5=0 rank=13038 nested=rank

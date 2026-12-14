@@ -1,0 +1,5 @@
+input,mode,cap_MiB,frame,encode_rss_B,decode_rss_B,exact
+labels.interlaced.gif,stock,512,10014,41811968,38125568,1
+labels.interlaced.gif,all,512,6377,239452160,213811200,1
+motion-control.gif,stock,512,14434,28114944,2785280,1
+motion-control.gif,all,512,13802,32980992,19038208,1

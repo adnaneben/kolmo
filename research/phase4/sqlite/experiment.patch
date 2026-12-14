@@ -1,0 +1,720 @@
+diff --git a/FORMAT.md b/FORMAT.md
+index bf049d18..d990f9b9 100644
+--- a/FORMAT.md
++++ b/FORMAT.md
+@@ -283,7 +283,7 @@ bytes, the value modulo 2^64. A read past its bound fails, and so does the layou
+ | Offset | Size | Field |
+ |---:|---:|---|
+ | 0 | 4 | `KSQL` |
+-| 4 | 1 | version 1 |
++| 4 | 1 | version 1 or 2 |
+ | 5 | 1 | flags, 0 to 3: bit 0 `f4`, integers 0 and 1 take serial types 8 and 9 (schema format 4); bit 1 `wal`, the original is a write-ahead log |
+ | 6 | 1 | `log2(P)`, 9 to 16: the page size `P` |
+ | 7 | 1 | 8: the number of classes |
+@@ -302,10 +302,20 @@ Every `uv` of the group table and the directory lies before `hn`.
+   directory order, and end exactly at the end of the layout. After the last entry the offset is exactly `hn`. An
+   `id` below 23 names a global stream. Ids 23 to 63 are refused. An `id` of 64 or more is `64 + (g·2048 + c)·8 + k`:
+   stream `k` (≤ 5) of column `c − 1` of group `g` (`g < ng`, `c ≤ ncols`). `c = 0` is the rowid and has `k = 1`
+-  only. No `id` appears twice, and a float stream (`k = 2`) has a length that is a multiple of 8.
++  only. No `id` appears twice. A mode-0 float stream (`k = 2`) has a length that is a multiple of 8.
+ - **Order and modes.** Each stream has the class of the table below. The directory is ordered by class, and within a
+   class by strictly increasing `id`. Its lengths summed per class equal the header's. A value stream has `mode` 0 or 1,
+-  and a byte stream has `mode` 0.
++  and a byte stream has `mode` 0 in version 1. Version 2 permits three additional modes for databases:
++  - **Mode 2**, value streams: `count uv`, `period uv`, `base uv`, `step uv`. Base and step are zigzag encoded.
++    Value `i` is `base + step · i` modulo 2^64, with `i` replaced by `i mod period` when period is nonzero.
++    The nonzero period is at most 256 and at most half of count.
++  - **Mode 3**, float streams only: `count uv`, then a cycle of 1 to 256 eight-byte floating-point values in SQLite
++    byte order. The cycle length is at most half of count. The decoder repeats the exact bytes.
++  - **Mode 4**, text streams only. The stream holds a count as an unsigned varint followed by a single
++    newline-free literal, possibly empty. Every text read must use type code 3 and consume one copy. The
++    literal length times count cannot exceed the original file size.
++  - In modes 2, 3 and 4, count is positive, is at most the original file size in bytes, and must equal the number of
++    values requested by page reconstruction.
+
+ | id / k | Stream | Class | Kind |
+ |---|---|---|---|
+diff --git a/src/core/blocks.c b/src/core/blocks.c
+index 9868df5c..b77bcd36 100644
+--- a/src/core/blocks.c
++++ b/src/core/blocks.c
+@@ -77,6 +77,12 @@ static uint32_t kolmo_default_block(const kolmo_params *p, size_t n) {
+ }
+
+ /* ------------------------------------------------------------------ parallel driver */
++/* SQLite size comparison on one worker, with an already completed candidate. */
++typedef struct {
++    uint64_t candidate, lower;
++    uint32_t planned, finalized;
++    int proven;
++} sql_certificate;
+ typedef struct {
+     const uint8_t *src; int input_fd; uint8_t *dst; const uint64_t *starts; uint32_t nb; size_t slot; uint8_t *idx;
+     int codec, level, default_level, output_fd, native_leaf, fqthreads, columns; plan_t pl; atomic_uint next; atomic_int err; size_t B;
+@@ -106,6 +112,7 @@ typedef struct {
+     size_t held, held_max;  /* bytes in the reorder buffer now, and at most (tests) */
+     kolmo_budget *bud;      /* the call's elastic thread budget: threads a worker gives back when it runs out of blocks */
+     int threads;            /* the call's thread count */
++    sql_certificate *certificate;
+ } job_t;
+ #define KOLMO_FD_COUNT (-2)   /* output_fd of a sizing pass (compress.c, the `e` tier): count the frame's bytes, write nothing */
+ static void job_note_need(job_t *j, uint64_t v) {
+@@ -944,6 +951,18 @@ coded:;
+         job_note_need(J, codec == C_STORE ? blk_dec_floor(len) : blk_dec_need(codec_wire(xp, codec), tflag, len, slot, tot, KOLMO_MAX_VERSION, J->cm_leaves));   /* the codec as written (native ids) */
+         kmem_tls_job = 0; kmem_tls_cap = 0; kmem_tls_raw = 0;
+         kmem_release(resv); held = 0;
++        if (J->certificate) {
++            sql_certificate *cert = J->certificate;
++            if (J->werr || atomic_load(&J->err)) break;
++            /* Count only the committed prefix, plus the four mandatory bytes
++             * of each remaining block. A tie still belongs to plain Ultra. */
++            cert->finalized = J->wnext;
++            cert->lower = (uint64_t)J->wpos + 4 * (uint64_t)(J->nb - J->wnext);
++            if (cert->finalized < cert->planned && cert->candidate < cert->lower) {
++                cert->proven = 1;
++                break;
++            }
++        }
+     }
+     if (held) { kmem_tls_job = 0; kmem_tls_cap = 0; kmem_tls_raw = 0; kmem_release(held); }   /* left the loop on an error */
+     free(input);
+diff --git a/src/core/compress.c b/src/core/compress.c
+index ce7d8e38..f77f08d3 100644
+--- a/src/core/compress.c
++++ b/src/core/compress.c
+@@ -98,7 +98,7 @@ static unsigned seg_repeat_permille(const uint8_t *a, size_t an, const uint8_t *
+ static int kolmo_params_valid(const kolmo_params *p);
+ static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
+ static int64_t compress_core_m(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p,
+-                               int merge, int *merged);
++                               int merge, int *merged, sql_certificate *cert);
+ static int64_t merge_compress(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p);
+ #ifndef KOLMO_SQL_MODES
+ #define KOLMO_SQL_MODES 0x20   /* modes (bit = kolmo_mode) in which a SQLite database takes its route (codec 53): ultra */
+@@ -162,7 +162,11 @@ static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, ui
+     if (!t) goto done;                                            /* not a database the route takes */
+     sq_layout_free(t, tn); t = NULL;
+     if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }
+-    {   /* the normal path first, into memory */
++    /* Preserve the original ordering at default block sizes, under explicit
++     * memory limits, and in the presence of multiple workers. */
++    int first = (sq_trials() & 8) && p->threads == 1 && !xcap && p->block && n > p->block;
++    if (first) best = n;
++    else {   /* the normal path first, into memory */
+         size_t ac = kolmo_bound(n, p); alt = malloc(ac);
+         r = alt ? compress_core(src, input_fd, n, alt, -1, ac, p) : -1;
+         if (r <= 0) goto done;                                    /* ret 0: the caller runs the normal path */
+@@ -198,6 +202,20 @@ static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, ui
+         const uint8_t decl = kmem_code(kmem_declared(in[11]) + 2 * (uint64_t)n + tn + sql_decl_extra);
+         if (xcap && kmem_declared(decl) > xcap) goto normal;
+         size_t tot = HDR + IDX + 4 + (size_t)z; uint8_t hb[HDR + IDX + 4];
++        if (first) {
++            sql_certificate cert = {.candidate = tot};
++            size_t ac = kolmo_bound(n, p);
++            alt = malloc(ac);
++            if (!alt) goto done;
++            r = compress_core_m(src, input_fd, n, alt, -1, ac, p, 0, NULL, &cert);
++            if (r < 0) { ret = r; goto done; }
++            if (!r && !cert.proven) { ret = KOLMO_ERR_CODEC; goto done; }
++#ifdef P4_SQL_ABLATE
++            fprintf(stderr, "sql-cert %zu %u %u %llu %d\n", tot, cert.planned, cert.finalized,
++                    (unsigned long long)cert.lower, cert.proven);
++#endif
++            if (r > 0 && (uint64_t)r <= tot) goto normal;
++        }
+         f = output_fd >= 0 ? hb : tot <= cap ? dst : NULL;          /* to a file: the header, then the nested frame */
+         if (!f) { ret = KOLMO_ERR_DSTSIZE; goto done; }
+         memset(f, 0, HDR + IDX + 4); memcpy(f, "CZN1", 4); f[4] = KOLMO_MAX_VERSION; f[5] = (uint8_t)p->mode;
+@@ -213,6 +231,13 @@ static int64_t sql_compress_frame(const uint8_t *src, int input_fd, size_t n, ui
+         goto done;
+     }
+ normal:                                                           /* the normal path's frame */
++    if (first && !alt) {
++        /* Keep the original fallback even when the probe declines. */
++        sq_layout_free(t, tn); t = NULL;
++        free(in); in = NULL;
++        ret = compress_core(src, input_fd, n, dst, output_fd, cap, p);
++        goto done;
++    }
+     if (output_fd >= 0) { int w = write_block(output_fd, alt, (size_t)r, 0); ret = w ? w : r; }
+     else if ((size_t)r <= cap) { memcpy(dst, alt, (size_t)r); ret = r; }
+     else ret = KOLMO_ERR_DSTSIZE;
+@@ -938,10 +963,11 @@ static int kolmo_params_valid(const kolmo_params *p) {
+ /* merge: run the segment merge at mode max (compress_impl decides, from KOLMO_T_REBUILD); *merged (may be NULL) is set
+  * when it changed the segments. output_fd KOLMO_FD_COUNT: write nothing, return the frame's size (dst is not used). */
+ static int64_t compress_core(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+-    return compress_core_m(src, input_fd, n, dst, output_fd, cap, p, 0, NULL);
++    return compress_core_m(src, input_fd, n, dst, output_fd, cap, p, 0, NULL, NULL);
+ }
+ static int64_t compress_core_m(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p,
+-                               int merge, int *merged) {
++                               int merge, int *merged, sql_certificate *cert) {
++    if (cert && (!p || p->threads != 1 || output_fd != -1 || n > UINT32_MAX)) return KOLMO_ERR_PARAM;
+     kolmo_params d = {KOLMO_FAST, 0, 0, 0, 1}; if (!p) p = &d;
+     if (!kolmo_params_valid(p)) return KOLMO_ERR_PARAM;
+     /* KOLMO_T_NATIVE_LEAF and KOLMO_T_TYPED_HUF are opt-in bits of transforms: read them, then clear them so every
+@@ -1224,6 +1250,12 @@ static int64_t compress_core_m(const uint8_t *src, int input_fd, size_t n, uint8
+     atomic_init(&J.next, 0); atomic_init(&J.err, 0);
+     ret = 0;
+     if ((size_t)nb > (cap - HDR) / IDX) ret = KOLMO_ERR_DSTSIZE;
++    if (!ret && cert) {
++        J.certificate = cert;
++        cert->planned = nb;
++        cert->lower = HDR + (uint64_t)nb * (IDX + 4);
++        cert->proven = cert->candidate < cert->lower;
++    }
+ #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
+     double pt1 = prof_now();
+ #endif
+@@ -1232,13 +1264,13 @@ static int64_t compress_core_m(const uint8_t *src, int input_fd, size_t n, uint8
+     if (!ret && (codec == R_LZMA || codec == C_CM)) kolmo_hetero_run(run_pool, compress_worker, &J, threads, nb);
+     else
+ #endif
+-    if (!ret) run_pool(compress_worker, &J, threads, nb);
++    if (!ret && !(cert && cert->proven)) run_pool(compress_worker, &J, threads, nb);
+ #if defined(KOLMO_PROF) || defined(KOLMO_TIMING)
+     fprintf(stderr, "compress bytes=%zu threads=%d plan_ms=%.3f blocks_ms=%.3f\n", n, threads, (pt1 - pt0) * 1000, (prof_now() - pt1) * 1000);
+ #endif
+     if (!ret) ret = atomic_load(&J.err);
+     if (!ret) ret = J.werr;
+-    if (!ret && J.wnext != nb) ret = KOLMO_ERR_ALLOC;
++    if (!ret && J.wnext != nb && !(cert && cert->proven)) ret = KOLMO_ERR_ALLOC;
+     w = J.wpos;
+ cleanup:
+     if (planning_map != MAP_FAILED) munmap(planning_map, n);
+@@ -1250,7 +1282,7 @@ cleanup:
+     if (plans) for (uint32_t g = 0; g < nseg; g++) { free(plans[g].fs); free(plans[g].rec); free(plans[g].cmpz); }
+     free(J.out); free(J.mp3_blk); free(starts); free(bplan); free(rstart); free(plans); free(ss); free(se); free(skind);
+     zs_trim();
+-    if (ret) { free(file_index); zs_trim(); return ret; }
++    if (ret || (cert && cert->proven)) { free(file_index); zs_trim(); return ret; }
+     memcpy(dst, "CZN1", 4); dst[4] = KOLMO_MAX_VERSION; dst[5] = (uint8_t)p->mode; dst[6] = dst[7] = dst[8] = dst[9] = 0; dst[10] = (uint8_t)J.psum;
+     dst[11] = kmem_code(atomic_load(&J.dneed) ? atomic_load(&J.dneed) : blk_dec_floor(maxb));   /* decode working set per block */
+     put64(dst + 12, n); put32(dst + 20, nb); put32(dst + 24, B);
+@@ -1285,7 +1317,7 @@ static void pass_release(void) {
+ /* p: mode max, KOLMO_T_REBUILD already cleared by compress_impl, which sends only that case here */
+ static int64_t merge_compress(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, size_t cap, const kolmo_params *p) {
+     int merged = 0;
+-    int64_t zm = compress_core_m(src, input_fd, n, dst, output_fd, cap, p, 1, &merged);
++    int64_t zm = compress_core_m(src, input_fd, n, dst, output_fd, cap, p, 1, &merged, NULL);
+     if (zm <= 0 || !merged) return zm;
+     /* the passes run one after another and release what they held in between (pass_release), so the peak is the
+      * larger pass's rather than their sum (mozilla -9e -M 1G -T 4: 1,144 MiB with buffer release alone) */
+diff --git a/src/transforms/sqlite.c b/src/transforms/sqlite.c
+index 6162ab1b..d859b613 100644
+--- a/src/transforms/sqlite.c
++++ b/src/transforms/sqlite.c
+@@ -21,9 +21,22 @@
+  * Layout: header (32 bytes + class lengths), group table, stream directory, then the streams by class (structure,
+  * type codes, integers, floats, text, blobs, residue, raw pages); the planner codes classes 0-1 and 2-7 as two parts
+  * (plan/meta.c, mt_ksql). Integer-valued streams are LEB128 of zigzag values, or of zigzag differences (the
+- * encoder picks the form with the smaller order-0 entropy); floats keep their 8 big-endian bytes. */
++ * encoder picks the form with the smaller order-0 entropy). Version 2 also permits exact periodic affine
++ * integer streams, exact repetitions of big-endian floating-point bytes and repeated text. */
+
+ enum { SQ_CLS = 8, SQ_MAXCOL = 2047, SQ_MAXG = 1024, SQ_MAXGCOLS = 262144, SQ_NGLOB = 23, SQ_GST = 8, SQ_HDR = 16 + 8 * SQ_CLS };
++enum { SQ_AFFINE = 2, SQ_REPEAT_FLOAT = 3, SQ_REPEAT_TEXT = 4, SQ_MAX_PERIOD = 256 };
++/* Research CLI only. Filter selection is fixed before any measurements. */
++#ifndef P4_SQL_MASK
++#define P4_SQL_MASK 0
++#endif
++static unsigned sq_trials(void) {
++#ifdef P4_SQL_ABLATE
++    const char *value = getenv("P4_SQL_MASK");
++    if (value) return (unsigned)strtoul(value, NULL, 10);
++#endif
++    return P4_SQL_MASK;
++}
+ /* global streams */
+ enum { SQ_PKIND, SQ_PFLAG, SQ_NCELL, SQ_CPTR, SQ_CSTART, SQ_FREEB, SQ_FRAG, SQ_CHILD, SQ_IKEY, SQ_NCOLT, SQ_NCOLI,
+        SQ_RAWLEN, SQ_RAWROW, SQ_EXC, SQ_OVFP, SQ_RAWPAY, SQ_HDR100, SQ_RESID, SQ_RAWPG, SQ_OVNEXT, SQ_OVDATA, SQ_WALHDR, SQ_OVTAIL };
+@@ -110,7 +123,7 @@ static void *sq_bigrealloc(void *p, size_t old, size_t used, size_t n) {
+ /* the layout sq_transform returned */
+ static void sq_layout_free(uint8_t *t, size_t tn) { sq_bigfree(t, tn); }
+
+-typedef struct { uint8_t *b; size_t n, cap; int64_t *v; size_t vn, vcap; uint32_t id; uint8_t val, cls, mode; } sq_ws;
++typedef struct { uint8_t *b; size_t n, cap; int64_t *v; size_t vn, vcap; uint32_t id; uint8_t val, cls, mode, has_multiline; } sq_ws;
+ typedef struct { uint32_t key; uint32_t ncols; sq_ws **s; } sq_grp;   /* key: kind << 16 | ncols; s: (ncols + 1) * SQ_GST */
+ /* a cell whose payload spills (pass 1): its page, offset, local payload, chain head; owned: its record is split */
+ typedef struct sq_cand { uint32_t pg, off, lp, loc, head, ncols; uint64_t pay; uint8_t index, owned; } sq_cand;
+@@ -199,7 +212,7 @@ static void sq_record_put(sq_enc *E, int g, const uint8_t *p, const sq_rec *R, u
+         } else if (st >= 13) {
+             sq_ws *w = sq_gs(E, g, (int)j, SQ_TXT); if (!w) return;
+             if (!memchr(b, '\n', (size_t)sz)) { code = 3; sq_wb(E, w, b, (size_t)sz); sq_wb(E, w, (const uint8_t *)"\n", 1); }
+-            else { code = 4; sq_ws *L = sq_gs(E, g, (int)j, SQ_LEN); if (L) sq_wv(E, L, (int64_t)sz); sq_wb(E, w, b, (size_t)sz); }
++            else { w->has_multiline = 1; code = 4; sq_ws *L = sq_gs(E, g, (int)j, SQ_LEN); if (L) sq_wv(E, L, (int64_t)sz); sq_wb(E, w, b, (size_t)sz); }
+         } else { code = 6; sq_wv(E, &E->g[SQ_EXC], (int64_t)st); }   /* 10, 11: reserved, no body */
+         sq_wb(E, T, &code, 1);
+         o += (size_t)sz;
+@@ -351,19 +364,87 @@ static uint64_t sq_entropy(const uint8_t *p, size_t n) {
+ static size_t sq_leb(uint8_t *p, uint64_t v) { size_t k = 0; while (v >= 128) { p[k++] = (uint8_t)(v | 128); v >>= 7; } p[k++] = (uint8_t)v; return k; }
+ static inline uint64_t sq_zz(int64_t v) { return ((uint64_t)v << 1) ^ (uint64_t)(v >> 63); }
+ static inline int64_t sq_unzz(uint64_t u) { return (int64_t)(u >> 1) ^ -(int64_t)(u & 1); }
+-/* a value stream as bytes: mode 0 zigzag values, 1 zigzag differences (the smaller by order-0 entropy) */
+-static int sq_serialize(sq_ws *w) {
+-    if (!w->val) return 0;
+-    size_t cap = w->vn * 10 + 1; uint8_t *a = sq_big(cap), *b = sq_big(cap); if (!a || !b) { sq_bigfree(a, cap); sq_bigfree(b, cap); return -1; }
++/* An exact affine sequence, optionally restarted at a regular interval. Arithmetic is modulo 2^64
++ * so both the fit and the inverse handle the complete SQLite integer domain. */
++static size_t sq_affine(const sq_ws *w, uint8_t *out) {
++    if (w->vn < 16) return 0;
++    const uint64_t base = (uint64_t)w->v[0], step = (uint64_t)w->v[1] - base;
++    size_t period = 2;
++    while (period < w->vn && (uint64_t)w->v[period] == base + step * period) period++;
++    if (period < w->vn) {
++        if (period > SQ_MAX_PERIOD || period > w->vn / 2) return 0;
++        for (size_t i = period; i < w->vn; i++)
++            if ((uint64_t)w->v[i] != base + step * (i % period)) return 0;
++    } else period = 0;
++    size_t n = sq_leb(out, w->vn);
++    n += sq_leb(out + n, period);
++    n += sq_leb(out + n, sq_zz((int64_t)base));
++    return n + sq_leb(out + n, sq_zz((int64_t)step));
++}
++
++static void sq_repeat_float(sq_ws *w) {
++    const size_t count = w->n / 8;
++    if (count < 16) return;
++    for (size_t period = 1; period <= SQ_MAX_PERIOD && period <= count / 2; period++) {
++        size_t bytes = period * 8;
++        if (memcmp(w->b, w->b + bytes, bytes)) continue;
++        if (memcmp(w->b, w->b + bytes, w->n - bytes)) continue;
++        uint8_t header[10]; size_t n = sq_leb(header, count);
++        if (n + bytes >= w->n) return;
++        memmove(w->b + n, w->b, bytes);
++        memcpy(w->b, header, n);
++        w->n = n + bytes;
++        w->mode = SQ_REPEAT_FLOAT;
++        return;
++    }
++}
++
++/* Every value must be one identical, newline-free byte string. No Unicode conversions. */
++static void sq_repeat_text(sq_ws *w) {
++    if (!w->n || w->has_multiline) return;
++    const uint8_t *end = memchr(w->b, '\n', w->n);
++    if (!end) return;
++    size_t width = (size_t)(end - w->b) + 1, count = w->n / width;
++    if (count < 16 || w->n % width || memcmp(w->b, w->b + width, w->n - width)) return;
++    uint8_t header[10];
++    size_t at = sq_leb(header, count);
++    if (at + width - 1 >= w->n) return;
++    memmove(w->b + at, w->b, width - 1);
++    memcpy(w->b, header, at);
++    w->n = at + width - 1;
++    w->mode = SQ_REPEAT_TEXT;
++}
++
++/* Value streams use literals, differences or a verified affine prediction. */
++static int sq_serialize(sq_ws *w, int predict) {
++    if (!w->val) {
++        if (w->id >= 64) {
++            unsigned st = (w->id - 64) % SQ_GST;
++            if ((predict & 2) && st == SQ_FLT) sq_repeat_float(w);
++            if ((predict & 4) && st == SQ_TXT) sq_repeat_text(w);
++        }
++        return 0;
++    }
++    size_t cap = w->vn * 10 + 1;
++    uint8_t *a = sq_big(cap), *b = sq_big(cap);
++    if (!a || !b) { sq_bigfree(a, cap); sq_bigfree(b, cap); return -1; }
+     size_t na = 0, nb = 0; uint64_t prev = 0;
+     for (size_t i = 0; i < w->vn; i++) {
+         na += sq_leb(a + na, sq_zz(w->v[i]));
+         nb += sq_leb(b + nb, sq_zz((int64_t)((uint64_t)w->v[i] - prev))); prev = (uint64_t)w->v[i];
+     }
++    uint8_t model[40];
++    size_t nm = (predict & 1) ? sq_affine(w, model) : 0;
+     int d = sq_entropy(b, nb) + 64 * 256 < sq_entropy(a, na);
+     sq_bigfree(w->b, w->cap); sq_bigfree(w->v, w->vcap * sizeof *w->v); w->v = NULL; w->vcap = 0;
++    if (nm && nm + 8 < na && nm + 8 < nb) {
++        memcpy(a, model, nm);
++        na = nm; d = 0;
++        w->mode = SQ_AFFINE;
++    } else w->mode = (uint8_t)d;
+     if (d) { sq_bigfree(a, cap); w->b = b; w->n = nb; } else { sq_bigfree(b, cap); w->b = a; w->n = na; }
+-    w->cap = cap; w->mode = (uint8_t)d; return 0;
++    w->cap = cap;
++    return 0;
+ }
+ static int sq_ws_cmp(const void *x, const void *y) {
+     const sq_ws *a = *(sq_ws *const *)x, *b = *(sq_ws *const *)y;
+@@ -371,6 +452,7 @@ static int sq_ws_cmp(const void *x, const void *y) {
+     return a->id < b->id ? -1 : a->id > b->id;
+ }
+
++/* Rebuild the database, checking each length and count. */
+ static int sq_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n);
+ /* 1 when s starts like a SQLite database or write-ahead log (the first 16 bytes are enough) */
+ static int sq_magic(const uint8_t *s, size_t n) {
+@@ -462,8 +544,9 @@ static uint8_t *sq_transform(const uint8_t *s, size_t n, size_t *tn) {
+             L[ns++] = E->G[g].s[k];
+         }
+         size_t w = 0;
++        unsigned mask = wal ? 0 : sq_trials();
+         for (size_t k = 0; k < ns; k++) {
+-            if (sq_serialize(L[k])) { free(L); goto fail; }
++            if (sq_serialize(L[k], mask)) { free(L); goto fail; }
+             if (L[k]->n) L[w++] = L[k];
+         }
+         ns = w;
+@@ -471,15 +554,16 @@ static uint8_t *sq_transform(const uint8_t *s, size_t n, size_t *tn) {
+         uint64_t clen[SQ_CLS] = {0}, data = 0;
+         size_t hcap = SQ_HDR + 10 + (size_t)E->ng * 10 + 10 + ns * 22;
+         uint8_t *H = malloc(hcap); if (!H) { free(L); goto fail; }
+-        size_t hn = SQ_HDR;
++        size_t hn = SQ_HDR; uint8_t version = 1;
+         hn += sq_leb(H + hn, E->ng);
+         for (uint32_t g = 0; g < E->ng; g++) hn += sq_leb(H + hn, E->G[g].key);
+         hn += sq_leb(H + hn, ns);
+         for (size_t k = 0; k < ns; k++) {
+             hn += sq_leb(H + hn, L[k]->id); H[hn++] = L[k]->mode; hn += sq_leb(H + hn, L[k]->n);
+             clen[L[k]->cls] += L[k]->n; data += L[k]->n;
++            if (L[k]->mode >= SQ_AFFINE) version = 2;
+         }
+-        memcpy(H, "KSQL", 4); H[4] = 1; H[5] = (uint8_t)(E->f4 | wal << 1); H[6] = (uint8_t)__builtin_ctz(P); H[7] = SQ_CLS;
++        memcpy(H, "KSQL", 4); H[4] = version; H[5] = (uint8_t)(E->f4 | wal << 1); H[6] = (uint8_t)__builtin_ctz(P); H[7] = SQ_CLS;
+         sq_putle32(H + 8, (uint32_t)hn); sq_putle32(H + 12, wal ? (uint32_t)((n - 32) / (P + 24)) : npages);
+         for (int c = 0; c < SQ_CLS; c++) sq_putle64(H + 16 + 8 * c, clen[c]);
+         if (hn + data > 3 * (uint64_t)n + ((uint64_t)1 << 20) || hn > UINT32_MAX) { free(H); free(L); goto fail; }
+@@ -510,15 +594,31 @@ fail:
+
+ /* ------------------------------------------------------------------ decoder (reads untrusted bytes) */
+
+-typedef struct { const uint8_t *b; size_t n, i; uint64_t prev; uint8_t mode; } sq_rd;
++typedef struct {
++    const uint8_t *b;
++    /* The parsed model replaces its cursor. No extra storage per stream on 64-bit. */
++    union {
++        struct { size_t n, i; uint64_t prev; };
++        struct { uint64_t base, step; uint32_t remaining; uint16_t period, phase; };
++    };
++    uint8_t mode;
++} sq_rd;
+ /* k bytes of r; an absent stream (b NULL) gives a valid pointer for k = 0, so memcpy never sees NULL */
+ static int sq_rbytes(sq_rd *r, size_t k, const uint8_t **p) {
+     static const uint8_t none[1];
+-    if (!r || r->n - r->i < k) return -1;
++    if (!r || r->mode >= SQ_AFFINE || r->n - r->i < k) return -1;
+     *p = r->b ? r->b + r->i : none; r->i += k; return 0;
+ }
+ static int sq_rval(sq_rd *r, int64_t *v) {
+     if (!r) return -1;
++    if (r->mode == SQ_AFFINE) {
++        if (!r->remaining) return -1;
++        *v = (int64_t)(r->base + r->step * r->phase);
++        r->remaining--;
++        if (!r->period) r->base += r->step;
++        else if (++r->phase == r->period) r->phase = 0;
++        return 0;
++    }
+     uint64_t u = 0; int s = 0;
+     for (;;) {
+         if (r->i >= r->n || s > 63) return -1;
+@@ -530,10 +630,17 @@ static int sq_rval(sq_rd *r, int64_t *v) {
+     *v = x; return 0;
+ }
+ static int sq_rflt(sq_rd *r, uint8_t *p) {
++    if (r && r->mode == SQ_REPEAT_FLOAT) {
++        if (!r->remaining) return -1;
++        memcpy(p, r->b + r->phase * 8, 8);
++        r->remaining--;
++        if (++r->phase == r->period) r->phase = 0;
++        return 0;
++    }
+     const uint8_t *q; if (sq_rbytes(r, 8, &q)) return -1;
+     memcpy(p, q, 8); return 0;
+ }
+-static int sq_rdone(const sq_rd *r) { return r->i == r->n; }
++static int sq_rdone(const sq_rd *r) { return r->mode >= SQ_AFFINE ? !r->remaining : r->i == r->n; }
+
+ typedef struct { uint32_t key, ncols; sq_rd **s; } sq_dgrp;
+ typedef struct {
+@@ -565,7 +672,16 @@ static int64_t sq_drecord(sq_dec *D, int g, sq_buf *rb, sq_buf *bf) {
+         case 1: if (sq_rval(sq_dgs(D, g, (int)j, SQ_INTS), &v)) return -1; st = sq_intst(v, D->f4); break;
+         case 2: st = 7; if (sq_need(bf, body + 8, lim) || sq_rflt(sq_dgs(D, g, (int)j, SQ_FLT), bf->p + body)) return -1; body += 8; break;
+         case 3: {
+-            sq_rd *r = sq_dgs(D, g, (int)j, SQ_TXT); if (!r || r->i >= r->n) return -1;
++            sq_rd *r = sq_dgs(D, g, (int)j, SQ_TXT); if (!r) return -1;
++            if (r->mode == SQ_REPEAT_TEXT) {
++                if (!r->remaining || r->base > lim - body || sq_need(bf, body + (size_t)r->base, lim)) return -1;
++                if (r->base) memcpy(bf->p + body, r->b, (size_t)r->base);
++                body += (size_t)r->base;
++                r->remaining--;
++                st = 13 + 2 * r->base;
++                break;
++            }
++            if (r->i >= r->n) return -1;
+             const uint8_t *e = memchr(r->b + r->i, '\n', r->n - r->i); if (!e) return -1;
+             size_t l = (size_t)(e - (r->b + r->i)); if (l > lim || sq_need(bf, body + l, lim)) return -1;
+             memcpy(bf->p + body, r->b + r->i, l); body += l; r->i += l + 1; st = 13 + 2 * (uint64_t)l; break;
+@@ -677,9 +793,39 @@ static int sq_rleb(const uint8_t *p, size_t n, size_t *i, uint64_t *v) {
+     for (;;) { if (*i >= n || s > 63) return -1; uint8_t c = p[(*i)++]; r |= (uint64_t)(c & 127) << s; s += 7; if (!(c & 128)) break; }
+     *v = r; return 0;
+ }
+-/* the database rebuilt from its layout: 0, or -1 when the layout is damaged (every length and count is checked) */
++/* Validate predictive stream metadata once. Record decoding controls the work and consumes
++ * exactly the stated count, independently of the expansion ratio of a stream. */
++static int sq_rmodel(sq_rd *r, size_t limit) {
++    uint64_t count, period = 0, base = 0, step = 0;
++    if (sq_rleb(r->b, r->n, &r->i, &count) || !count || count > limit || count > UINT32_MAX) return -1;
++    if (r->mode == SQ_AFFINE) {
++        if (sq_rleb(r->b, r->n, &r->i, &period) || period > SQ_MAX_PERIOD ||
++            period > count / 2 || sq_rleb(r->b, r->n, &r->i, &base) ||
++            sq_rleb(r->b, r->n, &r->i, &step) || r->i != r->n) return -1;
++        base = (uint64_t)sq_unzz(base);
++        step = (uint64_t)sq_unzz(step);
++    } else {
++        size_t bytes = r->n - r->i;
++        r->b += r->i;
++        if (r->mode == SQ_REPEAT_FLOAT) {
++            period = bytes / 8;
++            if (!period || bytes % 8 || period > SQ_MAX_PERIOD || period > count / 2) return -1;
++        } else {
++            if (bytes > limit / count || memchr(r->b, '\n', bytes)) return -1;
++            base = bytes;
++        }
++    }
++    r->base = base;
++    r->step = step;
++    r->period = (uint16_t)period;
++    r->remaining = (uint32_t)count;
++    r->phase = 0;
++    return 0;
++}
++
++/* Rebuild the database, checking each length and count. */
+ static int sq_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
+-    if (tn < SQ_HDR || memcmp(t, "KSQL", 4) || t[4] != 1 || t[5] > 3 || t[6] < 9 || t[6] > 16 || t[7] != SQ_CLS) return -1;
++    if (tn < SQ_HDR || memcmp(t, "KSQL", 4) || (t[4] != 1 && t[4] != 2) || t[5] > 3 || t[6] < 9 || t[6] > 16 || t[7] != SQ_CLS) return -1;
+     const uint32_t P = 1u << t[6], hn = sq_le32(t + 8), npages = sq_le32(t + 12); const int wal = t[5] >> 1;
+     if (hn > tn || hn < SQ_HDR || !npages || (wal ? 32 + (uint64_t)npages * (P + 24) : (uint64_t)npages * P) != n) return -1;
+     uint64_t total = 0;
+@@ -707,7 +853,7 @@ static int sq_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
+             if (sq_rleb(t, hn, &i, &id) || i >= hn) goto out;
+             mode = t[i++];
+             if (sq_rleb(t, hn, &i, &len) || len > tn - at || !len) goto out;
+-            sq_rd *r; uint32_t cls; int val;
++            sq_rd *r; uint32_t cls; int val, flt = 0, txt = 0;
+             if (id < SQ_NGLOB) { if (seen[id]++) goto out; r = &D.g[id]; cls = sq_gcls[id]; val = sq_gval[id]; }
+             else {
+                 if (id < 64) goto out;
+@@ -715,12 +861,20 @@ static int sq_inverse(const uint8_t *t, size_t tn, uint8_t *out, size_t n) {
+                 if (g >= D.ng || col > D.G[g].ncols || st > SQ_BLOB || (col == 0 && st != SQ_INTS)) goto out;
+                 sq_rd **slot = &D.G[g].s[col * SQ_GST + st]; if (*slot) goto out;
+                 r = &D.all[k]; *slot = r; cls = sq_ccls[st]; val = sq_cval[st];
+-                if (st == SQ_FLT && len % 8) goto out;
++                flt = st == SQ_FLT;
++                txt = st == SQ_TXT;
++                if (flt && !mode && len % 8) goto out;
+             }
+-            if (mode > 1 || (!val && mode)) goto out;
++            if (mode >= SQ_AFFINE) {
++                if (t[4] != 2 || wal) goto out;
++                if (!((mode == SQ_AFFINE && val) || (mode == SQ_REPEAT_FLOAT && flt) ||
++                      (mode == SQ_REPEAT_TEXT && txt))) goto out;
++            } else if (!val && mode) goto out;
+             if (k && (cls < lastcls || (cls == lastcls && id <= lastid))) goto out;   /* the encoder's order */
+             lastcls = cls; lastid = id;
+-            r->b = t + at; r->n = (size_t)len; r->mode = mode; at += len; cl[cls] += len;
++            r->b = t + at; r->n = (size_t)len; r->mode = mode;
++            if (mode >= SQ_AFFINE && sq_rmodel(r, n)) goto out;
++            at += len; cl[cls] += len;
+         }
+         if (at != tn || i != hn) goto out;
+         for (int c = 0; c < SQ_CLS; c++) if (cl[c] != sq_le64(t + 16 + 8 * c)) goto out;   /* the class lengths (plan/meta.c) */
+diff --git a/tests/sqlite_reference.py b/tests/sqlite_reference.py
+index 1b4896cc..0e6c4eaf 100644
+--- a/tests/sqlite_reference.py
++++ b/tests/sqlite_reference.py
+@@ -16,7 +16,7 @@ folder tests/v12/codecs/sqlite/ and any other frame listed in a MANIFEST) it:
+     --full (about 50 s);
+   - rebuilds the database from the layout by the rules of 7.5 and compares it with the original and with the outer
+     block's checksum.
+-It also checks, on every layout, that copies broken in one way each (version 2, a page size of 2^17, one byte short
++It also checks, on every layout, that copies broken in one way each (version 3, a page size of 2^17, one byte short
+ or one more, a class length, the group count, the page count, a page kind of 5) are refused, as 7.5 requires.
+ """
+ import glob, os, struct, subprocess, sys, tempfile
+@@ -108,15 +108,48 @@ TYPES, INTS, FLT, TXT, LEN, BLOB = range(6)
+
+
+ class Stream:
+-    def __init__(self, t=b"", a=0, n=0, mode=0):
++    def __init__(self, t=b"", a=0, n=0, mode=0, limit=0):
+         self.t, self.i, self.e, self.mode, self.prev = t, a, a + n, mode, 0
++        self.left = self.phase = 0
++        if mode in (2, 3, 4):
++            self.left, self.i = leb(t, self.i, self.e)
++            need(0 < self.left <= limit, "predictor count")
++            if mode == 2:
++                self.period, self.i = leb(t, self.i, self.e)
++                base, self.i = leb(t, self.i, self.e)
++                step, self.i = leb(t, self.i, self.e)
++                need(self.period <= min(256, self.left // 2) and self.i == self.e, "affine model")
++                self.base = (base >> 1) ^ -(base & 1)
++                self.step = (step >> 1) ^ -(step & 1)
++            elif mode == 4:
++                self.period = 1
++                need(self.e - self.i <= limit // self.left and b"\n" not in t[self.i:self.e], "text literal")
++            else:
++                self.period, tail = divmod(self.e - self.i, 8)
++                need(not tail and 0 < self.period <= min(256, self.left // 2), "float period")
++
++    def advance(self):
++        need(self.left > 0, "predictor exhausted")
++        pos = self.phase
++        self.left -= 1
++        self.phase += 1
++        if self.phase == self.period:
++            self.phase = 0
++        return pos
+
+     def take(self, k):
++        need(self.mode != 4, "repeated text cannot be length-delimited")
++        if self.mode == 3:
++            need(k == 8, "float width")
++            at = self.i + 8 * self.advance()
++            return self.t[at:at + 8]
+         need(self.e - self.i >= k, "stream short")
+         b = self.t[self.i:self.i + k]; self.i += k
+         return b
+
+     def val(self):
++        if self.mode == 2:
++            return s64(self.base + self.step * self.advance())
+         u, self.i = leb(self.t, self.i, self.e)
+         x = s64((u >> 1) ^ -(u & 1))
+         if self.mode == 1:
+@@ -124,7 +157,7 @@ class Stream:
+         return x
+
+     def done(self):
+-        return self.i == self.e
++        return self.left == 0 if self.mode >= 2 else self.i == self.e
+
+
+ ABSENT = None   # a group stream not in the directory: every read of it fails, even of 0 bytes
+@@ -146,9 +179,14 @@ def record(D, G, g):
+         elif c == 1: v = gs(G, g, j, INTS).val(); st = intst(v, D["f4"])
+         elif c == 2: st = 7; body += gs(G, g, j, FLT).take(8)
+         elif c == 3:
+-            s = gs(G, g, j, TXT); need(s.i < s.e, "text stream short")
+-            k = s.t.find(b"\n", s.i, s.e); need(k >= 0, "text without its newline")
+-            body += s.t[s.i:k]; st = 13 + 2 * (k - s.i); s.i = k + 1
++            s = gs(G, g, j, TXT)
++            if s.mode == 4:
++                s.advance()
++                body += s.t[s.i:s.e]; st = 13 + 2 * (s.e - s.i)
++            else:
++                need(s.i < s.e, "text stream short")
++                k = s.t.find(b"\n", s.i, s.e); need(k >= 0, "text without its newline")
++                body += s.t[s.i:k]; st = 13 + 2 * (k - s.i); s.i = k + 1
+         elif c in (4, 5):
+             ln = gs(G, g, j, LEN).val(); need(0 <= ln <= D["lim"], "text or blob length")
+             body += gs(G, g, j, TXT if c == 4 else BLOB).take(ln); st = (13 if c == 4 else 12) + 2 * ln
+@@ -244,7 +282,7 @@ def btree(D, G, o, h):
+ def inverse(t, n, stats=None):
+     """the database (n bytes) rebuilt from the layout t; Corrupt when the layout is damaged"""
+     tn = len(t)
+-    need(tn >= 80 and t[:4] == b"KSQL" and t[4] == 1 and t[5] <= 3 and 9 <= t[6] <= 16 and t[7] == NCLS, "layout header")
++    need(tn >= 80 and t[:4] == b"KSQL" and t[4] in (1, 2) and t[5] <= 3 and 9 <= t[6] <= 16 and t[7] == NCLS, "layout header")
+     P = 1 << t[6]; hn, npages = struct.unpack_from("<II", t, 8); wal = t[5] >> 1
+     need(80 <= hn <= tn and npages >= 1, "layout header sizes")
+     need((32 + npages * (P + 24) if wal else npages * P) == n, "pages and size")
+@@ -263,17 +301,23 @@ def inverse(t, n, stats=None):
+     for _ in range(ns):
+         sid, i = leb(t, i, hn); need(i < hn, "directory"); mode = t[i]; i += 1
+         ln, i = leb(t, i, hn); need(0 < ln <= tn - at, "stream length")
++        flt = txt = False
+         if sid < NGLOB:
+             need(sid not in seen, "stream twice"); seen.add(sid); c, val = GCLS[sid], sid in GVAL
+-            s = g[sid] = Stream(t, at, ln, mode)
++            s = g[sid] = Stream(t, at, ln, mode, n)
+         else:
+             need(sid >= 64, "stream id")
+             x = sid - 64; st, gc = x % 8, x // 8; gg, col = gc // (MAXCOL + 1), gc % (MAXCOL + 1)
+             need(gg < len(G) and col <= G[gg][1] and st <= BLOB and (col or st == INTS), "group stream id")
+             need((col, st) not in G[gg][2], "stream twice")
+-            s = G[gg][2][(col, st)] = Stream(t, at, ln, mode); c, val = CCLS[st], st in CVAL
+-            need(st != FLT or ln % 8 == 0, "float stream length")
+-        need(mode <= 1 and (val or not mode), "stream mode")
++            s = G[gg][2][(col, st)] = Stream(t, at, ln, mode, n); c, val = CCLS[st], st in CVAL
++            flt = st == FLT
++            txt = st == TXT
++            need(not flt or mode or ln % 8 == 0, "float stream length")
++        if mode >= 2:
++            need(t[4] == 2 and not wal and ((mode == 2 and val) or (mode == 3 and flt) or (mode == 4 and txt)), "predictor mode")
++        else:
++            need(val or not mode, "stream mode")
+         need(last is None or c > last[0] or (c == last[0] and sid > last[1]), "directory order")
+         last = (c, sid); at += ln; cl[c] += ln
+     need(at == tn and i == hn and tuple(cl) == cls, "directory sizes")
+@@ -355,7 +399,7 @@ def decode_frame(f, args, stats):
+ def broken(t):
+     """layouts broken in one way each (name, bytes); every one must be refused"""
+     hn = struct.unpack_from("<I", t, 8)[0]
+-    yield "version 2", t[:4] + b"\2" + t[5:]
++    yield "version 3", t[:4] + b"\3" + t[5:]
+     yield "page size 2^17", t[:6] + b"\x11" + t[7:]
+     yield "one byte short", t[:-1]
+     yield "one byte more", t + b"\0"
+diff --git a/tests/test_sqlite_net.c b/tests/test_sqlite_net.c
+index 37bf9ccf..62047bf6 100644
+--- a/tests/test_sqlite_net.c
++++ b/tests/test_sqlite_net.c
+@@ -127,8 +127,53 @@ static int graph_leaf_53(const uint8_t *s, size_t n) {
+     return bad;
+ }
+
++/* Verify the new stream representations independently of the nested compressor's route choice. */
++static int predictive_streams(void) {
++    int64_t values[32];
++    for (size_t i = 0; i < 32; i++) values[i] = (int64_t)((uint64_t)INT64_MAX + 3 * (i % 8));
++    sq_ws w = {0}; w.val = 1;
++    sq_enc state = {0};
++    for (size_t i = 0; i < 32; i++) {
++        if (sq_wv(&state, &w, values[i])) return 1;
++    }
++    if (sq_serialize(&w, 1) || w.mode != SQ_AFFINE) return 1;
++    sq_rd r = {.b = w.b, .n = w.n, .mode = w.mode};
++    int bad = sq_rmodel(&r, 32) != 0;
++    for (size_t i = 0; i < 32 && !bad; i++) {
++        int64_t value;
++        bad = sq_rval(&r, &value) || value != values[i];
++    }
++    bad |= !sq_rdone(&r);
++    sq_bigfree(w.b, w.cap);
++    if (bad) return 1;
++
++    uint8_t samples[16 * 8], original[sizeof samples], one[8];
++    for (size_t i = 0; i < sizeof samples; i++) samples[i] = (uint8_t)(i % 16);
++    memcpy(original, samples, sizeof samples);
++    sq_ws floats = {.b = samples, .n = sizeof samples};
++    sq_repeat_float(&floats);
++    r = (sq_rd){.b = samples, .n = floats.n, .mode = floats.mode};
++    if (r.mode != SQ_REPEAT_FLOAT || sq_rmodel(&r, 16)) return 1;
++    for (size_t i = 0; i < 16; i++)
++        if (sq_rflt(&r, one) || memcmp(one, original + i * 8, 8)) return 1;
++    if (!sq_rdone(&r)) return 1;
++    if (sizeof(size_t) == 8 && sizeof(sq_rd) != 40) return 1;
++    uint8_t text[48];
++    for (size_t j = 0; j < 16; j++) memcpy(text + j * 3, "ok\n", 3);
++    sq_ws txt = {.b = text, .n = sizeof text, .has_multiline = 1};
++    sq_repeat_text(&txt);
++    if (txt.mode) return 1;
++    txt.has_multiline = 0;
++    sq_repeat_text(&txt);
++    r = (sq_rd){.b = text, .n = txt.n, .mode = txt.mode};
++    if (txt.mode != SQ_REPEAT_TEXT || sq_rmodel(&r, 32) || r.remaining != 16 ||
++        r.base != 2 || memcmp(r.b, "ok", 2)) return 1;
++    puts("  predictive streams: periodic integers, exact float bytes and repeated text OK");
++    return 0;
++}
++
+ int main(int argc, char **argv) {
+-    int bad = 0;
++    int bad = predictive_streams();
+     for (int i = 1; i < argc; i++) {
+         FILE *f = fopen(argv[i], "rb"); if (!f) { perror(argv[i]); return 2; }
+         fseek(f, 0, SEEK_END); long l = ftell(f); fseek(f, 0, SEEK_SET);

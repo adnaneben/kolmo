@@ -1,0 +1,13 @@
+input,arm,T,MiB,raw,frame,codec,declaration,frame_sha256,exact,cross_decode,trials
+dict-cr.giflib.gif,all,4,0,16933,5200,58,50,b8575c7cc9eb468295fe6efb5a041552248dfcdba76d997fb3213d1de0d89f16,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.giflib.gif,all,10,0,16933,5200,58,50,b8575c7cc9eb468295fe6efb5a041552248dfcdba76d997fb3213d1de0d89f16,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+test_region_and.giflib.gif,all,4,0,3439,1526,58,64,28771aee03f48585a5181e0d7624b1900708fb3bef06a15926fe6750fbe89f00,1,,scan0=1474 scan1=0 scan4=0 scan5=0 nested=scan0
+test_region_and.giflib.gif,all,10,0,3439,1526,58,64,28771aee03f48585a5181e0d7624b1900708fb3bef06a15926fe6750fbe89f00,1,,scan0=1474 scan1=0 scan4=0 scan5=0 nested=scan0
+dict-cr.sips.gif,all,4,0,16933,5200,58,50,2875a741794f16747861e1af16d18d8c3210b8d7e7332410c9df678c77f96e68,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.sips.gif,all,10,0,16933,5200,58,50,2875a741794f16747861e1af16d18d8c3210b8d7e7332410c9df678c77f96e68,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+favicon.giflib.gif,all,4,0,8352,2153,58,64,53a8c29120e08f5b8725622a19cf31d693a53367bb266352e5c4a7265581789e,1,,scan0=0 scan1=0 scan4=0 scan5=2101 nested=scan5
+favicon.giflib.gif,all,10,0,8352,2153,58,64,53a8c29120e08f5b8725622a19cf31d693a53367bb266352e5c4a7265581789e,1,,scan0=0 scan1=0 scan4=0 scan5=2101 nested=scan5
+test_display_house_with_colors.sips.gif,all,4,0,9407,3508,58,64,2be66e6e39c4e6321887c2f8d0538cb5d5fe034f59f530496667e164cbb19d3e,1,,scan0=3546 scan1=3532 scan4=3456 scan5=0 nested=scan4
+test_display_house_with_colors.sips.gif,all,10,0,9407,3508,58,64,2be66e6e39c4e6321887c2f8d0538cb5d5fe034f59f530496667e164cbb19d3e,1,,scan0=3546 scan1=3532 scan4=3456 scan5=0 nested=scan4
+p19_Shadow512x512.sips.gif,all,4,0,3792,1774,58,60,0d205e3d4073ffbb33597fa1e7c619ce87b66d59c1b4fbfbd2442f160f5c1357,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+p19_Shadow512x512.sips.gif,all,10,0,3792,1774,58,60,0d205e3d4073ffbb33597fa1e7c619ce87b66d59c1b4fbfbd2442f160f5c1357,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock

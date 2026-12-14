@@ -1,0 +1,39 @@
+input,arm,T,MiB,raw,frame,codec,declaration,frame_sha256,exact,cross_decode,trials
+new.gif,all,4,0,390,278,24,13,82a2d582118c186c1dbbc12b3c2390f42e14e767b7330df16766145694c30f46,1,,
+new.gif,all,10,0,390,278,24,13,82a2d582118c186c1dbbc12b3c2390f42e14e767b7330df16766145694c30f46,1,,
+orangebox.gif,all,4,0,1938,328,58,49,8e00eff3622ff96c808d51710962a73e54804d294b08fcc57d0b2490971df306,1,,level5=-3 level7=-3 xor=-3 nested=stock
+orangebox.gif,all,10,0,1938,328,58,49,8e00eff3622ff96c808d51710962a73e54804d294b08fcc57d0b2490971df306,1,,level5=-3 level7=-3 xor=-3 nested=stock
+bouncing-ball.gif,all,4,0,2145,1374,58,49,6ab709b42d297551c5ad7b707f15ff518b1c0a9528105c3221f9ba5912ff51f7,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+bouncing-ball.gif,all,10,0,2145,1374,58,49,6ab709b42d297551c5ad7b707f15ff518b1c0a9528105c3221f9ba5912ff51f7,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+stereo.gif,all,4,0,4673,1964,58,49,6b829d9626c19aa7d2ff440afad065d50f256ea32d8f617b044de02212e8007f,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+stereo.gif,all,10,0,4673,1964,58,49,6b829d9626c19aa7d2ff440afad065d50f256ea32d8f617b044de02212e8007f,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+loading.gif,all,4,0,5802,1791,58,49,2bd1ae064111838d44236f76917e27d9475dca81804faa6413e30d85628f67b0,1,,level5=-3 level7=-3 xor=-3 nested=stock
+loading.gif,all,10,0,5802,1791,58,49,2bd1ae064111838d44236f76917e27d9475dca81804faa6413e30d85628f67b0,1,,level5=-3 level7=-3 xor=-3 nested=stock
+loading-slow.gif,all,4,0,8644,4796,58,49,3261851c51db49a07e014e1a4b7d9011b38225af060d20747f38f6390335ce88,1,,level5=-3 level7=-3 xor=-3 local=4744 nested=local
+loading-slow.gif,all,10,0,8644,4796,58,49,3261851c51db49a07e014e1a4b7d9011b38225af060d20747f38f6390335ce88,1,,level5=-3 level7=-3 xor=-3 local=4744 nested=local
+movicon.gif,all,4,0,14925,3272,58,49,5e65f968f7d5a95e8df01467e3b66cadf4635af84f1751b360c6deae774d445c,1,,level5=-3 level7=-3 xor=-3 shift=-3 local=-3 nested=stock
+movicon.gif,all,10,0,14925,3272,58,49,5e65f968f7d5a95e8df01467e3b66cadf4635af84f1751b360c6deae774d445c,1,,level5=-3 level7=-3 xor=-3 shift=-3 local=-3 nested=stock
+earth.gif,all,4,0,87668,41771,58,49,3b18dc2676899e79d5f1606c0e74b4d8ac64f21c7bd8508eff6593677599456f,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+earth.gif,all,10,0,87668,41771,58,49,3b18dc2676899e79d5f1606c0e74b4d8ac64f21c7bd8508eff6593677599456f,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+marguerite.gif,all,4,0,398155,244560,58,52,e2de9d87c9b9de45ad13008a7f578fb19e11c5d4ffe7c535024cd49901494767,1,,level5=-3 level7=-3 xor=-3 shift=-3 local=-3 nested=stock
+marguerite.gif,all,10,0,398155,244560,58,52,e2de9d87c9b9de45ad13008a7f578fb19e11c5d4ffe7c535024cd49901494767,1,,level5=-3 level7=-3 xor=-3 shift=-3 local=-3 nested=stock
+mozilla/loading.gif,all,4,0,288,284,7,40,22dd798bb85f7aaead777a7399e3e17c5cbbdafc44cf2abe51e1e375bc356953,1,,
+mozilla/loading.gif,all,10,0,288,284,7,40,22dd798bb85f7aaead777a7399e3e17c5cbbdafc44cf2abe51e1e375bc356953,1,,
+mozilla/anim.gif,all,4,0,7880,5492,58,49,23d7a4e30d10ffab3aa905ee2e5f8405ac644b753ce3ab42687de9e7614eeac0,1,,level5=-3 level7=-3 xor=-3 shift=-3 local=-3 nested=stock
+mozilla/anim.gif,all,10,0,7880,5492,58,49,23d7a4e30d10ffab3aa905ee2e5f8405ac644b753ce3ab42687de9e7614eeac0,1,,level5=-3 level7=-3 xor=-3 shift=-3 local=-3 nested=stock
+mozilla/gear1.gif,all,4,0,9492,4870,58,49,fc3b5ff845f0068b223c14bb63da35e92aff8c0e7b9eea9117c72f59cc825088,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+mozilla/gear1.gif,all,10,0,9492,4870,58,49,fc3b5ff845f0068b223c14bb63da35e92aff8c0e7b9eea9117c72f59cc825088,1,,level5=-3 level7=-3 xor=-3 local=-3 nested=stock
+mozilla/bongo.gif,all,4,0,34779,13966,58,49,452fbfdf1d46e540fdb76723864aa0a0b55f4441330efd2e849de08ec07cf056,1,,level5=-3 level7=-3 xor=13914 local=-3 nested=xor
+mozilla/bongo.gif,all,10,0,34779,13966,58,49,452fbfdf1d46e540fdb76723864aa0a0b55f4441330efd2e849de08ec07cf056,1,,level5=-3 level7=-3 xor=13914 local=-3 nested=xor
+logo.giflib.gif,all,4,0,23525,13179,58,60,faaaf6edea1e92a0c42f415894c57ed8a280bf49410f0f7d1c86e4fc7675339b,1,,scan0=13211 scan1=13137 scan4=13127 scan5=0 nested=scan4
+logo.giflib.gif,all,10,0,23525,13179,58,60,faaaf6edea1e92a0c42f415894c57ed8a280bf49410f0f7d1c86e4fc7675339b,1,,scan0=13211 scan1=13137 scan4=13127 scan5=0 nested=scan4
+test_display_labels_and_colors.giflib.gif,all,4,0,18903,7013,58,64,4e12bbd8441b69d7877fb6974e74a0794d4aedf2adc368f0ee83d85170b959ab,1,,scan0=6961 scan1=0 scan4=0 scan5=0 nested=scan0
+test_display_labels_and_colors.giflib.gif,all,10,0,18903,7013,58,64,4e12bbd8441b69d7877fb6974e74a0794d4aedf2adc368f0ee83d85170b959ab,1,,scan0=6961 scan1=0 scan4=0 scan5=0 nested=scan0
+Cspeed.giflib.gif,all,4,0,27744,7328,58,64,5b61cf3358557ba149c6a6fc206a2581f2253bc984f289b221fa7db2e26f8207,1,,scan0=7535 scan1=7512 scan4=7276 scan5=0 nested=scan4
+Cspeed.giflib.gif,all,10,0,27744,7328,58,64,5b61cf3358557ba149c6a6fc206a2581f2253bc984f289b221fa7db2e26f8207,1,,scan0=7535 scan1=7512 scan4=7276 scan5=0 nested=scan4
+astronaut.sips.gif,all,4,0,149157,73036,58,64,b5b927c1997c812fb7317072420601cfab395abdd421c3ea35a145f003b04cab,1,,scan0=73215 scan1=73127 scan4=0 scan5=72984 nested=scan5
+astronaut.sips.gif,all,10,0,149157,73036,58,64,b5b927c1997c812fb7317072420601cfab395abdd421c3ea35a145f003b04cab,1,,scan0=73215 scan1=73127 scan4=0 scan5=72984 nested=scan5
+logo.interlaced.gif,all,4,0,24208,13090,58,60,8e3da6f394cf887f1078e3316f8a9beb8f1e16abecba5ba82361bb44d18bcd9f,1,,scan0=16852 scan1=16743 scan4=16652 scan5=0 row0=13216 row1=13139 row4=13129 row5=0 rank=13038 nested=rank
+logo.interlaced.gif,all,10,0,24208,13090,58,60,8e3da6f394cf887f1078e3316f8a9beb8f1e16abecba5ba82361bb44d18bcd9f,1,,scan0=16852 scan1=16743 scan4=16652 scan5=0 row0=13216 row1=13139 row4=13129 row5=0 rank=13038 nested=rank
+lzw-route.gif,all,4,0,22067,10158,58,60,d2cadc2215a8d602cca76c592fe01f2b7cce4923949f35d4b014e162f93698da,1,,scan0=10819 scan1=0 scan4=10106 scan5=0 nested=scan4
+lzw-route.gif,all,10,0,22067,10158,58,60,d2cadc2215a8d602cca76c592fe01f2b7cce4923949f35d4b014e162f93698da,1,,scan0=10819 scan1=0 scan4=10106 scan5=0 nested=scan4

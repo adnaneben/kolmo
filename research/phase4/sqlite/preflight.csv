@@ -1,0 +1,13 @@
+arm,fixture,T,level,block_MiB,cap,bytes,frame_sha256,exact
+stock,adv-repeat.db,1,-Ue,auto,auto,628,35f441b270c6b096ccde1cfb7abc62ff74e0f198011e15624b111a0d642936cf,1
+stock-aa,adv-repeat.db,1,-Ue,auto,auto,628,35f441b270c6b096ccde1cfb7abc62ff74e0f198011e15624b111a0d642936cf,1
+off,adv-repeat.db,1,-Ue,auto,auto,628,35f441b270c6b096ccde1cfb7abc62ff74e0f198011e15624b111a0d642936cf,1
+affine,adv-repeat.db,1,-Ue,auto,auto,634,48442ab2906de7268f0009d4e415c927234f2bfe3ca5570c7bde94d83be2dc41,1
+float,adv-repeat.db,1,-Ue,auto,auto,618,61e53db6df9a49da500d661ecdaa45a1ffbb459d949fd0a14ceb92b0159e28a2,1
+text,adv-repeat.db,4,-Ue,auto,auto,582,ed80fc7715f0cd5afe83bdf6701caae58c7ea7dfe2cad218c8081545be8b136d,1
+float-text,adv-repeat.db,10,-Ue,auto,auto,574,aeec44b033e01e23088ac3716efa852cc7e555e7de579fcee149beb72aec5f92,1
+predictors,adv-repeat.db,1,-Ue,auto,auto,576,0218674eb80a72a84d41eb41a0a5480ee88ee985f9bc4cf6d5b909e8fc0c0867,1
+stop,tall.db,1,-Ue,0.0625,auto,587,b32f202e393bf5e33982de4c69c95a8ab909bc6932475a48a3a65978710ac78d,1
+all,adv-repeat.db,1,-Ue,auto,auto,576,0218674eb80a72a84d41eb41a0a5480ee88ee985f9bc4cf6d5b909e8fc0c0867,1
+all,adv-repeat.db,1,-U,auto,auto,942,d786cf9f14b110863941bd7e4e1e21f31a004fb2e3260d4611a092ff5187b3cc,1
+all,adv-repeat.db,1,-Ue,auto,512M,576,fc890d5b08501cd492a396fcaf40c9105f011f2ef93297fece635aa91842cbb8,1

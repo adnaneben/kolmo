@@ -1,0 +1,105 @@
+-Ue -M 300M on a 732 KiB database: codec [53], peak 50 MiB, decodes under the cap
+sqlite route: ok (16 databases)
+     32 broken layout refused
+      3 nested block, codec 7, by the binary, checksum checked
+      1 nested block, codec 7, decoded here
+      5 page of kind 0
+    115 page of kind 1
+     52 page of kind 1 (log)
+     11 page of kind 3
+SQLITE REFERENCE PASSED (4 codec-53 frames rebuilt byte for byte from FORMAT.md 7.5)
+  predictive streams: periodic integers, exact float bytes and repeated text OK
+  fuzz/corpus/sqlite/p512.db plain -U: the normal path's frame
+  fuzz/corpus/sqlite/p512.db probe : normal 4738, frame 3969 (route, route tried)
+  fuzz/corpus/sqlite/p512.db forced: normal 4738, frame 3969 (route, route tried)
+  fuzz/corpus/sqlite/p512.db+random plain -U: the normal path's frame
+  fuzz/corpus/sqlite/p512.db+random probe : normal 14126, frame 14126 (normal path)
+  fuzz/corpus/sqlite/p512.db+random forced: normal 14126, frame 14126 (normal path, route tried)
+  graph frame, mode 0, stored leaf: 14336 (decodes)
+  graph frame, mode 0, leaf naming 53 (database), T1: -1 (refused)
+  graph frame, mode 0, leaf naming 53 (database), T4: -1 (refused)
+  graph frame, mode 0, leaf naming 53 (codec-53 block), T1: -1 (refused)
+  graph frame, mode 0, leaf naming 53 (codec-53 block), T4: -1 (refused)
+  graph frame, mode 1, stored leaf: 14336 (decodes)
+  graph frame, mode 1, leaf naming 53 (database), T1: -1 (refused)
+  graph frame, mode 1, leaf naming 53 (database), T4: -1 (refused)
+  graph frame, mode 1, leaf naming 53 (codec-53 block), T1: -1 (refused)
+  graph frame, mode 1, leaf naming 53 (codec-53 block), T4: -1 (refused)
+  graph frame, mode 4, stored leaf: 14336 (decodes)
+  graph frame, mode 4, leaf naming 53 (database), T1: -1 (refused)
+  graph frame, mode 4, leaf naming 53 (database), T4: -1 (refused)
+  graph frame, mode 4, leaf naming 53 (codec-53 block), T1: -1 (refused)
+  graph frame, mode 4, leaf naming 53 (codec-53 block), T4: -1 (refused)
+  graph frame, mode 5, stored leaf: 14336 (decodes)
+  graph frame, mode 5, leaf naming 53 (database), T1: -1 (refused)
+  graph frame, mode 5, leaf naming 53 (database), T4: -1 (refused)
+  graph frame, mode 5, leaf naming 53 (codec-53 block), T1: -1 (refused)
+  graph frame, mode 5, leaf naming 53 (codec-53 block), T4: -1 (refused)
+  declaration at the cap (512.0 MiB, cap 512 MiB): route, decodes under the cap yes
+  declaration one step over the cap (558.3 MiB, cap 512 MiB): normal frame, decodes under the cap yes
+  declaration at the cap (512.0 MiB, cap 530 MiB): route, decodes under the cap yes
+  declaration one step over the cap (558.3 MiB, cap 530 MiB): normal frame, decodes under the cap yes
+  fuzz/corpus/sqlite/blobs.db plain -U: the normal path's frame
+  fuzz/corpus/sqlite/blobs.db probe : normal 33141, frame 33141 (normal path)
+  fuzz/corpus/sqlite/blobs.db forced: normal 33141, frame 32616 (route, route tried)
+  fuzz/corpus/sqlite/blobs.db+random plain -U: the normal path's frame
+  fuzz/corpus/sqlite/blobs.db+random probe : normal 41336, frame 41336 (normal path)
+  fuzz/corpus/sqlite/blobs.db+random forced: normal 41336, frame 41336 (normal path, route tried)
+  tests/sqlite/adv-counter.db plain -U: the normal path's frame
+  tests/sqlite/adv-counter.db probe : normal 1638, frame 908 (route, route tried)
+  tests/sqlite/adv-counter.db forced: normal 1638, frame 908 (route, route tried)
+  tests/sqlite/adv-counter.db+random plain -U: the normal path's frame
+  tests/sqlite/adv-counter.db+random probe : normal 65899, frame 65899 (normal path)
+  tests/sqlite/adv-counter.db+random forced: normal 65899, frame 65899 (normal path, route tried)
+  tests/sqlite/adv-rand64.db plain -U: the normal path's frame
+  tests/sqlite/adv-rand64.db probe : normal 62050, frame 62050 (normal path)
+  tests/sqlite/adv-rand64.db forced: normal 62050, frame 62050 (normal path, route tried)
+  tests/sqlite/adv-rand64.db+random plain -U: the normal path's frame
+  tests/sqlite/adv-rand64.db+random probe : normal 82301, frame 82301 (normal path)
+  tests/sqlite/adv-rand64.db+random forced: normal 82301, frame 82301 (normal path, route tried)
+  tests/sqlite/adv-rblob.db plain -U: the normal path's frame
+  tests/sqlite/adv-rblob.db probe : normal 60863, frame 60863 (normal path)
+  tests/sqlite/adv-rblob.db forced: normal 60863, frame 60321 (route, route tried)
+  tests/sqlite/adv-rblob.db+random plain -U: the normal path's frame
+  tests/sqlite/adv-rblob.db+random probe : normal 70028, frame 70028 (normal path)
+  tests/sqlite/adv-rblob.db+random forced: normal 70028, frame 70028 (normal path, route tried)
+  tests/sqlite/adv-repeat.db plain -U: the normal path's frame
+  tests/sqlite/adv-repeat.db probe : normal 942, frame 576 (route, route tried)
+  tests/sqlite/adv-repeat.db forced: normal 942, frame 576 (route, route tried)
+  tests/sqlite/adv-repeat.db+random plain -U: the normal path's frame
+  tests/sqlite/adv-repeat.db+random probe : normal 90525, frame 90525 (normal path)
+  tests/sqlite/adv-repeat.db+random forced: normal 90525, frame 90525 (normal path, route tried)
+  tests/sqlite/adv-smooth.db plain -U: the normal path's frame
+  tests/sqlite/adv-smooth.db probe : normal 7778, frame 2620 (route, route tried)
+  tests/sqlite/adv-smooth.db forced: normal 7778, frame 2620 (route, route tried)
+  tests/sqlite/adv-smooth.db+random plain -U: the normal path's frame
+  tests/sqlite/adv-smooth.db+random probe : normal 78222, frame 78222 (normal path)
+  tests/sqlite/adv-smooth.db+random forced: normal 78222, frame 78222 (normal path, route tried)
+  tests/sqlite/adv-tiny-1row.db plain -U: the normal path's frame
+  tests/sqlite/adv-tiny-1row.db probe : normal 184, frame 184 (normal path)
+  tests/sqlite/adv-tiny-1row.db forced: normal 184, frame 184 (normal path, route tried)
+  tests/sqlite/adv-tiny-1row.db+random plain -U: the normal path's frame
+  tests/sqlite/adv-tiny-1row.db+random probe : normal 693, frame 693 (normal path)
+  tests/sqlite/adv-tiny-1row.db+random forced: normal 693, frame 693 (normal path, route tried)
+  tests/sqlite/adv-tiny-empty.db plain -U: the normal path's frame
+  tests/sqlite/adv-tiny-empty.db probe : normal 145, frame 145 (normal path)
+  tests/sqlite/adv-tiny-empty.db forced: normal 145, frame 145 (normal path, route tried)
+  tests/sqlite/adv-tiny-empty.db+random plain -U: the normal path's frame
+  tests/sqlite/adv-tiny-empty.db+random probe : normal 668, frame 668 (normal path)
+  tests/sqlite/adv-tiny-empty.db+random forced: normal 668, frame 668 (normal path, route tried)
+  tests/sqlite/adv-tiny-p4k.db plain -U: the normal path's frame
+  tests/sqlite/adv-tiny-p4k.db probe : normal 223, frame 223 (normal path)
+  tests/sqlite/adv-tiny-p4k.db forced: normal 223, frame 223 (normal path, route tried)
+  tests/sqlite/adv-tiny-p4k.db+random plain -U: the normal path's frame
+  tests/sqlite/adv-tiny-p4k.db+random probe : normal 4307, frame 4307 (normal path)
+  tests/sqlite/adv-tiny-p4k.db+random forced: normal 4307, frame 4307 (normal path, route tried)
+  tests/sqlite/adv-zlib.db plain -U: the normal path's frame
+  tests/sqlite/adv-zlib.db probe : normal 63072, frame 63072 (normal path)
+  tests/sqlite/adv-zlib.db forced: normal 63072, frame 61371 (route, route tried)
+  tests/sqlite/adv-zlib.db+random plain -U: the normal path's frame
+  tests/sqlite/adv-zlib.db+random probe : normal 78235, frame 78235 (normal path)
+  tests/sqlite/adv-zlib.db+random forced: normal 78235, frame 78235 (normal path, route tried)
+  tests/sqlite/adv-wal-counter.wal plain -U: the normal path's frame
+  tests/sqlite/adv-wal-counter.wal probe : normal 7945, frame 7945 (normal path, route tried)
+  tests/sqlite/adv-wal-counter.wal forced: normal 7945, frame 7945 (normal path, route tried)
+test_sqlite_net: OK (plain -U writes the normal path; with KOLMO_T_REBUILD never larger; a graph leaf naming 53 is refused)

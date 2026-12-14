@@ -1,0 +1,7 @@
+input,arm,T,MiB,raw,frame,codec,declaration,frame_sha256,exact,cross_decode,trials
+mozilla/Anieyes.gif,all,4,0,13539,5004,58,49,a3122379c2177aa2a0740205b2afc29f424c370a4fed2e8fa3ebab9188ac0e17,1,,level5=-3 level7=-3 xor=-3 nested=stock
+mozilla/Anieyes.gif,all,10,0,13539,5004,58,49,a3122379c2177aa2a0740205b2afc29f424c370a4fed2e8fa3ebab9188ac0e17,1,,level5=-3 level7=-3 xor=-3 nested=stock
+labels.interlaced.gif,all,4,0,20013,6377,58,64,8ec67f60edd693d1e31d5db1c309ab5e4793a4d9f5804c842d39a3568ac9f0ef,1,,scan0=9940 scan1=9727 scan4=9580 scan5=0 row0=6968 row1=0 row4=0 row5=0 rank=6325 nested=rank
+labels.interlaced.gif,all,10,0,20013,6377,58,64,8ec67f60edd693d1e31d5db1c309ab5e4793a4d9f5804c842d39a3568ac9f0ef,1,,scan0=9940 scan1=9727 scan4=9580 scan5=0 row0=6968 row1=0 row4=0 row5=0 rank=6325 nested=rank
+motion-control.gif,all,4,0,64151,13802,58,49,7bb741517d9152ac098c1a981e92f444c8943716401645e5397c2448e2173457,1,,level5=-3 level7=-3 xor=-3 shift=13750 local=-3 nested=shift
+motion-control.gif,all,10,0,64151,13802,58,49,7bb741517d9152ac098c1a981e92f444c8943716401645e5397c2448e2173457,1,,level5=-3 level7=-3 xor=-3 shift=13750 local=-3 nested=shift

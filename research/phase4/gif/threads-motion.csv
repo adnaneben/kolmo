@@ -1,0 +1,7 @@
+input,arm,T,MiB,raw,frame,codec,declaration,frame_sha256,exact,cross_decode,trials
+loading-slow.gif,motion,4,0,8644,4796,58,49,3261851c51db49a07e014e1a4b7d9011b38225af060d20747f38f6390335ce88,1,,xor=-3 local=4744 nested=local
+loading-slow.gif,motion,10,0,8644,4796,58,49,3261851c51db49a07e014e1a4b7d9011b38225af060d20747f38f6390335ce88,1,,xor=-3 local=4744 nested=local
+mozilla/bongo.gif,motion,4,0,34779,13966,58,49,452fbfdf1d46e540fdb76723864aa0a0b55f4441330efd2e849de08ec07cf056,1,,xor=13914 local=-3 nested=xor
+mozilla/bongo.gif,motion,10,0,34779,13966,58,49,452fbfdf1d46e540fdb76723864aa0a0b55f4441330efd2e849de08ec07cf056,1,,xor=13914 local=-3 nested=xor
+motion-control.gif,motion,4,0,64151,13802,58,49,7bb741517d9152ac098c1a981e92f444c8943716401645e5397c2448e2173457,1,,xor=-3 shift=13750 local=-3 nested=shift
+motion-control.gif,motion,10,0,64151,13802,58,49,7bb741517d9152ac098c1a981e92f444c8943716401645e5397c2448e2173457,1,,xor=-3 shift=13750 local=-3 nested=shift

@@ -1,0 +1,55 @@
+input,arm,T,MiB,raw,frame,codec,declaration,frame_sha256,exact,cross_decode,trials
+dict-cr.giflib.gif,plain,1,0,16933,16520,7,40,dd1b938fb7de61b31c2e98646a6e2d0244c56b84e1403bd0cb73bb5db349bc43,1,,
+dict-cr.giflib.gif,stock,1,0,16933,5200,58,50,b8575c7cc9eb468295fe6efb5a041552248dfcdba76d997fb3213d1de0d89f16,1,,
+dict-cr.giflib.gif,seq,1,0,16933,5200,58,50,b8575c7cc9eb468295fe6efb5a041552248dfcdba76d997fb3213d1de0d89f16,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.giflib.gif,display,1,0,16933,5200,58,50,b8575c7cc9eb468295fe6efb5a041552248dfcdba76d997fb3213d1de0d89f16,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.giflib.gif,palette,1,0,16933,5200,58,50,b8575c7cc9eb468295fe6efb5a041552248dfcdba76d997fb3213d1de0d89f16,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.giflib.gif,motion,1,0,16933,5200,58,50,b8575c7cc9eb468295fe6efb5a041552248dfcdba76d997fb3213d1de0d89f16,1,,nested=stock
+dict-cr.giflib.gif,all,1,0,16933,5200,58,50,b8575c7cc9eb468295fe6efb5a041552248dfcdba76d997fb3213d1de0d89f16,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.giflib.gif,off,1,0,16933,5200,58,50,b8575c7cc9eb468295fe6efb5a041552248dfcdba76d997fb3213d1de0d89f16,1,exact,
+dict-cr.giflib.gif,plain_on,1,0,16933,16520,7,40,dd1b938fb7de61b31c2e98646a6e2d0244c56b84e1403bd0cb73bb5db349bc43,1,,
+test_region_and.giflib.gif,plain,1,0,3439,3165,7,40,5ff34de5bd2cad61431276a071ea009e903970999d4d57e74247d30d294632c1,1,,
+test_region_and.giflib.gif,stock,1,0,3439,1594,58,50,90c77c2a118d0e71b27642892b24a7ffdaa9f4ccc8cd8eb24ffb3eea2c33d1e0,1,,
+test_region_and.giflib.gif,seq,1,0,3439,1526,58,64,28771aee03f48585a5181e0d7624b1900708fb3bef06a15926fe6750fbe89f00,1,exact,scan0=1474 scan1=0 scan4=0 scan5=0 nested=scan0
+test_region_and.giflib.gif,display,1,0,3439,1526,58,64,28771aee03f48585a5181e0d7624b1900708fb3bef06a15926fe6750fbe89f00,1,exact,scan0=1474 scan1=0 scan4=0 scan5=0 nested=scan0
+test_region_and.giflib.gif,palette,1,0,3439,1526,58,64,28771aee03f48585a5181e0d7624b1900708fb3bef06a15926fe6750fbe89f00,1,exact,scan0=1474 scan1=0 scan4=0 scan5=0 nested=scan0
+test_region_and.giflib.gif,motion,1,0,3439,1594,58,50,90c77c2a118d0e71b27642892b24a7ffdaa9f4ccc8cd8eb24ffb3eea2c33d1e0,1,,nested=stock
+test_region_and.giflib.gif,all,1,0,3439,1526,58,64,28771aee03f48585a5181e0d7624b1900708fb3bef06a15926fe6750fbe89f00,1,exact,scan0=1474 scan1=0 scan4=0 scan5=0 nested=scan0
+test_region_and.giflib.gif,off,1,0,3439,1594,58,50,90c77c2a118d0e71b27642892b24a7ffdaa9f4ccc8cd8eb24ffb3eea2c33d1e0,1,exact,
+test_region_and.giflib.gif,plain_on,1,0,3439,3165,7,40,5ff34de5bd2cad61431276a071ea009e903970999d4d57e74247d30d294632c1,1,,
+dict-cr.sips.gif,plain,1,0,16933,16520,7,40,9fc3aaa6196d8ba717f9ab3e965c2656f10c1a4015baf5d09190a0a5ae1f7852,1,,
+dict-cr.sips.gif,stock,1,0,16933,5200,58,50,2875a741794f16747861e1af16d18d8c3210b8d7e7332410c9df678c77f96e68,1,,
+dict-cr.sips.gif,seq,1,0,16933,5200,58,50,2875a741794f16747861e1af16d18d8c3210b8d7e7332410c9df678c77f96e68,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.sips.gif,display,1,0,16933,5200,58,50,2875a741794f16747861e1af16d18d8c3210b8d7e7332410c9df678c77f96e68,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.sips.gif,palette,1,0,16933,5200,58,50,2875a741794f16747861e1af16d18d8c3210b8d7e7332410c9df678c77f96e68,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.sips.gif,motion,1,0,16933,5200,58,50,2875a741794f16747861e1af16d18d8c3210b8d7e7332410c9df678c77f96e68,1,,nested=stock
+dict-cr.sips.gif,all,1,0,16933,5200,58,50,2875a741794f16747861e1af16d18d8c3210b8d7e7332410c9df678c77f96e68,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+dict-cr.sips.gif,off,1,0,16933,5200,58,50,2875a741794f16747861e1af16d18d8c3210b8d7e7332410c9df678c77f96e68,1,exact,
+dict-cr.sips.gif,plain_on,1,0,16933,16520,7,40,9fc3aaa6196d8ba717f9ab3e965c2656f10c1a4015baf5d09190a0a5ae1f7852,1,,
+favicon.giflib.gif,plain,1,0,8352,8262,7,40,b3cac0e0b01aedf2a5eb4be0199dfb6677229bc52ccd1781731ec0388686c666,1,,
+favicon.giflib.gif,stock,1,0,8352,2164,58,46,1fd65759b6988c742c4909efce19cd0ec39333fe754db044c9ced92ae5de12ae,1,,
+favicon.giflib.gif,seq,1,0,8352,2153,58,64,53a8c29120e08f5b8725622a19cf31d693a53367bb266352e5c4a7265581789e,1,rejected,scan0=0 scan1=0 scan4=0 scan5=2101 nested=scan5
+favicon.giflib.gif,display,1,0,8352,2153,58,64,53a8c29120e08f5b8725622a19cf31d693a53367bb266352e5c4a7265581789e,1,rejected,scan0=0 scan1=0 scan4=0 scan5=2101 nested=scan5
+favicon.giflib.gif,palette,1,0,8352,2153,58,64,53a8c29120e08f5b8725622a19cf31d693a53367bb266352e5c4a7265581789e,1,rejected,scan0=0 scan1=0 scan4=0 scan5=2101 nested=scan5
+favicon.giflib.gif,motion,1,0,8352,2164,58,46,1fd65759b6988c742c4909efce19cd0ec39333fe754db044c9ced92ae5de12ae,1,,nested=stock
+favicon.giflib.gif,all,1,0,8352,2153,58,64,53a8c29120e08f5b8725622a19cf31d693a53367bb266352e5c4a7265581789e,1,rejected,scan0=0 scan1=0 scan4=0 scan5=2101 nested=scan5
+favicon.giflib.gif,off,1,0,8352,2164,58,46,1fd65759b6988c742c4909efce19cd0ec39333fe754db044c9ced92ae5de12ae,1,exact,
+favicon.giflib.gif,plain_on,1,0,8352,8262,7,40,b3cac0e0b01aedf2a5eb4be0199dfb6677229bc52ccd1781731ec0388686c666,1,,
+test_display_house_with_colors.sips.gif,plain,1,0,9407,8625,7,40,62512735e1d41628d5ff214961c3674d65cd6a9638c852b6f6a14d12ec58ac0d,1,,
+test_display_house_with_colors.sips.gif,stock,1,0,9407,4232,58,50,0953e689c09ef434fef725bb4a2ba57688916131093e920d96ccbb54a1ca892a,1,,
+test_display_house_with_colors.sips.gif,seq,1,0,9407,3508,58,64,2be66e6e39c4e6321887c2f8d0538cb5d5fe034f59f530496667e164cbb19d3e,1,rejected,scan0=3546 scan1=3532 scan4=3456 scan5=0 nested=scan4
+test_display_house_with_colors.sips.gif,display,1,0,9407,3508,58,64,2be66e6e39c4e6321887c2f8d0538cb5d5fe034f59f530496667e164cbb19d3e,1,rejected,scan0=3546 scan1=3532 scan4=3456 scan5=0 nested=scan4
+test_display_house_with_colors.sips.gif,palette,1,0,9407,3508,58,64,2be66e6e39c4e6321887c2f8d0538cb5d5fe034f59f530496667e164cbb19d3e,1,rejected,scan0=3546 scan1=3532 scan4=3456 scan5=0 nested=scan4
+test_display_house_with_colors.sips.gif,motion,1,0,9407,4232,58,50,0953e689c09ef434fef725bb4a2ba57688916131093e920d96ccbb54a1ca892a,1,,nested=stock
+test_display_house_with_colors.sips.gif,all,1,0,9407,3508,58,64,2be66e6e39c4e6321887c2f8d0538cb5d5fe034f59f530496667e164cbb19d3e,1,rejected,scan0=3546 scan1=3532 scan4=3456 scan5=0 nested=scan4
+test_display_house_with_colors.sips.gif,off,1,0,9407,4232,58,50,0953e689c09ef434fef725bb4a2ba57688916131093e920d96ccbb54a1ca892a,1,exact,
+test_display_house_with_colors.sips.gif,plain_on,1,0,9407,8625,7,40,62512735e1d41628d5ff214961c3674d65cd6a9638c852b6f6a14d12ec58ac0d,1,,
+p19_Shadow512x512.sips.gif,plain,1,0,3792,3464,7,40,542b136f6e968f3658a76672177a260cbd6405f73a10f9d9a2645a4171b3bf56,1,,
+p19_Shadow512x512.sips.gif,stock,1,0,3792,1774,58,60,0d205e3d4073ffbb33597fa1e7c619ce87b66d59c1b4fbfbd2442f160f5c1357,1,,
+p19_Shadow512x512.sips.gif,seq,1,0,3792,1774,58,60,0d205e3d4073ffbb33597fa1e7c619ce87b66d59c1b4fbfbd2442f160f5c1357,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+p19_Shadow512x512.sips.gif,display,1,0,3792,1774,58,60,0d205e3d4073ffbb33597fa1e7c619ce87b66d59c1b4fbfbd2442f160f5c1357,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+p19_Shadow512x512.sips.gif,palette,1,0,3792,1774,58,60,0d205e3d4073ffbb33597fa1e7c619ce87b66d59c1b4fbfbd2442f160f5c1357,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+p19_Shadow512x512.sips.gif,motion,1,0,3792,1774,58,60,0d205e3d4073ffbb33597fa1e7c619ce87b66d59c1b4fbfbd2442f160f5c1357,1,,nested=stock
+p19_Shadow512x512.sips.gif,all,1,0,3792,1774,58,60,0d205e3d4073ffbb33597fa1e7c619ce87b66d59c1b4fbfbd2442f160f5c1357,1,,scan0=0 scan1=0 scan4=0 scan5=0 nested=stock
+p19_Shadow512x512.sips.gif,off,1,0,3792,1774,58,60,0d205e3d4073ffbb33597fa1e7c619ce87b66d59c1b4fbfbd2442f160f5c1357,1,exact,
+p19_Shadow512x512.sips.gif,plain_on,1,0,3792,3464,7,40,542b136f6e968f3658a76672177a260cbd6405f73a10f9d9a2645a4171b3bf56,1,,

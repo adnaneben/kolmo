@@ -1,0 +1,13 @@
+input,arm,T,MiB,raw,frame,codec,declaration,frame_sha256,exact,cross_decode,trials
+labels.interlaced.gif,plain,1,512,20013,19770,7,40,a6bdf789e877bbc38be85fc1edd1f926b864249e073ba7351e6e3d9d3d3e6044,1,,
+labels.interlaced.gif,stock,1,512,20013,10014,58,51,12d5e12463cc23b074b71c53a48a1b3830f1ffe12a0405de4b0ebca87cd0f29e,1,,
+labels.interlaced.gif,all,1,512,20013,6377,58,64,8ec67f60edd693d1e31d5db1c309ab5e4793a4d9f5804c842d39a3568ac9f0ef,1,rejected,scan0=9940 scan1=9727 scan4=9580 scan5=0 row0=6968 row1=0 row4=0 row5=0 rank=6325 nested=rank
+labels.interlaced.gif,plain,1,1024,20013,19770,7,40,1c73d0341319c4681d413e20a3a10159b3a5f4d47fd82d4653313db19fa561c3,1,,
+labels.interlaced.gif,stock,1,1024,20013,10014,58,51,12d5e12463cc23b074b71c53a48a1b3830f1ffe12a0405de4b0ebca87cd0f29e,1,,
+labels.interlaced.gif,all,1,1024,20013,6377,58,64,8ec67f60edd693d1e31d5db1c309ab5e4793a4d9f5804c842d39a3568ac9f0ef,1,rejected,scan0=9940 scan1=9727 scan4=9580 scan5=0 row0=6968 row1=0 row4=0 row5=0 rank=6325 nested=rank
+motion-control.gif,plain,1,512,64151,61675,7,40,32e10a1dc1440169f73e435bf5b37eecb6e63e6e5e3ecd8c2082544aa498d626,1,,
+motion-control.gif,stock,1,512,64151,14434,58,42,49d39a88ebad97ce7ab02d725441075a3fddf36f31d821534ac580603f52f8ba,1,,
+motion-control.gif,all,1,512,64151,13802,58,49,7bb741517d9152ac098c1a981e92f444c8943716401645e5397c2448e2173457,1,rejected,level5=-3 level7=-3 xor=-3 shift=13750 local=-3 nested=shift
+motion-control.gif,plain,1,1024,64151,61675,7,40,b8ac08c670e52b2e3568174e88f5528c0c50d9058e739c8be038be885811bf35,1,,
+motion-control.gif,stock,1,1024,64151,14434,58,42,49d39a88ebad97ce7ab02d725441075a3fddf36f31d821534ac580603f52f8ba,1,,
+motion-control.gif,all,1,1024,64151,13802,58,49,7bb741517d9152ac098c1a981e92f444c8943716401645e5397c2448e2173457,1,rejected,level5=-3 level7=-3 xor=-3 shift=13750 local=-3 nested=shift
