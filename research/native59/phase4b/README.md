@@ -2,9 +2,13 @@
 
 14 December 2026. **Keep this prototype in research.** The new encoder handles the two historical synthetic losses, but all nine repository files are larger than codec 18. These are exact size and correctness results on exposed development data. No speed, process memory or production performance claim.
 
-Based on main `8e2d15029a09eebb9060f473a774c944774304c8`. This is a standalone experiment because the Mac worktrees at de576c84 and 50bf0a2b and the raw §52–57 rows were unavailable. P4B1 is a new research envelope. It has no codec ID and cannot substitute for N4. No shared source, codec registration, binding, workflow, production route or release change.
+Based on main `8e2d15029a09eebb9060f473a774c944774304c8`. This is a standalone experiment because the Mac worktrees at de576c84 and 50bf0a2b and the raw §52–57 rows were unavailable. P4B1 is a new research envelope. It has no codec ID and cannot substitute for N4. No shared source, codec registration, binding, production route or release change.
 
 [Protocol](PROTOCOL.md) · [Design and provenance](DESIGN.md) · [Evidence and failures](RESULTS.md) · [Mac handoff](HANDOFF.md) · [Opening claim](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7697117879) · [Claude’s §52–57](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7694635539)
+
+## Cross-decoding
+
+[peers.sh](peers.sh) generates the six pinned frames and checks received frames against their digests, decoded originals and deterministic re-encodes. The portable suite also checks the first 65 rows in the Linux frame evidence. Only the two large stress rows are omitted. Peer results apply solely to P4B1. The Mac N4 cross-read and physical hardware tests are separate requirements.
 
 ## Reproduction
 

@@ -37,6 +37,6 @@ for kind,name,data in inputs():
         assert run("stock",["-d",*lim],trial)==data
         assert run("route",["-d",*lim],trial)==data
         assert run("route",["-T4",*args],data)==trial
-        if kind!="gif" or level!="-Ue": assert base==trial
+        if "--ultra-only" in sys.argv or kind!="gif" or level!="-Ue": assert base==trial
         writer.writerow([kind,name,sha(data),level,cap,len(base),len(trial),len(trial)-len(base),base[44],trial[44],sha(trial),1,1])
         sys.stdout.flush()
