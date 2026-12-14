@@ -1,5 +1,5 @@
 """Recreate a reversible research patch against pinned main. Write only in a temporary copy."""
-import difflib
+import difflib, sys
 import pathlib
 import subprocess
 base="8e2d15029a09eebb9060f473a774c944774304c8"
@@ -26,7 +26,12 @@ s=change(s,"""    if (t) {
         if ((uint64_t)zl * 256 > (uint64_t)zr * KOLMO_SQL_PROBE && !sql_force_route) { sq_layout_free(t, tn); t = NULL; }
         else sum = blk_sum(s, n);
     }""","""    if (t) sum = blk_sum(s, n);""")
-s=change(s,"    if (in) z = compress_impl(t, -1, tn, in, -1, ic, &qn);","""    /* P4B. A GIF with a complete level-9 nested candidate can omit
+if "--ultra-only" in sys.argv:
+    s=change(s,"    if (ultra && in && srb_buf_need(tn)", """    const int gif_u = ultra && st.rebuilt[SRB_K_GIF] &&
+        n >= 6 && (!memcmp(s, "GIF87a", 6) || !memcmp(s, "GIF89a", 6));
+    if (ultra && in && !gif_u && srb_buf_need(tn)""")
+else:
+    s=change(s,"    if (in) z = compress_impl(t, -1, tn, in, -1, ic, &qn);","""    /* P4B. A GIF with a complete level-9 nested candidate can omit
      * the second nested pass. Its format and the plain comparison stay. */
     const int gif9 = ultra && in9 && st.rebuilt[SRB_K_GIF] &&
         n >= 6 && (!memcmp(s, "GIF87a", 6) || !memcmp(s, "GIF89a", 6));

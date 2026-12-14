@@ -15,4 +15,9 @@ cp "$tmp/build/kolmo" build/p4b/stock
 make -s -C "$tmp" -j3 CFLAGS=-O1 build/kolmo
 cp "$tmp/build/kolmo" build/p4b/route
 cmp -s build/p4b/stock build/p4b/route && exit 1
+(cd "$tmp" && git apply -R -p1 -) < "$trial/trial.patch"
+python3 "$trial/overlay.py" --ultra-only | cmp - "$trial/ultra.patch"
+(cd "$tmp" && git apply -p1 -) < "$trial/ultra.patch"
+make -s -C "$tmp" -j3 CFLAGS=-O1 build/kolmo
+cp "$tmp/build/kolmo" build/p4b/ultra
 exit 0

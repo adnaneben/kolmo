@@ -4,6 +4,7 @@ root=pathlib.Path(__file__).resolve().parents[4]
 d=root/"build/p4b"
 os.environ.pop("KOLMO_REBUILD",None)
 def run(arm,args,data):
+    if arm=="route" and "--ultra-only" in sys.argv: arm="ultra"
     return subprocess.run([d/arm,"-q","-c",*args],input=data,stdout=subprocess.PIPE,check=True).stdout
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -22,9 +23,11 @@ def inputs():
 writer=csv.writer(sys.stdout,lineterminator="\n")
 writer.writerow("kind name input_sha256 level cap stock_B trial_B delta stock_codec trial_codec trial_sha256 stock_decode thread_equal".split())
 for kind,name,data in inputs():
+    if "--ultra-only" in sys.argv and kind!="gif": continue
     tests=[("-Ue","auto")]
     if name in ["adv-counter.db","adv-repeat.db","300x200.gif","repeat.gif","README.md"]:
         tests.extend([("-U","auto"),("-9e","auto"),("-Ue","256M"),("-Ue","512M")])
+    if "--ultra-only" in sys.argv and ("-9e","auto") not in tests: tests.append(("-9e","auto"))
     for level,cap in tests:
         lim=[] if cap=="auto" else ["-M",cap]
         args=[level,*lim]
