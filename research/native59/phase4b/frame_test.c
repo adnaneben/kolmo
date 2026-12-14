@@ -49,7 +49,8 @@ int main(int argc,char **argv) {
     const char *cases[]={"zero:0","zero:1","ramp:63","period:4096:9","random:4096:9",
         "binary:16384:14","text:16384:4","runs:8192:16","skew:8192:20","lzp:196608:19"};
     for(unsigned i=0;i<sizeof cases/sizeof *cases;i++)
-        for(int p=0;p<=3;p++) check(cases[i],p,0);
+        for(int p=0;p<=4;p++) check(cases[i],p,0);
+    check("ramp:65535",4,0);
     check("text:131072:17",3,1);
     check("period:4194305:19",3,1);
     check("binary:1048577:14",0,1);
@@ -58,5 +59,5 @@ int main(int argc,char **argv) {
         check("zero:134217728",3,1);
     }
     fprintf(stderr,"team round trips %u, short-capacity refusals %u, changed frames refused %u, mode mask %x\n",passed,caps,flips,modes);
-    assert(modes==127);
+    assert(modes==255);
 }

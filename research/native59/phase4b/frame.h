@@ -3,8 +3,8 @@
 #define KOLMO_P4B_FRAME_H
 #include "transform.h"
 #include <stddef.h>
-enum { B4_SMALL, B4_LARGE, B4_AUTO, B4_COPY };
-enum { RAW, COLUMN, DIRECT_RUN, STATIC, DIFFERENCE, COPIED, COPIED_COLUMN };
+enum { B4_SMALL, B4_LARGE, B4_AUTO, B4_COPY, B4_PREDICT };
+enum { RAW, COLUMN, DIRECT_RUN, STATIC, DIFFERENCE, COPIED, COPIED_COLUMN, DELTA };
 /* Disjoint raw and encoded buffers. Caller supplies a trusted length.
  * Discard output on error. This is an isolated research format only. */
 size_t b4_bound(size_t n);

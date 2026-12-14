@@ -5,7 +5,7 @@ dir=research/native59/phase4b
 d=build/p4b
 sh "$dir/build.sh" panel
 git archive --format=tar 8e2d15029a09eebb9060f473a774c944774304c8 src > "$d/src.tar"
-echo 'panel,name,n,fnv,c18_rc,c18,small_frame,small,small_hash,small_mode,large_frame,large,large_hash,large_mode,auto_frame,auto,auto_hash,auto_mode,copy_frame,copy,copy_hash,copy_mode,verified'
+echo 'panel,name,n,fnv,c18_rc,c18,small_frame,small,small_hash,small_mode,large_frame,large,large_hash,large_mode,auto_frame,auto,auto_hash,auto_mode,copy_frame,copy,copy_hash,copy_mode,predict_frame,predict,predict_hash,predict_mode,verified'
 run_one() {
     row=$("$d/panel" "$2")
     printf '%s,%s,%s\n' "$1" "$2" "$row"
