@@ -1,0 +1,10 @@
+nice: setpriority: Operation not permitted
+nice: setpriority: Operation not permitted
+raw=172 backoff=98 mix=98 malformed=2328 resealed=1088 allocation_failures=544
+nice: setpriority: Operation not permitted
+{"counts": [172, 98, 98], "stream_sha256": "8adb78c9b91c3c8b5094fa85404ff6a5a39b20dcc943da6ddd59f9f554f8a2d5"}
+nice: setpriority: Operation not permitted
+nice: setpriority: Operation not permitted
+raw=172 backoff=98 mix=98 malformed=2328 resealed=1088 allocation_failures=544
+nice: setpriority: Operation not permitted
+{"counts": [172, 98, 98], "stream_sha256": "8adb78c9b91c3c8b5094fa85404ff6a5a39b20dcc943da6ddd59f9f554f8a2d5"}
