@@ -100,8 +100,8 @@ int b4_inverse(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,const i
     }
     /* Even for inconsistent in-range samples, the hole maps to a valid
      * rank. Never read uninitialised scratch during the bounded walk. */
-    j.map[rows[0]]=j.wide?0u:src[0];
     kolmo_par_for(threads,j.tiles,links,&j);
+    j.map[rows[0]]=j.map[0];
     uint8_t *copy=NULL;
     if(j.wide && src==out) {
         copy=malloc((size_t)n);

@@ -43,6 +43,9 @@ static void large(int n,int period,int threads) {
     }
     assert(rank==n && pos==n);
     assert(!b4_inverse(u,d,a,n,step,rows,threads) && !memcmp(x,d,n));
+    /* The primary slot has no predecessor byte. It must nevertheless
+     * contain a representable link even if a sample points there early. */
+    assert(a[rows[0]]==a[0]);
     assert(!b4_inverse(u,u,a,n,step,rows,threads) && !memcmp(x,u,n));
     printf("ramp%d,%d,%d,2,pass\n",period,n,threads);
     free(a); free(x); free(u); free(d);
