@@ -22,3 +22,31 @@ A pass covers the features exposed by that runner. Physical AMD and Intel
 qualification, GPU parity and speed remain separate. The script reuses the
 [quiet-window guard](../../phase4e/guard.sh) and exits 75 for an existing
 active or ambiguous log.
+
+## Follow-up to the cancelled producer
+
+In [run 49365322397](https://github.com/adnaneben/kolmo/actions/runs/49365322397), Linux x86-64 and Linux arm64 passed production of both formats. The first macOS job was cancelled and all consumers were skipped. Only the cancelled producer was requested again. The separate [P4B1 run](https://github.com/adnaneben/kolmo/actions/runs/49310237822) is green and applies to P4B1 alone.
+
+The [qualification workflow](../../../../.github/workflows/phase4cdef.yml) now splits the producers. The standard macOS 15 arm64 job and the Linux pair can run independently. Each completed group immediately enables its readers. All three hosts read the Linux pair. Both Linux hosts read Apple output. Producer-side checks include native readback. Missing, duplicate or unexpected origins fail the relevant group. Require every job to succeed before treating the full hosted matrix as passed.
+
+What changed in the tests
+
+- [produce.sh](produce.sh) records platform, CPU model and compiler alongside actual executed kernel paths. A hosted model string does not establish physical host independence.
+- [receive.py](receive.py) checks every P4X1 frame and input against the pinned manifest. Each consumer now decodes and deterministically re-encodes **every foreign frame at each of T1, T4 and T10**. The earlier check assigned one thread count per received frame. A separate reference decoder reads each frame at T1.
+- [receive.sh](receive.sh) independently checks the archived N4 source revision. It verifies both streams against the frozen local Mac digest before separate native and scalar cross-reads. N4 here is 56906116, not guarded 9f2bca02. No fixture is substituted for an unavailable host.
+
+The new T1/4/10 reader passed locally on Apple arm64 against the actual Linux artifacts below. Both N4 bundles were already independently cross-read on that Mac. No controlled timing was involved.
+
+| Producer | Artifact ID | GitHub ZIP SHA-256 |
+|---|---|---|
+| [Linux x86-64](https://github.com/adnaneben/kolmo/actions/runs/49365322397/job/151923291463) | 16798316203 | 0d5da60868f213b0bb3ba502c4f9fe2f33dfad5e6f432c8e5c27010b1c35d8ec |
+| [Linux arm64](https://github.com/adnaneben/kolmo/actions/runs/49365322397/job/151923292062) | 16796023945 | e47f1dbbea6f5de0b5024e95d3c139d6e051a68e766f6771831ee9aa0040a96a |
+
+Both Linux producers and local Mac gave P4X1 frames.csv SHA-256 424fd4b91205ea7fae19d48bfc69b6267a66bc3a1c5dda31a740747a32f058e1. Native and scalar N4 each gave dd2d72432efb044e5109c7dee516db44dd703b7976c436fbcd24a4525dc8c821. The initial Linux jobs executed SSE2, AVX2 and AVX-512BW on x86 and NEON on arm64. Every supported path passed 16,460 delta/restore checks and 28,929 prefix checks.
+
+To read previously unpacked Linux artifacts from the repository root on an idle test host, set N4 to a clean checkout of the pinned archive, and X86 and ARM to directories with n4/ and x4/ subdirectories. Keep the artifact ZIP digests with the test record.
+
+```sh
+p=research/native59/phase4cdef
+python3 "$p/guard.py" nice -n 19 sh "$p/architecture/receive.sh" linux "$N4" "$X86" "$ARM"
+```
