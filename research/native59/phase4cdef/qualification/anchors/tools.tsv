@@ -1,0 +1,11 @@
+tool	version	binary_sha256	encode	decode
+gzip	Apple gzip 487.40.2	80c36b28a931410775eb7428b82b8116303b5f178efcc6a89d59454630295794	-9 -n -c raw	-d -c packed
+xz	xz (XZ Utils) 5.8.4	2f4914fe7d39269b0baf8ea3b4e3045c7496b9a607a0903605cd28275d608ba6	-9e -T1 -c raw	-d -T1 -c packed
+bzip2	bzip2, a block-sorting file compressor.  Version 1.0.8, 13-Jul-2019.	0f001ba4e9e08eeb1fd72aad2b70badd58daad29a4735aff5d5db9ec1a65f4de	-9 -c raw	-d -c packed
+zstd	*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***	f59db1267be3158941b6a70902ddcea423a294271ded955f0afb8e889b587426	-q -19 --single-thread -c raw	-q -d -c packed
+lz4	*** lz4 v1.11.1 64-bit multithread, by Yann Collet ***	dea7a77d34ab20b1e77d7c9fdffab5ca112cf03f403b6540de1d33fb4e872390	-q -1 -T1 -c raw	-q -d -c packed
+brotli	brotli 1.2.1	ff1c3ef8df5ce0fab17d906a8f34fe2746acf352c4edfbf6661367bfd800e650	-q 11 -c raw	-d -c packed
+bsc	This is bsc, Block Sorting Compressor. Version 3.4.0, 21 October 2026.	455d403bd8c0067ff1706f5aec805a9f1b32edb9a306ac2dcee96ec81e89cec2	e raw packed	d packed restored
+bzip3	bzip3 1.5.5	50bf5699bd582138d6067cd2d05615d4c86929e2a8d4d32d87d7f11c49a95ddc	-e -j 1 -c raw	-d -j 1 -c packed
+main	kolmo 0.0.2 (container version 12, Kolmo-native codecs)	7869d2631a69ace3e33ecd94a1c6ac4248676db56ec791141e3d4a6017beaa5d	-9 -T1 -q -c raw	-d -T1 -q -c packed
+release	kolmo 0.0.2 (container version 12, Kolmo-native codecs)	5c116ba0adb839757a3bfbcd53c334df354e804ab5fd9b2281ee1163e26221a5	-9 -T1 -q -c raw	-d -T1 -q -c packed
