@@ -441,6 +441,20 @@ endif
 independence-vectors: build/indep-gen-vectors
 	./build/indep-gen-vectors > $(INDEP_DIR)/vectors/v1.txt.new && mv $(INDEP_DIR)/vectors/v1.txt.new $(INDEP_DIR)/vectors/v1.txt
 .PHONY: check-independence independence-vectors
+
+# Suffix sorting on the crew under ThreadSanitizer: BWT and indexes at 2-16 threads equal to one thread, exact inverse,
+# and no TSan report beyond the benign libsais races named (with the reasoning) in tests/tsan.supp. The optimised build
+# repeats the determinism check 20 times.
+TSANFLAGS ?= -O1 -g -fsanitize=thread -fno-omit-frame-pointer
+SAISTSAN  := tests/test_sais_tsan.c src/algo/sais/sais.c src/algo/sais/sais.h src/algo/par.c src/algo/par.h
+build/test-sais-tsan: $(SAISTSAN)
+	$(CC) $(TSANFLAGS) -Isrc tests/test_sais_tsan.c src/algo/sais/sais.c src/algo/par.c -o $@ -lpthread
+build/test-sais-threads: $(SAISTSAN)
+	$(CC) $(CFLAGS) -Isrc tests/test_sais_tsan.c src/algo/sais/sais.c src/algo/par.c -o $@ -lpthread
+check-tsan: build/test-sais-tsan build/test-sais-threads
+	TSAN_OPTIONS="halt_on_error=1 suppressions=$(CURDIR)/tests/tsan.supp" ./build/test-sais-tsan
+	./build/test-sais-threads 20
+.PHONY: check-tsan
 # Assembly kernels (src/arch/<isa>/*.S) against their C references, optimised and with sanitizers; with NO_ASM=1 the
 # references only.
 build/test-asm: tests/test_asm.c src/kolmo.c $(KOLMO_INCLUDES) build/libkolmoarch.a

@@ -107,6 +107,10 @@ jobs:
         run: make -j4 ARCH= check-sanitizers
       - name: component tests of the merged features under ASan and UBSan
         run: make -j4 ARCH= check-rc
+      - name: suffix sorting on the crew under ThreadSanitizer
+        run: |
+          sudo sysctl -w vm.mmap_rnd_bits=28   # TSan's shadow layout needs the older ASLR entropy on current kernels
+          make ARCH= check-tsan
       - name: address and undefined-behaviour sanitizers
         run: |
           gcc -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -ffp-contract=off \

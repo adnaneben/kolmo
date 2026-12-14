@@ -57,7 +57,11 @@ Issues found:
   `gather_lms_suffixes_8u` each thread writes speculative entries one slot past its range (overwritten in order
   afterwards), and `radix_sort_set_markers_32s_*` sets the same sign bit from two threads with a plain `|=`. Both are
   benign on x86-64 and AArch64 (the final values do not depend on the order, as the thread-count tests show); a strict
-  C11 reading calls them undefined behaviour.
+  C11 reading calls them undefined behaviour. In the first, the overwritten slots (at most 8) are rewritten by their
+  owner after the barrier (up to `LIBSAIS_LMS_MARGIN + 1` = 37 slots) before anything reads them. `tests/tsan.supp`
+  names exactly these functions with the reasoning, and `make check-tsan` runs the crew under TSan with it
+  (`tests/test_sais_tsan.c`). libsais 2.12.2 removed the gather overlap (a lower bound per thread, no repair or
+  barrier); the marker race is unchanged upstream.
 - `freq`, the GSA and cyclic paths and the `fs` extra space were reachable through flags Kolmo never passes; they are
   removed rather than left as untested code.
 
