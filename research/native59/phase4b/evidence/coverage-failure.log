@@ -1,0 +1,3 @@
+team round trips 154, short-capacity refusals 62, changed frames refused 4960, mode mask ff
+suite: frame_test.c:68: main: Assertion `modes==511' failed.
+Aborted

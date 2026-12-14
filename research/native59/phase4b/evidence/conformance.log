@@ -1,0 +1,10 @@
+candidate: Phase 4B transform
+vectors: 856 records; encoder outputs equal to the reference: 0, different: 0
+random: 40 cases, 0 failures
+hostile: 0 mutated streams, 0 failures
+check-independence: 1426 passed, 0 failed, 1336 skipped (stage not provided), seed 20261213
+candidate: Phase 4B transform
+vectors: 736 records (--quick: inputs above 1.1 MB skipped); encoder outputs equal to the reference: 0, different: 0
+random: 25 cases, 0 failures
+hostile: 0 mutated streams, 0 failures
+check-independence: 799 passed, 0 failed, 1144 skipped (stage not provided), seed 20261213

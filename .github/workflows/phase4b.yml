@@ -1,0 +1,53 @@
+name: Phase 4B cross-decoding
+on:
+  pull_request:
+    paths:
+      - 'research/native59/phase4b/**'
+      - '.github/workflows/phase4b.yml'
+permissions:
+  contents: read
+concurrency:
+  group: phase4b-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: research/native59/phase4b
+jobs:
+  produce:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: uname -sm && sh peers.sh produce "$RUNNER_TEMP/frames"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p4b-${{ matrix.os }}
+          path: ${{ runner.temp }}/frames/
+          if-no-files-found: error
+          retention-days: 3
+  consume:
+    needs: produce
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: p4b-*
+          path: ${{ runner.temp }}/peers
+      - run: |
+          uname -sm
+          sh peers.sh consume "$RUNNER_TEMP/peers/p4b-ubuntu-latest" \
+            "$RUNNER_TEMP/peers/p4b-ubuntu-24.04-arm" "$RUNNER_TEMP/peers/p4b-macos-latest"

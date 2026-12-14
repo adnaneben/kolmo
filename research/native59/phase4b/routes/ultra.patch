@@ -1,0 +1,44 @@
+--- a/src/core/compress.c
++++ b/src/core/compress.c
+@@ -160,6 +160,12 @@
+     int64_t ret = 0, r = -1; size_t tn = 0, best = 0; uint32_t sum = 0;
+     uint8_t *t = sq_transform(s, n, &tn), *in = NULL, *f = NULL, *alt = NULL;
+     if (!t) goto done;                                            /* not a database the route takes */
++    /* P4B. Decide eligibility while the first layout is still live.
++     * Do not retain it across normal coding. Keep the unmodified normal
++     * frame as fallback and honour the test force flag. */
++    const size_t zl_first = sql_probe(t, tn), zr_first = sql_probe(s, n);
++    const int try_again = sql_force_route ||
++        (uint64_t)zl_first * 256 <= (uint64_t)zr_first * KOLMO_SQL_PROBE;
+     sq_layout_free(t, tn); t = NULL;
+     if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }
+     {   /* the normal path first, into memory */
+@@ -169,15 +175,10 @@
+         best = (size_t)r < n ? (size_t)r : n;                     /* the frame the route must beat */
+         uint8_t *shrunk = realloc(alt, (size_t)r); if (shrunk) alt = shrunk;   /* hold the frame, not its bound */
+     }
+-    if (best <= HDR + IDX + 4 + 1) goto normal;
++    if (!try_again || best <= HDR + IDX + 4 + 1) goto normal;
+     if (input_fd >= 0) { m = mmap(NULL, n, PROT_READ, MAP_PRIVATE, input_fd, 0); if (m == MAP_FAILED) goto normal; s = m; }
+     t = sq_transform(s, n, &tn);                                  /* the same layout again */
+-    if (t) {
+-        /* the probe: the size probe (KLZH2 1, common.h) of the layout against that of the database */
+-        size_t zl = sql_probe(t, tn), zr = sql_probe(s, n);
+-        if ((uint64_t)zl * 256 > (uint64_t)zr * KOLMO_SQL_PROBE && !sql_force_route) { sq_layout_free(t, tn); t = NULL; }
+-        else sum = blk_sum(s, n);
+-    }
++    if (t) sum = blk_sum(s, n);
+     if (m != MAP_FAILED) { munmap(m, n); m = MAP_FAILED; }        /* not needed again: the layout rebuilds it */
+     if (!t) goto normal;
+     {
+@@ -511,7 +512,9 @@
+      * that the estimate holds), kept when smaller: ultra is then never larger than level 9 here */
+     uint8_t *in = malloc(ic);
+     int64_t z = -1, z9 = -1; uint8_t *in9 = NULL;
+-    if (ultra && in && srb_buf_need(tn) + srb_enc_need(&q9, tn) <= KOLMO_SRB_ULTRA_MEM + mem) {
++    const int gif_u = ultra && st.rebuilt[SRB_K_GIF] &&
++        n >= 6 && (!memcmp(s, "GIF87a", 6) || !memcmp(s, "GIF89a", 6));
++    if (ultra && in && !gif_u && srb_buf_need(tn) + srb_enc_need(&q9, tn) <= KOLMO_SRB_ULTRA_MEM + mem) {
+         q9.threads = 1;
+         size_t ic9 = kolmo_bound(tn, &q9); in9 = malloc(ic9);
+         z9 = in9 ? compress_impl(t, -1, tn, in9, -1, ic9, &q9) : -1;
