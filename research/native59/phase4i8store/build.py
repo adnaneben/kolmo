@@ -43,25 +43,30 @@ int64_t i4_system(const uint8_t *x, size_t n, uint8_t *out, size_t cap,
 """
 
 
-def build(scratch, export, old):
+def build(scratch, export):
     earlier = json.loads((H / "evidence/builds.json").read_text())
     pins = {arm: earlier[arm]["pin"] for arm in ("M", "R")}
     assert pins == {"M": "8e2d15029a09eebb9060f473a774c944774304c8",
                     "R": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a"}
     scratch.mkdir(exist_ok=False)
-    stock = export / "M"
+    proven = json.loads((H / "checks/paths-build.json").read_text())
+    stock_archives = {}
+    baseline = {}
     for arm, pin in pins.items():
-        assert (export / arm / ".commit").read_text().strip() == pin
-        path = old / f"{arm}-clean"
-        assert digest(path) == earlier[arm]["clean"]["sha"]
-        shutil.copyfile(path, scratch / path.name)
-    for item in subprocess.check_output(["git", "ls-tree", "-r", pins["M"], "--", "src"], text=True).splitlines():
-        metadata, name = item.split("\t", 1)
-        source = (stock / name).read_bytes()
-        blob = hashlib.sha1(f"blob {len(source)}\0".encode() + source).hexdigest()
-        assert blob == metadata.split()[-1], name
+        stock = export / arm
+        assert (stock / ".commit").read_text().strip() == pin
+        for item in subprocess.check_output(["git", "ls-tree", "-r", pin, "--", "src"], text=True).splitlines():
+            metadata, name = item.split("\t", 1)
+            source = (stock / name).read_bytes()
+            blob = hashlib.sha1(f"blob {len(source)}\0".encode() + source).hexdigest()
+            assert blob == metadata.split()[-1], name
+        stock_archive = stock / "build/libkolmo.a"
+        assert digest(stock_archive) == proven[arm]["lib"]
+        stock_archives[arm] = digest(stock_archive)
+        baseline[arm] = shared(scratch / f"{arm}-clean", FLAGS, [H / "service.c", stock_archive],
+                               ["-I" + str(stock / "src")])["sha"]
+    stock = export / "M"
     archive = stock / "build/libkolmo.a"
-    assert digest(archive) == earlier["M"]["archive"]
 
     src = scratch / "src"
     shutil.copytree(stock / "src", src)
@@ -78,9 +83,9 @@ def build(scratch, export, old):
            "    if (store_outer && src == store_outer && n == store_outer_size && nseg == 1 &&\n"
            "        nb == 1 && skind[0] == MK_DATA && input_fd < 0 && output_fd == -1 &&\n"
            "        codec == R_LZMA && level == 1 && !columns) J.store_receipt = &store_counters;")
-    identities = {"pins": pins, "archive": digest(archive),
+    identities = {"pins": pins, "archives": stock_archives,
                   "compiler": subprocess.check_output(["cc", "--version"], text=True),
-                  "baseline": {a: digest(scratch / f"{a}-clean") for a in pins}, "overlay": {}}
+                  "baseline": baseline, "overlay": {}}
     for mode in ("clean", "trace"):
         if mode == "trace":
             trace(src)
@@ -95,5 +100,5 @@ def build(scratch, export, old):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("assertions required")
-    dest, export, libraries = map(Path, sys.argv[1:])
-    (dest.parent / "builds.json").write_text(json.dumps(build(dest, export, libraries), indent=2) + "\n")
+    dest, export = map(Path, sys.argv[1:])
+    (dest.parent / "builds.json").write_text(json.dumps(build(dest, export), indent=2) + "\n")
