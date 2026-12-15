@@ -1,0 +1,33 @@
+{
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "machine": "Darwin/arm64",
+  "portable": {
+    "binary": "9f6f9de2b424e6440d02a6bef5e6c81a37eb2996068e60ab5abfa4dcda0f481a",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-O0",
+      "-fPIC",
+      "-shared",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-pedantic",
+      "probe.c",
+      "-o",
+      "$OUT/portable.so"
+    ]
+  },
+  "python": "3.15.2",
+  "rows_sha256": "0f6810704648215e83258677e0cdaabf376365e1bf4ace11309df6e492952755",
+  "seed": 58378,
+  "source": {
+    "build.sh": "84baaf34083a8d77de654e56e503b5b525688561ee2135627ba97fdd79c8dab6",
+    "check.py": "a927b9a63993736d7a8a0e952fce841b6b7b248dc1226e072611f33e623c0f0f",
+    "e.c": "64fb402151f07ced18ef4e57a0183bb1e432bce2d4bb9531d1306bab7bca90f9",
+    "probe.c": "1466350f7511d7dfc8d12d0b258701222b2376ae6c5ea8bd1fa7f2a20bc867ef",
+    "ref.py": "0aae98bdd7901488b0684d71e4769aec24f9b1aa32094edf1e0499bb19982d55",
+    "san.c": "13a02f284180310e71c3be651f305f6f3c3fda0925269ec610dae20f145bf8af"
+  },
+  "work_bytes": 4194332
+}

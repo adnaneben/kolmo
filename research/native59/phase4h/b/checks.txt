@@ -1,0 +1,9 @@
+model=133784 range=56
+orders=4092 sampled=10230 aliases_rejected=7636 valid=2046 invalid=16388
+caps=ok truncations=322 flips=2576 accepted_flips=4 n_minus_1_accepted=0
+boundary=262143 bytes=6015
+boundary=262144 bytes=6015
+boundary=262145 bytes=6015
+boundary=4194303 bytes=476113
+boundary=4194304 bytes=476109
+boundary=4194305 bytes=476111

@@ -1,0 +1,19 @@
+# Baselines, provenance of comparisons and opportunity
+
+See [full baseline matrix](a/BASELINES.md), [toolchains, preprocessor and dispatch](a/lineage.json), [path hashes](a/paths.tsv), [actual link recipes and executable hashes](evidence/builds.json) and [trace results](evidence/controls-fit.jsonl). The control builds use exact Git objects. The development checkout's origin is another local repository. Live GitHub and Git objects agreed at launch.
+
+| Role | Verified source | Why keep it |
+|---|---|---|
+| M | [main](https://github.com/adnaneben/kolmo/commit/8e2d15029a09eebb9060f473a774c944774304c8) | Includes the five [#151](https://github.com/adnaneben/kolmo/pull/151) integrations. |
+| R and V | [#47](https://github.com/adnaneben/kolmo/pull/47) and [#96](https://github.com/adnaneben/kolmo/pull/96), both [ab747ee3](https://github.com/adnaneben/kolmo/commit/ab747ee3a732ebac64b02edee31eacd9cd9f2f2a) | One real preparation candidate. The release listing contains no 0.0.3 tag or release. The earlier RC mentioned in prose is not its live head. |
+| R0 | [a2e430fe](https://github.com/adnaneben/kolmo/commit/a2e430fed2fbc6dc357a78651cadf0e1fed611f2) | Eight src deltas to R, including planning and KLZH2. Keep a separate product control even where sizes match. |
+| Research | [#159](https://github.com/adnaneben/kolmo/pull/159) at 0d80020ebb3f464f3362a2a93b87edede04765db on [#158](https://github.com/adnaneben/kolmo/pull/158) d9377d62c257d17ee9b3543ee85c5547af50005c | Prior chain 78866c3d → f8e1b614 → 06e1cefe. Manifest checked on the untouched research tree, 99 entries and eight traced PR paths. |
+| Direct | CM, CR, C0 with external n | All twelve sources match, including stream blob 352915fd88c01387840ca04006003a02390fd181. Main changes the transitive allocator header and compiled stream object. R/R0 objects match. Keep all measured rows, count a single matched family once. Static QLFC retry off. |
+
+The [4G integration audit](../phase4g/CLAUDE-RECONCILIATION.md) distinguishes specialist sources from their landed versions. [#149](https://github.com/adnaneben/kolmo/pull/149) and #151 are closed. [#142](https://github.com/adnaneben/kolmo/pull/142), [#152](https://github.com/adnaneben/kolmo/pull/152), [#153](https://github.com/adnaneben/kolmo/pull/153), [#154](https://github.com/adnaneben/kolmo/pull/154) and [#156](https://github.com/adnaneben/kolmo/pull/156) remain separate. The prior #155, #157 and #158 peer and ordinary checks were green. No requeues. Hosted work on 4G or prior branches does not test 4H.
+
+## Opportunity before the new rule
+
+[Read-only recomputation](history.json) uses only committed ledgers. §59 H 4,010,673 vs M 3,969,369. Removing just 58,581 bytes of x86 loss hypothetically saves 17,277 (0.44%). Reaching 98% takes 120,692 bytes off H. Seven accepts save 17,305 vs bare 18. T1 H elapsed decode ratios for JSONL and tar are 20.47 and 13.98 with RSS ratios 3.48 and 1.70. §58 uses two different A controls. The identical trailer is slower on 15/15 pairs there. [4G](../phase4g/RESULTS.md) still loses 1,579 B vs M. Its exact compact and sparse variants leave serial interval decisions. Historical timings are separate throughout.
+
+On the new development fit, M selects BWT18 for text, code, events and XML. The 88,657-byte events input reaches that slot as 18,938 transformed bytes. On floats and gray a graph wins, on CSV and TSV a table transform feeds KLZMA, and on the 1 MiB+1 crossing KLZMA receives a transformed stream. Here a direct 18 score would miss 87,200 bytes of main's advantage over bare 18 even before adding framing. The [per-input trace](evidence/controls-fit.jsonl) charges chosen streams and records dispatch attempts, including unsuccessful ones. Black-box joint entropy bytes stay joint. No timing or per-literal breakdown is fabricated.

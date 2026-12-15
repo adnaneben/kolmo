@@ -1,0 +1,1 @@
+J1 accepts 106 declines 65 truncated_refused 795 flips_refused 370 flips_structural 584

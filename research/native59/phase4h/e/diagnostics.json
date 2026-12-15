@@ -1,0 +1,30 @@
+{
+  "platform": "Darwin arm64",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "sanitizer": {
+    "command": "cc -std=c11 -Wall -Wextra -Werror -pedantic -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all \"$P/san.c\" -o \"$D/san\"",
+    "binary_sha256": "053a6eceac2e978a76923d3affd0499e81eab9205ef1ce994eef2e887099c5b8",
+    "exit_code": 0,
+    "stdout": "accepted=18 declined=17 rejected_cuts=609 rejected_flips=3906 legal_flips=846"
+  },
+  "archive": {
+    "command": "CFLAGS=\"-O3 -Wall -Wextra -Werror -pedantic\" sh $P/build.sh \"$D\"",
+    "object_sha256": "1189803b8eb2e62b483f877bb3c8af8d5c8184d797a5cbf806b246ca8fc7e3b3",
+    "archive_sha256": "22425e42b5c6f73f3bc7c35c3e50296ceeb882c9d9e44f967ccae60dfbdc1822"
+  },
+  "stack": {
+    "command": "cc -std=c11 -O3 -Wall -Wextra -pedantic -fstack-usage -c \"$P/e.c\" -o \"$D/layout.o\"",
+    "object_sha256": "1189803b8eb2e62b483f877bb3c8af8d5c8184d797a5cbf806b246ca8fc7e3b3",
+    "static_bytes": {
+      "h4e_enc": 12240,
+      "parse": 144,
+      "fit": 6256,
+      "h4e_dec": 5984,
+      "copies": 0,
+      "train": 5504,
+      "canonical": 96,
+      "read_bits": 0,
+      "finished": 0
+    }
+  }
+}

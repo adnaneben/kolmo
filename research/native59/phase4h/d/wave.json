@@ -1,0 +1,46 @@
+{
+  "binaries": {
+    "D": "999d756174129c914abba422879ef6cecfd1cfeb73d810a2565c092c23e08bda",
+    "H": "43de0d6e3201769b2f437ac764b0f1ef74e2f3c83db12b1bdf6b533233af42c1",
+    "compact": "eacdca3be21b78c17f773491e3be1eee7cfb9cee925836f63b5c6e3bb3afbfa0",
+    "delay8": "eca3e9e85b3d8801cd5cf0fc9ff0391a6c3b8f87dc5d354ecf27b7e48b6ec4c4",
+    "literal": "b411229b57f3f148f93a061c51adbb2ca093b4d9c20554ffb3eb89b952228657",
+    "omission": "a8f4c731e73a2adfd3cd87f0428e2c4f69116efaff664f1f848cad3bf0f39d6f",
+    "plain_D": "91340eb1e59375500ee008931af55cb1e6d12a27e2f1093e3311ce2937dc8ddb",
+    "plain_H": "baaa01e78cf681524dbed095c142a61c9deaff235fc36528f3aad8ae78b00904",
+    "sparse": "d4e454fc505013d02a7845ba5b7cb3a490d01fc2e6bde80a49b98a4d2d91d298",
+    "tiny": "0b80f166eb7f3a8d7b86e0e528e7d83251840296aaef8a0c2488ab9451f5de47",
+    "ungated": "8d9599ef4364fc2ad6b1f3b100120408c4e03b57613b95493b575be686c8eaac"
+  },
+  "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "csv": "49b3c7592f9b4662e2669b300976f5b801641440017bc220bc309c833bc7d66d",
+  "flags": [
+    "-O3",
+    "-std=c11",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-ffp-contract=off",
+    "-fPIC",
+    "-shared"
+  ],
+  "host": "Darwin/arm64",
+  "python": "3.15.2",
+  "root": "0d80020ebb3f464f3362a2a93b87edede04765db",
+  "rows": 216,
+  "seed": 19726,
+  "sources": {
+    "research/native59/phase4c/model/model.c": "35364bd0b10575ddcefcc1bc68df69b02807086c0e78a46a24623135b2cbd663",
+    "research/native59/phase4c/model/model.h": "9b07d9c29f56547671ce72ea94d5091ac0fb673ea05e613301d116a2d6b71b47",
+    "research/native59/phase4g/h/compact.h": "171bd1e77d78e90b57bb6287b1a0873da06ad6c5392dc588af93ea6ae57b2c81",
+    "research/native59/phase4g/h/compact.patch": "5aa604eed0de7b575c4e5075965f62382b84a82682e388a5c34da3589b0a835a",
+    "research/native59/phase4g/h/sparse.patch": "1322584ada071059d40cb333e7686c3cb913109772f5faf56c7d775952e06ad4",
+    "research/native59/phase4h/d/d.c": "f3a678bd599e454fc7b9c9c1881e998d1a02584eaf5ea2b0a42a593b561fce30",
+    "research/native59/phase4h/d/d_lab.c": "1085d1932ee6923a350bc50b75201af00d1f5efacdfbd73de473b099036f8d77",
+    "research/native59/phase4h/d/h_lab.c": "a9dc3205923c213586eb37ff41d5130fe01952996ced1e88aaa32a20db211ec7",
+    "research/native59/phase4h/d/inputs.py": "1ab18a68154434872a8df518aea229662af319683f0e8a8e276ff91fb938ddfe",
+    "research/native59/phase4h/d/lab.h": "2e0cf00a3b757c87d0595782336e41da9c1762e798ed5cdc7e4930bf30adf4bf",
+    "research/native59/phase4h/d/ref.py": "989b9d6eaa69e965096a23fef31deebb1634f667012720b957fa9b7a35ef4acd",
+    "research/native59/phase4h/d/study.py": "b8b81c34c664dcb2ff8b9bf738a06e0bfef9957ab238f6f423b66916d07d58dd"
+  }
+}
