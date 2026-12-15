@@ -54,3 +54,18 @@ Per pin, the 28 image conditions contain 14 KIMG bypasses and 14 actual KIMG tri
 Values are complete T1 archive bytes for both M and R except for the separately identified trial column. All level 8 image jobs bypassed KIMG. On flat RGB the 152-byte KIMG trial loses against a 108-byte BWT payload even though the latter occupies 160 bytes after the common 52-byte overhead. A trial alone is ineligible for a complete-archive regret calculation. The 65,538-pixel high-comment case shows a pre-existing inversion of **+867 B** from level 8 to 9. Ultra ties level 9 on both PPMs and level 8 ties 9 on several controls. These observations do not establish any improvement from a new codec.
 
 At 65,535 / 65,536 / 65,537 bytes, XML took KLZH2 flag 1 at level 5 (6,308 B each), BWT flag 0 at levels 8 and 9 (3,384 / 3,352 / 3,356 B) and CM flag 0 at Ultra (2,141 B each). SQL took flag 2 at every level, with KLZH2 (8,267 B each), BWT (4,810 / 4,778 / 4,782 B) and CM (3,634 B each) respectively. No automatic frame used flag 9. The trace does not record every planner branch, so the exact dictionary proposal or cancellation remains unknown.
+
+## Forced dictionary diagnostics
+
+[The separate probe](word.py) ran only the six exposed text controls under M and R, using the pinned clean libraries. Reproduce with `word.py LIB OUTFILE` under the same guard. Each [diagnostic record](word.jsonl) retains the input digest, raw return code, and where accepted, the transformed length, dictionary metadata, both coded stream lengths and hashes and the restored hashes. The two pins agreed on the following byte counts.
+
+| Input | Raw KLZH2 probe | KLZH2 with word dictionary | Threshold | Difference including 4-byte length |
+| --- | ---: | ---: | ---: | ---: |
+| XML 65,535 B | — | Declined before probe | — | — |
+| XML 65,536 B | 8,035 | 5,422 | <85% | −2,609 |
+| XML 65,537 B | 8,035 | 5,422 | <85% | −2,609 |
+| SQL 65,535 B | — | Declined before probe | — | — |
+| SQL 65,536 B | 11,339 | 8,446 | <99% | −2,889 |
+| SQL 65,537 B | 11,340 | 8,446 | <99% | −2,890 |
+
+The [word encoder](https://github.com/adnaneben/kolmo/blob/8e2d15029a09eebb9060f473a774c944774304c8/src/transforms/word.c#L28-L46) returned −1 on the four below-threshold controls. All eight accepted transforms and the corresponding plain and transformed KLZH2 streams restored exactly with M, R and R0. At threshold the XML contained 18,336 high bytes and three dictionary entries containing non-ASCII bytes. SQL had zero of both. We applied the [level 3 size probe](https://github.com/adnaneben/kolmo/blob/8e2d15029a09eebb9060f473a774c944774304c8/src/core/common.h#L42-L52) to the full inputs, all shorter than its 2 MiB planning window. All eight accepted transforms cleared their respective size bars. The last column charges the transformed-length field in addition to the in-stream dictionary. It omits the common frame and does not enter the planner comparison. In particular, both automatic level 9 archives at threshold were smaller than these forced payloads. Testing a change to the planner would require logging the preceding transform decisions and comparing complete archives under identical constraints.

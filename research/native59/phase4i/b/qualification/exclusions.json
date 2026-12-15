@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "policy": "Apply to the complete planned grid before filtering. Preserve each key, reason, source, accountable reviewer and follow-up. Pending is never a pass.",
+  "all_rows_currently": "blocked pending a new survivor and independent authorization",
+  "scored_rows": [],
+  "dropped_rows": [],
+  "rows": [
+    [
+      "Q01",
+      "all",
+      "no surviving named C or independent authorization",
+      "blocked",
+      "new locked survivor, scope, authority and funding-free capacity"
+    ],
+    [
+      "Q02",
+      "4H transfer, historical, development, descendants, disclosed transfer",
+      "exposed or related",
+      "history or development only",
+      "independent families in Claude custody"
+    ],
+    [
+      "Q03",
+      "unknown or restricted input rights, private data, unapproved acquisition",
+      "rights or privacy",
+      "excluded",
+      "authorized cleared substitute with distinct lineage"
+    ],
+    [
+      "Q04",
+      "invalid size or format combination",
+      "documented construction impossibility",
+      "structural N/A",
+      "prove impossibility, retain fragments as negative controls"
+    ],
+    [
+      "Q05",
+      "possible but no natural example or insufficient independent families",
+      "missing population or power",
+      "pending",
+      "acquire separately with rights and lock a sufficient panel"
+    ],
+    [
+      "Q06",
+      "ignored option, absent feature, incompatible path or unknown support",
+      "unequal effective service",
+      "unsupported if verified, otherwise pending",
+      "capability proof and ordinary control"
+    ],
+    [
+      "Q07",
+      "R0",
+      "supplemental historical baseline",
+      "separate",
+      "retain recovery, compare separately when applicable"
+    ],
+    [
+      "Q08",
+      "cap below minimum, declaration one byte short, malformed input",
+      "expected refusal",
+      "negative controls",
+      "require correct refusal and output contract"
+    ],
+    [
+      "Q09",
+      "illegal graph edge or dormant writer",
+      "not an automatic eligible route",
+      "negative or reader-only",
+      "verify clean refusal, forbid experimental graph dispatch"
+    ],
+    [
+      "Q10",
+      "forced partner, private framing, isolated primitive, oracle",
+      "different service",
+      "diagnostic only",
+      "pay all work before any product comparison"
+    ],
+    [
+      "Q11",
+      "eligible attempted loss, bypass, STORE, decline or paid fallback",
+      "actual product outcome",
+      "retain in population",
+      "account for all bytes and work"
+    ],
+    [
+      "Q12",
+      "missing expected route, failure, wrong hash, cap breach, nondeterminism",
+      "engineering outcome",
+      "fail or block",
+      "preserve evidence and correct defect before new lock"
+    ],
+    [
+      "Q13",
+      "unsupported SIMD, GPU or worker count",
+      "device or platform missing",
+      "unsupported only with proof, otherwise pending",
+      "fallback checks and actual hardware coverage"
+    ],
+    [
+      "Q14",
+      "hosted or emulated execution",
+      "physical timing not established",
+      "correctness only",
+      "real supported hosts required"
+    ],
+    [
+      "Q15",
+      "unavailable comparator, missing version, unsupported API, metadata loss, extra workers or unequal caps",
+      "external comparison invalid",
+      "lacking evidence",
+      "pin equivalent permitted tool and service"
+    ],
+    [
+      "Q16",
+      "paq8px, cmix, Ultra+ and unbounded settings",
+      "different resource contract",
+      "separate lane",
+      "separate scope and approval"
+    ],
+    [
+      "Q17",
+      "sub-ms or fewer than 100 ticks",
+      "insufficient resolution",
+      "single-call speed unscored",
+      "approved measurement method, batch throughput separate"
+    ],
+    [
+      "Q18",
+      "contaminated round",
+      "recorded environmental breach",
+      "keep entire round flagged",
+      "only two ordered replacements allowed per cell"
+    ],
+    [
+      "Q19",
+      "fewer than five valid rounds, unresolved uncertainty or multiplicity",
+      "inadequate evidence",
+      "inconclusive",
+      "separately authorized independent evidence"
+    ],
+    [
+      "Q20",
+      "p95/p99 and uncalibrated energy",
+      "unsupported estimand",
+      "unavailable",
+      "separately powered latency design or calibrated metering"
+    ],
+    [
+      "Q21",
+      "budget overflow or incomplete applicable grid",
+      "incomplete coverage",
+      "pending",
+      "stop optional work, narrow scope prospectively or stay unqualified"
+    ]
+  ],
+  "fields": [
+    "reason_id",
+    "selector",
+    "basis",
+    "disposition",
+    "resolution"
+  ]
+}

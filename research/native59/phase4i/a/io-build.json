@@ -1,0 +1,128 @@
+{
+  "builds": {
+    "M": {
+      "argv": [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-I$LIBS/M/src",
+        "research/native59/phase4h/path/fd.c",
+        "$LIBS/M/build/libkolmo.a",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$OUT/M"
+      ],
+      "exe": "7c3382acff253a0c0363e68795dcbe7b16f6f4113b9d752de42b6ffd265b2e61",
+      "extra": "12deebe6a4cc5de87491f44dca6edcb3f0202a58d93d3302a8825aef79f819ad",
+      "extra_argv": [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-I$LIBS/M/src",
+        "$A/extra.c",
+        "$LIBS/M/build/libkolmo.a",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$OUT/M-extra"
+      ],
+      "library": "c05d9ee0b56e7b07754fc4b0917f801e500fc34f981810481e59102753c6cc2c",
+      "pin": "8e2d15029a09eebb9060f473a774c944774304c8"
+    },
+    "R": {
+      "argv": [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-I$LIBS/R/src",
+        "research/native59/phase4h/path/fd.c",
+        "$LIBS/R/build/libkolmo.a",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$OUT/R"
+      ],
+      "exe": "032836b7865f3778d5511024e5e3204cadb419d2b96257961c120954d569d787",
+      "extra": "0896645623ea284a6474b11ed7672f341ae54c21ef39877b201e6e6b5e692d6f",
+      "extra_argv": [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-I$LIBS/R/src",
+        "$A/extra.c",
+        "$LIBS/R/build/libkolmo.a",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$OUT/R-extra"
+      ],
+      "library": "c20cf6288ad93960176b17fcc5a96b71f14e287673cc90f0420afd52b2728d39",
+      "pin": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a"
+    },
+    "R0": {
+      "argv": [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-I$LIBS/R0/src",
+        "research/native59/phase4h/path/fd.c",
+        "$LIBS/R0/build/libkolmo.a",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$OUT/R0"
+      ],
+      "exe": "0f5d3b46ddc8bf84872c75e63de7a622e5558958e5b5ee6f853afa37055eea8e",
+      "extra": "28467afcecea67bd13584a917b3dda5dcd2e8e33e805891e648b4a130614106e",
+      "extra_argv": [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-I$LIBS/R0/src",
+        "$A/extra.c",
+        "$LIBS/R0/build/libkolmo.a",
+        "-lpthread",
+        "-lm",
+        "-o",
+        "$OUT/R0-extra"
+      ],
+      "library": "cb61cb6f2c4c7a67f146ea487d5ce7a7efeeab81eb1b1ac4c335b4639aa7b34a",
+      "pin": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2"
+    }
+  },
+  "compiler": [
+    "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "Target: arm64-apple-darwin27.2.0",
+    "Thread model: posix",
+    "InstalledDir: /Library/Developer/CommandLineTools/usr/bin"
+  ],
+  "driver": "c6e5bf64919f51521daad43fd0f87042dfbbe38446452321ab82194721e8bebe",
+  "extra": "b117cbe8bc4e215e0b9d8d9956eedd22447f91f83b9b392644990c71519f6d2c",
+  "generator": "d72b074d93122629b5f5841b67226b4455d3d3520459519c93ca8939e81eea5c",
+  "plan": "f1840adb4070c6e3fdffc538a8416cf34b17874419d5933dc50f450411bb136d"
+}
