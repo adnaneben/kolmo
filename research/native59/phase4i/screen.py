@@ -32,8 +32,8 @@ def sweep(d,split,start,end,kind):
                     if key not in results:
                         append(key,direct(d,item,x,key))
             else:
-                assert kind in ('stock','product')
-                pins=list(PINS) if kind=='stock' else ['IM','IR','IR0']
+                assert kind=='stock' or kind in ['I'+k for k in PINS]
+                pins=list(PINS) if kind=='stock' else [kind]
                 for pin in pins:
                     for level in [9,8,10,1,2,3,4,5,6,7]:
                         for rebuild in ([False,True] if pin=='M' else [False]):
@@ -46,6 +46,9 @@ def sweep(d,split,start,end,kind):
                                         row,frame=system(d,r,x)
                                     else:
                                         row,frame=system(d,r,x,policy=1,private=True,scalar=True)
+                                        if level==9:
+                                            from contrast import diagnose
+                                            diagnose(d,r,x,row)
                                     append(key,dict(plan=r,obs=row))
                                 digests.add(results[key]['obs']['wire'])
                             assert len(digests)==1,(r,digests)
