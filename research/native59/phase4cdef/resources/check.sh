@@ -40,9 +40,11 @@ here=$PWD
     trace "$d/frame.c" -DP4E -include "$p/phase4e/kernels.h" -Db4_inverse=c4_inverse
     "$cc" $flags ${CHECK_FLAGS:-} -I. -I"$d" "$here/check.c" "$d/probe.c" ./*.o -lpthread -o check
     ./check table > admission.csv
+    "$cc" $flags ${CHECK_FLAGS:-} -I. -I"$d" "$here/batch.c" "$d/probe.c" ./*.o -lpthread -o batch
+    ./batch table > batch.csv
 )
 case "${1:-}" in
     save) mkdir -p evidence; cp "$tmp/"*.csv evidence/ ;;
-    "") for f in production admission; do cmp "$tmp/$f.csv" "evidence/$f.csv"; done ;;
+    "") for f in production admission batch; do cmp "$tmp/$f.csv" "evidence/$f.csv"; done ;;
     *) exit 2 ;;
 esac
