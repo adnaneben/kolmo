@@ -1,0 +1,29 @@
+{
+  "archive": "c05d9ee0b56e7b07754fc4b0917f801e500fc34f981810481e59102753c6cc2c",
+  "cmd": [
+    "cc",
+    "-O3",
+    "-mcpu=native",
+    "-ffp-contract=off",
+    "-dynamiclib",
+    "-fPIC",
+    "-I$tmp/native-src",
+    "-I$research/phase4i4bc/a",
+    "$research/phase4i/service.c",
+    "$tmp/native-src/kolmo.c",
+    "$source/M/build/libkolmo.a",
+    "-lm",
+    "-lpthread",
+    "-o",
+    "$tmp/native"
+  ],
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+  "sha": "9f0ebd57da882575cbcb33f5841056502986db2866c1acc89d5556125e710ead",
+  "stock": {
+    "M": "18082521996e3ea2af816fcb642f709a2ddf59be63bd42da4acd6bb124073fa1",
+    "R": "6d32ba8a9a32a9c479ad43acb76dfca9347f274fdd24b58795f471ee40c34d19",
+    "R0": "0682397ee0be7d21005a2cb076f80c50e1a2b462a15566c15a2303c58980cd84"
+  },
+  "warning": "In file included from $tmp/native-src/kolmo.c:87:\n$tmp/native-src/codecs/audio.c:545:16: warning: unknown attribute 'optimize' ignored [-Wunknown-attributes]\n  545 | __attribute__((optimize(\"fp-contract=fast\"))) static void cov_row(const double *xd, int n, int maxord, double *row)\n      |                ^~~~~~~~~~~~~~~~~~~~~~~~~~~~\nIn file included from $tmp/native-src/kolmo.c:96:\n$tmp/native-src/transforms/graph.c:558:15: warning: use of logical '&&' with constant operand [-Wconstant-logical-operand]\n  558 |     if (S->zr && (KOLMO_F2_MASK & 4) && n >= 64 && zr_count_nonzero(p, n) * (fastleaf ? KG_ZR_FAST_DIV : 2) <= n) {\n      |               ^  ~~~~~~~~~~~~~~~~~~~\n$tmp/native-src/transforms/graph.c:558:15: note: use '&' for a bitwise operation\n  558 |     if (S->zr && (KOLMO_F2_MASK & 4) && n >= 64 && zr_count_nonzero(p, n) * (fastleaf ? KG_ZR_FAST_DIV : 2) <= n) {\n      |               ^~\n      |               &\n$tmp/native-src/transforms/graph.c:558:15: note: remove constant to silence this warning\n  558 |     if (S->zr && (KOLMO_F2_MASK & 4) && n >= 64 && zr_count_nonzero(p, n) * (fastleaf ? KG_ZR_FAST_DIV : 2) <= n) {\n      |               ^~~~~~~~~~~~~~~~~~~~~~\n2 warnings generated.\n"
+}

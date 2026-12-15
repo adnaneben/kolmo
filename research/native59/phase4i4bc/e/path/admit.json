@@ -1,0 +1,58 @@
+{
+  "M": {
+    "bridge": "ba37b085fb2d71ebea9285ea1c5ad344577cfd70f6ca9df2bf0993637ea8f106",
+    "command": [
+      "cc",
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off",
+      "-dynamiclib",
+      "-I$STOCK/M/src",
+      "$OUT/admit.c",
+      "$STOCK/M/build/libkolmo.a",
+      "-lpthread",
+      "-lm",
+      "-o",
+      "$OUT/M.dylib"
+    ],
+    "library": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c"
+  },
+  "R": {
+    "bridge": "df3bf65c3095c1a68c291a31e02ac4117ddce18398a35e1760260e3510eef0d3",
+    "command": [
+      "cc",
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off",
+      "-dynamiclib",
+      "-I$STOCK/R/src",
+      "$OUT/admit.c",
+      "$STOCK/R/build/libkolmo.a",
+      "-lpthread",
+      "-lm",
+      "-o",
+      "$OUT/R.dylib"
+    ],
+    "library": "a9b7423a9ab4eb9640f8094c89c32845c4d7db8b8a5fb3853eca9c6293c30899"
+  },
+  "R0": {
+    "bridge": "3c6ad0060fcfcaff25e6a41e669b72fbd2752b3b3f22c3f15ad5d6da75224987",
+    "command": [
+      "cc",
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off",
+      "-dynamiclib",
+      "-I$STOCK/R0/src",
+      "$OUT/admit.c",
+      "$STOCK/R0/build/libkolmo.a",
+      "-lpthread",
+      "-lm",
+      "-o",
+      "$OUT/R0.dylib"
+    ],
+    "library": "7274d0a5e5a969e39cbd2d15316995fde07a93795171fcb8d73836e45b4eedad"
+  },
+  "original": "9c43cdfe27c9536f2514f9b92c60d32fff60107ded5b40575ce8d03e7eda1445",
+  "override": "d624dd4a7ee2e59663d341f05c59884e0ac23301f3e72de99d1362ea4d3a195d"
+}

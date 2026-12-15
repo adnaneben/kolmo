@@ -1,0 +1,27 @@
+--- run.c
++++ prior-run.c
+@@ -150,7 +150,7 @@
+         make_vector(WIT,b.data);
+         assert(!memcmp(a.data,b.data,n));
+     }
+-    assert(w->t.chosen==(!w->reading && SLAB && w->t.deny!=1));
++    assert(w->t.chosen==(!w->reading && SLAB));
+     assert(w->success || (w->t.deny && w->t.site));
+     drop(a);drop(b);
+     return NULL;
+@@ -224,13 +224,13 @@
+         size_t z=fread(buf.data,1,n,f);
+         assert(z && z<n && feof(f) && !ferror(f) && !fclose(f));
+         unsigned teams[]={1,2,4,10};
+-        for(unsigned k=0;strcmp(argv[1],"faults") && k<4;k++){
++        for(unsigned k=0;k<4;k++){
+             unsigned m=teams[k];
+             cohort(m,0,buf.data,z,&attr);
+             cohort(m,m,buf.data,z,&attr);
+             if(m>1)cohort(m,m/2,buf.data,z,&attr);
+         }
+-        if(SLAB && (!strcmp(argv[1],"both") || !strcmp(argv[1],"faults"))){faults(0,buf.data,z);faults(1,buf.data,z);}
++        if(SLAB && !strcmp(argv[1],"both")){faults(0,buf.data,z);faults(1,buf.data,z);}
+         drop(buf);
+     }
+     assert(!pthread_attr_destroy(&attr));

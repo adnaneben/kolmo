@@ -1,0 +1,4 @@
+profile=asan+ubsan mode=1 c=1 n=1116 z=356 invalid=362
+profile=asan+ubsan mode=2 c=1 n=1116 z=298 invalid=304
+profile=asan+ubsan mode=1 c=3 n=3348 z=881 invalid=887
+profile=asan+ubsan mode=2 c=3 n=3348 z=69 invalid=75

@@ -1,0 +1,134 @@
+{
+  "M": {
+    "bridge": "298e357cd596c3ad3f03e076d828a4a6f50c10db3455048fa65a6b2413ba2405",
+    "command": [
+      "cc",
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off",
+      "-dynamiclib",
+      "-I$STOCK/M/src",
+      "$ROOT/research/native59/phase4i/checks/range.c",
+      "$STOCK/M/build/libkolmo.a",
+      "-lpthread",
+      "-lm",
+      "-o",
+      "$OUT/M.dylib"
+    ],
+    "lib": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c",
+    "pin": "8e2d15029a09eebb9060f473a774c944774304c8"
+  },
+  "R": {
+    "bridge": "461a2d80b0446c704dcd0465755969b5597ab78309f484a07d2bfb183de4507f",
+    "command": [
+      "cc",
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off",
+      "-dynamiclib",
+      "-I$STOCK/R/src",
+      "$ROOT/research/native59/phase4i/checks/range.c",
+      "$STOCK/R/build/libkolmo.a",
+      "-lpthread",
+      "-lm",
+      "-o",
+      "$OUT/R.dylib"
+    ],
+    "lib": "a9b7423a9ab4eb9640f8094c89c32845c4d7db8b8a5fb3853eca9c6293c30899",
+    "pin": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a"
+  },
+  "R0": {
+    "bridge": "21f5feba98d1d4229a846c7248a587cc55605e1f7e55c199b995c3adac662339",
+    "command": [
+      "cc",
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off",
+      "-dynamiclib",
+      "-I$STOCK/R0/src",
+      "$ROOT/research/native59/phase4i/checks/range.c",
+      "$STOCK/R0/build/libkolmo.a",
+      "-lpthread",
+      "-lm",
+      "-o",
+      "$OUT/R0.dylib"
+    ],
+    "lib": "7274d0a5e5a969e39cbd2d15316995fde07a93795171fcb8d73836e45b4eedad",
+    "pin": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2"
+  },
+  "fd": {
+    "builds": {
+      "M": {
+        "argv": [
+          "cc",
+          "-O3",
+          "-mcpu=native",
+          "-ffp-contract=off",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-I$LIBS/M/src",
+          "research/native59/phase4h/path/fd.c",
+          "$LIBS/M/build/libkolmo.a",
+          "-lpthread",
+          "-lm",
+          "-o",
+          "$OUT/M"
+        ],
+        "exe": "7c3382acff253a0c0363e68795dcbe7b16f6f4113b9d752de42b6ffd265b2e61",
+        "library": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c",
+        "pin": "8e2d15029a09eebb9060f473a774c944774304c8"
+      },
+      "R": {
+        "argv": [
+          "cc",
+          "-O3",
+          "-mcpu=native",
+          "-ffp-contract=off",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-I$LIBS/R/src",
+          "research/native59/phase4h/path/fd.c",
+          "$LIBS/R/build/libkolmo.a",
+          "-lpthread",
+          "-lm",
+          "-o",
+          "$OUT/R"
+        ],
+        "exe": "032836b7865f3778d5511024e5e3204cadb419d2b96257961c120954d569d787",
+        "library": "a9b7423a9ab4eb9640f8094c89c32845c4d7db8b8a5fb3853eca9c6293c30899",
+        "pin": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a"
+      },
+      "R0": {
+        "argv": [
+          "cc",
+          "-O3",
+          "-mcpu=native",
+          "-ffp-contract=off",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-I$LIBS/R0/src",
+          "research/native59/phase4h/path/fd.c",
+          "$LIBS/R0/build/libkolmo.a",
+          "-lpthread",
+          "-lm",
+          "-o",
+          "$OUT/R0"
+        ],
+        "exe": "0f5d3b46ddc8bf84872c75e63de7a622e5558958e5b5ee6f853afa37055eea8e",
+        "library": "7274d0a5e5a969e39cbd2d15316995fde07a93795171fcb8d73836e45b4eedad",
+        "pin": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2"
+      }
+    },
+    "compiler": [
+      "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "Target: arm64-apple-darwin27.2.0",
+      "Thread model: posix",
+      "InstalledDir: /Library/Developer/CommandLineTools/usr/bin"
+    ],
+    "driver": "c6e5bf64919f51521daad43fd0f87042dfbbe38446452321ab82194721e8bebe",
+    "panel_blob": "6dc82271bb32519d0a747d06cd5956b76f91d188"
+  }
+}
