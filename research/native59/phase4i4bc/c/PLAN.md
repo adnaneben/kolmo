@@ -1,0 +1,17 @@
+# C — One-pass routing after block planning
+
+This diagnostic panel is separate from the integration lead’s product experiment. Original synthetic exposed inputs in [recipes.py](recipes.py) cover ten designs. Seed generation is SHAKE256 by mechanism. No fit, retries for a better score, historical transfer or new transfer here. Commit recipes and policy before generation.
+
+## Hypothesis
+
+For a small ordinary ratio block where the planner would call 18, a high density of exact repeated eight-byte strings near **both ends of the actual coder input** should favor a single KLZMA-1 encode. Overlapping copies are cheap when nearby syntax repeats. The competing explanation is that the same motifs give a block sorter even better context separation. Local repetition may be a poor guide to a noisy middle. Include the drift case regardless of outcome.
+
+Only inside the existing level-8 sublevel-1 decision, with raw block length in [4096,65536), selected input length in [2048,65536), and flags 0/1/2/4, inspect 1024 bytes at each end separately. Hash every overlapping little-endian 8-byte word into 512 slots using the top 9 bits of ((lo × 2654435761) XOR (hi × 2246822519)) mod 2^32. Keep the last position per slot and count only full exact matches. Select the fast KLZMA branch if at least 255 of 1017 positions hit in EACH window. Otherwise keep the ordinary branch. No dependence on user names, block order, thread count or actual alternative sizes. Report both the cost of the probe and the outcome of every alternative. The diagnostic adapter admits only known single-block ordinary buffers at 1 GiB and output allowance 2n+4096. GPU off.
+
+## Comparisons before data
+
+Measure complete archive bytes at presets 7,8,9, T1 on M/R/R0 and on the private KI41 fixed planner P using HB1 at the outer slot. Test G (new rule on M) and Q (new rule on P) only at -8. Compare -8 T1/4/10 on M/P/G/Q. Inspect calls, actual block choice, declared bytes, reconstruction and deterministic hashes. Isolate policy deltas G−M and Q−P, slot deltas P−M and Q−G, and the interaction. P can change a graph leaf, and any private difference outside the comparable slot is not pure coder credit. Keep stock 7→8 and 8→9 reversals distinct from newly induced ones. Gate requires an actual saving ≥0.5% on at least one input, no per-file growth and no new level inversion against the applicable fixed policy to recommend any follow-up under its own scope. A general size claim requires the separate lead protocol.
+
+Where M -8 actually selected codec 18 with flag 0/1/2/4, recover its exact intermediate under all three stock readers. Test complete paid diagnostic frames on the plain bytes, and on that intermediate where a transform is present. Arms are 18, HB1 with its selector byte, KLZ-3, KLZH2-9, KLZMA-8, KLZMA-1, CM-1 and GR6+ if legal. Plain-only GR6+ cannot represent transformed input. Separate unavailable, lost or stored, and coded outcomes. Full decode and stored escape costs are required. Compare each transform and coder interaction against 18 with docs/ACCEPTANCE.md §2. This is a menu study, not an extra encoder pass for an automatic system.
+
+Per input budget is 22 clean calls, up to 12 additional parity or trace calls, and up to 16 forced cells. At most 500 diagnostic encodes, 300 MiB scratch. No speed, physical memory or qualification measurement. Retain all failed attempts. Stop the affected comparison on disagreement or an unsafe route.
