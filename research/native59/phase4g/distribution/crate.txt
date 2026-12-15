@@ -1,0 +1,25 @@
+pin 8e2d15029a09eebb9060f473a774c944774304c8
+tree c5736f5d7494941e9a92778aa06968d756798288
+cargo package twice 901182 8c7fe3b1efd74f4391a58fedd948f337240ad86a3003a7ad8e566388868e2166
+members 200 native 192
+python 3.11.18
+cargo 1.99.1 (5f94df478 2026-08-27)
+release: 1.99.1
+commit-hash: 5f94df4789f005f9a352888e8355ffc645b7ed0e
+commit-date: 2026-08-27
+host: aarch64-apple-darwin
+libgit2: 1.9.6 (sys:0.21.0 vendored)
+libcurl: 8.7.1 (sys:0.4.90+curl-8.21.0 system ssl:(SecureTransport) LibreSSL/3.3.6)
+ssl: OpenSSL 3.6.3 9 Jun 2026
+os: Mac OS 27.2.1 [64-bit]
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
+binary: rustc
+commit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67
+commit-date: 2026-10-13
+host: aarch64-apple-darwin
+release: 1.99.1
+LLVM version: 23.1.1
+Apple clang version 21.0.0 (clang-2100.4.1.1)
+Target: arm64-apple-darwin27.2.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin

@@ -1,0 +1,30 @@
+python 3.11.18 zlib 1.2.12
+setuptools 84.2.1
+wheel 0.48.0
+SOURCE_DATE_EPOCH 1797214890
+raw_equal False
+gzip_mtime_equal True
+changed_member_mtimes 23 files 6 directories 17
+kolmoc-0.0.2
+kolmoc-0.0.2/PKG-INFO
+kolmoc-0.0.2/kolmoc.egg-info
+kolmoc-0.0.2/kolmoc.egg-info/PKG-INFO
+kolmoc-0.0.2/kolmoc.egg-info/SOURCES.txt
+kolmoc-0.0.2/kolmoc.egg-info/dependency_links.txt
+kolmoc-0.0.2/kolmoc.egg-info/top_level.txt
+kolmoc-0.0.2/native
+kolmoc-0.0.2/native/src
+kolmoc-0.0.2/native/src/algo
+kolmoc-0.0.2/native/src/algo/sais
+kolmoc-0.0.2/native/src/api
+kolmoc-0.0.2/native/src/arch
+kolmoc-0.0.2/native/src/arch/aarch64
+kolmoc-0.0.2/native/src/arch/metal
+kolmoc-0.0.2/native/src/arch/x86_64
+kolmoc-0.0.2/native/src/cli
+kolmoc-0.0.2/native/src/codecs
+kolmoc-0.0.2/native/src/core
+kolmoc-0.0.2/native/src/experimental
+kolmoc-0.0.2/native/src/plan
+kolmoc-0.0.2/native/src/transforms
+kolmoc-0.0.2/setup.cfg
