@@ -29,6 +29,7 @@ def sweep(d,split,start,end,kind):
                 stream.flush()
             if kind=='direct':
                 for key in ('18M','18R','18R0','28','32','24','E0','E1','E2','B','C0','C'):
+                    if split=='transfer' and key in ('E2','C0'):continue
                     if key not in results:
                         append(key,direct(d,item,x,key))
             else:
