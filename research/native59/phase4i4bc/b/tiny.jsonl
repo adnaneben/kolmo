@@ -1,0 +1,16 @@
+{"greedy":7,"id":"ramp0","minimum":7,"n":10,"path":[0,0,0,0,1,1,1,1,1,1],"plans":233,"regret":0,"wire":"6e0fd78988816bb04c342a415284cb42429133941b21641c6ee238fe39a20d64"}
+{"greedy":8,"id":"ramp1","minimum":8,"n":10,"path":[0,0,0,0,1,1,1,1,1,1],"plans":233,"regret":0,"wire":"488f6e4242af418359ab055ddb971203035e7514e27e89e4c78d6447ad419fed"}
+{"greedy":10,"id":"ramp2","minimum":10,"n":9,"path":[0,0,0,0,0,3,0],"plans":34,"regret":0,"wire":"5ce1939f91f7f016e0dc216592332c36a06089637083cc5e468ea1a5de4a7f49"}
+{"greedy":9,"id":"ramp3","minimum":8,"n":10,"path":[0,0,0,0,1,1,1,1,1,1],"plans":233,"regret":1,"wire":"4ef2314ff378ffa3aed595cf330236dad7d93b67b3e63c4cf3538c8c3ca0b531"}
+{"greedy":10,"id":"offset0","minimum":10,"n":10,"path":[0,0,0,0,0,0,0,0,2],"plans":5,"regret":0,"wire":"8ee2274a2b11d7f9127941e6aeb2c90103bd20ba9cd410140a9b87421ca1f604"}
+{"greedy":11,"id":"cut0","minimum":10,"n":10,"path":[0,0,0,0,1,1,0,0,0,0],"plans":5,"regret":1,"wire":"1fb2e751123c8f118c7b4c66d85691066ff9cecc117cd7df064e11ed132a4f74"}
+{"greedy":10,"id":"noise0","minimum":10,"n":11,"path":[0,0,0,0,0,0,0,0,0,0,0],"plans":1,"regret":0,"wire":"fe80e882b681599e3e44ba07dd772392472cde633b95ba206a3ef03e1b63b876"}
+{"greedy":11,"id":"offset1","minimum":10,"n":10,"path":[0,0,0,0,0,0,0,0,1,1],"plans":5,"regret":1,"wire":"1ea76a0aa97ca366002cdc53122dbfcfa46733a9f049c3d76f8ca94bdc84e77d"}
+{"greedy":11,"id":"cut1","minimum":11,"n":10,"path":[0,0,0,0,0,1,0,0,0,0],"plans":5,"regret":0,"wire":"bcdb86485882589c5454198655fe6bd6541844aa50a3deaf35f0b5d856daf33b"}
+{"greedy":10,"id":"noise1","minimum":10,"n":11,"path":[0,0,0,0,0,0,0,0,0,0,0],"plans":1,"regret":0,"wire":"a26224e887dd2cbd6278af4e0dcadefd3ccc456a2173860bdb519a0df20c8896"}
+{"greedy":11,"id":"offset2","minimum":11,"n":10,"path":[0,0,0,0,0,0,0,0,1,1],"plans":5,"regret":0,"wire":"67cd9e8f099c9a5277e7ae3dbd8f31b59e0b1821a99cf88f13f14fd03baa0fd0"}
+{"greedy":11,"id":"cut2","minimum":11,"n":10,"path":[0,0,0,0,0,1,0,0,0,0],"plans":5,"regret":0,"wire":"966b5535579ec7c005b17d98bb25eb2811499f6937f7a602817157f70710b9d8"}
+{"greedy":10,"id":"noise2","minimum":10,"n":11,"path":[0,0,0,0,0,0,1,0,0,0,0],"plans":2,"regret":0,"wire":"6480ba51d8308f48d1dcd40fd417d93a0dff6930e56f19b46346abe010f04434"}
+{"greedy":11,"id":"offset3","minimum":10,"n":10,"path":[0,0,0,0,0,0,0,0,1,1],"plans":5,"regret":1,"wire":"5fb52055f647532178f7415d04ff83939fbac2be967507141a4f2f1f8e3cfa3f"}
+{"greedy":11,"id":"cut3","minimum":11,"n":10,"path":[0,0,0,0,1,0,0,0,0,0],"plans":5,"regret":0,"wire":"f7c4f77b259893649986c1457727cbef747bd752de2d007be1a4ab6bed4fb545"}
+{"greedy":10,"id":"noise3","minimum":10,"n":11,"path":[0,0,0,0,0,0,0,0,0,0,0],"plans":1,"regret":0,"wire":"794d541df2aa131c07a74316588a8bd479b91c90766cb15080bee7122028664a"}
