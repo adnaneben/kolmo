@@ -1,0 +1,1238 @@
+{
+  "build": {
+    "All": {
+      "arm": "All",
+      "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "cmd": [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-DD_TRACE",
+        "-DD_ALL",
+        "-Isrc",
+        "src/kolmo.c",
+        "<stock>/M/driver.c",
+        "<stock>/M/build/libkolmo.a",
+        "-o",
+        "lab",
+        "-Wl,-dead_strip",
+        "-lpthread",
+        "-lm"
+      ],
+      "gate": "8f2dedd90807083d3dddbda538879ceb66375ad2b6814c8f371b3a66c244ce6a",
+      "lab": "a858875a08dba7d32592b2243fb39bbe27f4b68ac35cf07adba987bf9efecf25",
+      "library": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c",
+      "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+      "platform": "arm64",
+      "stock": {
+        "M": "80a0ac5388fc9b8a99eee444f5b881b9db9ee6845818994d8cd382b5f5a9fedc",
+        "R": "56ec337ad364b5b79c8313591ecdf9c14d60f956cd589b61949e7eff519caad8",
+        "R0": "b21bb4b4a3a3141546b1a3a4b8812944b92fd68a10ada441de4b463bbf2f2ce1"
+      },
+      "wrapper": "78862fa295e7d5c85bbdf76154b47779526faef5f8892f1343b2dfdcbc97e891"
+    },
+    "Clean": {
+      "arm": "Clean",
+      "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "cmd": [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Isrc",
+        "src/kolmo.c",
+        "<stock>/M/driver.c",
+        "<stock>/M/build/libkolmo.a",
+        "-o",
+        "lab",
+        "-Wl,-dead_strip",
+        "-lpthread",
+        "-lm"
+      ],
+      "gate": "8f2dedd90807083d3dddbda538879ceb66375ad2b6814c8f371b3a66c244ce6a",
+      "lab": "ff5ac56466f64d5f831015df6bab5bdb0107c852bfb3b1e4fd181a51120eb280",
+      "library": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c",
+      "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+      "platform": "arm64",
+      "stock": {
+        "M": "80a0ac5388fc9b8a99eee444f5b881b9db9ee6845818994d8cd382b5f5a9fedc",
+        "R": "56ec337ad364b5b79c8313591ecdf9c14d60f956cd589b61949e7eff519caad8",
+        "R0": "b21bb4b4a3a3141546b1a3a4b8812944b92fd68a10ada441de4b463bbf2f2ce1"
+      },
+      "wrapper": "78862fa295e7d5c85bbdf76154b47779526faef5f8892f1343b2dfdcbc97e891"
+    },
+    "Gate": {
+      "arm": "Gate",
+      "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+      "cmd": [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-DD_TRACE",
+        "-Isrc",
+        "src/kolmo.c",
+        "<stock>/M/driver.c",
+        "<stock>/M/build/libkolmo.a",
+        "-o",
+        "lab",
+        "-Wl,-dead_strip",
+        "-lpthread",
+        "-lm"
+      ],
+      "gate": "8f2dedd90807083d3dddbda538879ceb66375ad2b6814c8f371b3a66c244ce6a",
+      "lab": "e439c7d902f54d813a95f6f24cebe009de294195264d9d05b6e00905c7283227",
+      "library": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c",
+      "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+      "platform": "arm64",
+      "stock": {
+        "M": "80a0ac5388fc9b8a99eee444f5b881b9db9ee6845818994d8cd382b5f5a9fedc",
+        "R": "56ec337ad364b5b79c8313591ecdf9c14d60f956cd589b61949e7eff519caad8",
+        "R0": "b21bb4b4a3a3141546b1a3a4b8812944b92fd68a10ada441de4b463bbf2f2ce1"
+      },
+      "wrapper": "78862fa295e7d5c85bbdf76154b47779526faef5f8892f1343b2dfdcbc97e891"
+    }
+  },
+  "caps": {
+    "device": "CPU",
+    "memory": 1073741824,
+    "wire": "2n+4096",
+    "workers": "unknown"
+  },
+  "inventory": {
+    "claude": {
+      "125": {
+        "path": "src/algo/pdfflate.c",
+        "refs": [
+          "92c2f890753f7b752ca515c593811307b1ff1afd",
+          "bc1c92904d3fd013f287bd0acc7e159670ccc5ce",
+          "8e2d15029a09eebb9060f473a774c944774304c8"
+        ],
+        "verified_blobs": [
+          "babc9ea507c6382e6f374bdf10494558717c0166",
+          "babc9ea507c6382e6f374bdf10494558717c0166",
+          "babc9ea507c6382e6f374bdf10494558717c0166"
+        ]
+      },
+      "128": {
+        "path": "src/algo/srb.c",
+        "refs": [
+          "5aac2ab356b7e2fe2aabac4eddb2c1fadce6fd3d",
+          "48ae28eb751103a78cf617b71b87fdf780082011",
+          "8e2d15029a09eebb9060f473a774c944774304c8"
+        ],
+        "verified_blobs": [
+          "3042f257f6f3627721b004428464b1c27d28ce70",
+          "3042f257f6f3627721b004428464b1c27d28ce70",
+          "3042f257f6f3627721b004428464b1c27d28ce70"
+        ]
+      },
+      "129": {
+        "path": "src/codecs/kjpg.c",
+        "refs": [
+          "87cc6c71f6a7556fa421249031d4429a1bdb706f",
+          "798b6ade79520450f81df776b4a0459177f62979",
+          "8e2d15029a09eebb9060f473a774c944774304c8"
+        ],
+        "verified_blobs": [
+          "d9b0dad2e512c2f40b9e57b284851535d30810f6",
+          "d9b0dad2e512c2f40b9e57b284851535d30810f6",
+          "d9b0dad2e512c2f40b9e57b284851535d30810f6"
+        ]
+      },
+      "131": {
+        "path": "src/codecs/kcol.c",
+        "refs": [
+          "0cc09e9ba045337e95e33e184795874c10d72ca2",
+          "5085a76035733282631f2b5d81b298fe4b0b84c3",
+          "8e2d15029a09eebb9060f473a774c944774304c8"
+        ],
+        "verified_blobs": [
+          "3160e7c075f05f0572bc99fa7cf3edfb59f8d979",
+          "3160e7c075f05f0572bc99fa7cf3edfb59f8d979",
+          "3160e7c075f05f0572bc99fa7cf3edfb59f8d979"
+        ]
+      },
+      "132": {
+        "path": "src/algo/kreflate.c",
+        "refs": [
+          "45466937e46d35b3663ed641f3229800a7056b58",
+          "bc1c92904d3fd013f287bd0acc7e159670ccc5ce",
+          "8e2d15029a09eebb9060f473a774c944774304c8"
+        ],
+        "verified_blobs": [
+          "db426033e56fa33ed97308e968bb08deda75f836",
+          "a3ceb7975807177ebbbe120f6d288c5693aebf4d",
+          "a3ceb7975807177ebbbe120f6d288c5693aebf4d"
+        ]
+      },
+      "133": {
+        "path": "src/plan/meta.c",
+        "refs": [
+          "f16c3e005560ea0878d34891eb7820fdbfcb5951",
+          "b934f6c14db697b04c2b0b8a69e39cabeeb902ae",
+          "8e2d15029a09eebb9060f473a774c944774304c8"
+        ],
+        "verified_blobs": [
+          "9fdf3e8d459cbddcdd4db113a0554daaba7eef1f",
+          "8b2841310eab1285562c63ad075e45b213280d76",
+          "8b2841310eab1285562c63ad075e45b213280d76"
+        ]
+      },
+      "134": {
+        "path": "src/transforms/font.c",
+        "refs": [
+          "5422f956093c9b1b2c806ce68eac0d7d70c1bd51",
+          "204f6d2ff7c0690c9b78dbd7c7f46fdd00c3618d",
+          "8e2d15029a09eebb9060f473a774c944774304c8"
+        ],
+        "verified_blobs": [
+          "73f306c3d86cb905e52a8157b5ef2367b8f27fda",
+          "f03ef24dce20f6c0007ffbe21411ef48cff2f084",
+          "f03ef24dce20f6c0007ffbe21411ef48cff2f084"
+        ]
+      },
+      "138": {
+        "path": "src/kolmo.h",
+        "refs": [
+          "0c7e0ffaa501b3c0949efb1cf8e10fbb32e4fb75",
+          "1efd7097f98ee9c83467ca62ba0603e127b3d136",
+          "8e2d15029a09eebb9060f473a774c944774304c8"
+        ],
+        "verified_blobs": [
+          "7233bbfb9094696562c8ec411a21fa1e742a572c",
+          "7233bbfb9094696562c8ec411a21fa1e742a572c",
+          "e55164ef9ea4b1309a0d9a92ad77ccd6c1b1d4ff"
+        ]
+      }
+    },
+    "main_files_checked": 96,
+    "registries": {
+      "M": {
+        "ids": [
+          [
+            0,
+            "C_STORE",
+            "codec_store",
+            "block, leaf",
+            "read and write",
+            "fallback"
+          ],
+          [
+            5,
+            "C_BSC5",
+            "codec_bwt5",
+            "block, leaf",
+            "read only",
+            "legacy"
+          ],
+          [
+            7,
+            "C_CM",
+            "codec_cm",
+            "block, leaf",
+            "read and write",
+            "context"
+          ],
+          [
+            12,
+            "C_GRAPH",
+            "codec_graph",
+            "block",
+            "read and write",
+            "composition"
+          ],
+          [
+            14,
+            "C_RANS",
+            "codec_rans",
+            "leaf",
+            "read and write",
+            "entropy"
+          ],
+          [
+            15,
+            "C_NPLANE",
+            "codec_nplane",
+            "leaf",
+            "read and write",
+            "entropy"
+          ],
+          [
+            16,
+            "C_FQ",
+            "codec_fastq",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            17,
+            "C_CMI",
+            "codec_cm_image",
+            "block",
+            "read and write",
+            "context"
+          ],
+          [
+            18,
+            "C_BWT",
+            "codec_bwt",
+            "block, leaf",
+            "read and write",
+            "block sort"
+          ],
+          [
+            19,
+            "C_AUD",
+            "codec_audio",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            20,
+            "C_VID",
+            "codec_video",
+            "block",
+            "read and write",
+            "nested"
+          ],
+          [
+            21,
+            "C_PLANES",
+            "codec_planes",
+            "leaf",
+            "read and write",
+            "composition"
+          ],
+          [
+            23,
+            "C_ZRUN",
+            "codec_zrun",
+            "leaf",
+            "read and write",
+            "composition"
+          ],
+          [
+            24,
+            "C_KLZMA",
+            "codec_klzma",
+            "block, leaf",
+            "read and write",
+            "LZ"
+          ],
+          [
+            25,
+            "C_CMP",
+            "codec_cm_par",
+            "block",
+            "read and write",
+            "context"
+          ],
+          [
+            26,
+            "C_GR6",
+            "codec_gr6",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            27,
+            "C_KHUF",
+            "codec_khuf",
+            "leaf",
+            "read and write",
+            "entropy"
+          ],
+          [
+            28,
+            "C_KLZ",
+            "codec_klz",
+            "block, leaf",
+            "read and write",
+            "LZ"
+          ],
+          [
+            29,
+            "C_KLZH",
+            "codec_klzh",
+            "block, leaf",
+            "read only",
+            "compatibility"
+          ],
+          [
+            31,
+            "C_KIMG",
+            "codec_kimg",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            32,
+            "C_KLZH2",
+            "codec_klzh2",
+            "block, leaf",
+            "read and write",
+            "LZ"
+          ],
+          [
+            52,
+            "C_KJPG",
+            "codec_kjpg",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            53,
+            "C_SQL",
+            "codec_sqlite",
+            "frame",
+            "read and write",
+            "rebuild"
+          ],
+          [
+            54,
+            "C_FONT",
+            "codec_font",
+            "block",
+            "read and write",
+            "rebuild"
+          ],
+          [
+            56,
+            "C_MP3",
+            "codec_mp3",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            57,
+            "C_KCOL",
+            "codec_kcol",
+            "the only block of a frame",
+            "read and write",
+            "rebuild"
+          ],
+          [
+            58,
+            "C_SRB",
+            "codec_srb",
+            "block",
+            "read 1-5, write 1-3",
+            "rebuild"
+          ]
+        ],
+        "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+        "tree": "57a5f5d5dac61f07be8fe4ca1d374130b9afa855"
+      },
+      "R": {
+        "ids": [
+          [
+            0,
+            "C_STORE",
+            "codec_store",
+            "block, leaf",
+            "read and write",
+            "fallback"
+          ],
+          [
+            5,
+            "C_BSC5",
+            "codec_bwt5",
+            "block, leaf",
+            "read only",
+            "legacy"
+          ],
+          [
+            7,
+            "C_CM",
+            "codec_cm",
+            "block, leaf",
+            "read and write",
+            "context"
+          ],
+          [
+            12,
+            "C_GRAPH",
+            "codec_graph",
+            "block",
+            "read and write",
+            "composition"
+          ],
+          [
+            14,
+            "C_RANS",
+            "codec_rans",
+            "leaf",
+            "read and write",
+            "entropy"
+          ],
+          [
+            15,
+            "C_NPLANE",
+            "codec_nplane",
+            "leaf",
+            "read and write",
+            "entropy"
+          ],
+          [
+            16,
+            "C_FQ",
+            "codec_fastq",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            17,
+            "C_CMI",
+            "codec_cm_image",
+            "block",
+            "read and write",
+            "context"
+          ],
+          [
+            18,
+            "C_BWT",
+            "codec_bwt",
+            "block, leaf",
+            "read and write",
+            "block sort"
+          ],
+          [
+            19,
+            "C_AUD",
+            "codec_audio",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            20,
+            "C_VID",
+            "codec_video",
+            "block",
+            "read and write",
+            "nested"
+          ],
+          [
+            21,
+            "C_PLANES",
+            "codec_planes",
+            "leaf",
+            "read and write",
+            "composition"
+          ],
+          [
+            23,
+            "C_ZRUN",
+            "codec_zrun",
+            "leaf",
+            "read and write",
+            "composition"
+          ],
+          [
+            24,
+            "C_KLZMA",
+            "codec_klzma",
+            "block, leaf",
+            "read and write",
+            "LZ"
+          ],
+          [
+            25,
+            "C_CMP",
+            "codec_cm_par",
+            "block",
+            "read and write",
+            "context"
+          ],
+          [
+            26,
+            "C_GR6",
+            "codec_gr6",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            27,
+            "C_KHUF",
+            "codec_khuf",
+            "leaf",
+            "read and write",
+            "entropy"
+          ],
+          [
+            28,
+            "C_KLZ",
+            "codec_klz",
+            "block, leaf",
+            "read and write",
+            "LZ"
+          ],
+          [
+            29,
+            "C_KLZH",
+            "codec_klzh",
+            "block, leaf",
+            "read only",
+            "compatibility"
+          ],
+          [
+            31,
+            "C_KIMG",
+            "codec_kimg",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            32,
+            "C_KLZH2",
+            "codec_klzh2",
+            "block, leaf",
+            "read and write",
+            "LZ"
+          ]
+        ],
+        "pin": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+        "tree": "8b0c4c922e4860d9b7d840104f9247f7157b1f93"
+      },
+      "R0": {
+        "ids": [
+          [
+            0,
+            "C_STORE",
+            "codec_store",
+            "block, leaf",
+            "read and write",
+            "fallback"
+          ],
+          [
+            5,
+            "C_BSC5",
+            "codec_bwt5",
+            "block, leaf",
+            "read only",
+            "legacy"
+          ],
+          [
+            7,
+            "C_CM",
+            "codec_cm",
+            "block, leaf",
+            "read and write",
+            "context"
+          ],
+          [
+            12,
+            "C_GRAPH",
+            "codec_graph",
+            "block",
+            "read and write",
+            "composition"
+          ],
+          [
+            14,
+            "C_RANS",
+            "codec_rans",
+            "leaf",
+            "read and write",
+            "entropy"
+          ],
+          [
+            15,
+            "C_NPLANE",
+            "codec_nplane",
+            "leaf",
+            "read and write",
+            "entropy"
+          ],
+          [
+            16,
+            "C_FQ",
+            "codec_fastq",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            17,
+            "C_CMI",
+            "codec_cm_image",
+            "block",
+            "read and write",
+            "context"
+          ],
+          [
+            18,
+            "C_BWT",
+            "codec_bwt",
+            "block, leaf",
+            "read and write",
+            "block sort"
+          ],
+          [
+            19,
+            "C_AUD",
+            "codec_audio",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            20,
+            "C_VID",
+            "codec_video",
+            "block",
+            "read and write",
+            "nested"
+          ],
+          [
+            21,
+            "C_PLANES",
+            "codec_planes",
+            "leaf",
+            "read and write",
+            "composition"
+          ],
+          [
+            23,
+            "C_ZRUN",
+            "codec_zrun",
+            "leaf",
+            "read and write",
+            "composition"
+          ],
+          [
+            24,
+            "C_KLZMA",
+            "codec_klzma",
+            "block, leaf",
+            "read and write",
+            "LZ"
+          ],
+          [
+            25,
+            "C_CMP",
+            "codec_cm_par",
+            "block",
+            "read and write",
+            "context"
+          ],
+          [
+            26,
+            "C_GR6",
+            "codec_gr6",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            27,
+            "C_KHUF",
+            "codec_khuf",
+            "leaf",
+            "read and write",
+            "entropy"
+          ],
+          [
+            28,
+            "C_KLZ",
+            "codec_klz",
+            "block, leaf",
+            "read and write",
+            "LZ"
+          ],
+          [
+            29,
+            "C_KLZH",
+            "codec_klzh",
+            "block, leaf",
+            "read only",
+            "compatibility"
+          ],
+          [
+            31,
+            "C_KIMG",
+            "codec_kimg",
+            "block",
+            "read and write",
+            "specialist"
+          ],
+          [
+            32,
+            "C_KLZH2",
+            "codec_klzh2",
+            "block, leaf",
+            "read and write",
+            "LZ"
+          ]
+        ],
+        "pin": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2",
+        "tree": "8af94e7b7bfae4e1256ce38689121aeafad0c799"
+      }
+    }
+  },
+  "panel": {
+    "generator": "1af4e08ab20a5973f7c8c0eb17a7d9364c0b9e129479f88220ff238246da631d",
+    "manifest": [
+      "syllables-M-8-0-1",
+      "syllables-M-8-1-1",
+      "syllables-M-8-1-4",
+      "syllables-M-8-1-10",
+      "syllables-R-8-0-1",
+      "syllables-R0-8-0-1",
+      "syllables-Gate-8-0-1",
+      "syllables-Gate-8-1-1",
+      "syllables-Gate-8-1-4",
+      "syllables-Gate-8-1-10",
+      "syllables-M-9-0-1",
+      "syllables-M-9-1-1",
+      "syllables-M-9-1-4",
+      "syllables-M-9-1-10",
+      "syllables-R-9-0-1",
+      "syllables-R0-9-0-1",
+      "syllables-Gate-9-0-1",
+      "syllables-Gate-9-1-1",
+      "syllables-Gate-9-1-4",
+      "syllables-Gate-9-1-10",
+      "syllables-M-10-0-1",
+      "syllables-M-10-1-1",
+      "syllables-M-10-1-4",
+      "syllables-M-10-1-10",
+      "syllables-R-10-0-1",
+      "syllables-R0-10-0-1",
+      "syllables-Gate-10-0-1",
+      "syllables-Gate-10-1-1",
+      "syllables-Gate-10-1-4",
+      "syllables-Gate-10-1-10",
+      "syllables-All-9-1-1",
+      "syllables-Clean-9-1-1",
+      "signed-M-8-0-1",
+      "signed-M-8-1-1",
+      "signed-M-8-1-4",
+      "signed-M-8-1-10",
+      "signed-R-8-0-1",
+      "signed-R0-8-0-1",
+      "signed-Gate-8-0-1",
+      "signed-Gate-8-1-1",
+      "signed-Gate-8-1-4",
+      "signed-Gate-8-1-10",
+      "signed-M-9-0-1",
+      "signed-M-9-1-1",
+      "signed-M-9-1-4",
+      "signed-M-9-1-10",
+      "signed-R-9-0-1",
+      "signed-R0-9-0-1",
+      "signed-Gate-9-0-1",
+      "signed-Gate-9-1-1",
+      "signed-Gate-9-1-4",
+      "signed-Gate-9-1-10",
+      "signed-M-10-0-1",
+      "signed-M-10-1-1",
+      "signed-M-10-1-4",
+      "signed-M-10-1-10",
+      "signed-R-10-0-1",
+      "signed-R0-10-0-1",
+      "signed-Gate-10-0-1",
+      "signed-Gate-10-1-1",
+      "signed-Gate-10-1-4",
+      "signed-Gate-10-1-10",
+      "signed-All-9-1-1",
+      "signed-Clean-9-1-1",
+      "parcel-M-8-0-1",
+      "parcel-M-8-1-1",
+      "parcel-M-8-1-4",
+      "parcel-M-8-1-10",
+      "parcel-R-8-0-1",
+      "parcel-R0-8-0-1",
+      "parcel-Gate-8-0-1",
+      "parcel-Gate-8-1-1",
+      "parcel-Gate-8-1-4",
+      "parcel-Gate-8-1-10",
+      "parcel-M-9-0-1",
+      "parcel-M-9-1-1",
+      "parcel-M-9-1-4",
+      "parcel-M-9-1-10",
+      "parcel-R-9-0-1",
+      "parcel-R0-9-0-1",
+      "parcel-Gate-9-0-1",
+      "parcel-Gate-9-1-1",
+      "parcel-Gate-9-1-4",
+      "parcel-Gate-9-1-10",
+      "parcel-M-10-0-1",
+      "parcel-M-10-1-1",
+      "parcel-M-10-1-4",
+      "parcel-M-10-1-10",
+      "parcel-R-10-0-1",
+      "parcel-R0-10-0-1",
+      "parcel-Gate-10-0-1",
+      "parcel-Gate-10-1-1",
+      "parcel-Gate-10-1-4",
+      "parcel-Gate-10-1-10",
+      "parcel-All-9-1-1",
+      "parcel-Clean-9-1-1",
+      "mix-M-8-0-1",
+      "mix-M-8-1-1",
+      "mix-M-8-1-4",
+      "mix-M-8-1-10",
+      "mix-R-8-0-1",
+      "mix-R0-8-0-1",
+      "mix-Gate-8-0-1",
+      "mix-Gate-8-1-1",
+      "mix-Gate-8-1-4",
+      "mix-Gate-8-1-10",
+      "mix-M-9-0-1",
+      "mix-M-9-1-1",
+      "mix-M-9-1-4",
+      "mix-M-9-1-10",
+      "mix-R-9-0-1",
+      "mix-R0-9-0-1",
+      "mix-Gate-9-0-1",
+      "mix-Gate-9-1-1",
+      "mix-Gate-9-1-4",
+      "mix-Gate-9-1-10",
+      "mix-M-10-0-1",
+      "mix-M-10-1-1",
+      "mix-M-10-1-4",
+      "mix-M-10-1-10",
+      "mix-R-10-0-1",
+      "mix-R0-10-0-1",
+      "mix-Gate-10-0-1",
+      "mix-Gate-10-1-1",
+      "mix-Gate-10-1-4",
+      "mix-Gate-10-1-10",
+      "mix-All-9-1-1",
+      "mix-Clean-9-1-1",
+      "quantiles-M-8-0-1",
+      "quantiles-M-8-1-1",
+      "quantiles-M-8-1-4",
+      "quantiles-M-8-1-10",
+      "quantiles-R-8-0-1",
+      "quantiles-R0-8-0-1",
+      "quantiles-Gate-8-0-1",
+      "quantiles-Gate-8-1-1",
+      "quantiles-Gate-8-1-4",
+      "quantiles-Gate-8-1-10",
+      "quantiles-M-9-0-1",
+      "quantiles-M-9-1-1",
+      "quantiles-M-9-1-4",
+      "quantiles-M-9-1-10",
+      "quantiles-R-9-0-1",
+      "quantiles-R0-9-0-1",
+      "quantiles-Gate-9-0-1",
+      "quantiles-Gate-9-1-1",
+      "quantiles-Gate-9-1-4",
+      "quantiles-Gate-9-1-10",
+      "quantiles-M-10-0-1",
+      "quantiles-M-10-1-1",
+      "quantiles-M-10-1-4",
+      "quantiles-M-10-1-10",
+      "quantiles-R-10-0-1",
+      "quantiles-R0-10-0-1",
+      "quantiles-Gate-10-0-1",
+      "quantiles-Gate-10-1-1",
+      "quantiles-Gate-10-1-4",
+      "quantiles-Gate-10-1-10",
+      "quantiles-All-9-1-1",
+      "quantiles-Clean-9-1-1",
+      "opaque-M-8-0-1",
+      "opaque-M-8-1-1",
+      "opaque-M-8-1-4",
+      "opaque-M-8-1-10",
+      "opaque-R-8-0-1",
+      "opaque-R0-8-0-1",
+      "opaque-Gate-8-0-1",
+      "opaque-Gate-8-1-1",
+      "opaque-Gate-8-1-4",
+      "opaque-Gate-8-1-10",
+      "opaque-M-9-0-1",
+      "opaque-M-9-1-1",
+      "opaque-M-9-1-4",
+      "opaque-M-9-1-10",
+      "opaque-R-9-0-1",
+      "opaque-R0-9-0-1",
+      "opaque-Gate-9-0-1",
+      "opaque-Gate-9-1-1",
+      "opaque-Gate-9-1-4",
+      "opaque-Gate-9-1-10",
+      "opaque-M-10-0-1",
+      "opaque-M-10-1-1",
+      "opaque-M-10-1-4",
+      "opaque-M-10-1-10",
+      "opaque-R-10-0-1",
+      "opaque-R0-10-0-1",
+      "opaque-Gate-10-0-1",
+      "opaque-Gate-10-1-1",
+      "opaque-Gate-10-1-4",
+      "opaque-Gate-10-1-10",
+      "opaque-All-9-1-1",
+      "opaque-Clean-9-1-1",
+      "punct-M-8-0-1",
+      "punct-M-8-1-1",
+      "punct-M-8-1-4",
+      "punct-M-8-1-10",
+      "punct-R-8-0-1",
+      "punct-R0-8-0-1",
+      "punct-Gate-8-0-1",
+      "punct-Gate-8-1-1",
+      "punct-Gate-8-1-4",
+      "punct-Gate-8-1-10",
+      "punct-M-9-0-1",
+      "punct-M-9-1-1",
+      "punct-M-9-1-4",
+      "punct-M-9-1-10",
+      "punct-R-9-0-1",
+      "punct-R0-9-0-1",
+      "punct-Gate-9-0-1",
+      "punct-Gate-9-1-1",
+      "punct-Gate-9-1-4",
+      "punct-Gate-9-1-10",
+      "punct-M-10-0-1",
+      "punct-M-10-1-1",
+      "punct-M-10-1-4",
+      "punct-M-10-1-10",
+      "punct-R-10-0-1",
+      "punct-R0-10-0-1",
+      "punct-Gate-10-0-1",
+      "punct-Gate-10-1-1",
+      "punct-Gate-10-1-4",
+      "punct-Gate-10-1-10",
+      "punct-All-9-1-1",
+      "punct-Clean-9-1-1",
+      "weave-M-8-0-1",
+      "weave-M-8-1-1",
+      "weave-M-8-1-4",
+      "weave-M-8-1-10",
+      "weave-R-8-0-1",
+      "weave-R0-8-0-1",
+      "weave-Gate-8-0-1",
+      "weave-Gate-8-1-1",
+      "weave-Gate-8-1-4",
+      "weave-Gate-8-1-10",
+      "weave-M-9-0-1",
+      "weave-M-9-1-1",
+      "weave-M-9-1-4",
+      "weave-M-9-1-10",
+      "weave-R-9-0-1",
+      "weave-R0-9-0-1",
+      "weave-Gate-9-0-1",
+      "weave-Gate-9-1-1",
+      "weave-Gate-9-1-4",
+      "weave-Gate-9-1-10",
+      "weave-M-10-0-1",
+      "weave-M-10-1-1",
+      "weave-M-10-1-4",
+      "weave-M-10-1-10",
+      "weave-R-10-0-1",
+      "weave-R0-10-0-1",
+      "weave-Gate-10-0-1",
+      "weave-Gate-10-1-1",
+      "weave-Gate-10-1-4",
+      "weave-Gate-10-1-10",
+      "weave-All-9-1-1",
+      "weave-Clean-9-1-1",
+      "map-M-8-0-1",
+      "map-M-8-1-1",
+      "map-M-8-1-4",
+      "map-M-8-1-10",
+      "map-R-8-0-1",
+      "map-R0-8-0-1",
+      "map-Gate-8-0-1",
+      "map-Gate-8-1-1",
+      "map-Gate-8-1-4",
+      "map-Gate-8-1-10",
+      "map-M-9-0-1",
+      "map-M-9-1-1",
+      "map-M-9-1-4",
+      "map-M-9-1-10",
+      "map-R-9-0-1",
+      "map-R0-9-0-1",
+      "map-Gate-9-0-1",
+      "map-Gate-9-1-1",
+      "map-Gate-9-1-4",
+      "map-Gate-9-1-10",
+      "map-M-10-0-1",
+      "map-M-10-1-1",
+      "map-M-10-1-4",
+      "map-M-10-1-10",
+      "map-R-10-0-1",
+      "map-R0-10-0-1",
+      "map-Gate-10-0-1",
+      "map-Gate-10-1-1",
+      "map-Gate-10-1-4",
+      "map-Gate-10-1-10",
+      "map-All-9-1-1",
+      "map-Clean-9-1-1",
+      "vector-M-8-0-1",
+      "vector-M-8-1-1",
+      "vector-M-8-1-4",
+      "vector-M-8-1-10",
+      "vector-R-8-0-1",
+      "vector-R0-8-0-1",
+      "vector-Gate-8-0-1",
+      "vector-Gate-8-1-1",
+      "vector-Gate-8-1-4",
+      "vector-Gate-8-1-10",
+      "vector-M-9-0-1",
+      "vector-M-9-1-1",
+      "vector-M-9-1-4",
+      "vector-M-9-1-10",
+      "vector-R-9-0-1",
+      "vector-R0-9-0-1",
+      "vector-Gate-9-0-1",
+      "vector-Gate-9-1-1",
+      "vector-Gate-9-1-4",
+      "vector-Gate-9-1-10",
+      "vector-M-10-0-1",
+      "vector-M-10-1-1",
+      "vector-M-10-1-4",
+      "vector-M-10-1-10",
+      "vector-R-10-0-1",
+      "vector-R0-10-0-1",
+      "vector-Gate-10-0-1",
+      "vector-Gate-10-1-1",
+      "vector-Gate-10-1-4",
+      "vector-Gate-10-1-10",
+      "vector-All-9-1-1",
+      "vector-Clean-9-1-1",
+      "spoof-M-8-0-1",
+      "spoof-M-8-1-1",
+      "spoof-M-8-1-4",
+      "spoof-M-8-1-10",
+      "spoof-R-8-0-1",
+      "spoof-R0-8-0-1",
+      "spoof-Gate-8-0-1",
+      "spoof-Gate-8-1-1",
+      "spoof-Gate-8-1-4",
+      "spoof-Gate-8-1-10",
+      "spoof-M-9-0-1",
+      "spoof-M-9-1-1",
+      "spoof-M-9-1-4",
+      "spoof-M-9-1-10",
+      "spoof-R-9-0-1",
+      "spoof-R0-9-0-1",
+      "spoof-Gate-9-0-1",
+      "spoof-Gate-9-1-1",
+      "spoof-Gate-9-1-4",
+      "spoof-Gate-9-1-10",
+      "spoof-M-10-0-1",
+      "spoof-M-10-1-1",
+      "spoof-M-10-1-4",
+      "spoof-M-10-1-10",
+      "spoof-R-10-0-1",
+      "spoof-R0-10-0-1",
+      "spoof-Gate-10-0-1",
+      "spoof-Gate-10-1-1",
+      "spoof-Gate-10-1-4",
+      "spoof-Gate-10-1-10",
+      "spoof-All-9-1-1",
+      "spoof-Clean-9-1-1",
+      "absence-M-8-0-1",
+      "absence-M-8-1-1",
+      "absence-M-8-1-4",
+      "absence-M-8-1-10",
+      "absence-R-8-0-1",
+      "absence-R0-8-0-1",
+      "absence-Gate-8-0-1",
+      "absence-Gate-8-1-1",
+      "absence-Gate-8-1-4",
+      "absence-Gate-8-1-10",
+      "absence-M-9-0-1",
+      "absence-M-9-1-1",
+      "absence-M-9-1-4",
+      "absence-M-9-1-10",
+      "absence-R-9-0-1",
+      "absence-R0-9-0-1",
+      "absence-Gate-9-0-1",
+      "absence-Gate-9-1-1",
+      "absence-Gate-9-1-4",
+      "absence-Gate-9-1-10",
+      "absence-M-10-0-1",
+      "absence-M-10-1-1",
+      "absence-M-10-1-4",
+      "absence-M-10-1-10",
+      "absence-R-10-0-1",
+      "absence-R0-10-0-1",
+      "absence-Gate-10-0-1",
+      "absence-Gate-10-1-1",
+      "absence-Gate-10-1-4",
+      "absence-Gate-10-1-10",
+      "absence-All-9-1-1",
+      "absence-Clean-9-1-1"
+    ],
+    "py": "3.15.2",
+    "sources": [
+      [
+        "syllables",
+        21990,
+        "e95f32e893786a9db0b26c51fb258807dae7c83c9b252b7ec58d34a3ba991eef"
+      ],
+      [
+        "signed",
+        17168,
+        "c8c01f871c161657942a11d262b75b3628b7330ec6e3612b609aa501a05dc4a2"
+      ],
+      [
+        "parcel",
+        22046,
+        "e2432c0735fdfcb009f5f31f47d5b8a394ed3b55b8d996ce75d813271256057d"
+      ],
+      [
+        "mix",
+        39171,
+        "fab0025e15e42d305a94a42d70ddd1324901b3ee310b74193fe1bed322b99ef8"
+      ],
+      [
+        "quantiles",
+        29741,
+        "f37ed5f0ff7deec4aa27f5601a4e0ae1a23f6312f71b12800311f4d1cbe46d1f"
+      ],
+      [
+        "opaque",
+        65637,
+        "2daaea05620474ca5bfa40d91441a23e3b02fc19fb54bea45f1d567fd04ae65c"
+      ],
+      [
+        "punct",
+        30091,
+        "0492c03379afbba53232fd29765ac44157414952032a1fc6857e925979f061bd"
+      ],
+      [
+        "weave",
+        7025,
+        "fd20fc92aa6428648816637d5d1652fc3f7a23a0f22c9f55c90b7ab15f0791d0"
+      ],
+      [
+        "map",
+        116736,
+        "825190ed07e5db7620778fc03f0761c8709d50779a88409f5ed9de8e302ac292"
+      ],
+      [
+        "vector",
+        40391,
+        "d3fce0540e987fdd96f7530293b5bf3c52365b15871f6aed2937997f6554ab83"
+      ],
+      [
+        "spoof",
+        22238,
+        "e03afcfbba94ee84b27eb37cf8c95a1b329364fb0a6e1dbc7da5a1c76df84c02"
+      ],
+      [
+        "absence",
+        45000,
+        "24a5f5573194aa07bc696c94c5fdc444054273ab686174a3b02c410de20c25b4"
+      ]
+    ],
+    "sqlite": "3.54.1",
+    "zlib": "1.2.12"
+  }
+}

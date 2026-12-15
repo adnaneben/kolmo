@@ -1,0 +1,105 @@
+key,mode,flag,arm,status,size,delta_against_M8
+dot,plain,0,18,coded,2008,-18
+dot,plain,0,B,coded,1936,-90
+dot,plain,0,28,coded,5025,2999
+dot,plain,0,32,coded,1708,-318
+dot,plain,0,24,coded,1435,-591
+dot,plain,0,L1,coded,1576,-450
+dot,plain,0,7,coded,1479,-547
+dot,plain,0,26,coded,1444,-582
+dot,transform,1,18,coded,2026,0
+dot,transform,1,B,coded,1946,-80
+dot,transform,1,28,coded,5040,3014
+dot,transform,1,32,coded,1735,-291
+dot,transform,1,24,coded,1456,-570
+dot,transform,1,L1,coded,1584,-442
+dot,transform,1,7,coded,1562,-464
+dot,transform,1,26,requires plain input,,
+hocket,plain,0,18,coded,886,66
+hocket,plain,0,B,coded,876,56
+hocket,plain,0,28,coded,6111,5291
+hocket,plain,0,32,coded,1848,1028
+hocket,plain,0,24,coded,1076,256
+hocket,plain,0,L1,coded,861,41
+hocket,plain,0,7,coded,383,-437
+hocket,plain,0,26,coded,795,-25
+hocket,transform,2,18,coded,820,0
+hocket,transform,2,B,coded,831,11
+hocket,transform,2,28,coded,5069,4249
+hocket,transform,2,32,coded,1322,502
+hocket,transform,2,24,coded,1031,211
+hocket,transform,2,L1,coded,1036,216
+hocket,transform,2,7,coded,424,-396
+hocket,transform,2,26,requires plain input,,
+rook,plain,0,18,coded,14726,10088
+rook,plain,0,B,coded,15293,10655
+rook,plain,0,28,coded,26693,22055
+rook,plain,0,32,coded,15599,10961
+rook,plain,0,24,coded,14342,9704
+rook,plain,0,L1,coded,14361,9723
+rook,plain,0,7,coded,9384,4746
+rook,plain,0,26,coded,4284,-354
+rook,transform,4,18,coded,4638,0
+rook,transform,4,B,coded,4592,-46
+rook,transform,4,28,coded,5054,416
+rook,transform,4,32,coded,4605,-33
+rook,transform,4,24,coded,4398,-240
+rook,transform,4,L1,coded,4744,106
+rook,transform,4,7,coded,4554,-84
+rook,transform,4,26,requires plain input,,
+ansi,plain,0,18,coded,2616,0
+ansi,plain,0,B,coded,2654,38
+ansi,plain,0,28,coded,6095,3479
+ansi,plain,0,32,coded,3821,1205
+ansi,plain,0,24,coded,3170,554
+ansi,plain,0,L1,coded,3434,818
+ansi,plain,0,7,coded,2102,-514
+ansi,plain,0,26,not applicable,,
+mime,plain,0,18,coded,826,0
+mime,plain,0,B,coded,685,-141
+mime,plain,0,28,coded,1691,865
+mime,plain,0,32,coded,938,112
+mime,plain,0,24,coded,711,-115
+mime,plain,0,L1,coded,805,-21
+mime,plain,0,7,coded,641,-185
+mime,plain,0,26,not applicable,,
+postfix,plain,0,18,coded,4244,0
+postfix,plain,0,B,coded,4266,22
+postfix,plain,0,28,coded,7811,3567
+postfix,plain,0,32,coded,3551,-693
+postfix,plain,0,24,coded,2579,-1665
+postfix,plain,0,L1,coded,3259,-985
+postfix,plain,0,7,coded,3707,-537
+postfix,plain,0,26,not applicable,,
+aliases,plain,0,18,coded,3090,1480
+aliases,plain,0,B,coded,3089,1479
+aliases,plain,0,28,coded,9007,7397
+aliases,plain,0,32,coded,3784,2174
+aliases,plain,0,24,coded,3142,1532
+aliases,plain,0,L1,coded,3958,2348
+aliases,plain,0,7,coded,1654,44
+aliases,plain,0,26,coded,1450,-160
+aliases,transform,4,18,coded,1610,0
+aliases,transform,4,B,coded,1500,-110
+aliases,transform,4,28,coded,3130,1520
+aliases,transform,4,32,coded,2054,444
+aliases,transform,4,24,coded,1467,-143
+aliases,transform,4,L1,coded,1584,-26
+aliases,transform,4,7,coded,1784,174
+aliases,transform,4,26,requires plain input,,
+timer,plain,0,18,coded,8492,6540
+timer,plain,0,B,coded,9217,7265
+timer,plain,0,28,stored,12300,10348
+timer,plain,0,32,coded,9353,7401
+timer,plain,0,24,coded,6663,4711
+timer,plain,0,L1,coded,6663,4711
+timer,plain,0,7,coded,7417,5465
+timer,plain,0,26,not applicable,,
+timer,transform,1,18,coded,1952,0
+timer,transform,1,B,coded,1806,-146
+timer,transform,1,28,coded,1689,-263
+timer,transform,1,32,coded,1659,-293
+timer,transform,1,24,coded,1682,-270
+timer,transform,1,L1,coded,1689,-263
+timer,transform,1,7,coded,1901,-51
+timer,transform,1,26,requires plain input,,
