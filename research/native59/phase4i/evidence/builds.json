@@ -1,0 +1,433 @@
+{
+  "IM": {
+    "clean": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/IM-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 $research/phase4i/service.c $lab/IM-src/kolmo.c $stock/M/build/obj/src/arch/cpu.o $stock/M/build/obj/src/algo/predict.o $stock/M/build/obj/src/algo/planes.o $stock/M/build/obj/src/algo/mixer.o $stock/M/build/obj/src/algo/video.o $stock/M/build/obj/src/algo/par.o $stock/M/build/obj/src/algo/khuf.o $stock/M/build/obj/src/algo/krans.o $stock/M/build/obj/src/algo/klz.o $stock/M/build/obj/src/algo/klzma.o $stock/M/build/obj/src/algo/khash.o $stock/M/build/obj/src/algo/srb.o $stock/M/build/obj/src/algo/kbz2.o $stock/M/build/obj/src/algo/klzw.o $stock/M/build/obj/src/algo/kpackbits.o $stock/M/build/obj/src/algo/pdfflate.o $stock/M/build/obj/src/algo/kreflate.o $stock/M/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/IM-clean",
+      "sha": "762b1b907a567a40e984adf3aad3847f62710aea40d401e4a78fb032e67de8f1"
+    },
+    "objects": {
+      "cpu.o": "c995f3c06012bc82eb22112bdac98032aa5af484cd941f216db4eacddabb3b9a",
+      "hist_aarch64.o": "84126c3584bbe3da4cf2e674153abc11e6a9762eb0ead68c9ef287c07ee05587",
+      "kbz2.o": "6477d9d3a5533ee227bdbdbddad3355ffab27ce64f1ee04ffd9ebdf7db1d68aa",
+      "khash.o": "69aee7c7e1ec54f8b633ccacef32704711f44325075751dd71f9dbdc5cf059a3",
+      "khuf.o": "9445e9befb4b5fae99a1287928cb34043eeb7f73824f1b589ba134aa22ff67c2",
+      "klz.o": "100e952d06da11177de8e084deb45966e475a8aada4c7be7a247930cd0bef877",
+      "klzma.o": "9af346a57bea2ab8e79d3694e9a524b9ee6044b20487280df7356c835b8a377e",
+      "klzw.o": "8dd1a84d069f0a882425710baf95197e4af36350b94b060a65140bb008d3f711",
+      "kpackbits.o": "0505a68a07797127ebf614de3dafa118c17b37449b37bec487c4fa188967de7c",
+      "krans.o": "25ef205b904eef1be4567019bc3a0fc04b07a15e01aee0135522ecaa779594d5",
+      "kreflate.o": "e0d8d00cdbdf8f557b3a4969d93e7de165d5bebcced9db353ac1b90fc2337101",
+      "mixer.o": "220029808b911805aee44e4995800dcaaebb2e343cce04d66e936aa17d568bab",
+      "par.o": "621baeda2c2d4ca44d956ff0bf8319b6d2eb00fbaba9965c3c9051feb51f9c59",
+      "pdfflate.o": "74bc4f5b966b9a55e1794ced3be00747b590656629a678c06b3eb9bc6a75e082",
+      "planes.o": "cae9676a103207cd3831d45d220873597bc3e7dd03648d8b6f67ea05db07c1b4",
+      "predict.o": "ed228eddf352d7ff9f73f6ab181db92409a07d8b72d59d259f7ca188c549fb36",
+      "srb.o": "97d07186361b8a5ec13e0084bfc99341cf5251315e22b9470d0c7664b8cead38",
+      "video.o": "c0cb493439c603fc77c7cccce18bd0644880d3cd1f060b243f2a22216bb32dec"
+    },
+    "omitted": [
+      "kolmo.o",
+      "lzp.o",
+      "qlfc.o",
+      "sais.o",
+      "bwt_stream.o"
+    ],
+    "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "scalar": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -dynamiclib -fPIC -I$lab/IM-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 $research/phase4i/service.c $lab/IM-src/kolmo.c $stock/M/build/obj/src/arch/cpu.o $stock/M/build/obj/src/algo/predict.o $stock/M/build/obj/src/algo/planes.o $stock/M/build/obj/src/algo/mixer.o $stock/M/build/obj/src/algo/video.o $stock/M/build/obj/src/algo/par.o $stock/M/build/obj/src/algo/khuf.o $stock/M/build/obj/src/algo/krans.o $stock/M/build/obj/src/algo/klz.o $stock/M/build/obj/src/algo/klzma.o $stock/M/build/obj/src/algo/khash.o $stock/M/build/obj/src/algo/srb.o $stock/M/build/obj/src/algo/kbz2.o $stock/M/build/obj/src/algo/klzw.o $stock/M/build/obj/src/algo/kpackbits.o $stock/M/build/obj/src/algo/pdfflate.o $stock/M/build/obj/src/algo/kreflate.o $stock/M/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/IM-scalar",
+      "sha": "28f27c02a3f25658e86016026e88756390b2930713b9e98b81a3a2c8ae2b4cee"
+    },
+    "trace": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/IM-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 -DI4_LOG $research/phase4i/service.c $lab/IM-src/kolmo.c $stock/M/build/obj/src/arch/cpu.o $stock/M/build/obj/src/algo/predict.o $stock/M/build/obj/src/algo/planes.o $stock/M/build/obj/src/algo/mixer.o $stock/M/build/obj/src/algo/video.o $stock/M/build/obj/src/algo/par.o $stock/M/build/obj/src/algo/khuf.o $stock/M/build/obj/src/algo/krans.o $stock/M/build/obj/src/algo/klz.o $stock/M/build/obj/src/algo/klzma.o $stock/M/build/obj/src/algo/khash.o $stock/M/build/obj/src/algo/srb.o $stock/M/build/obj/src/algo/kbz2.o $stock/M/build/obj/src/algo/klzw.o $stock/M/build/obj/src/algo/kpackbits.o $stock/M/build/obj/src/algo/pdfflate.o $stock/M/build/obj/src/algo/kreflate.o $stock/M/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/IM-trace",
+      "sha": "c98bd2dcf0467a685888f1456ef69981c1d7baecd7d6b438f9cfb9cacc26edf4"
+    }
+  },
+  "IR": {
+    "clean": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/IR-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 $research/phase4i/service.c $lab/IR-src/kolmo.c $stock/R/build/obj/src/arch/cpu.o $stock/R/build/obj/src/algo/predict.o $stock/R/build/obj/src/algo/planes.o $stock/R/build/obj/src/algo/mixer.o $stock/R/build/obj/src/algo/video.o $stock/R/build/obj/src/algo/par.o $stock/R/build/obj/src/algo/khuf.o $stock/R/build/obj/src/algo/krans.o $stock/R/build/obj/src/algo/klz.o $stock/R/build/obj/src/algo/klzma.o $stock/R/build/obj/src/algo/khash.o $stock/R/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/IR-clean",
+      "sha": "31981955cba46bf4434e10dd71f7123682b5793c852683eebe0a219aa152e3cb"
+    },
+    "objects": {
+      "cpu.o": "c995f3c06012bc82eb22112bdac98032aa5af484cd941f216db4eacddabb3b9a",
+      "hist_aarch64.o": "84126c3584bbe3da4cf2e674153abc11e6a9762eb0ead68c9ef287c07ee05587",
+      "khash.o": "69aee7c7e1ec54f8b633ccacef32704711f44325075751dd71f9dbdc5cf059a3",
+      "khuf.o": "c0d17ae0bc764e26a0286dcae4bd777df8c15a103308d63379bd92fd7eaf5761",
+      "klz.o": "508b2d5fa40019168b2f1e32b17f0836c3f30a030da6e0412efa8cd3d2b984b5",
+      "klzma.o": "1b7f6619b9425785758ea3818c77cb48abdac7b99bf1b39d2d36081ec6095b37",
+      "krans.o": "25ef205b904eef1be4567019bc3a0fc04b07a15e01aee0135522ecaa779594d5",
+      "mixer.o": "220029808b911805aee44e4995800dcaaebb2e343cce04d66e936aa17d568bab",
+      "par.o": "621baeda2c2d4ca44d956ff0bf8319b6d2eb00fbaba9965c3c9051feb51f9c59",
+      "planes.o": "cae9676a103207cd3831d45d220873597bc3e7dd03648d8b6f67ea05db07c1b4",
+      "predict.o": "ed228eddf352d7ff9f73f6ab181db92409a07d8b72d59d259f7ca188c549fb36",
+      "video.o": "c0cb493439c603fc77c7cccce18bd0644880d3cd1f060b243f2a22216bb32dec"
+    },
+    "omitted": [
+      "kolmo.o",
+      "lzp.o",
+      "qlfc.o",
+      "sais.o",
+      "bwt_stream.o"
+    ],
+    "pin": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+    "scalar": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -dynamiclib -fPIC -I$lab/IR-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 $research/phase4i/service.c $lab/IR-src/kolmo.c $stock/R/build/obj/src/arch/cpu.o $stock/R/build/obj/src/algo/predict.o $stock/R/build/obj/src/algo/planes.o $stock/R/build/obj/src/algo/mixer.o $stock/R/build/obj/src/algo/video.o $stock/R/build/obj/src/algo/par.o $stock/R/build/obj/src/algo/khuf.o $stock/R/build/obj/src/algo/krans.o $stock/R/build/obj/src/algo/klz.o $stock/R/build/obj/src/algo/klzma.o $stock/R/build/obj/src/algo/khash.o $stock/R/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/IR-scalar",
+      "sha": "81d34259a1472fbe3cec4d016c2dd0fb1a893bf543c4f704321b63d4b48be9d7"
+    },
+    "trace": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/IR-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 -DI4_LOG $research/phase4i/service.c $lab/IR-src/kolmo.c $stock/R/build/obj/src/arch/cpu.o $stock/R/build/obj/src/algo/predict.o $stock/R/build/obj/src/algo/planes.o $stock/R/build/obj/src/algo/mixer.o $stock/R/build/obj/src/algo/video.o $stock/R/build/obj/src/algo/par.o $stock/R/build/obj/src/algo/khuf.o $stock/R/build/obj/src/algo/krans.o $stock/R/build/obj/src/algo/klz.o $stock/R/build/obj/src/algo/klzma.o $stock/R/build/obj/src/algo/khash.o $stock/R/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/IR-trace",
+      "sha": "c4c106d5b462c737e78990e1d14c0f4f22c3c9a3ea35a3af35453db3cf4712cb"
+    }
+  },
+  "IR0": {
+    "clean": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/IR0-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 $research/phase4i/service.c $lab/IR0-src/kolmo.c $stock/R0/build/obj/src/arch/cpu.o $stock/R0/build/obj/src/algo/predict.o $stock/R0/build/obj/src/algo/planes.o $stock/R0/build/obj/src/algo/mixer.o $stock/R0/build/obj/src/algo/video.o $stock/R0/build/obj/src/algo/par.o $stock/R0/build/obj/src/algo/khuf.o $stock/R0/build/obj/src/algo/krans.o $stock/R0/build/obj/src/algo/klz.o $stock/R0/build/obj/src/algo/klzma.o $stock/R0/build/obj/src/algo/khash.o $stock/R0/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/IR0-clean",
+      "sha": "0f337f749531dcc2114d7c9b0713a19d9ace27f01b19fe60901873ff455426f1"
+    },
+    "objects": {
+      "cpu.o": "c995f3c06012bc82eb22112bdac98032aa5af484cd941f216db4eacddabb3b9a",
+      "hist_aarch64.o": "84126c3584bbe3da4cf2e674153abc11e6a9762eb0ead68c9ef287c07ee05587",
+      "khash.o": "69aee7c7e1ec54f8b633ccacef32704711f44325075751dd71f9dbdc5cf059a3",
+      "khuf.o": "c0d17ae0bc764e26a0286dcae4bd777df8c15a103308d63379bd92fd7eaf5761",
+      "klz.o": "d1264bb3cf04bbadabc5420cd4da7cb68008cd9e077ceac8cf87a13b16abb602",
+      "klzma.o": "1b7f6619b9425785758ea3818c77cb48abdac7b99bf1b39d2d36081ec6095b37",
+      "krans.o": "25ef205b904eef1be4567019bc3a0fc04b07a15e01aee0135522ecaa779594d5",
+      "mixer.o": "220029808b911805aee44e4995800dcaaebb2e343cce04d66e936aa17d568bab",
+      "par.o": "621baeda2c2d4ca44d956ff0bf8319b6d2eb00fbaba9965c3c9051feb51f9c59",
+      "planes.o": "cae9676a103207cd3831d45d220873597bc3e7dd03648d8b6f67ea05db07c1b4",
+      "predict.o": "ed228eddf352d7ff9f73f6ab181db92409a07d8b72d59d259f7ca188c549fb36",
+      "video.o": "c0cb493439c603fc77c7cccce18bd0644880d3cd1f060b243f2a22216bb32dec"
+    },
+    "omitted": [
+      "kolmo.o",
+      "lzp.o",
+      "qlfc.o",
+      "sais.o",
+      "bwt_stream.o"
+    ],
+    "pin": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2",
+    "scalar": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -dynamiclib -fPIC -I$lab/IR0-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 $research/phase4i/service.c $lab/IR0-src/kolmo.c $stock/R0/build/obj/src/arch/cpu.o $stock/R0/build/obj/src/algo/predict.o $stock/R0/build/obj/src/algo/planes.o $stock/R0/build/obj/src/algo/mixer.o $stock/R0/build/obj/src/algo/video.o $stock/R0/build/obj/src/algo/par.o $stock/R0/build/obj/src/algo/khuf.o $stock/R0/build/obj/src/algo/krans.o $stock/R0/build/obj/src/algo/klz.o $stock/R0/build/obj/src/algo/klzma.o $stock/R0/build/obj/src/algo/khash.o $stock/R0/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/IR0-scalar",
+      "sha": "49cd80dcb1763767f68efa4b446014eabaf4cafc6aa1fd03e3178fe543c68748"
+    },
+    "trace": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/IR0-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 -DI4_LOG $research/phase4i/service.c $lab/IR0-src/kolmo.c $stock/R0/build/obj/src/arch/cpu.o $stock/R0/build/obj/src/algo/predict.o $stock/R0/build/obj/src/algo/planes.o $stock/R0/build/obj/src/algo/mixer.o $stock/R0/build/obj/src/algo/video.o $stock/R0/build/obj/src/algo/par.o $stock/R0/build/obj/src/algo/khuf.o $stock/R0/build/obj/src/algo/krans.o $stock/R0/build/obj/src/algo/klz.o $stock/R0/build/obj/src/algo/klzma.o $stock/R0/build/obj/src/algo/khash.o $stock/R0/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/IR0-trace",
+      "sha": "07b614c22a6c2ecad439650938583c3a45b476ab1af860b6d462b7c0bf6ef59f"
+    }
+  },
+  "M": {
+    "archive": "c05d9ee0b56e7b07754fc4b0917f801e500fc34f981810481e59102753c6cc2c",
+    "clean": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -Wall -Wextra -Werror -dynamiclib -fPIC -I$stock/M/src $research/phase4i/service.c $stock/M/build/libkolmo.a -lm -lpthread -o $lab/M-clean",
+      "sha": "18082521996e3ea2af816fcb642f709a2ddf59be63bd42da4acd6bb124073fa1"
+    },
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+    "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "trace": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/M-tap $research/phase4i/service.c $lab/M-tap/kolmo.c $stock/M/build/libkolmo.a -lm -lpthread -o $lab/M-trace",
+      "sha": "6644df3fbdedde46248f8f45cb5ee44c8f4ff5593965e5d21aff9a2dc3758201"
+    }
+  },
+  "NM": {
+    "clean": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/NM-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 $research/phase4i/service.c $lab/NM-src/kolmo.c $stock/M/build/obj/src/arch/cpu.o $stock/M/build/obj/src/algo/predict.o $stock/M/build/obj/src/algo/planes.o $stock/M/build/obj/src/algo/mixer.o $stock/M/build/obj/src/algo/video.o $stock/M/build/obj/src/algo/par.o $stock/M/build/obj/src/algo/khuf.o $stock/M/build/obj/src/algo/krans.o $stock/M/build/obj/src/algo/klz.o $stock/M/build/obj/src/algo/klzma.o $stock/M/build/obj/src/algo/khash.o $stock/M/build/obj/src/algo/srb.o $stock/M/build/obj/src/algo/kbz2.o $stock/M/build/obj/src/algo/klzw.o $stock/M/build/obj/src/algo/kpackbits.o $stock/M/build/obj/src/algo/pdfflate.o $stock/M/build/obj/src/algo/kreflate.o $stock/M/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/NM-clean",
+      "sha": "a78557a3ad4082a85cb59c9a3f1d6a4cc05a6297770e0ec7566440902f1e859b"
+    },
+    "objects": {
+      "cpu.o": "c995f3c06012bc82eb22112bdac98032aa5af484cd941f216db4eacddabb3b9a",
+      "hist_aarch64.o": "84126c3584bbe3da4cf2e674153abc11e6a9762eb0ead68c9ef287c07ee05587",
+      "kbz2.o": "6477d9d3a5533ee227bdbdbddad3355ffab27ce64f1ee04ffd9ebdf7db1d68aa",
+      "khash.o": "69aee7c7e1ec54f8b633ccacef32704711f44325075751dd71f9dbdc5cf059a3",
+      "khuf.o": "9445e9befb4b5fae99a1287928cb34043eeb7f73824f1b589ba134aa22ff67c2",
+      "klz.o": "100e952d06da11177de8e084deb45966e475a8aada4c7be7a247930cd0bef877",
+      "klzma.o": "9af346a57bea2ab8e79d3694e9a524b9ee6044b20487280df7356c835b8a377e",
+      "klzw.o": "8dd1a84d069f0a882425710baf95197e4af36350b94b060a65140bb008d3f711",
+      "kpackbits.o": "0505a68a07797127ebf614de3dafa118c17b37449b37bec487c4fa188967de7c",
+      "krans.o": "25ef205b904eef1be4567019bc3a0fc04b07a15e01aee0135522ecaa779594d5",
+      "kreflate.o": "e0d8d00cdbdf8f557b3a4969d93e7de165d5bebcced9db353ac1b90fc2337101",
+      "mixer.o": "220029808b911805aee44e4995800dcaaebb2e343cce04d66e936aa17d568bab",
+      "par.o": "621baeda2c2d4ca44d956ff0bf8319b6d2eb00fbaba9965c3c9051feb51f9c59",
+      "pdfflate.o": "74bc4f5b966b9a55e1794ced3be00747b590656629a678c06b3eb9bc6a75e082",
+      "planes.o": "cae9676a103207cd3831d45d220873597bc3e7dd03648d8b6f67ea05db07c1b4",
+      "predict.o": "ed228eddf352d7ff9f73f6ab181db92409a07d8b72d59d259f7ca188c549fb36",
+      "srb.o": "97d07186361b8a5ec13e0084bfc99341cf5251315e22b9470d0c7664b8cead38",
+      "video.o": "c0cb493439c603fc77c7cccce18bd0644880d3cd1f060b243f2a22216bb32dec"
+    },
+    "omitted": [
+      "kolmo.o",
+      "lzp.o",
+      "qlfc.o",
+      "sais.o",
+      "bwt_stream.o"
+    ],
+    "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "scalar": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -dynamiclib -fPIC -I$lab/NM-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 $research/phase4i/service.c $lab/NM-src/kolmo.c $stock/M/build/obj/src/arch/cpu.o $stock/M/build/obj/src/algo/predict.o $stock/M/build/obj/src/algo/planes.o $stock/M/build/obj/src/algo/mixer.o $stock/M/build/obj/src/algo/video.o $stock/M/build/obj/src/algo/par.o $stock/M/build/obj/src/algo/khuf.o $stock/M/build/obj/src/algo/krans.o $stock/M/build/obj/src/algo/klz.o $stock/M/build/obj/src/algo/klzma.o $stock/M/build/obj/src/algo/khash.o $stock/M/build/obj/src/algo/srb.o $stock/M/build/obj/src/algo/kbz2.o $stock/M/build/obj/src/algo/klzw.o $stock/M/build/obj/src/algo/kpackbits.o $stock/M/build/obj/src/algo/pdfflate.o $stock/M/build/obj/src/algo/kreflate.o $stock/M/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/NM-scalar",
+      "sha": "62c3ab52c9f0a8a2005c0d4b45cb5d02347452429a47a545678d60d2059833bc"
+    },
+    "trace": {
+      "absent": [
+        "libsais",
+        "kolmo_bwt_",
+        "kolmo_qlfc",
+        "kolmo_lzp",
+        "kolmo_sais_unbwt"
+      ],
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/NM-src -I$research/phase4i -DI4_ALT -DI4_PRIVATE -DI4B_DEPTH=1 -DI4_LOG $research/phase4i/service.c $lab/NM-src/kolmo.c $stock/M/build/obj/src/arch/cpu.o $stock/M/build/obj/src/algo/predict.o $stock/M/build/obj/src/algo/planes.o $stock/M/build/obj/src/algo/mixer.o $stock/M/build/obj/src/algo/video.o $stock/M/build/obj/src/algo/par.o $stock/M/build/obj/src/algo/khuf.o $stock/M/build/obj/src/algo/krans.o $stock/M/build/obj/src/algo/klz.o $stock/M/build/obj/src/algo/klzma.o $stock/M/build/obj/src/algo/khash.o $stock/M/build/obj/src/algo/srb.o $stock/M/build/obj/src/algo/kbz2.o $stock/M/build/obj/src/algo/klzw.o $stock/M/build/obj/src/algo/kpackbits.o $stock/M/build/obj/src/algo/pdfflate.o $stock/M/build/obj/src/algo/kreflate.o $stock/M/build/obj/src/arch/aarch64/hist_aarch64.o $research/phase4h/b/sort.c $research/phase4i/b/b.c $research/phase4i/c/c.c -lm -lpthread -o $lab/NM-trace",
+      "sha": "e4d0510e81d6581f1ad3ccbaa4b66f417f4209b519f61caf7e7a7e0159a94a98"
+    }
+  },
+  "OM": {
+    "clean": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/OM-src -I$research/phase4i -DI4_ALT $research/phase4i/service.c $lab/OM-src/kolmo.c $stock/M/build/obj/src/arch/cpu.o $stock/M/build/obj/src/algo/predict.o $stock/M/build/obj/src/algo/planes.o $stock/M/build/obj/src/algo/mixer.o $stock/M/build/obj/src/algo/video.o $stock/M/build/obj/src/algo/lzp.o $stock/M/build/obj/src/algo/qlfc.o $stock/M/build/obj/src/algo/par.o $stock/M/build/obj/src/algo/sais/sais.o $stock/M/build/obj/src/codecs/bwt_stream.o $stock/M/build/obj/src/algo/khuf.o $stock/M/build/obj/src/algo/krans.o $stock/M/build/obj/src/algo/klz.o $stock/M/build/obj/src/algo/klzma.o $stock/M/build/obj/src/algo/khash.o $stock/M/build/obj/src/algo/srb.o $stock/M/build/obj/src/algo/kbz2.o $stock/M/build/obj/src/algo/klzw.o $stock/M/build/obj/src/algo/kpackbits.o $stock/M/build/obj/src/algo/pdfflate.o $stock/M/build/obj/src/algo/kreflate.o $stock/M/build/obj/src/arch/aarch64/hist_aarch64.o -lm -lpthread -o $lab/OM-clean",
+      "sha": "19d76289fd093fffb99b3d5b300884e9b090d5301c0a010ccaabf0f1c03d49c0"
+    },
+    "objects": {
+      "bwt_stream.o": "7700f626e909727904f7fe0d2d9abba901fa067dec07aa6baa77e8e8e4c7b77b",
+      "cpu.o": "c995f3c06012bc82eb22112bdac98032aa5af484cd941f216db4eacddabb3b9a",
+      "hist_aarch64.o": "84126c3584bbe3da4cf2e674153abc11e6a9762eb0ead68c9ef287c07ee05587",
+      "kbz2.o": "6477d9d3a5533ee227bdbdbddad3355ffab27ce64f1ee04ffd9ebdf7db1d68aa",
+      "khash.o": "69aee7c7e1ec54f8b633ccacef32704711f44325075751dd71f9dbdc5cf059a3",
+      "khuf.o": "9445e9befb4b5fae99a1287928cb34043eeb7f73824f1b589ba134aa22ff67c2",
+      "klz.o": "100e952d06da11177de8e084deb45966e475a8aada4c7be7a247930cd0bef877",
+      "klzma.o": "9af346a57bea2ab8e79d3694e9a524b9ee6044b20487280df7356c835b8a377e",
+      "klzw.o": "8dd1a84d069f0a882425710baf95197e4af36350b94b060a65140bb008d3f711",
+      "kpackbits.o": "0505a68a07797127ebf614de3dafa118c17b37449b37bec487c4fa188967de7c",
+      "krans.o": "25ef205b904eef1be4567019bc3a0fc04b07a15e01aee0135522ecaa779594d5",
+      "kreflate.o": "e0d8d00cdbdf8f557b3a4969d93e7de165d5bebcced9db353ac1b90fc2337101",
+      "lzp.o": "fe7a62016310412f7ab7e080f61fd4ff3cbbcb41d462f6a85de05e99bcf95983",
+      "mixer.o": "220029808b911805aee44e4995800dcaaebb2e343cce04d66e936aa17d568bab",
+      "par.o": "621baeda2c2d4ca44d956ff0bf8319b6d2eb00fbaba9965c3c9051feb51f9c59",
+      "pdfflate.o": "74bc4f5b966b9a55e1794ced3be00747b590656629a678c06b3eb9bc6a75e082",
+      "planes.o": "cae9676a103207cd3831d45d220873597bc3e7dd03648d8b6f67ea05db07c1b4",
+      "predict.o": "ed228eddf352d7ff9f73f6ab181db92409a07d8b72d59d259f7ca188c549fb36",
+      "qlfc.o": "5a3ca0eb1f36c474b9ab1b31686be8251b6a8f67c14bcb0153813b3cff094fdd",
+      "sais.o": "fe722b9d2dba77b8ce09532ce1c348dcf75170d2b2dc3e44bf65a1a62cf76e0e",
+      "srb.o": "97d07186361b8a5ec13e0084bfc99341cf5251315e22b9470d0c7664b8cead38",
+      "video.o": "c0cb493439c603fc77c7cccce18bd0644880d3cd1f060b243f2a22216bb32dec"
+    },
+    "omitted": [
+      "kolmo.o"
+    ],
+    "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "trace": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/OM-src -I$research/phase4i -DI4_ALT -DI4_LOG $research/phase4i/service.c $lab/OM-src/kolmo.c $stock/M/build/obj/src/arch/cpu.o $stock/M/build/obj/src/algo/predict.o $stock/M/build/obj/src/algo/planes.o $stock/M/build/obj/src/algo/mixer.o $stock/M/build/obj/src/algo/video.o $stock/M/build/obj/src/algo/lzp.o $stock/M/build/obj/src/algo/qlfc.o $stock/M/build/obj/src/algo/par.o $stock/M/build/obj/src/algo/sais/sais.o $stock/M/build/obj/src/codecs/bwt_stream.o $stock/M/build/obj/src/algo/khuf.o $stock/M/build/obj/src/algo/krans.o $stock/M/build/obj/src/algo/klz.o $stock/M/build/obj/src/algo/klzma.o $stock/M/build/obj/src/algo/khash.o $stock/M/build/obj/src/algo/srb.o $stock/M/build/obj/src/algo/kbz2.o $stock/M/build/obj/src/algo/klzw.o $stock/M/build/obj/src/algo/kpackbits.o $stock/M/build/obj/src/algo/pdfflate.o $stock/M/build/obj/src/algo/kreflate.o $stock/M/build/obj/src/arch/aarch64/hist_aarch64.o -lm -lpthread -o $lab/OM-trace",
+      "sha": "ecd3f01cae1543a3fe49591cb4b8390a9b8a7ef061291d783713db6ac5cd5248"
+    }
+  },
+  "OR": {
+    "clean": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/OR-src -I$research/phase4i -DI4_ALT $research/phase4i/service.c $lab/OR-src/kolmo.c $stock/R/build/obj/src/arch/cpu.o $stock/R/build/obj/src/algo/predict.o $stock/R/build/obj/src/algo/planes.o $stock/R/build/obj/src/algo/mixer.o $stock/R/build/obj/src/algo/video.o $stock/R/build/obj/src/algo/lzp.o $stock/R/build/obj/src/algo/qlfc.o $stock/R/build/obj/src/algo/par.o $stock/R/build/obj/src/algo/sais/sais.o $stock/R/build/obj/src/codecs/bwt_stream.o $stock/R/build/obj/src/algo/khuf.o $stock/R/build/obj/src/algo/krans.o $stock/R/build/obj/src/algo/klz.o $stock/R/build/obj/src/algo/klzma.o $stock/R/build/obj/src/algo/khash.o $stock/R/build/obj/src/arch/aarch64/hist_aarch64.o -lm -lpthread -o $lab/OR-clean",
+      "sha": "19153e62725f6a49c05923d0478c960f0a43445a34d1b5fd22dd2dd794e8e453"
+    },
+    "objects": {
+      "bwt_stream.o": "4ecbea233885119bb51fd5ff8579dbe8667ce58ed80815b2e404626cfa6f838d",
+      "cpu.o": "c995f3c06012bc82eb22112bdac98032aa5af484cd941f216db4eacddabb3b9a",
+      "hist_aarch64.o": "84126c3584bbe3da4cf2e674153abc11e6a9762eb0ead68c9ef287c07ee05587",
+      "khash.o": "69aee7c7e1ec54f8b633ccacef32704711f44325075751dd71f9dbdc5cf059a3",
+      "khuf.o": "c0d17ae0bc764e26a0286dcae4bd777df8c15a103308d63379bd92fd7eaf5761",
+      "klz.o": "508b2d5fa40019168b2f1e32b17f0836c3f30a030da6e0412efa8cd3d2b984b5",
+      "klzma.o": "1b7f6619b9425785758ea3818c77cb48abdac7b99bf1b39d2d36081ec6095b37",
+      "krans.o": "25ef205b904eef1be4567019bc3a0fc04b07a15e01aee0135522ecaa779594d5",
+      "lzp.o": "fe7a62016310412f7ab7e080f61fd4ff3cbbcb41d462f6a85de05e99bcf95983",
+      "mixer.o": "220029808b911805aee44e4995800dcaaebb2e343cce04d66e936aa17d568bab",
+      "par.o": "621baeda2c2d4ca44d956ff0bf8319b6d2eb00fbaba9965c3c9051feb51f9c59",
+      "planes.o": "cae9676a103207cd3831d45d220873597bc3e7dd03648d8b6f67ea05db07c1b4",
+      "predict.o": "ed228eddf352d7ff9f73f6ab181db92409a07d8b72d59d259f7ca188c549fb36",
+      "qlfc.o": "5a3ca0eb1f36c474b9ab1b31686be8251b6a8f67c14bcb0153813b3cff094fdd",
+      "sais.o": "fe722b9d2dba77b8ce09532ce1c348dcf75170d2b2dc3e44bf65a1a62cf76e0e",
+      "video.o": "c0cb493439c603fc77c7cccce18bd0644880d3cd1f060b243f2a22216bb32dec"
+    },
+    "omitted": [
+      "kolmo.o"
+    ],
+    "pin": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+    "trace": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/OR-src -I$research/phase4i -DI4_ALT -DI4_LOG $research/phase4i/service.c $lab/OR-src/kolmo.c $stock/R/build/obj/src/arch/cpu.o $stock/R/build/obj/src/algo/predict.o $stock/R/build/obj/src/algo/planes.o $stock/R/build/obj/src/algo/mixer.o $stock/R/build/obj/src/algo/video.o $stock/R/build/obj/src/algo/lzp.o $stock/R/build/obj/src/algo/qlfc.o $stock/R/build/obj/src/algo/par.o $stock/R/build/obj/src/algo/sais/sais.o $stock/R/build/obj/src/codecs/bwt_stream.o $stock/R/build/obj/src/algo/khuf.o $stock/R/build/obj/src/algo/krans.o $stock/R/build/obj/src/algo/klz.o $stock/R/build/obj/src/algo/klzma.o $stock/R/build/obj/src/algo/khash.o $stock/R/build/obj/src/arch/aarch64/hist_aarch64.o -lm -lpthread -o $lab/OR-trace",
+      "sha": "bf77fb65be9df61d49ea66c3be7bcefd6ce492e5d08142660d5c7cd5e3847740"
+    }
+  },
+  "OR0": {
+    "clean": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/OR0-src -I$research/phase4i -DI4_ALT $research/phase4i/service.c $lab/OR0-src/kolmo.c $stock/R0/build/obj/src/arch/cpu.o $stock/R0/build/obj/src/algo/predict.o $stock/R0/build/obj/src/algo/planes.o $stock/R0/build/obj/src/algo/mixer.o $stock/R0/build/obj/src/algo/video.o $stock/R0/build/obj/src/algo/lzp.o $stock/R0/build/obj/src/algo/qlfc.o $stock/R0/build/obj/src/algo/par.o $stock/R0/build/obj/src/algo/sais/sais.o $stock/R0/build/obj/src/codecs/bwt_stream.o $stock/R0/build/obj/src/algo/khuf.o $stock/R0/build/obj/src/algo/krans.o $stock/R0/build/obj/src/algo/klz.o $stock/R0/build/obj/src/algo/klzma.o $stock/R0/build/obj/src/algo/khash.o $stock/R0/build/obj/src/arch/aarch64/hist_aarch64.o -lm -lpthread -o $lab/OR0-clean",
+      "sha": "f7fa894f941c0c05d89a8ba20a84a6fc516a0e5407ea058ea313b76a66291b21"
+    },
+    "objects": {
+      "bwt_stream.o": "4ecbea233885119bb51fd5ff8579dbe8667ce58ed80815b2e404626cfa6f838d",
+      "cpu.o": "c995f3c06012bc82eb22112bdac98032aa5af484cd941f216db4eacddabb3b9a",
+      "hist_aarch64.o": "84126c3584bbe3da4cf2e674153abc11e6a9762eb0ead68c9ef287c07ee05587",
+      "khash.o": "69aee7c7e1ec54f8b633ccacef32704711f44325075751dd71f9dbdc5cf059a3",
+      "khuf.o": "c0d17ae0bc764e26a0286dcae4bd777df8c15a103308d63379bd92fd7eaf5761",
+      "klz.o": "d1264bb3cf04bbadabc5420cd4da7cb68008cd9e077ceac8cf87a13b16abb602",
+      "klzma.o": "1b7f6619b9425785758ea3818c77cb48abdac7b99bf1b39d2d36081ec6095b37",
+      "krans.o": "25ef205b904eef1be4567019bc3a0fc04b07a15e01aee0135522ecaa779594d5",
+      "lzp.o": "fe7a62016310412f7ab7e080f61fd4ff3cbbcb41d462f6a85de05e99bcf95983",
+      "mixer.o": "220029808b911805aee44e4995800dcaaebb2e343cce04d66e936aa17d568bab",
+      "par.o": "621baeda2c2d4ca44d956ff0bf8319b6d2eb00fbaba9965c3c9051feb51f9c59",
+      "planes.o": "cae9676a103207cd3831d45d220873597bc3e7dd03648d8b6f67ea05db07c1b4",
+      "predict.o": "ed228eddf352d7ff9f73f6ab181db92409a07d8b72d59d259f7ca188c549fb36",
+      "qlfc.o": "5a3ca0eb1f36c474b9ab1b31686be8251b6a8f67c14bcb0153813b3cff094fdd",
+      "sais.o": "fe722b9d2dba77b8ce09532ce1c348dcf75170d2b2dc3e44bf65a1a62cf76e0e",
+      "video.o": "c0cb493439c603fc77c7cccce18bd0644880d3cd1f060b243f2a22216bb32dec"
+    },
+    "omitted": [
+      "kolmo.o"
+    ],
+    "pin": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2",
+    "trace": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/OR0-src -I$research/phase4i -DI4_ALT -DI4_LOG $research/phase4i/service.c $lab/OR0-src/kolmo.c $stock/R0/build/obj/src/arch/cpu.o $stock/R0/build/obj/src/algo/predict.o $stock/R0/build/obj/src/algo/planes.o $stock/R0/build/obj/src/algo/mixer.o $stock/R0/build/obj/src/algo/video.o $stock/R0/build/obj/src/algo/lzp.o $stock/R0/build/obj/src/algo/qlfc.o $stock/R0/build/obj/src/algo/par.o $stock/R0/build/obj/src/algo/sais/sais.o $stock/R0/build/obj/src/codecs/bwt_stream.o $stock/R0/build/obj/src/algo/khuf.o $stock/R0/build/obj/src/algo/krans.o $stock/R0/build/obj/src/algo/klz.o $stock/R0/build/obj/src/algo/klzma.o $stock/R0/build/obj/src/algo/khash.o $stock/R0/build/obj/src/arch/aarch64/hist_aarch64.o -lm -lpthread -o $lab/OR0-trace",
+      "sha": "3dc2f4e75fb0fbbb7cc1067ccdc4f45c424a1df64977fc147da3cd7db590ee55"
+    }
+  },
+  "R": {
+    "archive": "c20cf6288ad93960176b17fcc5a96b71f14e287673cc90f0420afd52b2728d39",
+    "clean": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -Wall -Wextra -Werror -dynamiclib -fPIC -I$stock/R/src $research/phase4i/service.c $stock/R/build/libkolmo.a -lm -lpthread -o $lab/R-clean",
+      "sha": "6d32ba8a9a32a9c479ad43acb76dfca9347f274fdd24b58795f471ee40c34d19"
+    },
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+    "pin": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+    "trace": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/R-tap $research/phase4i/service.c $lab/R-tap/kolmo.c $stock/R/build/libkolmo.a -lm -lpthread -o $lab/R-trace",
+      "sha": "f042770dee6aca8b48dc19307368658a853f2d269eedb41985a0e024a73ca513"
+    }
+  },
+  "R0": {
+    "archive": "cb61cb6f2c4c7a67f146ea487d5ce7a7efeeab81eb1b1ac4c335b4639aa7b34a",
+    "clean": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -Wall -Wextra -Werror -dynamiclib -fPIC -I$stock/R0/src $research/phase4i/service.c $stock/R0/build/libkolmo.a -lm -lpthread -o $lab/R0-clean",
+      "sha": "0682397ee0be7d21005a2cb076f80c50e1a2b462a15566c15a2303c58980cd84"
+    },
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+    "pin": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2",
+    "trace": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$lab/R0-tap $research/phase4i/service.c $lab/R0-tap/kolmo.c $stock/R0/build/libkolmo.a -lm -lpthread -o $lab/R0-trace",
+      "sha": "df47298b517a4ed17de4e11bd42f4a121b0d86b6f4fa957dbfdf56bb1abba269"
+    }
+  },
+  "direct": {
+    "B": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4h/b/sort.c -lm -lpthread -o $lab/B",
+      "sha": "18540435221d5b992d6a0c33e6a539073af32ba6cecc2662209e5ce9c4675647"
+    },
+    "B-scalar": {
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4h/b/sort.c -lm -lpthread -o $lab/B-scalar",
+      "sha": "d52a3d7f099a0e86d48b87317fa51017fb2f3e8d3dd490406c0a391c0769e434"
+    },
+    "C": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4i/c/c.c -lm -lpthread -o $lab/C",
+      "sha": "d18ee2a225adef302612d321cc82c32e61c27c76a91f54b5a132dea541010819"
+    },
+    "C-scalar": {
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4i/c/c.c -lm -lpthread -o $lab/C-scalar",
+      "sha": "8d63f5812c54683c3ad8b66c9c6241c27b80e0471cbba5410e3711944026d2df"
+    },
+    "C0": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -DI4C_NO_MODAL -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4i/c/c.c -lm -lpthread -o $lab/C0",
+      "sha": "fff15463fa6d80e7f2240e7e63320577636ddbee60f2a67946842036437c91dd"
+    },
+    "C0-scalar": {
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -DI4C_NO_MODAL -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4i/c/c.c -lm -lpthread -o $lab/C0-scalar",
+      "sha": "56b282077e59d001de1c49f16b0d4bf033f34eed5460c32446bfc283f2431a80"
+    },
+    "E0": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4h/e/e.c -lm -lpthread -o $lab/E0",
+      "sha": "75104c582520d79ebea517f7a5988de4ff0be424b9c6ef43adfef72f07564377"
+    },
+    "E0-scalar": {
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4h/e/e.c -lm -lpthread -o $lab/E0-scalar",
+      "sha": "f0b35d3d10d75c365b69a947dba4a24b81cb2cd89ac6549f9eb7aef8b9096030"
+    },
+    "E1": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -DI4B_DEPTH=1 -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4i/b/b.c -lm -lpthread -o $lab/E1",
+      "sha": "9987eaf817eb2e948c1422b0b8a4465d1a0f388becf2a067c5878cd7794e15cc"
+    },
+    "E1-scalar": {
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -DI4B_DEPTH=1 -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4i/b/b.c -lm -lpthread -o $lab/E1-scalar",
+      "sha": "dd384a2561c03427a6375f52ef37e96008295826e2ffb5de5d0b74f49d5eebce"
+    },
+    "E2": {
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -DI4B_DEPTH=8 -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4i/b/b.c -lm -lpthread -o $lab/E2",
+      "sha": "ff295cc44c0c253d196a27e82e4a43d1e6f966e4a766091bd4d2fb01ad332e55"
+    },
+    "E2-scalar": {
+      "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -DI4B_DEPTH=8 -Wall -Wextra -Werror -dynamiclib -fPIC $research/phase4i/b/b.c -lm -lpthread -o $lab/E2-scalar",
+      "sha": "71754b6ffb57e9c9cb6a3b9bcaf6eee13dca8e15f423341a2703da14aceaec91"
+    }
+  }
+}

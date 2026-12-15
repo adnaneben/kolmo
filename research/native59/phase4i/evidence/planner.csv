@@ -1,0 +1,235 @@
+key,arm,n,size,best,regret,decision,why
+a01_arabic,IM,5710,205,205,0,tied,
+a01_arabic,PM,5710,205,205,0,tied,
+a01_arabic,IR,5710,205,205,0,tied,
+a01_arabic,PR,5710,205,205,0,tied,
+a01_arabic,IR0,5710,205,205,0,tied,
+a01_arabic,PR0,5710,205,205,0,tied,
+a01_xml,IM,6307,571,571,0,tied,
+a01_xml,PM,6307,571,571,0,tied,
+a01_xml,IR,6307,571,571,0,tied,
+a01_xml,PR,6307,571,571,0,tied,
+a01_xml,IR0,6307,571,571,0,tied,
+a01_xml,PR0,6307,571,571,0,tied,
+a01_svg,IM,8296,734,734,0,tied,
+a01_svg,PM,8296,734,734,0,tied,
+a01_svg,IR,8296,734,734,0,tied,
+a01_svg,PR,8296,734,734,0,tied,
+a01_svg,IR0,8296,734,734,0,tied,
+a01_svg,PR0,8296,734,734,0,tied,
+a02_ddl,IM,5438,307,302,5,costly,foregone direct B and single-block framing
+a02_ddl,PM,5438,307,302,5,costly,foregone direct B and single-block framing
+a02_ddl,IR,5438,307,302,5,costly,foregone direct B and single-block framing
+a02_ddl,PR,5438,307,302,5,costly,foregone direct B and single-block framing
+a02_ddl,IR0,5438,307,302,5,costly,foregone direct B and single-block framing
+a02_ddl,PR0,5438,307,302,5,costly,foregone direct B and single-block framing
+a02_inserts,IM,7128,574,429,145,costly,cost of exiting the ordinary planner | foregone direct B and single-block framing
+a02_inserts,PM,7128,429,429,0,tied,
+a02_inserts,IR,7128,574,429,145,costly,cost of exiting the ordinary planner | foregone direct B and single-block framing
+a02_inserts,PR,7128,429,429,0,tied,
+a02_inserts,IR0,7128,574,429,145,costly,cost of exiting the ordinary planner | foregone direct B and single-block framing
+a02_inserts,PR0,7128,429,429,0,tied,
+a02_copy,IM,5203,190,190,0,smaller,
+a02_copy,PM,5203,190,190,0,smaller,
+a02_copy,IR,5203,190,190,0,smaller,
+a02_copy,PR,5203,190,190,0,smaller,
+a02_copy,IR0,5203,190,190,0,smaller,
+a02_copy,PR0,5203,190,190,0,smaller,
+a03_jsonl,IM,7175,374,374,0,smaller,
+a03_jsonl,PM,7175,374,374,0,smaller,
+a03_jsonl,IR,7175,374,374,0,smaller,
+a03_jsonl,PR,7175,374,374,0,smaller,
+a03_jsonl,IR0,7175,374,374,0,smaller,
+a03_jsonl,PR0,7175,374,374,0,smaller,
+a03_csv,IM,6964,345,345,0,smaller,
+a03_csv,PM,6964,345,345,0,smaller,
+a03_csv,IR,6964,345,345,0,smaller,
+a03_csv,PR,6964,345,345,0,smaller,
+a03_csv,IR0,6964,345,345,0,smaller,
+a03_csv,PR0,6964,345,345,0,smaller,
+a03_log,IM,10129,563,563,0,smaller,
+a03_log,PM,10129,563,563,0,smaller,
+a03_log,IR,10129,563,563,0,smaller,
+a03_log,PR,10129,563,563,0,smaller,
+a03_log,IR0,10129,563,563,0,smaller,
+a03_log,PR0,10129,563,563,0,smaller,
+a04_catalogue,IM,3584,806,806,0,smaller,
+a04_catalogue,PM,3584,806,806,0,smaller,
+a04_catalogue,IR,3584,806,806,0,smaller,
+a04_catalogue,PR,3584,806,806,0,smaller,
+a04_catalogue,IR0,3584,806,806,0,smaller,
+a04_catalogue,PR0,3584,806,806,0,smaller,
+a04_overflow,IM,9216,7444,7399,45,costly,foregone direct E and single-block framing
+a04_overflow,PM,9216,7444,7399,45,costly,foregone direct E and single-block framing
+a04_overflow,IR,9216,7444,7399,45,costly,foregone direct E and single-block framing
+a04_overflow,PR,9216,7444,7399,45,costly,foregone direct E and single-block framing
+a04_overflow,IR0,9216,7444,7399,45,costly,foregone direct E and single-block framing
+a04_overflow,PR0,9216,7444,7399,45,costly,foregone direct E and single-block framing
+a04_indexed,IM,12288,2126,2126,0,smaller,
+a04_indexed,PM,12288,2126,2126,0,smaller,
+a04_indexed,IR,12288,2126,2126,0,smaller,
+a04_indexed,PR,12288,2126,2126,0,smaller,
+a04_indexed,IR0,12288,2126,2126,0,smaller,
+a04_indexed,PR0,12288,2126,2126,0,smaller,
+a05_pgm,IM,6646,223,138,85,costly,cost of exiting the ordinary planner
+a05_pgm,PM,6646,138,138,0,smaller,
+a05_pgm,IR,6646,223,138,85,costly,cost of exiting the ordinary planner
+a05_pgm,PR,6646,138,138,0,smaller,
+a05_pgm,IR0,6646,223,138,85,costly,cost of exiting the ordinary planner
+a05_pgm,PR0,6646,138,138,0,smaller,
+a05_bmp,IM,9974,7891,1012,6879,costly,cost of exiting the ordinary planner
+a05_bmp,PM,9974,1012,1012,0,smaller,
+a05_bmp,IR,9974,7891,1012,6879,costly,cost of exiting the ordinary planner
+a05_bmp,PR,9974,1012,1012,0,smaller,
+a05_bmp,IR0,9974,7891,1012,6879,costly,cost of exiting the ordinary planner
+a05_bmp,PR0,9974,1012,1012,0,smaller,
+a05_ppm,IM,13053,737,737,0,smaller,
+a05_ppm,PM,13053,737,737,0,smaller,
+a05_ppm,IR,13053,737,737,0,smaller,
+a05_ppm,PR,13053,737,737,0,smaller,
+a05_ppm,IR0,13053,737,737,0,smaller,
+a05_ppm,PR0,13053,737,737,0,smaller,
+a06_gif,IM,6394,226,226,0,smaller,
+a06_gif,PM,6394,226,226,0,smaller,
+a06_gif,IR,6394,226,226,0,smaller,
+a06_gif,PR,6394,226,226,0,smaller,
+a06_gif,IR0,6394,226,226,0,smaller,
+a06_gif,PR0,6394,226,226,0,smaller,
+a06_bzip2,IM,6390,5822,5822,0,smaller,
+a06_bzip2,PM,6390,5822,5822,0,smaller,
+a06_bzip2,IR,6390,5822,5822,0,smaller,
+a06_bzip2,PR,6390,5822,5822,0,smaller,
+a06_bzip2,IR0,6390,5822,5822,0,smaller,
+a06_bzip2,PR0,6390,5822,5822,0,smaller,
+a06_psd,IM,6664,6553,6544,9,costly,foregone direct E and single-block framing
+a06_psd,PM,6664,6553,6544,9,costly,foregone direct E and single-block framing
+a06_psd,IR,6664,6553,6544,9,costly,foregone direct E and single-block framing
+a06_psd,PR,6664,6553,6544,9,costly,foregone direct E and single-block framing
+a06_psd,IR0,6664,6553,6544,9,costly,foregone direct E and single-block framing
+a06_psd,PR0,6664,6553,6544,9,costly,foregone direct E and single-block framing
+a07_pdftext,IM,2315,567,567,0,tied,
+a07_pdftext,PM,2315,567,567,0,tied,
+a07_pdftext,IR,2315,567,567,0,tied,
+a07_pdftext,PR,2315,567,567,0,tied,
+a07_pdftext,IR0,2315,567,567,0,tied,
+a07_pdftext,PR0,2315,567,567,0,tied,
+a07_pdfvector,IM,6987,1378,1378,0,tied,
+a07_pdfvector,PM,6987,1378,1378,0,tied,
+a07_pdfvector,IR,6987,1378,1378,0,tied,
+a07_pdfvector,PR,6987,1378,1378,0,tied,
+a07_pdfvector,IR0,6987,1378,1378,0,tied,
+a07_pdfvector,PR0,6987,1378,1378,0,tied,
+a07_pdfflate,IM,6245,5274,5274,0,smaller,
+a07_pdfflate,PM,6245,5274,5274,0,smaller,
+a07_pdfflate,IR,6245,5274,5274,0,smaller,
+a07_pdfflate,PR,6245,5274,5274,0,smaller,
+a07_pdfflate,IR0,6245,5274,5274,0,smaller,
+a07_pdfflate,PR0,6245,5274,5274,0,smaller,
+a08_wav,IM,11308,510,253,257,costly,cost of exiting the ordinary planner
+a08_wav,PM,11308,253,253,0,smaller,
+a08_wav,IR,11308,510,253,257,costly,cost of exiting the ordinary planner
+a08_wav,PR,11308,253,253,0,smaller,
+a08_wav,IR0,11308,510,253,257,costly,cost of exiting the ordinary planner
+a08_wav,PR0,11308,253,253,0,smaller,
+a08_aiff,IM,8246,8298,8298,0,tied,
+a08_aiff,PM,8246,8298,8298,0,tied,
+a08_aiff,IR,8246,8298,8298,0,tied,
+a08_aiff,PR,8246,8298,8298,0,tied,
+a08_aiff,IR0,8246,8298,8298,0,tied,
+a08_aiff,PR0,8246,8298,8298,0,tied,
+a08_y4m,IM,13901,6679,200,6479,costly,cost of exiting the ordinary planner
+a08_y4m,PM,13901,200,200,0,smaller,
+a08_y4m,IR,13901,6679,200,6479,costly,cost of exiting the ordinary planner
+a08_y4m,PR,13901,200,200,0,smaller,
+a08_y4m,IR0,13901,6679,200,6479,costly,cost of exiting the ordinary planner
+a08_y4m,PR0,13901,200,200,0,smaller,
+a09_integer,IM,8192,493,493,0,smaller,
+a09_integer,PM,8192,493,493,0,smaller,
+a09_integer,IR,8192,493,493,0,smaller,
+a09_integer,PR,8192,493,493,0,smaller,
+a09_integer,IR0,8192,493,493,0,smaller,
+a09_integer,PR0,8192,493,493,0,smaller,
+a09_ieee,IM,7320,826,247,579,costly,cost of exiting the ordinary planner
+a09_ieee,PM,7320,247,247,0,smaller,
+a09_ieee,IR,7320,826,247,579,costly,cost of exiting the ordinary planner
+a09_ieee,PR,7320,247,247,0,smaller,
+a09_ieee,IR0,7320,826,247,579,costly,cost of exiting the ordinary planner
+a09_ieee,PR0,7320,247,247,0,smaller,
+a09_npy,IM,8320,306,306,0,smaller,
+a09_npy,PM,8320,306,306,0,smaller,
+a09_npy,IR,8320,306,306,0,smaller,
+a09_npy,PR,8320,306,306,0,smaller,
+a09_npy,IR0,8320,306,306,0,smaller,
+a09_npy,PR0,8320,306,306,0,smaller,
+a10_safetensors,IM,8272,5052,263,4789,costly,cost of exiting the ordinary planner
+a10_safetensors,PM,8272,263,263,0,smaller,
+a10_safetensors,IR,8272,5052,263,4789,costly,cost of exiting the ordinary planner
+a10_safetensors,PR,8272,263,263,0,smaller,
+a10_safetensors,IR0,8272,5052,263,4789,costly,cost of exiting the ordinary planner
+a10_safetensors,PR0,8272,263,263,0,smaller,
+a10_gguf,IM,7776,2177,1566,611,costly,cost of exiting the ordinary planner
+a10_gguf,PM,7776,1566,1566,0,smaller,
+a10_gguf,IR,7776,2177,1566,611,costly,cost of exiting the ordinary planner
+a10_gguf,PR,7776,1566,1566,0,smaller,
+a10_gguf,IR0,7776,2177,1566,611,costly,cost of exiting the ordinary planner
+a10_gguf,PR0,7776,1566,1566,0,smaller,
+a10_parquet,IM,6896,481,275,206,costly,cost of exiting the ordinary planner
+a10_parquet,PM,6896,275,275,0,smaller,
+a10_parquet,IR,6896,481,275,206,costly,cost of exiting the ordinary planner
+a10_parquet,PR,6896,275,275,0,smaller,
+a10_parquet,IR0,6896,481,275,206,costly,cost of exiting the ordinary planner
+a10_parquet,PR0,6896,275,275,0,smaller,
+a11_csrc,IM,7442,651,630,21,costly,foregone direct B and single-block framing
+a11_csrc,PM,7442,651,630,21,costly,foregone direct B and single-block framing
+a11_csrc,IR,7442,651,630,21,costly,foregone direct B and single-block framing
+a11_csrc,PR,7442,651,630,21,costly,foregone direct B and single-block framing
+a11_csrc,IR0,7442,651,630,21,costly,foregone direct B and single-block framing
+a11_csrc,PR0,7442,651,630,21,costly,foregone direct B and single-block framing
+a11_python,IM,5074,460,460,0,smaller,
+a11_python,PM,5074,460,460,0,smaller,
+a11_python,IR,5074,460,460,0,smaller,
+a11_python,PR,5074,460,460,0,smaller,
+a11_python,IR0,5074,460,460,0,smaller,
+a11_python,PR0,5074,460,460,0,smaller,
+a11_js,IM,8290,1466,1466,0,smaller,
+a11_js,PM,8290,1466,1466,0,smaller,
+a11_js,IR,8290,1466,1466,0,smaller,
+a11_js,PR,8290,1466,1466,0,smaller,
+a11_js,IR0,8290,1466,1466,0,smaller,
+a11_js,PR0,8290,1466,1466,0,smaller,
+a12_fasta,IM,7325,198,198,0,tied,
+a12_fasta,PM,7325,198,198,0,tied,
+a12_fasta,IR,7325,198,198,0,tied,
+a12_fasta,PR,7325,198,198,0,tied,
+a12_fasta,IR0,7325,198,198,0,tied,
+a12_fasta,PR0,7325,198,198,0,tied,
+a12_tar,IM,10240,229,229,0,smaller,
+a12_tar,PM,10240,229,229,0,smaller,
+a12_tar,IR,10240,229,229,0,smaller,
+a12_tar,PR,10240,229,229,0,smaller,
+a12_tar,IR0,10240,229,229,0,smaller,
+a12_tar,PR0,10240,229,229,0,smaller,
+a12_mixed,IM,7359,3149,3111,38,costly,foregone direct E and single-block framing
+a12_mixed,PM,7359,3149,3111,38,costly,foregone direct E and single-block framing
+a12_mixed,IR,7359,3149,3111,38,costly,foregone direct E and single-block framing
+a12_mixed,PR,7359,3149,3111,38,costly,foregone direct E and single-block framing
+a12_mixed,IR0,7359,3149,3111,38,costly,foregone direct E and single-block framing
+a12_mixed,PR0,7359,3149,3111,38,costly,foregone direct E and single-block framing
+a13_empty,IM,0,32,,,unknown,
+a13_empty,PM,0,32,,,unknown,
+a13_empty,IR,0,52,,,unknown,
+a13_empty,PR,0,52,,,unknown,
+a13_empty,IR0,0,52,,,unknown,
+a13_empty,PR0,0,52,,,unknown,
+a13_rotation,IM,7442,291,251,40,costly,cost of exiting the ordinary planner | foregone direct B and single-block framing
+a13_rotation,PM,7442,251,251,0,tied,
+a13_rotation,IR,7442,291,251,40,costly,cost of exiting the ordinary planner | foregone direct B and single-block framing
+a13_rotation,PR,7442,251,251,0,tied,
+a13_rotation,IR0,7442,291,251,40,costly,cost of exiting the ordinary planner | foregone direct B and single-block framing
+a13_rotation,PR0,7442,251,251,0,tied,
+a13_noise,IM,12289,12341,12341,0,tied,
+a13_noise,PM,12289,12341,12341,0,tied,
+a13_noise,IR,12289,12341,12341,0,tied,
+a13_noise,PR,12289,12341,12341,0,tied,
+a13_noise,IR0,12289,12341,12341,0,tied,
+a13_noise,PR0,12289,12341,12341,0,tied,
