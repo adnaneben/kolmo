@@ -1,0 +1,48 @@
+{
+  "fault8.c": {
+    "binary": "cfdc09344d5f19bd53bfd076cb5ddd48110515956a88f853a6e113e5e97187f0",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-Wall",
+      "-Wextra",
+      "-pedantic",
+      "-Werror",
+      "-g",
+      "-O1",
+      "-fsanitize=address,undefined",
+      "-fno-omit-frame-pointer",
+      "-fno-sanitize-recover=all",
+      "-DI4B_DEPTH=8",
+      "-I",
+      "$B",
+      "$OUT/fault8.c",
+      "-o",
+      "$OUT/fault8-8"
+    ],
+    "summary": "accepted=17 declined=18 rejected_cuts=562 rejected_flips=3629 legal_flips=747"
+  },
+  "index.c": {
+    "binary": "edb3ab357cd64b77d3728e34ac9b0d54defdf8aa7945100ba9af84aec535ebad",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-Wall",
+      "-Wextra",
+      "-pedantic",
+      "-Werror",
+      "-g",
+      "-O1",
+      "-fsanitize=address,undefined",
+      "-fno-omit-frame-pointer",
+      "-fno-sanitize-recover=all",
+      "-DI4B_DEPTH=8",
+      "-I",
+      "$B",
+      "$B/index.c",
+      "-o",
+      "$OUT/index-8"
+    ],
+    "summary": "depth=8 starts=196622 links=785900 offers=164450"
+  }
+}

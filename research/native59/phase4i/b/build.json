@@ -1,0 +1,75 @@
+{
+  "binaries": {
+    "E0": "10703f7c83edd84fcc9d14812da066075bfd2ce79521e9ce9676e4d8fafe8b82",
+    "E1": "e7284ed16f1b451274658cde664544bf0d46cb32eabd4bb1f41b2f72f542afee",
+    "E2": "4fb5ebf6c75d033cf3a6c6e32401167ac9227662e322ee169874c5168f91ebb2"
+  },
+  "commands": [
+    [
+      "cc",
+      "-std=c11",
+      "-Wall",
+      "-Wextra",
+      "-pedantic",
+      "-Werror",
+      "-O3",
+      "-shared",
+      "-fPIC",
+      "-DI4B_DEPTH=0",
+      "oracle.c",
+      "-o",
+      "$OUT/E0.so"
+    ],
+    [
+      "cc",
+      "-std=c11",
+      "-Wall",
+      "-Wextra",
+      "-pedantic",
+      "-Werror",
+      "-O3",
+      "-shared",
+      "-fPIC",
+      "-DI4B_DEPTH=1",
+      "oracle.c",
+      "-o",
+      "$OUT/E1.so"
+    ],
+    [
+      "cc",
+      "-std=c11",
+      "-Wall",
+      "-Wextra",
+      "-pedantic",
+      "-Werror",
+      "-O3",
+      "-shared",
+      "-fPIC",
+      "-DI4B_DEPTH=8",
+      "oracle.c",
+      "-o",
+      "$OUT/E2.so"
+    ]
+  ],
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "machine": [
+    "Darwin",
+    "arm64"
+  ],
+  "python": "3.9.6",
+  "source": {
+    "../../phase4h/e/e.c": "64fb402151f07ced18ef4e57a0183bb1e432bce2d4bb9531d1306bab7bca90f9",
+    "../../phase4h/e/ref.py": "0aae98bdd7901488b0684d71e4769aec24f9b1aa32094edf1e0499bb19982d55",
+    "../../phase4h/e/san.c": "13a02f284180310e71c3be651f305f6f3c3fda0925269ec610dae20f145bf8af",
+    "b.c": "8305ac01025c4e28c686b10d8c32d7faeb4856828a756e0f687ae0e7ee5e10d0",
+    "cases.py": "7093ca2452d0288768a6c7c8c532dd604d937d69ea739b0b4d6b910c548f9ffa",
+    "check.py": "a734663ed1188fbdcfd0f1c93bcee90b057a7121bc473f5ae58f1b72227ae9e5",
+    "index.c": "3215775e9aca87aa717fcecb7a559f2897343c9bb384f63d8e60e2bf2a753b2e",
+    "oracle.c": "5143e1a2fab11b6100832175cb56c7b91a7342a073ac9c4a0784422a1e5efb41"
+  },
+  "work_bytes": {
+    "E0": 4194332,
+    "E1": 4587548,
+    "E2": 4718620
+  }
+}
