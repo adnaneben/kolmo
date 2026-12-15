@@ -1,0 +1,20 @@
+{
+  "pins": {
+    "M": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "R": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a"
+  },
+  "previous_lock_sha256": "c588b9ee8c1001c2a7a85c254c85fcd3baf2f3683cdde875db19d4eef28e4b49",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "main_archive": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c",
+  "libraries": {
+    "M-clean": "73d7309c1b86117183414b73ae5f2106ce682d348648d0a7a5c3ccc4b66c5204",
+    "R-clean": "44999428246ee1fba1cf82efdfd8867ca19fbd08efb4a9f40dd8b69d3ad46a6d",
+    "S-clean": "52cdd42ca89e37a37f0a6b12deeb676263dbdefbcfa0a697342d4c9fdf8b7ea6",
+    "S-trace": "568c8cdf860a5b60603996d20c7f32905538a9617a3505075198e21ee16912c1",
+    "A-stock": "56b17797073be679138015aad20009c06bab280463aee8a1a74fdf48e8ad518a"
+  },
+  "observer": {
+    "sha": "56b17797073be679138015aad20009c06bab280463aee8a1a74fdf48e8ad518a",
+    "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$scratch/lib/src -DI4_ALT $research/phase4i/service.c $scratch/lib/src/kolmo.c $export/M/build/libkolmo.a -lm -lpthread -o $scratch/lib/A-stock"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "code": {
+    "../phase4cdef/guard.py": "fb60ee9eac4be6d05539e9fcb2f8f047486ff6919e47c6bea61ad2fcbc86d2b7",
+    "../phase4i/service.c": "211ca55df8498382ff89612e66a83530622cd8235eae52a8e831b79a2ac478b9",
+    "../phase4i8store/LOCK.json": "c588b9ee8c1001c2a7a85c254c85fcd3baf2f3683cdde875db19d4eef28e4b49",
+    "../phase4i8store/guarded.py": "b850a6fb7a293d0b1f079403f0a10513a78d79b97ee981672de8ae1754689272",
+    "PLAN.md": "3095d2b1d04c14c5e046be3fb726f39ebc548a5579a275d69c32f6002e3a8e8f",
+    "audit.py": "9600410db76d5123d4ee00d2fcbc483c19fef51443f858a59102e43e9d8d563b",
+    "build_probe.py": "4d7f65ea3ce6307e4d9dec627899bbdd26751360f6ddfc3468b176c8e86c4b60",
+    "evidence/builds.json": "712febafff515c94a138ecb486f160b187da5a28436c23ca239985439055030c",
+    "evidence/stock-score.json": "1453c949506cee5e3c62ab4a8b2beb1d4239952dd07f4e4a4a98e74044a2e960",
+    "probe.h": "dad77412029f0a3135e980cbea198f5a6621bc726965eb23f2c5e25533bdb2fb",
+    "recipes.py": "ffb5b66f078ed32cd409a31d384c8d2b06a96e6e8d8565be9efaed99f2bcfce4",
+    "run.py": "549cd36308e092ebac65610b299bcfe34fd127772167b81696a07125a33e611f"
+  },
+  "eligible_rows": [
+    "remap",
+    "adc",
+    "digest",
+    "edge4096"
+  ],
+  "independent_authorized_invocations": 0,
+  "libraries": {
+    "A-stock": "56b17797073be679138015aad20009c06bab280463aee8a1a74fdf48e8ad518a",
+    "M-clean": "73d7309c1b86117183414b73ae5f2106ce682d348648d0a7a5c3ccc4b66c5204",
+    "R-clean": "44999428246ee1fba1cf82efdfd8867ca19fbd08efb4a9f40dd8b69d3ad46a6d",
+    "S-clean": "52cdd42ca89e37a37f0a6b12deeb676263dbdefbcfa0a697342d4c9fdf8b7ea6",
+    "S-trace": "568c8cdf860a5b60603996d20c7f32905538a9617a3505075198e21ee16912c1"
+  },
+  "max_candidate_encoder_calls": 24,
+  "preregistered_source": "ae0eb8b9917ac58f61d9a21a7f0337ee4c7f14c0",
+  "quorum_families": [
+    "packed-samples",
+    "paginated-remap"
+  ],
+  "status": "one candidate pass on recorded eligible rows",
+  "stock_receipts": {
+    "builds.json": "712febafff515c94a138ecb486f160b187da5a28436c23ca239985439055030c",
+    "stock-attempts.jsonl": "9b10de8ca4c628aa792ec55ab497aaf2e958ff62a898b450ad2de2ddb92d5d8f",
+    "stock.jsonl": "ff4ee8ef8f3690e08af2c05a7cca53f4758422a97dd9eb87766f83a1b9418a4d"
+  }
+}
