@@ -17,7 +17,7 @@ for v in opt portable; do
     for k in b c d e; do CFLAGS="$flags" sh "$p/$k/build.sh" "$d"; done
     extra=""
     if test -f "$p/j/j.c"; then
-        cc $flags -std=c11 -Wall -Wextra -Werror -c "$p/j/j.c" -o "$d/j.o"
+        cc $flags ${JFLAGS:-} -std=c11 -Wall -Wextra -Werror -c "$p/j/j.c" -o "$d/j.o"
         extra="-DWITH_J $d/j.o"
     fi
     cc $flags -std=c11 -Wall -Wextra -Werror "$p/standalone.c" $extra "$d"/*.a -o "$d/trial" -lm

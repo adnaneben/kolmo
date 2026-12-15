@@ -25,11 +25,24 @@ static I lg(I a) {
     return k+(a-s)*256/s;
 }
 static I lane(const U *x,size_t n,unsigned w,unsigned j,U *mode) {
-    I len=(I)((n+w-1-j)/w), opt=len*2048;
+    I len=(I)((n+w-1-j)/w);
+    if(n>PREFIX) len=(PREFIX+w-1-j)/w;
+    I opt=len*2048;
     *mode=4;
     for(int m=0;m<(j?4:3);m++) {
         I h[256]={0},cost=0;
+#ifdef PREFIX_ONLY
         for(size_t i=j;i<n;i+=w) h[(U)(x[i]-predict(x,i,w,m))]++;
+#else
+        /* Four residue-aligned windows. Price each residual in its true context. */
+        size_t full=n;
+        for(I t=0;t<len;t++) {
+            size_t gap=(full-1-j)/w+1-len;
+            size_t block=(size_t)t*4/len;
+            size_t i=j+w*(t+gap*block/3);
+            h[(U)(x[i]-predict(x,i,w,m))]++;
+        }
+#endif
         for(int b=0;b<256;b++) if(h[b])
             cost+=h[b]*(lg(len)-lg(h[b]))+lg(len)/2+256;
         if(cost<opt) { opt=cost; *mode=(U)m; }
@@ -44,9 +57,23 @@ static unsigned proposal(const U *x,size_t n,U *modes) {
         unsigned w=strides[i];
         U tmp[W];
         I cost=w*2048;
-        for(unsigned j=0;j<w;j++) cost+=lane(x,s,w,j,tmp+j);
+        for(unsigned j=0;j<w;j++) {
+#ifdef PREFIX_ONLY
+            cost+=lane(x,s,w,j,tmp+j);
+#else
+            cost+=lane(x,n,w,j,tmp+j);
+#endif
+        }
         if(cost<best) { best=cost; win=w; memcpy(modes,tmp,w); }
     }
+#ifndef PREFIX_ONLY
+    /* Replace each proven constant column by one seed byte. */
+    for(unsigned j=0;j<win;j++) {
+        size_t i=j+win;
+        while(i<n && x[i]==x[j]) i+=win;
+        if(i>=n && n>=4*win) modes[j]=5;
+    }
+#endif
     return win;
 }
 typedef struct {
@@ -80,7 +107,8 @@ static int stream(Coder *r,int bit,unsigned p) {
 static size_t process(const U *x,U *y,size_t n,unsigned w,const U *mode,Coder *r) {
     size_t pos=w+1;
     for(unsigned j=0;j<w;j++){
-        if(mode[j]>4) return 0;
+        if(mode[j]>5) return 0;
+        if(mode[j]==5) pos++;
         if(mode[j]==4) pos+=(n+w-1-j)/w;
         else if(mode[j]==3 && !j) return 0;
     }
@@ -92,6 +120,12 @@ static size_t process(const U *x,U *y,size_t n,unsigned w,const U *mode,Coder *r
     Coder *lanes=r;
     for(size_t i=0;i<n;i++) {
         unsigned j=(unsigned)(i%w);
+        if(mode[j]==5) {
+            if(i<w) {
+                if(r->src) y[i]=r->src[bypass++]; else r->buf[bypass++]=x[i];
+            } else if(r->src) y[i]=y[i-w];
+            continue;
+        }
         if(mode[j]==4) {
             if(r->src) y[i]=r->src[bypass++]; else r->buf[bypass++]=x[i];
             continue;

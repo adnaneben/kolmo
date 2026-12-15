@@ -10,8 +10,8 @@ def decode(src, n, ledger=None):
     w = src[0]
     require(1 <= w <= min(n,32) and len(src) >= w+5)
     modes = src[1:1+w]
-    require(max(modes)<=4 and modes[0]!=3)
-    raw = sum(len(range(j,n,w)) for j,m in enumerate(modes) if m==4)
+    require(max(modes)<=5 and modes[0]!=3)
+    raw = sum(len(range(j,n,w)) for j,m in enumerate(modes) if m==4) + modes.count(5)
     cursor = pos = 1+w
     pos += raw
     hist = {}
@@ -20,7 +20,10 @@ def decode(src, n, ledger=None):
     for i in range(n):
         lane=i%w
         mode=modes[lane]
-        if mode==4:
+        if mode==5 and i>=w:
+            out.append(out[-w])
+            continue
+        if mode>=4:
             require(cursor<len(src))
             out.append(src[cursor])
             cursor+=1
