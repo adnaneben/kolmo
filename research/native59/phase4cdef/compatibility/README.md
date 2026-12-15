@@ -23,6 +23,12 @@ The fixture directory has Git tree `b67bacbd9ea93fd6339fc93f76dcdcb0c2f8e044` fr
 
 The non-seekable extension was run on Linux x86-64 against a fresh archive of pinned main. Both fixtures passed at T1, T4 and T10 in optimized and ASan/UBSan builds. LeakSanitizer could not start under ptrace and was disabled for the successful sanitizer replay. The new cases still require independent review and an Apple replay. They do not change the earlier source-binding or distributed-package limits.
 
+## Local wheel boundary
+
+[wheel.sh](wheel.sh) builds a wheel without network access from the Python binding in pinned main, installs it into an empty target and runs both nested rebuild fixtures at T1, T4 and T10. Full recovery and a 129-byte range match the reconstructed originals. One byte below the memory declaration and one byte below the output limit are refused through the installed module. [The recorded Linux wheel](wheel.tsv) is 2,551,500 B and has SHA-256 `edc71c7bb0394f5231d593ee79ee2287e96c9f0d4d0ae050c662d1d0d19127dd`.
+
+This packaging preview also preserves two losses. The wheel calls itself 0.0.2, contains 29 object files with 2,852,728 uncompressed bytes and contains neither `LICENSE` nor `NOTICE`. Current setuptools also warns that the licence table and licence classifier are deprecated, with support for the table scheduled to end on 18 February 2027. It was built locally from the Git source, not downloaded from PyPI and not covered by a registry attestation. It therefore proves that the current wheel recipe carries a compatible core, but does not prove the contents or provenance of any published artifact and does not qualify the eventual 0.0.3 package. The crate and every other distribution channel remain open.
+
 ## Repeat on Apple arm64
 
 The replay used Apple Clang 21, Python 3.9.6, Rust 1.99.1, static library SHA-256 `bf2ca9739b9172ea5e9b1b956ad8bb603853283cb7b5c71c626e6ab2ecccda88` and CLI SHA-256 `8430bac19c436566a77be2e599f4350f42075dbcd74d1fcb0e98ba5b88699ec1`. The tool checks source blobs against the pinned Git tree and prints local binary hashes. Both bindings are built directly from Git sources against that library. The shared Python library is relinked from those same objects.
