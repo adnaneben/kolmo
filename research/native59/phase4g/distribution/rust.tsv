@@ -1,0 +1,7 @@
+case	T	decoder_cap	output_cap	full_bytes	range_bytes	memory_minus_1_rc	output_minus_1_rc	writer_cap	writer_minus_1_rc	archive_equal	same_cap_equal
+t1	1	39903200	3852	3852	129	-12	-7	1073741824	-12	true	true
+t1	4	39903200	3852	3852	129	-12	-7	1073741824	-12	true	true
+t1	10	39903200	3852	3852	129	-12	-7	1073741824	-12	true	true
+t2	1	39903200	4040	4040	129	-12	-7	1073741824	-12	true	true
+t2	4	39903200	4040	4040	129	-12	-7	1073741824	-12	true	true
+t2	10	39903200	4040	4040	129	-12	-7	1073741824	-12	true	true

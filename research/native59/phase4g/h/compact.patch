@@ -1,0 +1,40 @@
+--- model.c
++++ model.c
+@@ -24,9 +24,13 @@
+     return s;
+ }
+ 
++static uint32_t scatter(uint32_t);
++#include "compact.h"
++
+ static size_t scratch(size_t s, unsigned variant) {
+     if (variant == M4_BACKOFF) return CHAIN * s * sizeof(Page);
+-    return MODELS * s * sizeof(Page) + 4 * s * sizeof(uint32_t) + sizeof(Learner);
++    return page_count(s) * sizeof(Page) + MAP_SIZE * sizeof(Entry)
++        + 4 * s * sizeof(uint32_t) + sizeof(Learner);
+ }
+ 
+ size_t m4_bound(size_t n) { return n > M4_MAX ? 0 : M4_HEADER + n; }
+@@ -136,7 +140,9 @@
+     const int mix = variant == M4_MIX;
+     const unsigned models = mix ? MODELS : CHAIN;
+     Page *bank = work;
+-    uint32_t *last = mix ? (uint32_t *)(bank + MODELS * s) : NULL;
++    Entry *map = mix ? (Entry *)(bank + page_count(s)) : NULL;
++    uint32_t *last = mix ? (uint32_t *)(map + MAP_SIZE) : NULL;
++    if (mix) make_map(map, last, s);
+     Learner *learner = mix ? (Learner *)(last + 4 * s) : NULL;
+     uint32_t lo = 0, hi = UINT32_MAX, code = 0;
+     size_t pos = 0;
+@@ -170,9 +176,8 @@
+             Page *page[MODELS];
+             unsigned support = 0;
+             for (unsigned j = 0; j < models; ++j) {
+-                uint32_t k = scatter(keys[j] * 33 + byte);
+-                Page *p = &bank[j * s + (k & (s - 1))];
+-                uint16_t tag = (uint16_t)(k >> 16);
++                uint16_t tag;
++                Page *p = lookup(bank, map, s, j, keys[j], byte, &tag);
+                 if (tag != p->tag) {
+                     memset(p, 0, sizeof *p);
+                     p->tag = tag;

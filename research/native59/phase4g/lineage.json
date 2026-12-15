@@ -1,0 +1,1441 @@
+{
+  "chain": [
+    "8e2d15029a09eebb9060f473a774c944774304c8",
+    "78866c3dffe8de98220fe35a55bf26867d3a7978",
+    "f8e1b6149640dee5072fdb1189e6806ad28eddac",
+    "06e1cefe52dcee5bda5b1857580679a489520722",
+    "d9377d62c257d17ee9b3543ee85c5547af50005c"
+  ],
+  "file_history": {
+    "src/algo/bigmem.h": {
+      "added": "598a80d297358e6d48f6187569c72da3a14639f6",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "396ede6de0cc4ba2b8763f890695ea7135a72d30",
+      "title": "w4 bwt: huge-page suffix/PSI arrays, 4n codec-18 working set, unrolled LZP encoder, no discarded word transform"
+    },
+    "src/algo/bytes.h": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "54d1f9650f1296688458aedc2e5466c0e5acb0aa",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/decimal.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "06a19558dc6640c2c93f46c22da18275907534a5",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/algo/hist.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "21187a72a9b8448031987a95ba85dc5f087cf2ed",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/algo/kbz2.c": {
+      "added": "48ae28eb751103a78cf617b71b87fdf780082011",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "901f038739835ae55255afb6c763c3654ac3de2d",
+      "title": "Stream rebuilds of bzip2, LZW and PackBits (codec 58) behind the e switch (#128)"
+    },
+    "src/algo/kbz2.h": {
+      "added": "48ae28eb751103a78cf617b71b87fdf780082011",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "7e821bc3004286f799ca32d37a2df8eac39e716f",
+      "title": "Stream rebuilds of bzip2, LZW and PackBits (codec 58) behind the e switch (#128)"
+    },
+    "src/algo/khash.c": {
+      "added": "2be68309e3f8a8c8494ec7a0ef83747534e2288e",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "7556b62d35bcdc94c0814ba2fa1e4cf9f8a68c68",
+      "title": "native: Kolmo's own LZ, Huffman, LZMA-class coders and block hash (codecs 24, 27-29, opt-in)"
+    },
+    "src/algo/khash.h": {
+      "added": "2be68309e3f8a8c8494ec7a0ef83747534e2288e",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "122708b90ccc328be5aaa83082144abb9a93245f",
+      "title": "native: Kolmo's own LZ, Huffman, LZMA-class coders and block hash (codecs 24, 27-29, opt-in)"
+    },
+    "src/algo/khuf.c": {
+      "added": "2be68309e3f8a8c8494ec7a0ef83747534e2288e",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "d91e7300ebd8e0f952cbb0b691b34982ff9994a4",
+      "title": "native: Kolmo's own LZ, Huffman, LZMA-class coders and block hash (codecs 24, 27-29, opt-in)"
+    },
+    "src/algo/khuf.h": {
+      "added": "2be68309e3f8a8c8494ec7a0ef83747534e2288e",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "fdc4fd54f377051ae863f12bbdb94e4d44d3fd45",
+      "title": "native: Kolmo's own LZ, Huffman, LZMA-class coders and block hash (codecs 24, 27-29, opt-in)"
+    },
+    "src/algo/klz.c": {
+      "added": "2be68309e3f8a8c8494ec7a0ef83747534e2288e",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "7f4c697d5ab5f164355178175e64d770d71cf052",
+      "title": "native: Kolmo's own LZ, Huffman, LZMA-class coders and block hash (codecs 24, 27-29, opt-in)"
+    },
+    "src/algo/klz.h": {
+      "added": "2be68309e3f8a8c8494ec7a0ef83747534e2288e",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "3a2c7a2cbafabe07cca1dcaadd095ad0c6454b1f",
+      "title": "native: Kolmo's own LZ, Huffman, LZMA-class coders and block hash (codecs 24, 27-29, opt-in)"
+    },
+    "src/algo/klzma.c": {
+      "added": "2be68309e3f8a8c8494ec7a0ef83747534e2288e",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "44df8041734d21d7577d1c614c2cc6c895d87292",
+      "title": "native: Kolmo's own LZ, Huffman, LZMA-class coders and block hash (codecs 24, 27-29, opt-in)"
+    },
+    "src/algo/klzma.h": {
+      "added": "2be68309e3f8a8c8494ec7a0ef83747534e2288e",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "47a1e1c7f53dd8a5d1855f45f1b3e41567cb1bf6",
+      "title": "native: Kolmo's own LZ, Huffman, LZMA-class coders and block hash (codecs 24, 27-29, opt-in)"
+    },
+    "src/algo/klzw.c": {
+      "added": "48ae28eb751103a78cf617b71b87fdf780082011",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "f8edcf568bc77efeb3a297a2c3288297aa18800e",
+      "title": "Stream rebuilds of bzip2, LZW and PackBits (codec 58) behind the e switch (#128)"
+    },
+    "src/algo/klzw.h": {
+      "added": "48ae28eb751103a78cf617b71b87fdf780082011",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "40998779db947a30d1ca2046ebf8769227e47969",
+      "title": "Stream rebuilds of bzip2, LZW and PackBits (codec 58) behind the e switch (#128)"
+    },
+    "src/algo/kpackbits.c": {
+      "added": "48ae28eb751103a78cf617b71b87fdf780082011",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "264f5fac4a9a2151aed0ed31fb6cce6054938553",
+      "title": "Stream rebuilds of bzip2, LZW and PackBits (codec 58) behind the e switch (#128)"
+    },
+    "src/algo/kpackbits.h": {
+      "added": "48ae28eb751103a78cf617b71b87fdf780082011",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "eba039ea2363fa84ff63b8655a6712073300a056",
+      "title": "Stream rebuilds of bzip2, LZW and PackBits (codec 58) behind the e switch (#128)"
+    },
+    "src/algo/krans.c": {
+      "added": "d25da20fa309105007bc255dc2249aec6fcdcec8",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "ba1349a0d9eab4893fd8e7c53da922145afe1ab3",
+      "title": "native: KLZH2 (codec 32) \u2014 KLZH with rANS-coded sequence codes; KRANS static rANS (src/algo/krans.c)"
+    },
+    "src/algo/krans.h": {
+      "added": "d25da20fa309105007bc255dc2249aec6fcdcec8",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "e081731b0cf944e0eb39b29baf46fe4559e7c65e",
+      "title": "native: KLZH2 (codec 32) \u2014 KLZH with rANS-coded sequence codes; KRANS static rANS (src/algo/krans.c)"
+    },
+    "src/algo/kreflate.c": {
+      "added": "bc1c92904d3fd013f287bd0acc7e159670ccc5ce",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "a3ceb7975807177ebbbe120f6d288c5693aebf4d",
+      "title": "PDF frames behind the rebuild switch: kolmo -Ue file.pdf (Flate, fonts, JPEG, LZW streams rebuilt exactly) (#125)"
+    },
+    "src/algo/kreflate.h": {
+      "added": "bc1c92904d3fd013f287bd0acc7e159670ccc5ce",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "5f5587ec9bb06decf6315caeeaba1b81d7a369a4",
+      "title": "PDF frames behind the rebuild switch: kolmo -Ue file.pdf (Flate, fonts, JPEG, LZW streams rebuilt exactly) (#125)"
+    },
+    "src/algo/lzp.c": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "1264475c4d3b87339ba1d24ad3a1c11c13ae0d5b",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/lzp.h": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "2c8407e6e97b07882e3aafdf7411564bfb754c74",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/mixer.c": {
+      "added": "b2e43095cdbf2e3f20ca8b3786967e8b3ae84c76",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "cc98b3ea88553188e9a4be36fb99f0ec3525669f",
+      "title": "arch: AVX2/SSE4.1 context-mixing mixer, SSE2 kvid strip prediction"
+    },
+    "src/algo/mixer.h": {
+      "added": "b2e43095cdbf2e3f20ca8b3786967e8b3ae84c76",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "3648c060c274f6081815204a27333b1011178a62",
+      "title": "arch: AVX2/SSE4.1 context-mixing mixer, SSE2 kvid strip prediction"
+    },
+    "src/algo/par.c": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "4996055c9434b10b243938498ed64a1118fb0ce4",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/par.h": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "04a99d3786cc4243a92787e2babbd81e2ee41b2b",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/pdfflate.c": {
+      "added": "bc1c92904d3fd013f287bd0acc7e159670ccc5ce",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "babc9ea507c6382e6f374bdf10494558717c0166",
+      "title": "PDF frames behind the rebuild switch: kolmo -Ue file.pdf (Flate, fonts, JPEG, LZW streams rebuilt exactly) (#125)"
+    },
+    "src/algo/pdfflate.h": {
+      "added": "bc1c92904d3fd013f287bd0acc7e159670ccc5ce",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "87cdaadf08902a558f24ec8adffd07617ac74a8f",
+      "title": "PDF frames behind the rebuild switch: kolmo -Ue file.pdf (Flate, fonts, JPEG, LZW streams rebuilt exactly) (#125)"
+    },
+    "src/algo/planes.c": {
+      "added": "9881b81734dbf4889148ec658a16a78b201ab026",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "a02a5fd66a607698285f84ce0e03ca85ecb22e37",
+      "title": "arch: SSE2 byte-plane split and merge (T_SHUF with one channel)"
+    },
+    "src/algo/planes.h": {
+      "added": "9881b81734dbf4889148ec658a16a78b201ab026",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "b353e4c1e9ed417dbb401e6b5b6fbe0860dfc094",
+      "title": "arch: SSE2 byte-plane split and merge (T_SHUF with one channel)"
+    },
+    "src/algo/predict.c": {
+      "added": "38b5e7dd17435129bc55b79231d65e74a8914930",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "beac7fac5d2e14b5018a0bc0d6d5671902861325",
+      "title": "arch: kernel dispatch table (src/arch/cpu.c) and SSE2/SSE4.1 wavefront IMG8 median inverse"
+    },
+    "src/algo/predict.h": {
+      "added": "38b5e7dd17435129bc55b79231d65e74a8914930",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "6bdd40fae47f50fc61690ad47318e1a4f6177eff",
+      "title": "arch: kernel dispatch table (src/arch/cpu.c) and SSE2/SSE4.1 wavefront IMG8 median inverse"
+    },
+    "src/algo/qlfc.c": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "3eea15e3c4a30d6786fe0cb58451698f83fd35b6",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/qlfc.h": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "b438f4a905c33e22d8d09d899a7835a6f9400ee9",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/qlfc_model.h": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "16dff5ac0bcb079e61e4e7c581584a8585f27528",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/qlfc_tables.h": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "ccc12b84bb58730311a7979d37a3f0f65b9efb49",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/rangecoder.h": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "7fc5d0942e40011ad9065a04dcc69c0614e7901f",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/sais/CHANGES": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "29b59759910c4696e7729e1dda62c04fe8accc91",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/sais/LICENSE": {
+      "added": "818d3acc160880566b1fbc14e4761791720f3561",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "04ec610d9bfbaf64f75e52dae766654648480e0b",
+      "title": "bwt: libbsc ported to C (LZP, QLFC, block glue), libbsc and the C++ runtime removed"
+    },
+    "src/algo/sais/README.md": {
+      "added": "c607a08bff750cda82a704ca42e3da2e2e824d81",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "bf74658c8ed5a3e6650178734f9a6f69fbff113b",
+      "title": "bwt: libsais taken over into src/algo/sais, OpenMP replaced by a pthread crew, threaded inverse BWT"
+    },
+    "src/algo/sais/sais.c": {
+      "added": "c607a08bff750cda82a704ca42e3da2e2e824d81",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "4bc72c7767ad2b3332a4ce4dc29f417960881b0a",
+      "title": "bwt: libsais taken over into src/algo/sais, OpenMP replaced by a pthread crew, threaded inverse BWT"
+    },
+    "src/algo/sais/sais.h": {
+      "added": "c607a08bff750cda82a704ca42e3da2e2e824d81",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "2507161fe00fa6e3a048ca4d46c991d7e1a1dd25",
+      "title": "bwt: libsais taken over into src/algo/sais, OpenMP replaced by a pthread crew, threaded inverse BWT"
+    },
+    "src/algo/snappy.c": {
+      "added": "5085a76035733282631f2b5d81b298fe4b0b84c3",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "9b45207b3614e17ddb9bc2600f3e91215df21c6e",
+      "title": "Columnar route behind the e switch: Parquet and Arrow IPC as a column layout at -Ue, codec 57 (#131)"
+    },
+    "src/algo/srb.c": {
+      "added": "48ae28eb751103a78cf617b71b87fdf780082011",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "3042f257f6f3627721b004428464b1c27d28ce70",
+      "title": "Stream rebuilds of bzip2, LZW and PackBits (codec 58) behind the e switch (#128)"
+    },
+    "src/algo/srb.h": {
+      "added": "48ae28eb751103a78cf617b71b87fdf780082011",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "277a49d000c2fbdd54245fbb5ccb85a01d3f0f83",
+      "title": "Stream rebuilds of bzip2, LZW and PackBits (codec 58) behind the e switch (#128)"
+    },
+    "src/algo/texttype.c": {
+      "added": "680b09142da57f901c9c32a4e93bb4a6d0b490ac",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "d33deee6f6a70e90d7fbece5e7780b810667d72b",
+      "title": "impact: research port of the rc3w3 lexer contexts and per-kind priors onto model 4 (KOLMO_IMPACT only)"
+    },
+    "src/algo/varint.h": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "3207fbb21dd82eac0230ed0dcabb54791297df09",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/algo/video.c": {
+      "added": "b2e43095cdbf2e3f20ca8b3786967e8b3ae84c76",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "3a7f870794dbcddf8de907d4c0d5934267c4b5a8",
+      "title": "arch: AVX2/SSE4.1 context-mixing mixer, SSE2 kvid strip prediction"
+    },
+    "src/algo/video.h": {
+      "added": "b2e43095cdbf2e3f20ca8b3786967e8b3ae84c76",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "b29fd37e6d233b192b8e2aebfcd334429eb7db94",
+      "title": "arch: AVX2/SSE4.1 context-mixing mixer, SSE2 kvid strip prediction"
+    },
+    "src/algo/zerorun.c": {
+      "added": "3225484ce7d0d1c6afdd3501633e28c6c01d568c",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "db40c0ca44869139ed758b8e506e4ad71fa194a6",
+      "title": "format2: per-plane (21), Huffman-then-zstd (22) and zero-run (23) graph leaves; container version 11; aligned chunks default at hc; kaud ported as src/codecs/audio.c"
+    },
+    "src/codecs/audio.c": {
+      "added": "3225484ce7d0d1c6afdd3501633e28c6c01d568c",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "5142f6f57cd39597cb7b84104e3d59bee8a425dc",
+      "title": "format2: per-plane (21), Huffman-then-zstd (22) and zero-run (23) graph leaves; container version 11; aligned chunks default at hc; kaud ported as src/codecs/audio.c"
+    },
+    "src/codecs/bwt.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "51473fb76ad21d4dba50cde685b304f684115181",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/bwt_stream.c": {
+      "added": "b50a3a84a865deb25b93417e6d4634caafdbdca5",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "352915fd88c01387840ca04006003a02390fd181",
+      "title": "Merge claude/rc3-structure-20261116 into the bwt lane"
+    },
+    "src/codecs/bwt_stream.h": {
+      "added": "b50a3a84a865deb25b93417e6d4634caafdbdca5",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "8b84c36649ec6fa749df12dc5495e2a1b80b7ba5",
+      "title": "Merge claude/rc3-structure-20261116 into the bwt lane"
+    },
+    "src/codecs/cm.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "067a8f151c93891d02dcb9e0e41b6345a3b47673",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/cm_image.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "32ed05d2dafed5d5eecd8370b1af4ff6e7b14a6c",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/cm_par.c": {
+      "added": "d469097b0e520ec2644ef2034638acfe3932eeb6",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "701ec2af17ef7acec1a10a480a432b62fc8d4e28",
+      "title": "Merge claude/rc3-structure-20261116 into the xmode lane"
+    },
+    "src/codecs/cm_prior.inc": {
+      "added": "ee9d56c7b6282a98c922b1845f604d5b1c75d866",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "0ee049192686f9fce49b2c72c4c7fab7103d59ee",
+      "title": "cm: per-stream learning settings, a shared prior and a preset race for -x (format 2)"
+    },
+    "src/codecs/codec.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "3ebad2712b916f4fa252e99e828d0e7979eeedaa",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/codec.h": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "c9ad6fa0cc5d8ae978a1bfe121b27d86dce073af",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/fastq.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "1d4bd7e24338bb44eb891a3c404f2d773f49fe72",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/gr6.c": {
+      "added": "59021db96ce1abe8ec78c32296ed033446200c1b",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "646b9fe85f40b4422b6b4187b52607307d7ff396",
+      "title": "ultra: GR6+ blocks (codec 26, container version 11)"
+    },
+    "src/codecs/graph_leaf.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "45ed63383761061e740fc7046d1d781cb4478a15",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/kcol.c": {
+      "added": "5085a76035733282631f2b5d81b298fe4b0b84c3",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "3160e7c075f05f0572bc99fa7cf3edfb59f8d979",
+      "title": "Columnar route behind the e switch: Parquet and Arrow IPC as a column layout at -Ue, codec 57 (#131)"
+    },
+    "src/codecs/kimg.c": {
+      "added": "cbb40b5d67fac974f5982664e67caf022be8ad65",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "d5876de8bf0b20a06f569ecc5edd368155471c8d",
+      "title": "kimg: lossless 8-bit image codec (block codec 31) for ratio and ultra"
+    },
+    "src/codecs/kjpg.c": {
+      "added": "798b6ade79520450f81df776b4a0459177f62979",
+      "author": "Adnane Aqartit",
+      "coauthors": [
+        "Adnan Benali",
+        "Claude Fable 5.2"
+      ],
+      "main_blob": "d9b0dad2e512c2f40b9e57b284851535d30810f6",
+      "title": "kjpg (codec 52): lossless JPEG recompression at ultra (restart-interval files) (#129)"
+    },
+    "src/codecs/kjpg_prime.inc": {
+      "added": "798b6ade79520450f81df776b4a0459177f62979",
+      "author": "Adnane Aqartit",
+      "coauthors": [
+        "Adnan Benali",
+        "Claude Fable 5.2"
+      ],
+      "main_blob": "555b4c38eb3fb165fc80f51fc0c1a5e43c134035",
+      "title": "kjpg (codec 52): lossless JPEG recompression at ultra (restart-interval files) (#129)"
+    },
+    "src/codecs/mp3.c": {
+      "added": "5200bc86e1d50be09c656c42d69aa5a51ac85ed0",
+      "author": "Adnane Aqartit",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "9837cd662c473ff393a273e7b9e76480f0013e6f",
+      "title": "kmp3 (codec 56): lossless MP3 Layer III recoder at -U, direct only when it clearly wins (#130)"
+    },
+    "src/codecs/mp3_tables.inc": {
+      "added": "5200bc86e1d50be09c656c42d69aa5a51ac85ed0",
+      "author": "Adnane Aqartit",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "000bebb8ee6f8452cf8ff693f203a06fbd3eb05f",
+      "title": "kmp3 (codec 56): lossless MP3 Layer III recoder at -U, direct only when it clearly wins (#130)"
+    },
+    "src/codecs/native.c": {
+      "added": "2be68309e3f8a8c8494ec7a0ef83747534e2288e",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "f40349dce3b180d2f3ca63c6b75976c43234ebff",
+      "title": "native: Kolmo's own LZ, Huffman, LZMA-class coders and block hash (codecs 24, 27-29, opt-in)"
+    },
+    "src/codecs/nplane.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "68b29d34acd8790a60180e356d213ecf80f43e0d",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/planes_leaf.c": {
+      "added": "3225484ce7d0d1c6afdd3501633e28c6c01d568c",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "643ea579ce38289067065f0113f8b493b63949c3",
+      "title": "format2: per-plane (21), Huffman-then-zstd (22) and zero-run (23) graph leaves; container version 11; aligned chunks default at hc; kaud ported as src/codecs/audio.c"
+    },
+    "src/codecs/rans.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "5ee16c946543172a3169dabfdb3b9d004d62436c",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/store.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "5e00ac3d9afa17f809502715a9b67c1a89a491a1",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/codecs/video.c": {
+      "added": "5bf1031387bd67fede46b48c28ff1cda255afad4",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "965b6fd557909b34d57de00354f343f655beb12a",
+      "title": "format2: audio blocks (codec 19, kaud) for 16-bit PCM WAV and the video route (codec 20, kvid) for Y4M; tests; SPEC"
+    },
+    "src/codecs/zrun_leaf.c": {
+      "added": "3225484ce7d0d1c6afdd3501633e28c6c01d568c",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "9e2e7a281d73a163a82600de39ea0918a1d04909",
+      "title": "format2: per-plane (21), Huffman-then-zstd (22) and zero-run (23) graph leaves; container version 11; aligned chunks default at hc; kaud ported as src/codecs/audio.c"
+    },
+    "src/transforms/arm64.c": {
+      "added": "d42571ef646c4f2d0bb18544737ed9c8c1316d26",
+      "author": "Claude",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "a8288cfdf491003a831d734780ac11dd718588ef",
+      "title": "meta: structure read from file headers; ARM64 branch filter; AIFF to the audio codec"
+    },
+    "src/transforms/common.h": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "156c943f7bda7129e5fc07fed0d5687a68c610ad",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/font.c": {
+      "added": "204f6d2ff7c0690c9b78dbd7c7f46fdd00c3618d",
+      "author": "Adnan Benali",
+      "coauthors": [
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "f03ef24dce20f6c0007ffbe21411ef48cff2f084",
+      "title": "Font table transform (R19, codec 54) behind the rebuild switch: -Ue only (#134)"
+    },
+    "src/transforms/graph.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "24b1f76b367f85ab20b4c39829549789be133158",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/graph_fwd.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "ed013a68f8aa2c419c0a56a134eb70780e2c2820",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/graph_typed.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "b1cc7da3cd4022c03b44d0435f92147978f7f73a",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/json.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "ae4655df90f1c51178014ff0069f40840c262794",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/lines.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "59437582ea4514c23776d8bbab483cbba3b28a28",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/log.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "db896b236e07d5d3d098275f0e19bbd00c9b5ea2",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/sci.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "4d0ed350a281000168dac0d9e3da3f5921d7ebeb",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/shuffle.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "837b07a95d7270dda11e3bbd505bc264c4134555",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/sqlite.c": {
+      "added": "202434f471aefd2dec24810976bd2ac78d6daac2",
+      "author": "Adnane Aqartit",
+      "coauthors": [
+        "Adnan Benali",
+        "Claude Opus 5.5"
+      ],
+      "main_blob": "6162ab1b0b4fe6cfdce9fa032e4cb2ba6d4bd2cf",
+      "title": "SQLite pages route (R14, codec 53) (#127)"
+    },
+    "src/transforms/table.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "1442685faea667201841f0858a1d4a18861ecd39",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/table_cols.c": {
+      "added": "9ec56f96427306f99ded9830384b8112ab2fe84c",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "89a658ffb4702d147312c8f6be820555256563e3",
+      "title": "Merge claude/rc3-structure-20261116 into features-b"
+    },
+    "src/transforms/table_v03.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "ceb4090bed065d9ca75aab5b29b32460617374b2",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/transpose.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "21e2f06afa0e4c6f15073ed294b605ac3e4ba49e",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/word.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "e2617e0ad9964ba8ad2434cb39ea57f9ede51af0",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    },
+    "src/transforms/x86.c": {
+      "added": "9ef225d555d986c48ec371582ad533abf3504941",
+      "author": "Claude",
+      "coauthors": [
+        "Claude"
+      ],
+      "main_blob": "cf379b144dab553feecda5ff59a3a787c5304897",
+      "title": "rc3 structure: split src/ into the layout of docs/LAYOUT.md (output unchanged)"
+    }
+  },
+  "integration_tree_exceptions": [
+    "Makefile",
+    "docs/independence/BASELINE.md",
+    "tests/independence/check_vectors.py",
+    "tests/independence/conform.c",
+    "tests/independence/gen_vectors.c",
+    "tests/independence/impl_ref.c",
+    "tests/independence/impl_self.c",
+    "tests/independence/impl_template.c",
+    "tests/independence/indep.h",
+    "tests/independence/inputs.c",
+    "tests/independence/membench.c",
+    "tests/independence/oracle.c",
+    "tests/independence/scan_fixtures.py",
+    "tests/independence/stats.c",
+    "tests/independence/vectors/v1.txt",
+    "tests/independence/vectors_common.h"
+  ],
+  "ledger_comparison": {
+    "added": 60,
+    "after": 730,
+    "base": "1e779916195dbefc08ea7b814f64165a7994a43d",
+    "before": 670,
+    "changed": {
+      "weights gen/weights-bf16.st -2": [
+        [
+          7366179,
+          "b5b930068027e3f0414edb61a6320c15b99df0f1ef33617973363d96f5b6ecb5"
+        ],
+        [
+          6281545,
+          "3cdfcc03ee3954885be1a1046e3941406ed23dedb23747bccd312879dae93402"
+        ]
+      ]
+    },
+    "removed": []
+  },
+  "main_to_research_source_delta": [
+    "src/api/api.c",
+    "src/core/decode.c",
+    "src/core/stream.c",
+    "src/kolmo.h"
+  ],
+  "preserved": [
+    "189f637392c3a23ee45e6ba3f54c48ef11b15787",
+    "26f05d49effd58661d66f21ab6c4b6599e680aeb"
+  ],
+  "routes": {
+    "125": {
+      "changed_after_landing": [],
+      "changed_in_landing": [
+        "src/algo/klzw.c",
+        "src/algo/klzw.h",
+        "src/algo/kreflate.c",
+        "src/algo/pdfflate.h",
+        "src/api/api.c",
+        "src/codecs/codec.h",
+        "src/core/compress.c",
+        "src/core/decode.c",
+        "src/kolmo.c",
+        "src/transforms/font.c",
+        "tests/format_reference.py",
+        "tests/test_kreflate.c",
+        "tests/test_pdfroute.c",
+        "tests/test_rebuild_switch.py"
+      ],
+      "focal": "src/algo/pdfflate.c",
+      "focal_blobs": [
+        "babc9ea507c6382e6f374bdf10494558717c0166",
+        "babc9ea507c6382e6f374bdf10494558717c0166",
+        "babc9ea507c6382e6f374bdf10494558717c0166"
+      ],
+      "fork": "ca365723fb432175235488ed1ced05ecd394f37c",
+      "integration": "d1b3b5fd775656a8110ffd14744b4e6ba6f85f60",
+      "landed": "bc1c92904d3fd013f287bd0acc7e159670ccc5ce",
+      "normalized_delta_sha256": "0ccf90921dc77daf01b22f0c9ecc7cde5965bfeed4811b58c0fc48b9ad282803",
+      "original": "92c2f890753f7b752ca515c593811307b1ff1afd",
+      "original_paths": 26,
+      "unchanged_in_landing": [
+        "src/algo/kreflate.h",
+        "src/algo/pdfflate.c",
+        "src/transforms/common.h",
+        "tests/pdfflate/dct.pdf",
+        "tests/pdfflate/fonts.pdf",
+        "tests/pdfflate/make_fixtures.py",
+        "tests/pdfflate/other_encoders.pdf",
+        "tests/pdfflate/smooth_dct.pdf",
+        "tests/pdfflate/zlib_settings.pdf",
+        "tests/pdfflate/zlib_strategies.pdf",
+        "tests/test_cli.py",
+        "tests/test_pdfflate.c"
+      ]
+    },
+    "128": {
+      "changed_after_landing": [],
+      "changed_in_landing": [
+        "src/api/api.c",
+        "src/cli/cli.c",
+        "src/codecs/codec.c",
+        "src/codecs/codec.h",
+        "src/core/compress.c",
+        "src/core/decode.c",
+        "tests/test_rebuild_switch.py",
+        "tests/test_srb.py"
+      ],
+      "focal": "src/algo/srb.c",
+      "focal_blobs": [
+        "3042f257f6f3627721b004428464b1c27d28ce70",
+        "3042f257f6f3627721b004428464b1c27d28ce70",
+        "3042f257f6f3627721b004428464b1c27d28ce70"
+      ],
+      "fork": "798b6ade79520450f81df776b4a0459177f62979",
+      "integration": "a630646cbb86c70922b850bb2f7af8631eec6bd6",
+      "landed": "48ae28eb751103a78cf617b71b87fdf780082011",
+      "normalized_delta_sha256": "7b7de5a717daf495fb59cfa71ea87fb163ba288c954a452238b6c75e9d25be52",
+      "original": "5aac2ab356b7e2fe2aabac4eddb2c1fadce6fd3d",
+      "original_paths": 20,
+      "unchanged_in_landing": [
+        "src/algo/kbz2.c",
+        "src/algo/kbz2.h",
+        "src/algo/klzw.c",
+        "src/algo/klzw.h",
+        "src/algo/kpackbits.c",
+        "src/algo/kpackbits.h",
+        "src/algo/srb.c",
+        "src/algo/srb.h",
+        "src/codecs/video.c",
+        "src/core/common.h",
+        "tests/test_decoder_hardening.c",
+        "tests/test_srb_threads.c"
+      ]
+    },
+    "129": {
+      "changed_after_landing": [],
+      "changed_in_landing": [
+        "src/cli/cli.c"
+      ],
+      "focal": "src/codecs/kjpg.c",
+      "focal_blobs": [
+        "d9b0dad2e512c2f40b9e57b284851535d30810f6",
+        "d9b0dad2e512c2f40b9e57b284851535d30810f6",
+        "d9b0dad2e512c2f40b9e57b284851535d30810f6"
+      ],
+      "fork": "d9d9ebc33a1148c459412f6db94e24fc3422ae82",
+      "landed": "798b6ade79520450f81df776b4a0459177f62979",
+      "original": "87cc6c71f6a7556fa421249031d4429a1bdb706f",
+      "original_paths": 104,
+      "unchanged_in_landing": [
+        "src/api/api.c",
+        "src/codecs/codec.c",
+        "src/codecs/codec.h",
+        "src/codecs/kjpg.c",
+        "src/codecs/kjpg_prime.inc",
+        "src/core/blocks.c",
+        "src/core/compress.c",
+        "src/core/decode.c",
+        "src/core/memneed.c",
+        "src/kolmo.c",
+        "src/kolmo.h",
+        "tests/format_reference.py",
+        "tests/jpeg/arith_fallback.jpg",
+        "tests/jpeg/base411.jpg",
+        "tests/jpeg/base420.jpg",
+        "tests/jpeg/base422.jpg",
+        "tests/jpeg/base440.jpg",
+        "tests/jpeg/base444.jpg",
+        "tests/jpeg/base_mixed.jpg",
+        "tests/jpeg/cmyk_adobe.jpg",
+        "tests/jpeg/damaged_base.jpg",
+        "tests/jpeg/damaged_dht.jpg",
+        "tests/jpeg/damaged_prog.jpg",
+        "tests/jpeg/damaged_rst_number.jpg",
+        "tests/jpeg/damaged_sof_huge.jpg",
+        "tests/jpeg/eoi_twice.jpg",
+        "tests/jpeg/fill_bytes.jpg",
+        "tests/jpeg/garbage_only.jpg",
+        "tests/jpeg/gray.jpg",
+        "tests/jpeg/no_eoi.jpg",
+        "tests/jpeg/odd_91x61.jpg",
+        "tests/jpeg/opt420.jpg",
+        "tests/jpeg/prog420.jpg",
+        "tests/jpeg/prog444.jpg",
+        "tests/jpeg/prog_deep_approx.jpg",
+        "tests/jpeg/prog_gray.jpg",
+        "tests/jpeg/prog_missing_refinement.jpg",
+        "tests/jpeg/prog_rst.jpg",
+        "tests/jpeg/prog_rst5b.jpg",
+        "tests/jpeg/prog_spectral_only.jpg",
+        "tests/jpeg/q10.jpg",
+        "tests/jpeg/q100.jpg",
+        "tests/jpeg/q100_rst.jpg",
+        "tests/jpeg/q3_16bit_tables.jpg",
+        "tests/jpeg/rst_1b.jpg",
+        "tests/jpeg/rst_7b.jpg",
+        "tests/jpeg/rst_opt_stored.jpg",
+        "tests/jpeg/rst_rows.jpg",
+        "tests/jpeg/seq_separate_scans.jpg",
+        "tests/jpeg/seq_y_then_cbcr.jpg",
+        "tests/jpeg/sips_q70.jpg",
+        "tests/jpeg/smooth_steps_rst.jpg",
+        "tests/jpeg/tiny_1x1.jpg",
+        "tests/jpeg/tiny_9x9_prog.jpg",
+        "tests/jpeg/trailing.jpg",
+        "tests/jpeg/tran_opt_rst.jpg",
+        "tests/jpeg/tran_prog444.jpg",
+        "tests/jpeg/trunc_base.jpg",
+        "tests/jpeg/trunc_header.jpg",
+        "tests/jpeg/trunc_prog.jpg",
+        "tests/jpeg/trunc_rst.jpg",
+        "tests/jpeg/two_images.jpg",
+        "tests/kjpg_reference.py",
+        "tests/make_kjpg_frames.py",
+        "tests/test_decoder_hardening.c",
+        "tests/test_kjpg.c",
+        "tests/test_kjpg.sh",
+        "tests/v12.sha256",
+        "tests/v12/codecs/kjpg/MANIFEST",
+        "tests/v12/codecs/kjpg/cmyk_adobe.jpg.LU.kolmo",
+        "tests/v12/codecs/kjpg/damaged_rst_number.jpg.LU.kolmo",
+        "tests/v12/codecs/kjpg/frames.json",
+        "tests/v12/codecs/kjpg/in/cmyk_adobe.jpg",
+        "tests/v12/codecs/kjpg/in/damaged_rst_number.jpg",
+        "tests/v12/codecs/kjpg/in/no_eoi.jpg",
+        "tests/v12/codecs/kjpg/in/prog_rst.jpg",
+        "tests/v12/codecs/kjpg/in/prog_rst5b.jpg",
+        "tests/v12/codecs/kjpg/in/rst_1b.jpg",
+        "tests/v12/codecs/kjpg/in/rst_7b.jpg",
+        "tests/v12/codecs/kjpg/in/rst_rows.jpg",
+        "tests/v12/codecs/kjpg/in/tran_opt_rst.jpg",
+        "tests/v12/codecs/kjpg/in/trunc_rst.jpg",
+        "tests/v12/codecs/kjpg/no_eoi.jpg.LU.kolmo",
+        "tests/v12/codecs/kjpg/prog_rst.jpg.LU.kolmo",
+        "tests/v12/codecs/kjpg/prog_rst5b.jpg.LU.kolmo",
+        "tests/v12/codecs/kjpg/rst_1b.jpg.LU.kolmo",
+        "tests/v12/codecs/kjpg/rst_7b.jpg.LU.kolmo",
+        "tests/v12/codecs/kjpg/rst_rows.jpg.LU.kolmo",
+        "tests/v12/codecs/kjpg/tran_opt_rst.jpg.LU.kolmo",
+        "tests/v12/codecs/kjpg/trunc_rst.jpg.LU.kolmo",
+        "tests/vectors/kjpg/base411.c52.z",
+        "tests/vectors/kjpg/base420.c52.z",
+        "tests/vectors/kjpg/base444.c52.z",
+        "tests/vectors/kjpg/base_mixed.c52.z",
+        "tests/vectors/kjpg/fill_bytes.c52.z",
+        "tests/vectors/kjpg/gray.c52.z",
+        "tests/vectors/kjpg/prog_deep_approx.c52.z",
+        "tests/vectors/kjpg/q3_16bit_tables.c52.z",
+        "tests/vectors/kjpg/tiny_1x1.c52.z",
+        "tests/vectors/kjpg/trailing.c52.z",
+        "tests/vectors/kjpg/trunc_prog.c52.z",
+        "tests/vectors/kjpg/two_images.c52.z",
+        "tests/vectors/kjpg/vectors.json"
+      ]
+    },
+    "131": {
+      "changed_after_landing": [],
+      "changed_in_landing": [
+        "src/api/api.c",
+        "src/codecs/codec.c",
+        "src/codecs/codec.h",
+        "src/core/compress.c",
+        "src/core/decode.c",
+        "src/kolmo.c",
+        "src/plan/meta.c",
+        "tests/format_reference.py",
+        "tests/kolmoresource.c",
+        "tests/test_decoder_hardening.c",
+        "tests/test_memlimit_roundtrip.c",
+        "tests/test_rebuild_switch.py",
+        "tests/v12.sha256"
+      ],
+      "focal": "src/codecs/kcol.c",
+      "focal_blobs": [
+        "3160e7c075f05f0572bc99fa7cf3edfb59f8d979",
+        "3160e7c075f05f0572bc99fa7cf3edfb59f8d979",
+        "3160e7c075f05f0572bc99fa7cf3edfb59f8d979"
+      ],
+      "fork": "798b6ade79520450f81df776b4a0459177f62979",
+      "integration": "ad271289d40cf75874a42618f034f1d2c3fd6731",
+      "landed": "5085a76035733282631f2b5d81b298fe4b0b84c3",
+      "normalized_delta_sha256": "8482b0a3b784ecd5288c2b80b09070934f3282adeac339061a60f9e05ef0c541",
+      "original": "0cc09e9ba045337e95e33e184795874c10d72ca2",
+      "original_paths": 39,
+      "unchanged_in_landing": [
+        "src/algo/snappy.c",
+        "src/codecs/kcol.c",
+        "tests/bwt_reference.py",
+        "tests/cm_reference.py",
+        "tests/coder_reference.py",
+        "tests/kcol/make_seeds.py",
+        "tests/kcol/seed_arrow.feather",
+        "tests/kcol/seed_arrow_lz4.feather",
+        "tests/kcol/seed_gzip.parquet",
+        "tests/kcol/seed_mixed.parquet",
+        "tests/kcol/seed_nodict.parquet",
+        "tests/kcol/seed_none.parquet",
+        "tests/kcol/seed_snappy.parquet",
+        "tests/kcol/seed_v2.parquet",
+        "tests/kcol_reference.py",
+        "tests/test_kcol.py",
+        "tests/v12/codecs/kcol/MANIFEST",
+        "tests/v12/codecs/kcol/frames.json",
+        "tests/v12/codecs/kcol/in/seed_arrow.feather",
+        "tests/v12/codecs/kcol/in/seed_mixed.parquet",
+        "tests/v12/codecs/kcol/in/seed_snappy.parquet",
+        "tests/v12/codecs/kcol/in/seed_v2.parquet",
+        "tests/v12/codecs/kcol/seed_arrow.feather.LUe.kolmo",
+        "tests/v12/codecs/kcol/seed_mixed.parquet.LUe.kolmo",
+        "tests/v12/codecs/kcol/seed_snappy.parquet.LUe.kolmo",
+        "tests/v12/codecs/kcol/seed_v2.parquet.LUe.kolmo"
+      ]
+    },
+    "132": {
+      "changed_after_landing": [],
+      "changed_in_landing": [
+        "src/algo/kreflate.c",
+        "tests/test_kreflate.c"
+      ],
+      "focal": "src/algo/kreflate.c",
+      "focal_blobs": [
+        "db426033e56fa33ed97308e968bb08deda75f836",
+        "a3ceb7975807177ebbbe120f6d288c5693aebf4d",
+        "a3ceb7975807177ebbbe120f6d288c5693aebf4d"
+      ],
+      "fork": "44164f46afa999e387f1046f943d68992ffa20fd",
+      "integration": "d1b3b5fd775656a8110ffd14744b4e6ba6f85f60",
+      "landed": "bc1c92904d3fd013f287bd0acc7e159670ccc5ce",
+      "normalized_delta_sha256": "0ccf90921dc77daf01b22f0c9ecc7cde5965bfeed4811b58c0fc48b9ad282803",
+      "original": "45466937e46d35b3663ed641f3229800a7056b58",
+      "original_paths": 3,
+      "unchanged_in_landing": [
+        "src/algo/kreflate.h"
+      ]
+    },
+    "133": {
+      "changed_after_landing": [],
+      "changed_in_landing": [
+        "src/core/blocks.c",
+        "src/core/compress.c",
+        "src/core/decode.c",
+        "src/plan/meta.c",
+        "src/plan/parallel.c",
+        "tests/test_weights.c"
+      ],
+      "focal": "src/plan/meta.c",
+      "focal_blobs": [
+        "9fdf3e8d459cbddcdd4db113a0554daaba7eef1f",
+        "8b2841310eab1285562c63ad075e45b213280d76",
+        "8b2841310eab1285562c63ad075e45b213280d76"
+      ],
+      "fork": "798b6ade79520450f81df776b4a0459177f62979",
+      "integration": "b9087f538e95c508306018b472cb71651b777bc4",
+      "landed": "b934f6c14db697b04c2b0b8a69e39cabeeb902ae",
+      "normalized_delta_sha256": "680dcfdcb651d8091f08636ab2a2b9f17875b6d38982f0b69e75986a42ea7609",
+      "original": "f16c3e005560ea0878d34891eb7820fdbfcb5951",
+      "original_paths": 10,
+      "unchanged_in_landing": [
+        "src/algo/khuf.c",
+        "src/algo/khuf.h",
+        "src/plan/plan.h",
+        "src/transforms/graph.c"
+      ]
+    },
+    "134": {
+      "changed_after_landing": [],
+      "changed_in_landing": [
+        "src/api/api.c",
+        "src/cli/cli.c",
+        "src/codecs/codec.c",
+        "src/codecs/codec.h",
+        "src/core/blocks.c",
+        "src/core/compress.c",
+        "src/core/decode.c",
+        "src/kolmo.c",
+        "src/transforms/font.c",
+        "tests/test_rebuild_switch.py"
+      ],
+      "focal": "src/transforms/font.c",
+      "focal_blobs": [
+        "73f306c3d86cb905e52a8157b5ef2367b8f27fda",
+        "f03ef24dce20f6c0007ffbe21411ef48cff2f084",
+        "f03ef24dce20f6c0007ffbe21411ef48cff2f084"
+      ],
+      "fork": "798b6ade79520450f81df776b4a0459177f62979",
+      "integration": "3b59f1059b1b0e5fa642692629f9b7e02a54a580",
+      "landed": "204f6d2ff7c0690c9b78dbd7c7f46fdd00c3618d",
+      "normalized_delta_sha256": "5db575891f39805f93f8a277f7c6f97e0002a4e598c599aea1fb860bf8276fb8",
+      "original": "5422f956093c9b1b2c806ce68eac0d7d70c1bd51",
+      "original_paths": 15,
+      "unchanged_in_landing": [
+        "src/codecs/cm.c",
+        "src/core/memory.c",
+        "src/core/pool.c",
+        "src/plan/parallel.c",
+        "tests/test_font.c"
+      ]
+    },
+    "138": {
+      "changed_after_landing": [
+        "src/kolmo.h"
+      ],
+      "changed_in_landing": [],
+      "focal": "src/kolmo.h",
+      "focal_blobs": [
+        "7233bbfb9094696562c8ec411a21fa1e742a572c",
+        "7233bbfb9094696562c8ec411a21fa1e742a572c",
+        "e55164ef9ea4b1309a0d9a92ad77ccd6c1b1d4ff"
+      ],
+      "fork": "3a28ff7059a4559611677caca1091faa02847802",
+      "landed": "1efd7097f98ee9c83467ca62ba0603e127b3d136",
+      "original": "0c7e0ffaa501b3c0949efb1cf8e10fbb32e4fb75",
+      "original_paths": 6,
+      "unchanged_in_landing": [
+        "src/cli/cli.c",
+        "src/core/compress.c",
+        "src/kolmo.h",
+        "tests/test_filter.sh",
+        "tests/test_levels.c",
+        "tests/test_rebuild_switch.py"
+      ]
+    }
+  },
+  "snapshots": {
+    "8e2d15029a09eebb9060f473a774c944774304c8": {
+      "core_count": 219,
+      "ledger": "6587ba5035be5c9e08022bae9603b623ea81a0cb96f7feacca2faa82dfc1042e",
+      "mirrors": {
+        "python": {
+          "count": 192,
+          "excluded": [
+            "src/experimental/KAUD.md",
+            "src/experimental/KBC.md",
+            "src/experimental/KBIN.md",
+            "src/experimental/KBX.md",
+            "src/experimental/KFAM.md",
+            "src/experimental/PROVENANCE.md",
+            "src/experimental/README.md",
+            "src/experimental/fastq_cli.c",
+            "src/experimental/kaud.c",
+            "src/experimental/kbc.c",
+            "src/experimental/kbc.h",
+            "src/experimental/kbc_cli.c",
+            "src/experimental/kbin.c",
+            "src/experimental/kbx.c",
+            "src/experimental/kbx.h",
+            "src/experimental/kbx_cli.c",
+            "src/experimental/kfam.c",
+            "src/experimental/krc.c",
+            "src/experimental/krc.h",
+            "src/experimental/krc_cli.c",
+            "src/experimental/krc_dispatch.c",
+            "src/experimental/krc_gpu.h",
+            "src/experimental/krc_gpu.m",
+            "src/experimental/krc_hybrid.c",
+            "src/experimental/krc_parallel.inc",
+            "src/experimental/krc_simd.metal",
+            "src/experimental/kvid.c"
+          ]
+        },
+        "rust": {
+          "count": 192,
+          "excluded": [
+            "src/experimental/KAUD.md",
+            "src/experimental/KBC.md",
+            "src/experimental/KBIN.md",
+            "src/experimental/KBX.md",
+            "src/experimental/KFAM.md",
+            "src/experimental/PROVENANCE.md",
+            "src/experimental/README.md",
+            "src/experimental/fastq_cli.c",
+            "src/experimental/kaud.c",
+            "src/experimental/kbc.c",
+            "src/experimental/kbc.h",
+            "src/experimental/kbc_cli.c",
+            "src/experimental/kbin.c",
+            "src/experimental/kbx.c",
+            "src/experimental/kbx.h",
+            "src/experimental/kbx_cli.c",
+            "src/experimental/kfam.c",
+            "src/experimental/krc.c",
+            "src/experimental/krc.h",
+            "src/experimental/krc_cli.c",
+            "src/experimental/krc_dispatch.c",
+            "src/experimental/krc_gpu.h",
+            "src/experimental/krc_gpu.m",
+            "src/experimental/krc_hybrid.c",
+            "src/experimental/krc_parallel.inc",
+            "src/experimental/krc_simd.metal",
+            "src/experimental/kvid.c"
+          ]
+        }
+      }
+    },
+    "d9377d62c257d17ee9b3543ee85c5547af50005c": {
+      "core_count": 219,
+      "ledger": "6587ba5035be5c9e08022bae9603b623ea81a0cb96f7feacca2faa82dfc1042e",
+      "mirrors": {
+        "python": {
+          "count": 192,
+          "excluded": [
+            "src/experimental/KAUD.md",
+            "src/experimental/KBC.md",
+            "src/experimental/KBIN.md",
+            "src/experimental/KBX.md",
+            "src/experimental/KFAM.md",
+            "src/experimental/PROVENANCE.md",
+            "src/experimental/README.md",
+            "src/experimental/fastq_cli.c",
+            "src/experimental/kaud.c",
+            "src/experimental/kbc.c",
+            "src/experimental/kbc.h",
+            "src/experimental/kbc_cli.c",
+            "src/experimental/kbin.c",
+            "src/experimental/kbx.c",
+            "src/experimental/kbx.h",
+            "src/experimental/kbx_cli.c",
+            "src/experimental/kfam.c",
+            "src/experimental/krc.c",
+            "src/experimental/krc.h",
+            "src/experimental/krc_cli.c",
+            "src/experimental/krc_dispatch.c",
+            "src/experimental/krc_gpu.h",
+            "src/experimental/krc_gpu.m",
+            "src/experimental/krc_hybrid.c",
+            "src/experimental/krc_parallel.inc",
+            "src/experimental/krc_simd.metal",
+            "src/experimental/kvid.c"
+          ]
+        },
+        "rust": {
+          "count": 192,
+          "excluded": [
+            "src/experimental/KAUD.md",
+            "src/experimental/KBC.md",
+            "src/experimental/KBIN.md",
+            "src/experimental/KBX.md",
+            "src/experimental/KFAM.md",
+            "src/experimental/PROVENANCE.md",
+            "src/experimental/README.md",
+            "src/experimental/fastq_cli.c",
+            "src/experimental/kaud.c",
+            "src/experimental/kbc.c",
+            "src/experimental/kbc.h",
+            "src/experimental/kbc_cli.c",
+            "src/experimental/kbin.c",
+            "src/experimental/kbx.c",
+            "src/experimental/kbx.h",
+            "src/experimental/kbx_cli.c",
+            "src/experimental/kfam.c",
+            "src/experimental/krc.c",
+            "src/experimental/krc.h",
+            "src/experimental/krc_cli.c",
+            "src/experimental/krc_dispatch.c",
+            "src/experimental/krc_gpu.h",
+            "src/experimental/krc_gpu.m",
+            "src/experimental/krc_hybrid.c",
+            "src/experimental/krc_parallel.inc",
+            "src/experimental/krc_simd.metal",
+            "src/experimental/kvid.c"
+          ]
+        }
+      }
+    }
+  }
+}
