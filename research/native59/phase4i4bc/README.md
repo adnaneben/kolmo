@@ -1,0 +1,52 @@
+# Phase 4I.4B and 4I.4C decision
+
+**Reject the automatic candidates. NO-GO for Phase 4I.5 and Phase 5.** The completed development screen and boundary panel eliminated the integrated candidate and the independent level-8 route. No candidate lock was made, no fresh development panel was generated, and the independent holdout remains with Claude. [Ownership](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7736164000) · [Preregistration](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7736267791) · [Elimination](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7736665660) · [Research draft](https://github.com/adnaneben/kolmo/pull/161)
+
+The [plan](PLAN.md), [matrix and budget](matrix.json), and [generator recipes](recipes.json) precede the primary run. M is main at `8e2d15029a09eebb9060f473a774c944774304c8`. The actual release candidate R (#47) and its exact-source validation branch V (#96) both point to `ab747ee3a732ebac64b02edee31eacd9cd9f2f2a`. Historical R0 is `a2e430fed2fbc6dc357a78651cadf0e1fed611f2`. N is one private, CPU-only buffer implementation built on M. The [binary hashes](evidence/builds.json) identify all clean, trace and scalar builds used. The programme continued the same draft from the previous [4I decision](../phase4i/README.md).
+
+## Integrated candidate
+
+One frame per family at T1, including framing and fallback. Each of M, R and R0 had the same aggregate total on the 39 exposed families.
+
+| Preset | Each stock pin | N | Saved | Wins / ties / losses |
+| --- | ---: | ---: | ---: | ---: |
+| 8 | 84,596 B | 84,506 B | 90 B (0.106%) | 1 / 38 / 0 |
+| 9 | 80,081 B | 80,021 B | 60 B (0.075%) | 1 / 38 / 0 |
+| Ultra | 70,165 B | 70,124 B | 41 B (0.058%) | 1 / 38 / 0 |
+
+Levels 1–7 tied. The level-9 ceiling for a 2% gain was 78,479 B, leaving a 1,542 B shortfall. Cadence was the only routed family and supplied every gain. The paired-family and category-clustered 95% intervals reach parity, and dropping cadence erases all gains. At Ultra the stock archive was 86 B on cadence and its fast probe was 6,534 B. The resulting 1.316% stock-to-probe ratio is below the candidate's 12.5% admission threshold, which rules out the required positive margin. [Independent join and inverses](f/README.md) · [Sensitivity and workload mixes](evidence/sensitivity.json)
+
+The [native representation](d2.c) exploits the commuting lag differences `(1−L^p)(1−L^q)` over integers modulo the word width. Their expansion determines each new word from three prior words plus a sparse exception. The decoder pays for seeds, positions and correction words and reconstructs in left-to-right order. A weak fast-probe comparison can still admit a worse complete frame because the actual stock planner can find a much cheaper representation. On the committed boundary grid, a mostly periodic 131,072 B input with 128 exceptions grew by 1,178 B, and two other exception conditions added level-7-to-8 inversions of 650 B and 653 B. The grid retained 12 growth cells and four worsened inversions, two of them new. [Boundary protocol](boundaries.py) · [Boundary receipts](evidence/aux.jsonl) · [Every adverse comparison](evidence/adverse.csv)
+
+## Six specialist dispositions
+
+| Lane | Result and scope |
+| --- | --- |
+| [A · Image residuals](a/README.md) | Both automatic replacements rejected (E). A1 improved on the experimental Z14 leaf by 19,950 B at level 8 and still grew 3,842 B against each stock product. A2 grew 23,792 B. Both added inversions. The direct A1 residual signal is promising (C) in its measured leaf scope. |
+| [B · Translation-invariant copies](b/README.md) | Promising (C) on the shifted-template body diagnostic. Two chord lengths are one synthetic family. Removing three influential template groups reverses the result against KLZMA and HB1. General route rejected (E). Standalone body use is blocked (F) pending protected length and integrity framing. |
+| [C · Automatic level 8](c/README.md) | Both gate variants rejected (E). G saved 6,671 B (13.38%) vs stock level 8 on ten diagnostic inputs, with four wins, five ties and one loss. One recovered STORE case supplied 6,051 B (90.71%). Without it, savings fall to 1.76%. G enlarged rook by 106 B and introduced a 21 B MIME inversion. Q on the HB1 overlay saved 480 B against its overlay control and introduced its own inversion. Shared gains cannot be added. |
+| [D · Specialist rebuild](d/README.md) | The nested preset switch was rejected (E). Main `-9e` grew 2,717 B, and the gate still reaches the historical sorter. The RC pins lack the corresponding rebuild service (D for an equivalent RC comparison). The earlier specialist implementations keep their attribution. |
+| [E · KLZH2 work memory](e/README.md) | Promising (C) for direct requested heap on M at internal sublevels 1/2 and 16–65,536 B. The ordered request peak was 1,048,596 B vs 1,835,092 B, with TLS history contributing to the difference. RC peaks tied and some warm calls requested more. Whole-process memory, throughput and end-to-end results remain inconclusive (D). |
+| [F · Internal verification](f/README.md) | Independent development joins, decoder witnesses and counterexamples corroborate the route rejection. Five accepted alias cases show why the shifted-copy body requires protected framing. Receipt checks and targeted sanitizers support the tested scope. |
+
+The previous level-8 savings of 10.83% and 14.83% are exposed historical results. The distinct routing study identifies a real fallback opportunity alongside a failed automatic policy. See the [historical crosswalk](evidence/historical-8.csv) and [stacking receipts](c/stack.csv) for paid body costs and conflicting combinations. The [portfolio inventory](../phase4i/c/inventory/README.md) and [Claude reconciliation](../phase4g/CLAUDE-RECONCILIATION.md) provide the baseline for the image, rebuild, structured-data, font, weight, audio and video coverage.
+
+## Evidence and replay
+
+- The primary matrix contains 4,680 logical buffer conditions: four products × 39 generated families × ten presets × T1/4/10. All restored exactly and the matched frame hashes agree across teams. The chosen datasets mostly use S0/S1 and every primary setting recorded one block owner. These rows are repeated conditions on 39 families.
+- The auxiliary panel contains 456 M/N receipts for 228 paired conditions. It includes one >64 MiB multiblock stock bypass with observed 1/2/4/10 workers, and 99 routed KPD2 comparisons. The private safety harness retained 24 input/preset cases, 15 writes, 834 prefix cuts and 6,672 bit flips. The specialist reports retain separate denominators, allocation failure and concurrency checks, and cross-reader refusals. [Safety receipts](evidence/safety.txt) · [Stock I/O](e/path)
+- The [filterable dashboard](evidence/index.html), [complete effect table](evidence/effects.csv) and [adverse table](evidence/adverse.csv) are generated from retained data. The [manifest](SHA256SUMS) covers the cycle. The offline verifier checks the previous 4I manifest as well. Portable Python and Node are required. On a host with `taskpolicy`, run the guarded replay at background QoS. On the reconciliation host the guard passed and background-priority adjustment was unavailable.
+
+```sh
+python3 -B research/native59/phase4cdef/guard.py python3 -B research/native59/phase4i4bc/verify.py
+```
+
+This replay audits evidence and regenerates accounting views. The prior transfer, evaluation drivers and physical measurements are outside the replay. Candidate streaming, current cross-architecture byte parity, GPU parity, natural distributions, sustained load, measured peak footprint, scaling and latency remain unscored. Preserve all earlier exclusions, both frozen packages, recovery fixtures, and the Phase 4G and H rejections. [Owner acceptance](../../../docs/ACCEPTANCE.md) · [Open resource work](https://github.com/adnaneben/kolmo/issues/150) · [Deferred route](https://github.com/adnaneben/kolmo/issues/146)
+
+## Handover and unsigned qualification
+
+Original evidence is at `85577b5b` (primary receipts), `276b8770` (independent join and boundary preregistration) and `57f50334` (boundary receipts, regression tables and dashboard). Reconciliation recovered the last commit and pending verifier from the isolated `work/p4bc` checkout after the original session stopped. The research branch stays on the existing draft. Gate 1 remains on record with its eight exclusions, and Gate 2 remains open for independent replacement, historical codecs 5/18, nested 58→18 recovery, KBZ2 and sorter dependencies, mirrors, artifact provenance and the exact-RC review.
+
+The [unsigned 4I.5 design](../phase4i/b/qualification/README.md) defines workload clearance, independent A/A and paired runs, separate encode, decode and direct latency, physical peaks, scaling, platform parity, uncertainty, external tools and entry gates. The [cycle addendum](qualification.json) records the four planned physical host classes and an illustrative upper bound of 1,010,880 invocations for a full rectangle including warmups and replacement rounds, up to 252,720 per host. The nominal rectangle is 786,240 invocations. The 16 GiB receipt reserve excludes input and output storage. Adnane must separately approve a named survivor and its scoped matrix, sources, host and storage limits. Claude retains independent timing and sealed evaluation. The authorized 4I.5 budget is zero.
+
+**One proposed follow-on experiment.** Keep specialist eligibility first. On preregistered new level-8 generated families, test a bounded single-coder fallback only after the incumbent has declined to STORE. Use a fixed memory allowance and compare the complete protected fallback frame against the exact STORE length `52+n` for the tested single-block service. Charge the failed initial attempt, cap pressure and fallback search in the work ledger. Include at-threshold inputs, difficult near-matches, higher-level outcomes, several distinct recoverable declines and deliberately unhelpful declines. Reject on any paid growth against M or R, any new inversion, or a one-family gain. This is a future proposal following the 4I.4C decision. The source designs used predictive image coding and price-aware Lempel–Ziv parsing as references for independently written prototypes. [Weinberger et al., LOCO-I](https://pubmed.ncbi.nlm.nih.gov/18262969/) · [Ferragina et al., bit-optimal Lempel–Ziv parsing](https://arxiv.org/abs/0802.0835)

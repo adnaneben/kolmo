@@ -1,0 +1,51 @@
+{
+  "status": "NO-GO, proposal only",
+  "survivor": null,
+  "authorized_invocations": 0,
+  "authorized_spend": 0,
+  "authorized_host_hours": 0,
+  "actual_invocations": 0,
+  "results": [],
+  "owner": "Adnane",
+  "independent_owner": "Claude under separate authorization only",
+  "inherits": "../phase4i/b/qualification/matrix.json",
+  "physical": [
+    "Apple M5",
+    "Intel x86-64",
+    "AMD x86-64",
+    "independent ARM64"
+  ],
+  "illustration": {
+    "categories": 13,
+    "sizes": 4,
+    "effective_levels": 10,
+    "hosts": 4,
+    "tuples": 2080,
+    "primary_references": 2,
+    "teams": [
+      1,
+      4,
+      10
+    ],
+    "phases": [
+      "encode",
+      "decode",
+      "direct-round-trip"
+    ],
+    "comparison_cells": 37440,
+    "arms": [
+      "reference",
+      "duplicate",
+      "candidate"
+    ],
+    "scored_rounds": 6,
+    "warmups": 1,
+    "replacements_at_most": 2,
+    "nominal": 786240,
+    "maximum": 1010880,
+    "per_host_maximum": 252720,
+    "receipt_budget_per_invocation_bytes": 16384,
+    "receipt_reserve_GiB_total": 16,
+    "inputs_and_outputs_costed_separately": true
+  }
+}
