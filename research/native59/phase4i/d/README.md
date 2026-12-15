@@ -33,3 +33,24 @@ The [4H historical table](../../phase4h/evidence/cases.csv) shows gray as GRAPH/
 [edge.py](edge.py) contains the complete deterministic recipes, seeds and group order. All controls are new synthetic development data under the repository licence. Regenerate in a fresh directory with `edge.py plan OUT`, then `edge.py NAME OUT LIB` for each name in the emitted order and `edge.py verify OUT`, each using the guarded invocation above with the lab's pinned libraries. No command downloads data. Hold each related set together. Count related PGM variants as one family, PPM as one, XML as one and SQL as one. Cases are deliberately thin.
 
 The PGM file threshold varies only comment length, with a 511 × 256 raster. The pixel threshold holds file size constant at 128 KiB and changes geometry. A single complete raster of exactly 65,537 bytes is impossible because the length is prime and the [header check](https://github.com/adnaneben/kolmo/blob/8e2d15029a09eebb9060f473a774c944774304c8/src/plan/meta.c#L202) requires a stride of at least two and four or more rows. The nearest larger legal control has 198 × 331 pixels. Multi-block nonzero phase remains open. PPM compares flat and correlated RGB samples. XML has Arabic and a namespace, while SQL includes DDL, escaped apostrophes and NULL. Whitespace varies their exact lengths by one byte around the 64 KiB gate. A missing dictionary flag alone cannot establish why the dictionary was absent.
+
+## Stock observations on exposed inputs
+
+The [112 planned conditions](edge-plan.jsonl) produced [112 successful archives](edge-obs.jsonl). Each clean frame matched its diagnostic build byte for byte and restored the original bytes through M, R and R0. The 56 paired M and R archive hashes matched. On both pins, the level 9 PGM at threshold, correlated PPM, XML and SQL threshold cases had identical archive hashes for T1, T4 and T10. Every job recorded one worker taking a top-level block. This is a single-block result. It gives no evidence of speedup or total activity inside a codec.
+
+Per pin, the 28 image conditions contain 14 KIMG bypasses and 14 actual KIMG trials. Eight trials won and six lost. No zero-size KIMG decline was observed. The eight winners account for 1,080,513 of 5,568,896 valid input-condition bytes across that pin's full 56-cell edge panel (19.40%). This share includes thread repetitions and has no workload interpretation.
+
+| Generated input | Level 8 frame | Level 9 frame | Ultra frame | KIMG trial payload at 9 and U |
+| --- | ---: | ---: | ---: | ---: |
+| PGM 131,071 B | GRAPH 63,516 | GRAPH 63,516 | CMI 61,756 | Bypassed |
+| PGM 131,072 B | GRAPH 63,516 | KIMG 62,892 | CMI 61,756 | 62,840 |
+| PGM 131,073 B | GRAPH 63,517 | KIMG 62,893 | CMI 61,756 | 62,841 |
+| PGM 65,535 pixels | BWT 32,160 | BWT 32,160 | CM 31,058 | Bypassed |
+| PGM 65,536 pixels | BWT 32,164 | BWT 32,164 | CM 31,034 | Bypassed |
+| PGM 65,538 pixels | BWT 32,644 | KLZMA 33,511 | CM 31,308 | 96,790 |
+| PPM correlated | KLZMA 70,827 | KIMG 44,445 | KIMG 44,445 | 44,393 |
+| PPM flat | BWT 160 | BWT 160 | BWT 160 | 152 |
+
+Values are complete T1 archive bytes for both M and R except for the separately identified trial column. All level 8 image jobs bypassed KIMG. On flat RGB the 152-byte KIMG trial loses against a 108-byte BWT payload even though the latter occupies 160 bytes after the common 52-byte overhead. A trial alone is ineligible for a complete-archive regret calculation. The 65,538-pixel high-comment case shows a pre-existing inversion of **+867 B** from level 8 to 9. Ultra ties level 9 on both PPMs and level 8 ties 9 on several controls. These observations do not establish any improvement from a new codec.
+
+At 65,535 / 65,536 / 65,537 bytes, XML took KLZH2 flag 1 at level 5 (6,308 B each), BWT flag 0 at levels 8 and 9 (3,384 / 3,352 / 3,356 B) and CM flag 0 at Ultra (2,141 B each). SQL took flag 2 at every level, with KLZH2 (8,267 B each), BWT (4,810 / 4,778 / 4,782 B) and CM (3,634 B each) respectively. No automatic frame used flag 9. The trace does not record every planner branch, so the exact dictionary proposal or cancellation remains unknown.

@@ -25,7 +25,13 @@ def execute(d,mode):
             for pin in ['M','R']:
                 r=cell(item,x,pin,l,t,mem=m*MIB)
                 if r['id'] in done:continue
-                o,f=system(d,r,x)
+                try:
+                    o,f=system(d,r,x)
+                except ValueError as exc:
+                    if exc.args[0]!=('encode',-12,r['id'],pin,0) or l!=9 or m>=1024:raise
+                    f=None
+                    o=dict(id=r['id'],status='unsupported',reason='memory admission -12',workers=None,
+                        size=None,wire=None,restored=None,calls=[],eligible=[],alternatives=[],blocks=[])
                 with out.open('a') as fp:fp.write(encode(dict(plan=r,obs=o)))
                 del o,f
         print(n,flush=True)
