@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Kolmo · Development coverage</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#112e39;background:#f2f5f3;font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:1260px;margin:auto;padding:32px 4%}
+header{border-top:4px solid #08645c;padding-top:16px}small,summary{font-weight:650;letter-spacing:.055em}h1{font-size:clamp(29px,5vw,49px);line-height:1.1;letter-spacing:-.045em;margin:16px 0}
+p{max-width:88ch;margin:10px 0;color:#385865}.tag{float:right;background:#ffe1d4;color:#86341d;padding:4px 10px;letter-spacing:0;border-radius:5px}
+nav,.metrics{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}label{flex:1;font-size:13px;font-weight:600;min-width:120px}select,input,button{width:100%;font:inherit;color:inherit;padding:9px;background:white;border:1px solid #b5c7ca;border-radius:6px}button{background:#075754;color:white;align-self:end;width:84px;cursor:pointer}
+.metrics div{flex:1;min-width:146px;background:white;border:1px solid #d1dddd;border-radius:8px;padding:14px}.metrics b{display:block;font-size:26px;letter-spacing:-.03em}
+.wrap{overflow:auto;max-height:57vh;border:1px solid #d1dddd;border-radius:8px}table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;text-align:right;font-size:13px;background:white;font-variant-numeric:tabular-nums}th{position:sticky;top:0;background:#123640;color:white;text-align:right}th,td{padding:9px;border-bottom:1px solid #e4ebea}td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#eef8f5}.loss{color:#af3819;font-weight:650}.gain{color:#006854;font-weight:650}a{color:#095b58}details{margin:20px 0}footer{padding:20px 0}
+</style></head><body><main>
+<header><small>KOLMO &nbsp; / &nbsp; 0.0.3 &nbsp; / &nbsp; 4I.4C <span class="tag">NO-GO</span></small>
+<h1>Which files changed?</h1><p>N uses a periodic integer model after automatic planning. One development family accounted for the entire gain. Boundary probes found growth. No fresh evaluation or timing ran.</p></header>
+<nav>
+<label>Panel<select id="panel"><option value="dev">39 families</option><option value="aux">Boundaries</option></select></label>
+<label>Comparator<select id="control"><option>M</option><option>R</option><option>R0</option></select></label>
+<label>Level<select id="level"><option value="9">9</option><option value="8">8</option><option value="10">Ultra</option><option value="7">7</option><option value="6">6</option><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option><option value="">All levels</option></select></label>
+<label>Threads<select id="team"><option>1</option><option>2</option><option>4</option><option>10</option></select></label>
+<label>Show<select id="subset"><option value="">All</option><option>Routed</option><option>Growth</option><option>Inversions</option><option>New inversions</option><option>Probe failure</option></select></label>
+<label>Find family<input id="find" type="search" placeholder="e.g. cadence"></label><button id="reset">Reset</button>
+</nav>
+<section class="metrics" id="metrics" aria-live="polite"></section>
+<p id="note"></p>
+<div class="wrap"><table><thead><tr><th>Family</th><th>Size</th><th>Level</th><th>Raw B</th><th>Stock B</th><th>N B</th><th>Δ B</th><th>Stock → N</th><th>Workers</th><th>Increase vs prior level</th><th>Probe</th></tr></thead><tbody id="rows"></tbody></table></div>
+<details><summary>How to read this screen</summary><p>Negative deltas are savings. M is main, R the actual RC and R0 the previous RC. A pair like 24/1 is the codec and transform flag. D2 is the private representation. Worker counts cover observed outer block owners only. Dash means unobserved or unavailable. U fails its probe margin if stock divided by the fast probe is at most 1/8.</p><p>Development comprises 4,680 logical cells. Each comparison pairs N with one of three controls. The boundary study pairs N with M only. T2 appears only on selected boundaries. Combining levels repeats files. S0 is below 4 KiB, S1 below 1 MiB, S2 through 64 MiB, S3 above that.</p></details>
+<footer><a href="effects.csv">All comparisons</a> · <a href="adverse.csv">Adverse evidence</a> · <a href="sensitivity.json">Sensitivity</a> · <a href="../README.md">Decision</a></footer>
+</main><script type="application/json" id="payload">@@DATA@@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const [names,values]=JSON.parse(el('payload').textContent);
+const data=values.map(v=>Object.fromEntries(names.map((n,i)=>[n,v[i]])));
+const fmt=v=>v==null?'—':v.toLocaleString('en-US');
+function update(){
+ const aux=el('panel').value==='aux';
+ el('control').disabled=aux;
+ if(aux)el('control').value='M';
+ const s=el('subset').value,query=el('find').value.trim().toLowerCase();
+ const fail=x=>x.stock_over_probe!=null&&x.stock_over_probe<=0.125;
+ const r=data.filter(x=>['panel','control','level','team'].every(k=>!el(k).value||String(x[k])===el(k).value)&&x.key.includes(query)&&
+ (!s||({'Routed':x.route==='periodic','Growth':x.delta>0,'Inversions':x.now_inversion>0,'New inversions':x.added,'Probe failure':fail(x)})[s]));
+ const sum=k=>r.reduce((a,x)=>a+x[k],0),a=sum('base'),b=sum('new');
+ el('metrics').innerHTML=[['Pairs',fmt(r.length)],['Stock bytes',fmt(a)],['N bytes',fmt(b)],['Savings',a?((1-b/a)*100).toFixed(3)+'%':'—'],['Wins / ties / losses',[r.filter(x=>x.delta<0).length,r.filter(x=>!x.delta).length,r.filter(x=>x.delta>0).length].join(' / ')]].map(([n,v])=>'<div>'+n+'<b>'+v+'</b></div>').join('');
+ el('note').textContent=r.length?'Paired complete archive lengths for this selection. Repeated levels and boundary probes are diagnostic.':'No recorded comparison for these filters. T2 is limited to boundary probes.';
+ el('rows').innerHTML=r.sort((x,y)=>y.delta-x.delta||x.key.localeCompare(y.key)).map(x=>'<tr>'+[x.key,x.bin,x.level===10?'U':x.level,fmt(x.n),fmt(x.base),fmt(x.new),fmt(x.delta),x.before+' → '+x.after,fmt(x.worker),x.now_inversion===null?'—':fmt(x.now_inversion)+(x.added?' new':''),fail(x)?'Failed':x.stock_over_probe===null?'—':'Above cutoff'].map((v,i)=>'<td class="'+(i===6&&x.delta<0?'gain':(i===6&&x.delta>0||i===9&&x.added||i===10&&fail(x))?'loss':'')+'">'+v+'</td>').join('')+'</tr>').join('');
+ return r.length;
+}
+document.querySelectorAll('select,input').forEach(x=>x.oninput=update);
+el('reset').onclick=()=>{document.querySelectorAll('select').forEach(x=>x.selectedIndex=0);el('find').value='';update()};
+update();
+</script></body></html>
