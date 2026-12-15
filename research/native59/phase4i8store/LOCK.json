@@ -1,0 +1,63 @@
+{
+  "decision": "one fresh STORE fallback evaluation",
+  "preregistration": "3e9a99bde0b669bbc15bc9e6cefa641cdf515b30",
+  "native_source": "4cacffec93f9ca9db466413e37917728ef8b26a7",
+  "pins": {
+    "M": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "R": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a"
+  },
+  "code": {
+    "PLAN.md": "0c1a416e81d3270b29bb10d373a527514bb027cac50cdf0690e172754cf279af",
+    "recipes.py": "11aa1f39f13f0f8fdc83d41234c3b2d9980a5fb377f01a87f25948fd085fdb79",
+    "fallback.h": "f4e36a3c880c1467dd42c754ece0804ac3b7867f102bb1ed55d043f82fb7ccd8",
+    "build.py": "cf42b711979b1b4f8832faa3b23e8c66d1de581438238518e847849287576211",
+    "run.py": "42787eac3f62101e7b5e41f44ab568f55545cbf3c370c52511c466ef92704366",
+    "guarded.py": "b850a6fb7a293d0b1f079403f0a10513a78d79b97ee981672de8ae1754689272",
+    "score.py": "6c7b6fe3a39308c7c76993e47f497e2c809228fb2dcc18a97c0da1d9a8b5a351",
+    "../phase4i/service.c": "211ca55df8498382ff89612e66a83530622cd8235eae52a8e831b79a2ac478b9",
+    "../phase4i/make.py": "9422b11fd629dcf95389645b36e109ed56dcd875830a30fe8112332f9f45ee80",
+    "../phase4i/lab.py": "daf62c58adc0ec3cf375631d898b78703883d20eebef8a1d3be6c5e84fa891f1",
+    "../phase4cdef/guard.py": "fb60ee9eac4be6d05539e9fcb2f8f047486ff6919e47c6bea61ad2fcbc86d2b7",
+    "evidence/builds.json": "4a3bec6f68ec10c7231016e8a1ec6d87af84767748f6b02e82eb7a116ec4b522",
+    "evidence/dev-score.json": "3afedcad30331a8ccc341ce0e27772c21bc26b20238c680bf4f0b9f174cd147c"
+  },
+  "libraries": {
+    "M-clean": "73d7309c1b86117183414b73ae5f2106ce682d348648d0a7a5c3ccc4b66c5204",
+    "R-clean": "44999428246ee1fba1cf82efdfd8867ca19fbd08efb4a9f40dd8b69d3ad46a6d",
+    "S-clean": "52cdd42ca89e37a37f0a6b12deeb676263dbdefbcfa0a697342d4c9fdf8b7ea6",
+    "S-trace": "568c8cdf860a5b60603996d20c7f32905538a9617a3505075198e21ee16912c1"
+  },
+  "settings": [
+    [
+      7,
+      1
+    ],
+    [
+      8,
+      1
+    ],
+    [
+      9,
+      1
+    ],
+    [
+      8,
+      4
+    ],
+    [
+      8,
+      10
+    ]
+  ],
+  "automatic_policy": "unchanged from development, ordinary outer one-block buffer CPU at preset 8, raw 4096 <= n < 65536, after full-block BWT and only at STORE, one KLZMA-1 worker and 2% paid STORE margin",
+  "memory": 1073741824,
+  "output_cap": "2*n+4096",
+  "family_weights": "one complete level-8 T1 size per preregistered fresh family",
+  "acceptance": "PLAN.md decision rules, unchanged from development, both stock levels 7/8/9, score.py",
+  "size_goal": "at least two distinct actual automatic fallback wins each at least 2% smaller than M and R, positive sum gain against each, zero growth, zero new or worsened inversions",
+  "max_primary_calls": 160,
+  "additional_short_cap_calls": 4,
+  "scratch_limit_bytes": 1073741824,
+  "no_retries": "exactly one fresh evaluation, append-only attempt/receipt ledger, resume solely unattempted cells with same lock",
+  "independent_authorized": 0
+}

@@ -8,6 +8,7 @@ from pathlib import Path
 from recipes import catalog
 
 MEM = 1 << 30
+ERR_MEMORY = -12  # src/kolmo.h in both pinned stock products
 ARMS = ("M-clean", "R-clean", "S-clean", "S-trace")
 READERS = set(ARMS[:3])
 SETTINGS = ((7, 1), (8, 1), (9, 1), (8, 4), (8, 10))
@@ -61,7 +62,7 @@ def audit(directory, split):
                 assert row["source"] == source and len(source) == 64 and int(source, 16) >= 0
                 assert row["output_cap"] == 2 * n + 4096
                 if memory != MEM:
-                    assert row["status"] == -7 and not row["stats"]["attempted"]
+                    assert row["status"] == ERR_MEMORY and not row["stats"]["attempted"]
                     short += 1
                     continue
                 if row["status"] <= 0:
