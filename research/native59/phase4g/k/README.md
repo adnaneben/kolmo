@@ -121,9 +121,14 @@ reader change.
 ## Untimed results
 
 [Machine transcript](evidence.txt) from Darwin arm64, Apple clang
-21.0.0, source checkpoint 2fa19a12. Both optimized and ASan/UBSan
+21.0.0, source integrated at 182027a2. Both optimized and ASan/UBSan
 replays completed with exit status zero and byte-identical output.
-No separate TSan run was made here. The transcript SHA-256 is
+The integration run of [race.sh](race.sh) separately instrumented the
+exact KRANS primitive and its disjoint caller with ThreadSanitizer.
+At 2, 4 and 10 simultaneous calls every output and stock read matched
+the [reference rows](../../phase4cdef/krans-pack/concurrent.csv), with
+zero internal packed heap requests. This does not cover KLZH2 buffer
+reuse or KRC1. The optimized and ASan/UBSan transcript SHA-256 is
 `afaf577dff6165c62c98153aa71ee7ba901317d09df9e02eff68034ead6e4dc7`.
 The first seven lines contain the original differential, concurrent
 results and additional buffer tests. The two CSV sections contain every
@@ -190,4 +195,5 @@ cmp "$out/opt.txt" "$k/evidence.txt"
 CFLAGS='-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer' \
     python3 -B "$g" sh "$k/check.sh" > "$out/san.txt"
 cmp "$out/opt.txt" "$out/san.txt"
+python3 -B "$g" sh "$k/race.sh"
 ```

@@ -25,7 +25,7 @@ Other prerequisites include [#127](https://github.com/adnaneben/kolmo/pull/127) 
 
 ## Checks and control identity
 
-At inspection the old #125, #132 and #133 tips showed CI failures. Their replacements passed #151's checks, including fuzz. #151 reports local per-commit make check, release docs, deterministic frames, size ledger and final sanitizers. Its cross-route comparisons and 730-entry comparison to the older binary are reported evidence, not a new run. The changed ordinary setting was generated bf16 at level 2. The raw ledger delta in the JSON distinguishes new PDF rows from changed shared entries.
+At inspection the old #125, #132 and #133 tips showed CI failures. Their replacements passed #151's checks, including fuzz. #151 reports local per-commit make check, release docs, deterministic frames, size ledger and final sanitizers. Its cross-route comparisons and 730-entry comparison to the older binary are historical evidence. We independently compared the tracked ledgers. Of 670 old rows, 669 stayed identical and generated bf16 at level 2 changed. Sixty new PDF rows bring the ledger to 730. No row was removed.
 
 [#155](https://github.com/adnaneben/kolmo/pull/155), [#157](https://github.com/adnaneben/kolmo/pull/157) and [#158](https://github.com/adnaneben/kolmo/pull/158) are stacked research drafts. [#156](https://github.com/adnaneben/kolmo/pull/156) is a separate fixture scanner. Their latest CI statuses were green with fuzz skipped. #150 remains an open issue. No review sign-off follows from an empty review list.
 
