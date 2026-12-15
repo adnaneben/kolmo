@@ -1,0 +1,570 @@
+{
+  "advance": false,
+  "attempted_input_bytes_t1": 0,
+  "attempted_t1": 0,
+  "below_floor_refusals": 4,
+  "defects": [],
+  "discarded_bwt_output_bytes_t1": 0,
+  "effects": [
+    {
+      "after_inversions_78_89": [
+        897,
+        0
+      ],
+      "before_inversions_78_89": [
+        897,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          38579,
+          39476,
+          38973
+        ],
+        "stock": [
+          38579,
+          39476,
+          38973
+        ]
+      },
+      "control": "M",
+      "delta": 0,
+      "family": "paint",
+      "key": "paint",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        897,
+        0
+      ],
+      "before_inversions_78_89": [
+        897,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          38579,
+          39476,
+          38973
+        ],
+        "stock": [
+          38579,
+          39476,
+          38973
+        ]
+      },
+      "control": "R",
+      "delta": 0,
+      "family": "paint",
+      "key": "paint",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        231,
+        0
+      ],
+      "before_inversions_78_89": [
+        231,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          42689,
+          42920,
+          40263
+        ],
+        "stock": [
+          42689,
+          42920,
+          40263
+        ]
+      },
+      "control": "M",
+      "delta": 0,
+      "family": "chains",
+      "key": "chains",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        231,
+        0
+      ],
+      "before_inversions_78_89": [
+        231,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          42689,
+          42920,
+          40263
+        ],
+        "stock": [
+          42689,
+          42920,
+          40263
+        ]
+      },
+      "control": "R",
+      "delta": 0,
+      "family": "chains",
+      "key": "chains",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        0,
+        0
+      ],
+      "before_inversions_78_89": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          46883,
+          46784,
+          46031
+        ],
+        "stock": [
+          46883,
+          46784,
+          46031
+        ]
+      },
+      "control": "M",
+      "delta": 0,
+      "family": "opcodes",
+      "key": "opcodes",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        0,
+        0
+      ],
+      "before_inversions_78_89": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          46883,
+          46784,
+          46031
+        ],
+        "stock": [
+          46883,
+          46784,
+          46031
+        ]
+      },
+      "control": "R",
+      "delta": 0,
+      "family": "opcodes",
+      "key": "opcodes",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        0,
+        0
+      ],
+      "before_inversions_78_89": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          25405,
+          24098,
+          24098
+        ],
+        "stock": [
+          25405,
+          24098,
+          24098
+        ]
+      },
+      "control": "M",
+      "delta": 0,
+      "family": "brush",
+      "key": "brush",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        0,
+        0
+      ],
+      "before_inversions_78_89": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          25405,
+          24098,
+          24098
+        ],
+        "stock": [
+          25405,
+          24098,
+          24098
+        ]
+      },
+      "control": "R",
+      "delta": 0,
+      "family": "brush",
+      "key": "brush",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        12398,
+        0
+      ],
+      "before_inversions_78_89": [
+        12398,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          25030,
+          37428,
+          25352
+        ],
+        "stock": [
+          25030,
+          37428,
+          25352
+        ]
+      },
+      "control": "M",
+      "delta": 0,
+      "family": "couplets",
+      "key": "couplets",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": true,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        12398,
+        0
+      ],
+      "before_inversions_78_89": [
+        12398,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          25030,
+          37428,
+          25352
+        ],
+        "stock": [
+          25030,
+          37428,
+          25352
+        ]
+      },
+      "control": "R",
+      "delta": 0,
+      "family": "couplets",
+      "key": "couplets",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": true,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        195,
+        0
+      ],
+      "before_inversions_78_89": [
+        195,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          4453,
+          4648,
+          4471
+        ],
+        "stock": [
+          4453,
+          4648,
+          4471
+        ]
+      },
+      "control": "M",
+      "delta": 0,
+      "family": "sparse",
+      "key": "sparse",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        195,
+        0
+      ],
+      "before_inversions_78_89": [
+        195,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          4453,
+          4648,
+          4471
+        ],
+        "stock": [
+          4453,
+          4648,
+          4471
+        ]
+      },
+      "control": "R",
+      "delta": 0,
+      "family": "sparse",
+      "key": "sparse",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        5378,
+        0
+      ],
+      "before_inversions_78_89": [
+        5378,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          4830,
+          10208,
+          4489
+        ],
+        "stock": [
+          4830,
+          10208,
+          4489
+        ]
+      },
+      "control": "M",
+      "delta": 0,
+      "family": "rotate",
+      "key": "rotate",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        5378,
+        0
+      ],
+      "before_inversions_78_89": [
+        5378,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          4830,
+          10208,
+          4489
+        ],
+        "stock": [
+          4830,
+          10208,
+          4489
+        ]
+      },
+      "control": "R",
+      "delta": 0,
+      "family": "rotate",
+      "key": "rotate",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": false,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        0,
+        0
+      ],
+      "before_inversions_78_89": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          65588,
+          65588,
+          65588
+        ],
+        "stock": [
+          65588,
+          65588,
+          65588
+        ]
+      },
+      "control": "M",
+      "delta": 0,
+      "family": "upper",
+      "key": "edge65536",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": true,
+      "worsened_inversion": false
+    },
+    {
+      "after_inversions_78_89": [
+        0,
+        0
+      ],
+      "before_inversions_78_89": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": {
+        "candidate": [
+          65588,
+          65588,
+          65588
+        ],
+        "stock": [
+          65588,
+          65588,
+          65588
+        ]
+      },
+      "control": "R",
+      "delta": 0,
+      "family": "upper",
+      "key": "edge65536",
+      "primary": true,
+      "qualifying_win": false,
+      "routed": false,
+      "store": true,
+      "worsened_inversion": false
+    }
+  ],
+  "emitted_cells": 160,
+  "growth": [],
+  "inversions": [],
+  "max_attempt_estimate": 0,
+  "paired_winning_families": [],
+  "restored_by_all": 160,
+  "selected_t1": 0,
+  "size_totals": {
+    "M": {
+      "candidate": 271150,
+      "mean_family_ratio": 1.0,
+      "ratio": 1.0,
+      "ratio_ci95": [
+        1.0,
+        1.0
+      ],
+      "saved": 0,
+      "stock": 271150,
+      "wins_ties_losses": [
+        0,
+        8,
+        0
+      ],
+      "without_each_family": {
+        "brush": 1.0,
+        "chains": 1.0,
+        "couplets": 1.0,
+        "opcodes": 1.0,
+        "paint": 1.0,
+        "rotate": 1.0,
+        "sparse": 1.0,
+        "upper": 1.0
+      },
+      "worst_delta": 0
+    },
+    "R": {
+      "candidate": 271150,
+      "mean_family_ratio": 1.0,
+      "ratio": 1.0,
+      "ratio_ci95": [
+        1.0,
+        1.0
+      ],
+      "saved": 0,
+      "stock": 271150,
+      "wins_ties_losses": [
+        0,
+        8,
+        0
+      ],
+      "without_each_family": {
+        "brush": 1.0,
+        "chains": 1.0,
+        "couplets": 1.0,
+        "opcodes": 1.0,
+        "paint": 1.0,
+        "rotate": 1.0,
+        "sparse": 1.0,
+        "upper": 1.0
+      },
+      "worst_delta": 0
+    }
+  },
+  "split": "fresh"
+}
