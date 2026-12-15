@@ -37,6 +37,7 @@ def trial(d,arm,x,cap,header,raw):
         if cid==7:
             z=helper(c.CDLL(str(d/'cm1')),'i4_cm',N,P,N,P,N)(x,n,out,cap)
         elif cid==26:
+            if header[45]:return dict(status="requires plain input",arm=arm)
             if not helper(a,'gr6_applies_pub',I,P,N)(x,n):
                 return dict(status='not applicable',arm=arm)
             z=helper(a,'gr6_compress_pub',N,P,N,P,N)(x,n,out,cap)

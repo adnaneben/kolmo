@@ -32,6 +32,10 @@ def check():
     assert {p:builds[p]['pin'] for p in lock['pins']}==lock['pins']
     assert Counter(r['baseline'] for r in table(P/'c/inventory/codecs.csv'))=={'M':27,'R':21,'R0':21}
     assert not json.loads((P/'b/qualification/matrix.json').read_text())['authorized']
+    details=json.loads((P/'coverage.json').read_text())
+    for key,n,*notes in details['separate']:
+        with (P/key).open() as fp:
+            assert sum(1 for _ in fp)==n+int(key.endswith('.csv')),key
     print(len(files),'phase files and source lock verified')
     for name in ['d/test_dashboard','a/verify_panel','a/verify_io','b/verify','special/check','checks/verify']:
         task(name+'.py')
@@ -59,6 +63,8 @@ def check():
             assert int(x['delta'])=={'dev':-448,'transfer':-258}[trial]
     with tempfile.TemporaryDirectory() as work:
         score.run(Path(work))
+        import stack_score
+        stack_score.audit(Path(work))
         for f in Path(work).iterdir():
             # Browser gzip bytes can differ by zlib version. Compare uncompressed data.
             if f.suffix=='.html':

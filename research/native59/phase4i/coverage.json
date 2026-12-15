@@ -1,0 +1,203 @@
+{
+  "date": "2026-12-15 Asia/Riyadh",
+  "scope": "research only, generated or project controls",
+  "unit": "MiB = 1048576 B",
+  "sources": {
+    "inventory": "c/inventory/codecs.csv",
+    "observations": "evidence/observations.jsonl",
+    "by_cell": "evidence/cells.csv",
+    "by_route": "evidence/routes.csv",
+    "disposition": "LOSSES.md"
+  },
+  "host": "Darwin arm64, native clang 21, GPU off",
+  "guard": "../phase4cdef/guard.py",
+  "scores_permitted": [
+    "development byte count",
+    "work counters",
+    "exact reconstruction"
+  ],
+  "development": {
+    "categories": 13,
+    "arms": [
+      "M",
+      "M-rebuild",
+      "R",
+      "R0",
+      "IM",
+      "IR",
+      "IR0",
+      "PM",
+      "PR",
+      "PR0"
+    ],
+    "families": 39,
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      "U"
+    ],
+    "threads": [
+      1,
+      4,
+      10
+    ],
+    "cap_MiB": 1024,
+    "cells": 11700,
+    "shared": "PM/PR/PR0 reuse I calls on identical planner pass-throughs"
+  },
+  "transfer": {
+    "families": 26,
+    "cells": 5460,
+    "levels": "same",
+    "threads": "same",
+    "arms": [
+      "M",
+      "M-rebuild",
+      "R",
+      "R0",
+      "PM",
+      "PR",
+      "PR0"
+    ],
+    "cap_MiB": 1024,
+    "automatic_gate": "rejected, no retry",
+    "lock": "13ad9a5e"
+  },
+  "supplemental_dashboard": {
+    "image_text": 112,
+    "alternate_leaf_controls": 8,
+    "thresholds": 72,
+    "admission_refusals": 8,
+    "refusal_reason": "below level 9 1 GiB floor",
+    "bins": [
+      "S0 <4 KiB",
+      "S1 [4 KiB,1 MiB)",
+      "S2 [1 MiB,64 MiB]",
+      "S3 >64 MiB"
+    ],
+    "sites_KiB": [
+      4,
+      64,
+      128,
+      256,
+      1024,
+      2048,
+      8192,
+      65536
+    ],
+    "offsets_B": [
+      -1,
+      0,
+      1
+    ]
+  },
+  "dashboard": {
+    "planned": 17352,
+    "valid": 17344,
+    "unsupported": 8,
+    "missing": 0,
+    "failed": 0,
+    "counts": "logical cells, not independent calls or total programme coverage"
+  },
+  "separate": [
+    [
+      "a/io.jsonl",
+      9
+    ],
+    [
+      "checks/paths.jsonl",
+      192
+    ],
+    [
+      "special/evidence/frames.csv",
+      99
+    ],
+    [
+      "checks/d/summary.csv",
+      117,
+      "six withheld before generation"
+    ],
+    [
+      "checks/e/raw.jsonl",
+      190
+    ],
+    [
+      "checks/e/video.jsonl",
+      18
+    ],
+    [
+      "evidence/graphs.jsonl",
+      6
+    ],
+    [
+      "d/word.jsonl",
+      12
+    ],
+    [
+      "evidence/stack-cells.csv",
+      240,
+      "17 not applicable including illegal GR6+ transformations"
+    ],
+    [
+      "evidence/primitive.jsonl",
+      728
+    ]
+  ],
+  "missing": [
+    [
+      "all eligible families × all real sizes and paths × caps × workers × modes",
+      "no acceptance verdict on sampled interactions"
+    ],
+    [
+      "natural workloads, weights and clearance",
+      "a/SOURCES.md"
+    ],
+    [
+      "rebuild on R/R0",
+      "ignored setting, N/A"
+    ],
+    [
+      "rebuild in PM",
+      "unsupported, no right to claim capability parity"
+    ],
+    [
+      "private historic readers, graph, streaming and KBZ2",
+      "blocked"
+    ],
+    [
+      "all thresholds and page/phase combinations on valid specialist files",
+      "large stripe controls and partial formats do not substitute"
+    ],
+    [
+      "all authorized stacking and full planner logs",
+      "unobserved edges ineligible for conclusions"
+    ],
+    [
+      "Ultra+ and external compressors",
+      "separate unscored future proposal"
+    ],
+    [
+      "full recovery, cancellation, TLS, simultaneous end-to-end jobs and actual resident peak",
+      "open #150"
+    ],
+    [
+      "real architecture reciprocity, sustained throughput, power, latency and memory",
+      "unmeasured"
+    ],
+    [
+      "independent campaign",
+      "not authorized"
+    ]
+  ],
+  "next": "b/qualification/exclusions.json",
+  "gate_1": "met on record subject to eight exclusions",
+  "gate_2": "open",
+  "phase5": "NO-GO"
+}
