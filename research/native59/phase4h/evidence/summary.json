@@ -1,0 +1,2265 @@
+{
+  "coverage": {
+    "inversions": [
+      {
+        "key": "arm",
+        "level": 10,
+        "pin": "M",
+        "stock": -1553,
+        "trial": 1124
+      },
+      {
+        "key": "arm",
+        "level": 10,
+        "pin": "R",
+        "stock": -1553,
+        "trial": 1124
+      },
+      {
+        "key": "arm",
+        "level": 10,
+        "pin": "R0",
+        "stock": -1553,
+        "trial": 1124
+      },
+      {
+        "key": "dna",
+        "level": 3,
+        "pin": "M",
+        "stock": 585,
+        "trial": 585
+      },
+      {
+        "key": "dna",
+        "level": 7,
+        "pin": "M",
+        "stock": 41,
+        "trial": 41
+      },
+      {
+        "key": "dna",
+        "level": 8,
+        "pin": "M",
+        "stock": 382,
+        "trial": 117
+      },
+      {
+        "key": "dna",
+        "level": 3,
+        "pin": "R",
+        "stock": 585,
+        "trial": 585
+      },
+      {
+        "key": "dna",
+        "level": 7,
+        "pin": "R",
+        "stock": 41,
+        "trial": 41
+      },
+      {
+        "key": "dna",
+        "level": 8,
+        "pin": "R",
+        "stock": 382,
+        "trial": 117
+      },
+      {
+        "key": "dna",
+        "level": 3,
+        "pin": "R0",
+        "stock": 585,
+        "trial": 585
+      },
+      {
+        "key": "dna",
+        "level": 7,
+        "pin": "R0",
+        "stock": 41,
+        "trial": 41
+      },
+      {
+        "key": "dna",
+        "level": 8,
+        "pin": "R0",
+        "stock": 382,
+        "trial": 117
+      },
+      {
+        "key": "events",
+        "level": 6,
+        "pin": "M",
+        "stock": 15,
+        "trial": 15
+      },
+      {
+        "key": "events",
+        "level": 6,
+        "pin": "R",
+        "stock": 15,
+        "trial": 15
+      },
+      {
+        "key": "events",
+        "level": 6,
+        "pin": "R0",
+        "stock": 15,
+        "trial": 15
+      },
+      {
+        "key": "offset",
+        "level": 10,
+        "pin": "M",
+        "stock": -200,
+        "trial": 802
+      },
+      {
+        "key": "offset",
+        "level": 6,
+        "pin": "M",
+        "stock": 29,
+        "trial": 29
+      },
+      {
+        "key": "offset",
+        "level": 8,
+        "pin": "M",
+        "stock": 65475,
+        "trial": 997
+      },
+      {
+        "key": "offset",
+        "level": 10,
+        "pin": "R",
+        "stock": -200,
+        "trial": 802
+      },
+      {
+        "key": "offset",
+        "level": 6,
+        "pin": "R",
+        "stock": 29,
+        "trial": 29
+      },
+      {
+        "key": "offset",
+        "level": 8,
+        "pin": "R",
+        "stock": 65475,
+        "trial": 997
+      },
+      {
+        "key": "offset",
+        "level": 10,
+        "pin": "R0",
+        "stock": -200,
+        "trial": 802
+      },
+      {
+        "key": "offset",
+        "level": 6,
+        "pin": "R0",
+        "stock": 29,
+        "trial": 29
+      },
+      {
+        "key": "offset",
+        "level": 8,
+        "pin": "R0",
+        "stock": 65475,
+        "trial": 997
+      },
+      {
+        "key": "ties",
+        "level": 2,
+        "pin": "M",
+        "stock": 3,
+        "trial": 3
+      },
+      {
+        "key": "ties",
+        "level": 8,
+        "pin": "M",
+        "stock": 44,
+        "trial": -7
+      },
+      {
+        "key": "ties",
+        "level": 2,
+        "pin": "R",
+        "stock": 3,
+        "trial": 3
+      },
+      {
+        "key": "ties",
+        "level": 8,
+        "pin": "R",
+        "stock": 44,
+        "trial": -7
+      },
+      {
+        "key": "ties",
+        "level": 2,
+        "pin": "R0",
+        "stock": 3,
+        "trial": 3
+      },
+      {
+        "key": "ties",
+        "level": 8,
+        "pin": "R0",
+        "stock": 44,
+        "trial": -7
+      },
+      {
+        "key": "weights",
+        "level": 6,
+        "pin": "M",
+        "stock": 305,
+        "trial": 305
+      },
+      {
+        "key": "weights",
+        "level": 6,
+        "pin": "R",
+        "stock": 305,
+        "trial": 305
+      },
+      {
+        "key": "weights",
+        "level": 6,
+        "pin": "R0",
+        "stock": 305,
+        "trial": 305
+      },
+      {
+        "key": "csv",
+        "level": 9,
+        "pin": "M",
+        "stock": 139,
+        "trial": 157
+      },
+      {
+        "key": "csv",
+        "level": 9,
+        "pin": "R",
+        "stock": 139,
+        "trial": 157
+      },
+      {
+        "key": "csv",
+        "level": 9,
+        "pin": "R0",
+        "stock": 139,
+        "trial": 157
+      },
+      {
+        "key": "drift",
+        "level": 9,
+        "pin": "M",
+        "stock": 9,
+        "trial": 9
+      },
+      {
+        "key": "drift",
+        "level": 9,
+        "pin": "R",
+        "stock": 9,
+        "trial": 9
+      },
+      {
+        "key": "drift",
+        "level": 9,
+        "pin": "R0",
+        "stock": 9,
+        "trial": 9
+      },
+      {
+        "key": "rgb16",
+        "level": 9,
+        "pin": "M",
+        "stock": 32,
+        "trial": 193
+      },
+      {
+        "key": "rgb16",
+        "level": 9,
+        "pin": "R",
+        "stock": 32,
+        "trial": 193
+      },
+      {
+        "key": "rgb16",
+        "level": 9,
+        "pin": "R0",
+        "stock": 32,
+        "trial": 193
+      },
+      {
+        "key": "dbpages",
+        "level": 9,
+        "pin": "M",
+        "stock": -1,
+        "trial": 4822
+      },
+      {
+        "key": "dbpages",
+        "level": 9,
+        "pin": "R",
+        "stock": -1,
+        "trial": 4822
+      },
+      {
+        "key": "dbpages",
+        "level": 9,
+        "pin": "R0",
+        "stock": -1,
+        "trial": 4822
+      },
+      {
+        "key": "packets",
+        "level": 9,
+        "pin": "M",
+        "stock": 1577,
+        "trial": -449
+      },
+      {
+        "key": "packets",
+        "level": 9,
+        "pin": "R",
+        "stock": 1577,
+        "trial": -449
+      },
+      {
+        "key": "packets",
+        "level": 9,
+        "pin": "R0",
+        "stock": 1577,
+        "trial": -449
+      }
+    ],
+    "product": 432,
+    "stock": 344
+  },
+  "fit": {
+    "baseline": {
+      "M": 563554,
+      "R": 563574,
+      "R0": 563574
+    },
+    "direct": {
+      "C0": {
+        "accepted": 19,
+        "b": {
+          "all_raw_fallback": 742413,
+          "baseline": 555466,
+          "bytes": 580274,
+          "delta": 24808,
+          "diagnostic_interval": [
+            1.010032,
+            1.057976
+          ],
+          "largest_gain": [
+            "gray",
+            -237
+          ],
+          "losses": 11,
+          "macro": 0.942323,
+          "n": 19,
+          "ratio": 1.044662,
+          "ties": 1,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 7,
+          "worst": [
+            "crossing",
+            17287
+          ]
+        },
+        "bytes": 555466,
+        "c": {
+          "all_raw_fallback": 979187,
+          "baseline": 555466,
+          "bytes": 804800,
+          "delta": 249334,
+          "diagnostic_interval": [
+            1.356258,
+            1.756551
+          ],
+          "largest_gain": [
+            "uniform",
+            -30
+          ],
+          "losses": 17,
+          "macro": 1.628741,
+          "n": 19,
+          "ratio": 1.448874,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 2,
+          "worst": [
+            "crossing",
+            97557
+          ]
+        },
+        "d": {
+          "all_raw_fallback": 743122,
+          "baseline": 555466,
+          "bytes": 580230,
+          "delta": 24764,
+          "diagnostic_interval": [
+            0.994114,
+            1.167164
+          ],
+          "largest_gain": [
+            "crossing",
+            -10582
+          ],
+          "losses": 16,
+          "macro": 1.052401,
+          "n": 19,
+          "ratio": 1.044582,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 3,
+          "worst": [
+            "rgb16",
+            8407
+          ]
+        },
+        "e": {
+          "all_raw_fallback": 717878,
+          "baseline": 555466,
+          "bytes": 559279,
+          "delta": 3813,
+          "diagnostic_interval": [
+            0.910885,
+            1.283053
+          ],
+          "largest_gain": [
+            "crossing",
+            -32811
+          ],
+          "losses": 14,
+          "macro": 1.196678,
+          "n": 19,
+          "ratio": 1.006865,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 5,
+          "worst": [
+            "weights",
+            8688
+          ]
+        },
+        "j": {
+          "all_raw_fallback": 841905,
+          "baseline": 555466,
+          "bytes": 617825,
+          "delta": 62359,
+          "diagnostic_interval": [
+            0.807589,
+            2.16092
+          ],
+          "largest_gain": [
+            "crossing",
+            -90102
+          ],
+          "losses": 11,
+          "macro": 2.439534,
+          "n": 19,
+          "ratio": 1.112264,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 8,
+          "worst": [
+            "tar",
+            41284
+          ]
+        },
+        "missing": {
+          "deflate": "decline",
+          "empty": "unavailable",
+          "noise": "decline",
+          "offset": "decline",
+          "one": "unavailable"
+        },
+        "prefix": {
+          "all_raw_fallback": 906821,
+          "baseline": 555466,
+          "bytes": 682741,
+          "delta": 127275,
+          "diagnostic_interval": [
+            0.958431,
+            2.196502
+          ],
+          "largest_gain": [
+            "crossing",
+            -32515
+          ],
+          "losses": 11,
+          "macro": 2.494322,
+          "n": 19,
+          "ratio": 1.229132,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 8,
+          "worst": [
+            "tar",
+            41284
+          ]
+        }
+      },
+      "CM": {
+        "accepted": 19,
+        "b": {
+          "all_raw_fallback": 742413,
+          "baseline": 555466,
+          "bytes": 580274,
+          "delta": 24808,
+          "diagnostic_interval": [
+            1.010032,
+            1.057976
+          ],
+          "largest_gain": [
+            "gray",
+            -237
+          ],
+          "losses": 11,
+          "macro": 0.942323,
+          "n": 19,
+          "ratio": 1.044662,
+          "ties": 1,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 7,
+          "worst": [
+            "crossing",
+            17287
+          ]
+        },
+        "bytes": 555466,
+        "c": {
+          "all_raw_fallback": 979187,
+          "baseline": 555466,
+          "bytes": 804800,
+          "delta": 249334,
+          "diagnostic_interval": [
+            1.356258,
+            1.756551
+          ],
+          "largest_gain": [
+            "uniform",
+            -30
+          ],
+          "losses": 17,
+          "macro": 1.628741,
+          "n": 19,
+          "ratio": 1.448874,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 2,
+          "worst": [
+            "crossing",
+            97557
+          ]
+        },
+        "d": {
+          "all_raw_fallback": 743122,
+          "baseline": 555466,
+          "bytes": 580230,
+          "delta": 24764,
+          "diagnostic_interval": [
+            0.994114,
+            1.167164
+          ],
+          "largest_gain": [
+            "crossing",
+            -10582
+          ],
+          "losses": 16,
+          "macro": 1.052401,
+          "n": 19,
+          "ratio": 1.044582,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 3,
+          "worst": [
+            "rgb16",
+            8407
+          ]
+        },
+        "e": {
+          "all_raw_fallback": 717878,
+          "baseline": 555466,
+          "bytes": 559279,
+          "delta": 3813,
+          "diagnostic_interval": [
+            0.910885,
+            1.283053
+          ],
+          "largest_gain": [
+            "crossing",
+            -32811
+          ],
+          "losses": 14,
+          "macro": 1.196678,
+          "n": 19,
+          "ratio": 1.006865,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 5,
+          "worst": [
+            "weights",
+            8688
+          ]
+        },
+        "j": {
+          "all_raw_fallback": 841905,
+          "baseline": 555466,
+          "bytes": 617825,
+          "delta": 62359,
+          "diagnostic_interval": [
+            0.807589,
+            2.16092
+          ],
+          "largest_gain": [
+            "crossing",
+            -90102
+          ],
+          "losses": 11,
+          "macro": 2.439534,
+          "n": 19,
+          "ratio": 1.112264,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 8,
+          "worst": [
+            "tar",
+            41284
+          ]
+        },
+        "missing": {
+          "deflate": "decline",
+          "empty": "unavailable",
+          "noise": "decline",
+          "offset": "decline",
+          "one": "unavailable"
+        },
+        "prefix": {
+          "all_raw_fallback": 906821,
+          "baseline": 555466,
+          "bytes": 682741,
+          "delta": 127275,
+          "diagnostic_interval": [
+            0.958431,
+            2.196502
+          ],
+          "largest_gain": [
+            "crossing",
+            -32515
+          ],
+          "losses": 11,
+          "macro": 2.494322,
+          "n": 19,
+          "ratio": 1.229132,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 8,
+          "worst": [
+            "tar",
+            41284
+          ]
+        }
+      },
+      "CR": {
+        "accepted": 19,
+        "b": {
+          "all_raw_fallback": 742413,
+          "baseline": 555466,
+          "bytes": 580274,
+          "delta": 24808,
+          "diagnostic_interval": [
+            1.010032,
+            1.057976
+          ],
+          "largest_gain": [
+            "gray",
+            -237
+          ],
+          "losses": 11,
+          "macro": 0.942323,
+          "n": 19,
+          "ratio": 1.044662,
+          "ties": 1,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 7,
+          "worst": [
+            "crossing",
+            17287
+          ]
+        },
+        "bytes": 555466,
+        "c": {
+          "all_raw_fallback": 979187,
+          "baseline": 555466,
+          "bytes": 804800,
+          "delta": 249334,
+          "diagnostic_interval": [
+            1.356258,
+            1.756551
+          ],
+          "largest_gain": [
+            "uniform",
+            -30
+          ],
+          "losses": 17,
+          "macro": 1.628741,
+          "n": 19,
+          "ratio": 1.448874,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 2,
+          "worst": [
+            "crossing",
+            97557
+          ]
+        },
+        "d": {
+          "all_raw_fallback": 743122,
+          "baseline": 555466,
+          "bytes": 580230,
+          "delta": 24764,
+          "diagnostic_interval": [
+            0.994114,
+            1.167164
+          ],
+          "largest_gain": [
+            "crossing",
+            -10582
+          ],
+          "losses": 16,
+          "macro": 1.052401,
+          "n": 19,
+          "ratio": 1.044582,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 3,
+          "worst": [
+            "rgb16",
+            8407
+          ]
+        },
+        "e": {
+          "all_raw_fallback": 717878,
+          "baseline": 555466,
+          "bytes": 559279,
+          "delta": 3813,
+          "diagnostic_interval": [
+            0.910885,
+            1.283053
+          ],
+          "largest_gain": [
+            "crossing",
+            -32811
+          ],
+          "losses": 14,
+          "macro": 1.196678,
+          "n": 19,
+          "ratio": 1.006865,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 5,
+          "worst": [
+            "weights",
+            8688
+          ]
+        },
+        "j": {
+          "all_raw_fallback": 841905,
+          "baseline": 555466,
+          "bytes": 617825,
+          "delta": 62359,
+          "diagnostic_interval": [
+            0.807589,
+            2.16092
+          ],
+          "largest_gain": [
+            "crossing",
+            -90102
+          ],
+          "losses": 11,
+          "macro": 2.439534,
+          "n": 19,
+          "ratio": 1.112264,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 8,
+          "worst": [
+            "tar",
+            41284
+          ]
+        },
+        "missing": {
+          "deflate": "decline",
+          "empty": "unavailable",
+          "noise": "decline",
+          "offset": "decline",
+          "one": "unavailable"
+        },
+        "prefix": {
+          "all_raw_fallback": 906821,
+          "baseline": 555466,
+          "bytes": 682741,
+          "delta": 127275,
+          "diagnostic_interval": [
+            0.958431,
+            2.196502
+          ],
+          "largest_gain": [
+            "crossing",
+            -32515
+          ],
+          "losses": 11,
+          "macro": 2.494322,
+          "n": 19,
+          "ratio": 1.229132,
+          "ties": 0,
+          "unpaired": [
+            "empty",
+            "one",
+            "offset",
+            "deflate",
+            "noise"
+          ],
+          "wins": 8,
+          "worst": [
+            "tar",
+            41284
+          ]
+        }
+      }
+    },
+    "legacy_frames": {
+      "A": 746390,
+      "H": 719088,
+      "noMix": 746390
+    },
+    "raw": 2346739,
+    "system": {
+      "M": {
+        "P": {
+          "attempts": 17,
+          "baseline": 563554,
+          "bytes": 564522,
+          "delta": 968,
+          "diagnostic_interval": [
+            0.999392,
+            1.006732
+          ],
+          "largest_gain": [
+            "events",
+            -205
+          ],
+          "losses": 4,
+          "macro": 0.990498,
+          "n": 24,
+          "ratio": 1.001718,
+          "refused_attempts": 0,
+          "ties": 16,
+          "top_level_tags": {
+            "b": 6,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 3037994,
+          "wins": 4,
+          "worst": [
+            "gray",
+            598
+          ]
+        },
+        "Q": {
+          "attempts": 5,
+          "baseline": 563554,
+          "bytes": 678315,
+          "delta": 114761,
+          "diagnostic_interval": [
+            1.007926,
+            1.5558
+          ],
+          "largest_gain": [
+            "empty",
+            0
+          ],
+          "losses": 5,
+          "macro": 1.311487,
+          "n": 24,
+          "ratio": 1.203638,
+          "refused_attempts": 1,
+          "ties": 19,
+          "top_level_tags": {
+            "b": 0,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 378386,
+          "wins": 0,
+          "worst": [
+            "offset",
+            64478
+          ]
+        },
+        "Q2": {
+          "attempts": 4,
+          "baseline": 563554,
+          "bytes": 719307,
+          "delta": 155753,
+          "diagnostic_interval": [
+            1.00641,
+            1.46621
+          ],
+          "largest_gain": [
+            "empty",
+            0
+          ],
+          "losses": 4,
+          "macro": 1.073169,
+          "n": 24,
+          "ratio": 1.276376,
+          "refused_attempts": 1,
+          "ties": 20,
+          "top_level_tags": {
+            "b": 0,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 1296899,
+          "wins": 0,
+          "worst": [
+            "crossing",
+            87252
+          ]
+        },
+        "S": {
+          "attempts": 18,
+          "baseline": 563554,
+          "bytes": 561931,
+          "delta": -1623,
+          "diagnostic_interval": [
+            0.976921,
+            1.013113
+          ],
+          "largest_gain": [
+            "arm",
+            -2677
+          ],
+          "losses": 5,
+          "macro": 0.986617,
+          "n": 24,
+          "ratio": 0.99712,
+          "refused_attempts": 0,
+          "ties": 12,
+          "top_level_tags": {
+            "b": 6,
+            "e": 1,
+            "j": 4
+          },
+          "tried_input_bytes": 3103530,
+          "wins": 7,
+          "worst": [
+            "floats",
+            1488
+          ]
+        },
+        "T": {
+          "attempts": 16,
+          "baseline": 563554,
+          "bytes": 556304,
+          "delta": -7250,
+          "diagnostic_interval": [
+            0.969077,
+            0.999182
+          ],
+          "largest_gain": [
+            "crossing",
+            -2849
+          ],
+          "losses": 3,
+          "macro": 0.971793,
+          "n": 24,
+          "ratio": 0.987135,
+          "refused_attempts": 0,
+          "ties": 13,
+          "top_level_tags": {
+            "b": 6,
+            "e": 1,
+            "j": 3
+          },
+          "tried_input_bytes": 1989417,
+          "wins": 8,
+          "worst": [
+            "gray",
+            598
+          ]
+        },
+        "hindsight_private": {
+          "baseline": 563554,
+          "bytes": 556304,
+          "delta": -7250,
+          "diagnostic_interval": [
+            0.969077,
+            0.999182
+          ],
+          "largest_gain": [
+            "crossing",
+            -2849
+          ],
+          "losses": 3,
+          "macro": 0.971793,
+          "n": 24,
+          "ratio": 0.987135,
+          "ties": 13,
+          "wins": 8,
+          "worst": [
+            "gray",
+            598
+          ]
+        },
+        "regret_T": 0,
+        "short_of_target": 4022
+      },
+      "R": {
+        "P": {
+          "attempts": 17,
+          "baseline": 563574,
+          "bytes": 564542,
+          "delta": 968,
+          "diagnostic_interval": [
+            0.999392,
+            1.006732
+          ],
+          "largest_gain": [
+            "events",
+            -205
+          ],
+          "losses": 4,
+          "macro": 0.990498,
+          "n": 24,
+          "ratio": 1.001718,
+          "refused_attempts": 0,
+          "ties": 16,
+          "top_level_tags": {
+            "b": 6,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 3037994,
+          "wins": 4,
+          "worst": [
+            "gray",
+            598
+          ]
+        },
+        "Q": {
+          "attempts": 5,
+          "baseline": 563574,
+          "bytes": 678335,
+          "delta": 114761,
+          "diagnostic_interval": [
+            1.007926,
+            1.5558
+          ],
+          "largest_gain": [
+            "empty",
+            0
+          ],
+          "losses": 5,
+          "macro": 1.311487,
+          "n": 24,
+          "ratio": 1.203631,
+          "refused_attempts": 1,
+          "ties": 19,
+          "top_level_tags": {
+            "b": 0,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 378386,
+          "wins": 0,
+          "worst": [
+            "offset",
+            64478
+          ]
+        },
+        "Q2": {
+          "attempts": 4,
+          "baseline": 563574,
+          "bytes": 719327,
+          "delta": 155753,
+          "diagnostic_interval": [
+            1.006409,
+            1.466194
+          ],
+          "largest_gain": [
+            "empty",
+            0
+          ],
+          "losses": 4,
+          "macro": 1.073169,
+          "n": 24,
+          "ratio": 1.276367,
+          "refused_attempts": 1,
+          "ties": 20,
+          "top_level_tags": {
+            "b": 0,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 1296899,
+          "wins": 0,
+          "worst": [
+            "crossing",
+            87252
+          ]
+        },
+        "S": {
+          "attempts": 18,
+          "baseline": 563574,
+          "bytes": 561951,
+          "delta": -1623,
+          "diagnostic_interval": [
+            0.976921,
+            1.013112
+          ],
+          "largest_gain": [
+            "arm",
+            -2677
+          ],
+          "losses": 5,
+          "macro": 0.986617,
+          "n": 24,
+          "ratio": 0.99712,
+          "refused_attempts": 0,
+          "ties": 12,
+          "top_level_tags": {
+            "b": 6,
+            "e": 1,
+            "j": 4
+          },
+          "tried_input_bytes": 3103530,
+          "wins": 7,
+          "worst": [
+            "floats",
+            1488
+          ]
+        },
+        "T": {
+          "attempts": 16,
+          "baseline": 563574,
+          "bytes": 556324,
+          "delta": -7250,
+          "diagnostic_interval": [
+            0.969077,
+            0.999182
+          ],
+          "largest_gain": [
+            "crossing",
+            -2849
+          ],
+          "losses": 3,
+          "macro": 0.971793,
+          "n": 24,
+          "ratio": 0.987136,
+          "refused_attempts": 0,
+          "ties": 13,
+          "top_level_tags": {
+            "b": 6,
+            "e": 1,
+            "j": 3
+          },
+          "tried_input_bytes": 1989417,
+          "wins": 8,
+          "worst": [
+            "gray",
+            598
+          ]
+        },
+        "hindsight_private": {
+          "baseline": 563574,
+          "bytes": 556324,
+          "delta": -7250,
+          "diagnostic_interval": [
+            0.969077,
+            0.999182
+          ],
+          "largest_gain": [
+            "crossing",
+            -2849
+          ],
+          "losses": 3,
+          "macro": 0.971793,
+          "n": 24,
+          "ratio": 0.987136,
+          "ties": 13,
+          "wins": 8,
+          "worst": [
+            "gray",
+            598
+          ]
+        },
+        "regret_T": 0,
+        "short_of_target": 4022
+      },
+      "R0": {
+        "P": {
+          "attempts": 17,
+          "baseline": 563574,
+          "bytes": 564542,
+          "delta": 968,
+          "diagnostic_interval": [
+            0.999392,
+            1.006732
+          ],
+          "largest_gain": [
+            "events",
+            -205
+          ],
+          "losses": 4,
+          "macro": 0.990498,
+          "n": 24,
+          "ratio": 1.001718,
+          "refused_attempts": 0,
+          "ties": 16,
+          "top_level_tags": {
+            "b": 6,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 3037994,
+          "wins": 4,
+          "worst": [
+            "gray",
+            598
+          ]
+        },
+        "Q": {
+          "attempts": 5,
+          "baseline": 563574,
+          "bytes": 678335,
+          "delta": 114761,
+          "diagnostic_interval": [
+            1.007926,
+            1.5558
+          ],
+          "largest_gain": [
+            "empty",
+            0
+          ],
+          "losses": 5,
+          "macro": 1.311487,
+          "n": 24,
+          "ratio": 1.203631,
+          "refused_attempts": 1,
+          "ties": 19,
+          "top_level_tags": {
+            "b": 0,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 378386,
+          "wins": 0,
+          "worst": [
+            "offset",
+            64478
+          ]
+        },
+        "Q2": {
+          "attempts": 4,
+          "baseline": 563574,
+          "bytes": 719327,
+          "delta": 155753,
+          "diagnostic_interval": [
+            1.006409,
+            1.466194
+          ],
+          "largest_gain": [
+            "empty",
+            0
+          ],
+          "losses": 4,
+          "macro": 1.073169,
+          "n": 24,
+          "ratio": 1.276367,
+          "refused_attempts": 1,
+          "ties": 20,
+          "top_level_tags": {
+            "b": 0,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 1296899,
+          "wins": 0,
+          "worst": [
+            "crossing",
+            87252
+          ]
+        },
+        "S": {
+          "attempts": 18,
+          "baseline": 563574,
+          "bytes": 561951,
+          "delta": -1623,
+          "diagnostic_interval": [
+            0.976921,
+            1.013112
+          ],
+          "largest_gain": [
+            "arm",
+            -2677
+          ],
+          "losses": 5,
+          "macro": 0.986617,
+          "n": 24,
+          "ratio": 0.99712,
+          "refused_attempts": 0,
+          "ties": 12,
+          "top_level_tags": {
+            "b": 6,
+            "e": 1,
+            "j": 4
+          },
+          "tried_input_bytes": 3103530,
+          "wins": 7,
+          "worst": [
+            "floats",
+            1488
+          ]
+        },
+        "T": {
+          "attempts": 16,
+          "baseline": 563574,
+          "bytes": 556324,
+          "delta": -7250,
+          "diagnostic_interval": [
+            0.969077,
+            0.999182
+          ],
+          "largest_gain": [
+            "crossing",
+            -2849
+          ],
+          "losses": 3,
+          "macro": 0.971793,
+          "n": 24,
+          "ratio": 0.987136,
+          "refused_attempts": 0,
+          "ties": 13,
+          "top_level_tags": {
+            "b": 6,
+            "e": 1,
+            "j": 3
+          },
+          "tried_input_bytes": 1989417,
+          "wins": 8,
+          "worst": [
+            "gray",
+            598
+          ]
+        },
+        "hindsight_private": {
+          "baseline": 563574,
+          "bytes": 556324,
+          "delta": -7250,
+          "diagnostic_interval": [
+            0.969077,
+            0.999182
+          ],
+          "largest_gain": [
+            "crossing",
+            -2849
+          ],
+          "losses": 3,
+          "macro": 0.971793,
+          "n": 24,
+          "ratio": 0.987136,
+          "ties": 13,
+          "wins": 8,
+          "worst": [
+            "gray",
+            598
+          ]
+        },
+        "regret_T": 0,
+        "short_of_target": 4022
+      }
+    }
+  },
+  "transfer": {
+    "baseline": {
+      "M": 128209,
+      "R": 128209,
+      "R0": 128209
+    },
+    "direct": {
+      "C0": {
+        "accepted": 8,
+        "b": {
+          "all_raw_fallback": 152494,
+          "baseline": 149494,
+          "bytes": 152494,
+          "delta": 3000,
+          "diagnostic_interval": [
+            1.001495,
+            1.03047
+          ],
+          "largest_gain": [
+            "dna",
+            -266
+          ],
+          "losses": 4,
+          "macro": 1.003324,
+          "n": 8,
+          "ratio": 1.020068,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 4,
+          "worst": [
+            "packets",
+            1397
+          ]
+        },
+        "bytes": 149494,
+        "c": {
+          "all_raw_fallback": 201350,
+          "baseline": 149494,
+          "bytes": 201350,
+          "delta": 51856,
+          "diagnostic_interval": [
+            1.16416,
+            1.714008
+          ],
+          "largest_gain": [
+            "dbpages",
+            249
+          ],
+          "losses": 8,
+          "macro": 1.97608,
+          "n": 8,
+          "ratio": 1.346877,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 0,
+          "worst": [
+            "wav",
+            14291
+          ]
+        },
+        "d": {
+          "all_raw_fallback": 167918,
+          "baseline": 149494,
+          "bytes": 167918,
+          "delta": 18424,
+          "diagnostic_interval": [
+            1.025847,
+            1.304615
+          ],
+          "largest_gain": [
+            "phrases",
+            -1603
+          ],
+          "losses": 7,
+          "macro": 1.499046,
+          "n": 8,
+          "ratio": 1.123242,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 1,
+          "worst": [
+            "wav",
+            7097
+          ]
+        },
+        "e": {
+          "all_raw_fallback": 173633,
+          "baseline": 149494,
+          "bytes": 173633,
+          "delta": 24139,
+          "diagnostic_interval": [
+            1.037402,
+            1.372305
+          ],
+          "largest_gain": [
+            "map",
+            -1485
+          ],
+          "losses": 6,
+          "macro": 1.478179,
+          "n": 8,
+          "ratio": 1.161471,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 2,
+          "worst": [
+            "wav",
+            11795
+          ]
+        },
+        "j": {
+          "all_raw_fallback": 195876,
+          "baseline": 149494,
+          "bytes": 195876,
+          "delta": 46382,
+          "diagnostic_interval": [
+            0.91972,
+            2.195025
+          ],
+          "largest_gain": [
+            "map",
+            -13255
+          ],
+          "losses": 6,
+          "macro": 2.072315,
+          "n": 8,
+          "ratio": 1.31026,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 2,
+          "worst": [
+            "phrases",
+            25978
+          ]
+        },
+        "missing": {}
+      },
+      "CM": {
+        "accepted": 8,
+        "b": {
+          "all_raw_fallback": 152494,
+          "baseline": 149494,
+          "bytes": 152494,
+          "delta": 3000,
+          "diagnostic_interval": [
+            1.001495,
+            1.03047
+          ],
+          "largest_gain": [
+            "dna",
+            -266
+          ],
+          "losses": 4,
+          "macro": 1.003324,
+          "n": 8,
+          "ratio": 1.020068,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 4,
+          "worst": [
+            "packets",
+            1397
+          ]
+        },
+        "bytes": 149494,
+        "c": {
+          "all_raw_fallback": 201350,
+          "baseline": 149494,
+          "bytes": 201350,
+          "delta": 51856,
+          "diagnostic_interval": [
+            1.16416,
+            1.714008
+          ],
+          "largest_gain": [
+            "dbpages",
+            249
+          ],
+          "losses": 8,
+          "macro": 1.97608,
+          "n": 8,
+          "ratio": 1.346877,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 0,
+          "worst": [
+            "wav",
+            14291
+          ]
+        },
+        "d": {
+          "all_raw_fallback": 167918,
+          "baseline": 149494,
+          "bytes": 167918,
+          "delta": 18424,
+          "diagnostic_interval": [
+            1.025847,
+            1.304615
+          ],
+          "largest_gain": [
+            "phrases",
+            -1603
+          ],
+          "losses": 7,
+          "macro": 1.499046,
+          "n": 8,
+          "ratio": 1.123242,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 1,
+          "worst": [
+            "wav",
+            7097
+          ]
+        },
+        "e": {
+          "all_raw_fallback": 173633,
+          "baseline": 149494,
+          "bytes": 173633,
+          "delta": 24139,
+          "diagnostic_interval": [
+            1.037402,
+            1.372305
+          ],
+          "largest_gain": [
+            "map",
+            -1485
+          ],
+          "losses": 6,
+          "macro": 1.478179,
+          "n": 8,
+          "ratio": 1.161471,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 2,
+          "worst": [
+            "wav",
+            11795
+          ]
+        },
+        "j": {
+          "all_raw_fallback": 195876,
+          "baseline": 149494,
+          "bytes": 195876,
+          "delta": 46382,
+          "diagnostic_interval": [
+            0.91972,
+            2.195025
+          ],
+          "largest_gain": [
+            "map",
+            -13255
+          ],
+          "losses": 6,
+          "macro": 2.072315,
+          "n": 8,
+          "ratio": 1.31026,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 2,
+          "worst": [
+            "phrases",
+            25978
+          ]
+        },
+        "missing": {}
+      },
+      "CR": {
+        "accepted": 8,
+        "b": {
+          "all_raw_fallback": 152494,
+          "baseline": 149494,
+          "bytes": 152494,
+          "delta": 3000,
+          "diagnostic_interval": [
+            1.001495,
+            1.03047
+          ],
+          "largest_gain": [
+            "dna",
+            -266
+          ],
+          "losses": 4,
+          "macro": 1.003324,
+          "n": 8,
+          "ratio": 1.020068,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 4,
+          "worst": [
+            "packets",
+            1397
+          ]
+        },
+        "bytes": 149494,
+        "c": {
+          "all_raw_fallback": 201350,
+          "baseline": 149494,
+          "bytes": 201350,
+          "delta": 51856,
+          "diagnostic_interval": [
+            1.16416,
+            1.714008
+          ],
+          "largest_gain": [
+            "dbpages",
+            249
+          ],
+          "losses": 8,
+          "macro": 1.97608,
+          "n": 8,
+          "ratio": 1.346877,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 0,
+          "worst": [
+            "wav",
+            14291
+          ]
+        },
+        "d": {
+          "all_raw_fallback": 167918,
+          "baseline": 149494,
+          "bytes": 167918,
+          "delta": 18424,
+          "diagnostic_interval": [
+            1.025847,
+            1.304615
+          ],
+          "largest_gain": [
+            "phrases",
+            -1603
+          ],
+          "losses": 7,
+          "macro": 1.499046,
+          "n": 8,
+          "ratio": 1.123242,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 1,
+          "worst": [
+            "wav",
+            7097
+          ]
+        },
+        "e": {
+          "all_raw_fallback": 173633,
+          "baseline": 149494,
+          "bytes": 173633,
+          "delta": 24139,
+          "diagnostic_interval": [
+            1.037402,
+            1.372305
+          ],
+          "largest_gain": [
+            "map",
+            -1485
+          ],
+          "losses": 6,
+          "macro": 1.478179,
+          "n": 8,
+          "ratio": 1.161471,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 2,
+          "worst": [
+            "wav",
+            11795
+          ]
+        },
+        "j": {
+          "all_raw_fallback": 195876,
+          "baseline": 149494,
+          "bytes": 195876,
+          "delta": 46382,
+          "diagnostic_interval": [
+            0.91972,
+            2.195025
+          ],
+          "largest_gain": [
+            "map",
+            -13255
+          ],
+          "losses": 6,
+          "macro": 2.072315,
+          "n": 8,
+          "ratio": 1.31026,
+          "ties": 0,
+          "unpaired": [],
+          "wins": 2,
+          "worst": [
+            "phrases",
+            25978
+          ]
+        },
+        "missing": {}
+      }
+    },
+    "legacy_frames": {
+      "A": 144335,
+      "H": 144335,
+      "noMix": 144335
+    },
+    "raw": 667221,
+    "system": {
+      "M": {
+        "P": {
+          "attempts": 6,
+          "baseline": 128209,
+          "bytes": 128572,
+          "delta": 363,
+          "diagnostic_interval": [
+            0.98974,
+            1.020286
+          ],
+          "largest_gain": [
+            "dna",
+            -265
+          ],
+          "losses": 1,
+          "macro": 0.996806,
+          "n": 8,
+          "ratio": 1.002831,
+          "refused_attempts": 0,
+          "ties": 3,
+          "top_level_tags": {
+            "b": 4,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 446761,
+          "wins": 4,
+          "worst": [
+            "y4m",
+            773
+          ]
+        },
+        "Q2": {
+          "attempts": 1,
+          "baseline": 128209,
+          "bytes": 128407,
+          "delta": 198,
+          "diagnostic_interval": [
+            1.0,
+            1.008223
+          ],
+          "largest_gain": [
+            "dna",
+            0
+          ],
+          "losses": 1,
+          "macro": 1.003169,
+          "n": 8,
+          "ratio": 1.001544,
+          "refused_attempts": 0,
+          "ties": 7,
+          "top_level_tags": {
+            "b": 0,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 151552,
+          "wins": 0,
+          "worst": [
+            "dbpages",
+            198
+          ]
+        },
+        "T": {
+          "attempts": 7,
+          "baseline": 128209,
+          "bytes": 133395,
+          "delta": 5186,
+          "diagnostic_interval": [
+            0.994292,
+            1.201725
+          ],
+          "largest_gain": [
+            "dna",
+            -265
+          ],
+          "losses": 2,
+          "macro": 1.073999,
+          "n": 8,
+          "ratio": 1.04045,
+          "refused_attempts": 0,
+          "ties": 2,
+          "top_level_tags": {
+            "b": 4,
+            "e": 0,
+            "j": 1
+          },
+          "tried_input_bytes": 598313,
+          "wins": 4,
+          "worst": [
+            "dbpages",
+            4823
+          ]
+        },
+        "hindsight_private": {
+          "baseline": 128209,
+          "bytes": 128572,
+          "delta": 363,
+          "diagnostic_interval": [
+            0.98974,
+            1.020286
+          ],
+          "largest_gain": [
+            "dna",
+            -265
+          ],
+          "losses": 1,
+          "macro": 0.996806,
+          "n": 8,
+          "ratio": 1.002831,
+          "ties": 3,
+          "wins": 4,
+          "worst": [
+            "y4m",
+            773
+          ]
+        },
+        "regret_T": 4823,
+        "short_of_target": 2928
+      },
+      "R": {
+        "P": {
+          "attempts": 6,
+          "baseline": 128209,
+          "bytes": 128572,
+          "delta": 363,
+          "diagnostic_interval": [
+            0.98974,
+            1.020286
+          ],
+          "largest_gain": [
+            "dna",
+            -265
+          ],
+          "losses": 1,
+          "macro": 0.996806,
+          "n": 8,
+          "ratio": 1.002831,
+          "refused_attempts": 0,
+          "ties": 3,
+          "top_level_tags": {
+            "b": 4,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 446761,
+          "wins": 4,
+          "worst": [
+            "y4m",
+            773
+          ]
+        },
+        "Q2": {
+          "attempts": 1,
+          "baseline": 128209,
+          "bytes": 128407,
+          "delta": 198,
+          "diagnostic_interval": [
+            1.0,
+            1.008223
+          ],
+          "largest_gain": [
+            "dna",
+            0
+          ],
+          "losses": 1,
+          "macro": 1.003169,
+          "n": 8,
+          "ratio": 1.001544,
+          "refused_attempts": 0,
+          "ties": 7,
+          "top_level_tags": {
+            "b": 0,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 151552,
+          "wins": 0,
+          "worst": [
+            "dbpages",
+            198
+          ]
+        },
+        "T": {
+          "attempts": 7,
+          "baseline": 128209,
+          "bytes": 133395,
+          "delta": 5186,
+          "diagnostic_interval": [
+            0.994292,
+            1.201725
+          ],
+          "largest_gain": [
+            "dna",
+            -265
+          ],
+          "losses": 2,
+          "macro": 1.073999,
+          "n": 8,
+          "ratio": 1.04045,
+          "refused_attempts": 0,
+          "ties": 2,
+          "top_level_tags": {
+            "b": 4,
+            "e": 0,
+            "j": 1
+          },
+          "tried_input_bytes": 598313,
+          "wins": 4,
+          "worst": [
+            "dbpages",
+            4823
+          ]
+        },
+        "hindsight_private": {
+          "baseline": 128209,
+          "bytes": 128572,
+          "delta": 363,
+          "diagnostic_interval": [
+            0.98974,
+            1.020286
+          ],
+          "largest_gain": [
+            "dna",
+            -265
+          ],
+          "losses": 1,
+          "macro": 0.996806,
+          "n": 8,
+          "ratio": 1.002831,
+          "ties": 3,
+          "wins": 4,
+          "worst": [
+            "y4m",
+            773
+          ]
+        },
+        "regret_T": 4823,
+        "short_of_target": 2928
+      },
+      "R0": {
+        "P": {
+          "attempts": 6,
+          "baseline": 128209,
+          "bytes": 128572,
+          "delta": 363,
+          "diagnostic_interval": [
+            0.98974,
+            1.020286
+          ],
+          "largest_gain": [
+            "dna",
+            -265
+          ],
+          "losses": 1,
+          "macro": 0.996806,
+          "n": 8,
+          "ratio": 1.002831,
+          "refused_attempts": 0,
+          "ties": 3,
+          "top_level_tags": {
+            "b": 4,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 446761,
+          "wins": 4,
+          "worst": [
+            "y4m",
+            773
+          ]
+        },
+        "Q2": {
+          "attempts": 1,
+          "baseline": 128209,
+          "bytes": 128407,
+          "delta": 198,
+          "diagnostic_interval": [
+            1.0,
+            1.008223
+          ],
+          "largest_gain": [
+            "dna",
+            0
+          ],
+          "losses": 1,
+          "macro": 1.003169,
+          "n": 8,
+          "ratio": 1.001544,
+          "refused_attempts": 0,
+          "ties": 7,
+          "top_level_tags": {
+            "b": 0,
+            "e": 0,
+            "j": 0
+          },
+          "tried_input_bytes": 151552,
+          "wins": 0,
+          "worst": [
+            "dbpages",
+            198
+          ]
+        },
+        "T": {
+          "attempts": 7,
+          "baseline": 128209,
+          "bytes": 133395,
+          "delta": 5186,
+          "diagnostic_interval": [
+            0.994292,
+            1.201725
+          ],
+          "largest_gain": [
+            "dna",
+            -265
+          ],
+          "losses": 2,
+          "macro": 1.073999,
+          "n": 8,
+          "ratio": 1.04045,
+          "refused_attempts": 0,
+          "ties": 2,
+          "top_level_tags": {
+            "b": 4,
+            "e": 0,
+            "j": 1
+          },
+          "tried_input_bytes": 598313,
+          "wins": 4,
+          "worst": [
+            "dbpages",
+            4823
+          ]
+        },
+        "hindsight_private": {
+          "baseline": 128209,
+          "bytes": 128572,
+          "delta": 363,
+          "diagnostic_interval": [
+            0.98974,
+            1.020286
+          ],
+          "largest_gain": [
+            "dna",
+            -265
+          ],
+          "losses": 1,
+          "macro": 0.996806,
+          "n": 8,
+          "ratio": 1.002831,
+          "ties": 3,
+          "wins": 4,
+          "worst": [
+            "y4m",
+            773
+          ]
+        },
+        "regret_T": 4823,
+        "short_of_target": 2928
+      }
+    }
+  }
+}
