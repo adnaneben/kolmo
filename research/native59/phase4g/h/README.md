@@ -13,7 +13,7 @@ no generalization claim. Of 256 rows across four requested teams, 248
 restored exactly and eight recorded codec 18 declines. All emitted bytes
 were invariant across team requests. A and A2 matched. Both overlays
 matched H byte for byte. The T1 and T2 rows also reproduce the first
-panel at b8f31e31. Use T1 alone to count bytes and work.
+panel on the detached development worktree. Use T1 alone to count bytes and work.
 
 | Scope | A or A2 | H or either overlay | Safe without MIX | Main −9 | Codec 18 |
 |---|---:|---:|---:|---:|---:|
@@ -136,7 +136,7 @@ python3 -B "$g" cmp "$d/audit.log" "$h/audit.log"
 ```
 
 Source is d9377d62c257d17ee9b3543ee85c5547af50005c for P4X1 plus
-the [local overlays](compact.patch) at 47469100. [base.sh](base.sh) builds a separate stock library
+the [local overlays](compact.patch) integrated at 0a2759e8. [base.sh](base.sh) builds a separate stock library
 from 8e2d15029a09eebb9060f473a774c944774304c8 for main level 9
 and codec 18 defaults. Darwin arm64, Apple Clang 21.0.0, Python 3.15.2.
 The [control](control.c) and [P4X1 worker](worker.c) use the same 2n+1024

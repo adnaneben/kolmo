@@ -296,9 +296,9 @@ headroom into a future version could remove this wasted attempt.
 
 ## Scope of the recorded runs
 
-The initial encoder at `6324bb1b` generated anchors, threads, public,
+The initial encoder on detached local development commit `6324bb1b` generated anchors, threads, public,
 layouts and attachment evidence using the first five policies. The
-separate sixth policy at `11ed852b` adds the bounded reconstruction
+separate sixth policy on local `11ed852b` (integrated at `d34ab6ae`) adds the bounded reconstruction
 branch only when explicitly selected. This second encoder generated
 proof, diff boundary, repeat, settings, cap, decline and sanitizer rows.
 It repeated the page, BA and AC fit comparisons and matched the earlier
@@ -306,8 +306,10 @@ hashes. The sanitizer subset compares against the earlier layout hashes
 where applicable. The replay script uses this final encoder for all
 policies. The recorded batches were run separately, with 150 full-frame
 checks and 16 further full-frame ablation checks including duplicates.
-[The verifier](check.py) passed across those batches. The combined shell
-entry point has not been run from fresh scratch as a single job.
+[The verifier](check.py) passed across those batches. The consolidated
+replay uses a fresh main archive plus the final overlay for every policy.
+The [coordination ledger](https://github.com/adnaneben/kolmo/issues/57)
+records the integration check separately from these original batches.
 
 ## Reproduction and limits
 
