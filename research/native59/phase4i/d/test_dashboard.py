@@ -54,6 +54,19 @@ class TestDashboard(unittest.TestCase):
     def files(self, plans, obs):
         return dump(self.out / "plan.jsonl", plans), dump(self.out / "obs.jsonl", obs)
 
+    def test_empty_rc(self):
+        m, o = sample()
+        m.update(n=0, system="R")
+        o.update(blocks=[dict(codec="0", flag=0, raw=0, leaves=[], nested=[])],
+                 size=52, calls=[], alternatives=[])
+        d.check_observation(m, o)
+        for bad in (dict(o, size=53), dict(o, blocks=o["blocks"]*2),
+                    dict(o, blocks=[dict(o["blocks"][0], codec="18")])):
+            with self.assertRaises(ValueError):
+                d.check_observation(m, bad)
+        with self.assertRaises(ValueError):
+            d.check_observation(dict(m, system="M"), o)
+
     def test_coverage(self):
         m, o = self.m, self.o
         o["bypassed"] = ["52"]

@@ -78,7 +78,8 @@ def check_frame(m, a):
 
 def check_block(m, b):
     c, f = b["codec"], b["flag"]
-    require(word(c) and nat(f) and f <= 15 and nat(b["raw"]) and b["raw"], "block")
+    require(word(c) and nat(f) and f <= 15 and nat(b["raw"]), "block")
+    require(b["raw"] or (not m["n"] and c == "0" and f == 0 and not b["leaves"] and not b["nested"]), "empty STORE")
     require(not b["leaves"] or c == "12", "unexpected graph leaves")
     for k in ("leaves", "nested"):
         require(isinstance(b[k], list) and all(map(word, b[k])), k)
@@ -113,6 +114,8 @@ def check_observation(m, o):
         return
     require(m["system"] not in ("R", "R0") or m["mode"] == "plain", "ignored RC switch")
     check_frame(m, o)
+    if not m["n"] and o["blocks"]:
+        require(len(o["blocks"]) == 1 and o["size"] == 52 and m["system"] in ("R", "R0", "IR", "IR0", "PR", "PR0"), "RC empty framing")
     for b in o["blocks"]:
         check_block(m, b)
     require(sum(b["raw"] for b in o["blocks"]) == m["n"], "block byte sum")
