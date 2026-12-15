@@ -1,0 +1,106 @@
+{
+  "status": "blocked, specification only, no eligible candidate",
+  "excluded": [
+    "T",
+    "P",
+    "S",
+    "H",
+    "G",
+    "§58",
+    "§59",
+    "all previously exposed inputs"
+  ],
+  "seed": 43317,
+  "source_pins": {
+    "M": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "R": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+    "R0": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2"
+  },
+  "candidate": null,
+  "per_pin_arms": [
+    "stock",
+    "stock_duplicate",
+    "same_pin_with_new_candidate"
+  ],
+  "paths": [
+    "buffer",
+    "file",
+    "pipe",
+    "stream"
+  ],
+  "cpu": [
+    "Apple M5",
+    "Intel x86-64",
+    "AMD x86-64",
+    "independent ARM64"
+  ],
+  "team": [
+    1,
+    4,
+    10
+  ],
+  "tier_primary": [
+    9
+  ],
+  "tier_checks": [
+    8,
+    "U",
+    7,
+    6,
+    5,
+    4,
+    3,
+    2,
+    1
+  ],
+  "class": [
+    "S0",
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "trial_bytes": {
+    "system": 1073741824,
+    "buffer": "2*n+4096",
+    "stream": "min(2*n+4096, 1 GiB) total with identical per-call windows"
+  },
+  "fresh_data_only": true,
+  "phase": [
+    "encode",
+    "decode",
+    "end_to_end"
+  ],
+  "valid_rounds": 6,
+  "invalid_round_allowance": 2,
+  "warmups_per_arm": 1,
+  "load1_strict_max": 8,
+  "predeclared_rotation": [
+    "ABC",
+    "BCA",
+    "CAB",
+    "ACB",
+    "CBA",
+    "BAC"
+  ],
+  "metrics": [
+    "source_sha256",
+    "archive_sha256",
+    "restored_sha256",
+    "exact_compare",
+    "wire_bytes",
+    "utc",
+    "load1",
+    "round",
+    "seed",
+    "arm",
+    "elapsed_ns",
+    "clock_resolution_ns",
+    "cpu_ns",
+    "retired_instructions",
+    "phase_peak_rss",
+    "physical_footprint",
+    "actual_workers",
+    "status",
+    "exclusion_reason"
+  ]
+}

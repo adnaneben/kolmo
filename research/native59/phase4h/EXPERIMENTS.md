@@ -1,0 +1,30 @@
+# Reproduction and chronology
+
+Start from the repository root in a checkout of this draft. No network, installs, scheduler or personal corpus needed. On the shared Mac use the guard for every command. Stop on unknown or active quiet state, serialize all development work and do not access controlled measurement resources.
+
+**Review the package without executing any codec.** This checks the tracked SHA-256 manifest, input generators, baseline and path evidence, reported control and primitive outcomes, restorations, ratios, declines and losses. The first combined audit invoked D from the phase directory and failed to locate its repository-relative manifest. The combined audit now invokes each verifier from the repository root.
+
+~~~sh
+python3 -B research/native59/phase4cdef/guard.py sh research/native59/phase4h/replay.sh
+~~~
+
+**Fresh development reconstruction** on a separate idle development host with matching compiler, Python, zlib and Git objects, if genuinely needed by a reviewer. This is the same guarded command with `--regenerate` appended. It requires the three [system pins](a/build.py), the Python standard library, a C11 compiler, ar, Make, tar, nm and ASan/UBSan. Python optimization must be off. Use a fresh temporary directory on a path without whitespace. No prior corpus is required. No controlled timings. The shell script keeps scratch on success or failure. Allow roughly 3 GiB scratch and 4 GiB available memory as planning allowances, not measured peaks. The main workflow has 1,770 comparison rows plus paths, adverse controls and supplemental tests. The expected CPU work includes all three builds, 30 overlay links and repeated independent reads. Plan a development session of tens of minutes, with no measured runtime guarantee.
+
+The full path was exercised as **individual guarded batches** with incremental evidence. The combined shell recipe was syntax-checked and its default audit executed. It has not been rerun end-to-end as one batch. It fails on any comparison drift and does not rewrite the committed evidence. The host here was Darwin arm64, Apple Clang 21. The vectorizer-disabled private build uses the pinned native auxiliary objects. A Linux-only mismatch between the flag recipe and the assertion was corrected during review. No Linux execution of this package is claimed.
+
+## Sequence and meaning
+
+1. [68d6982a](https://github.com/adnaneben/kolmo/commit/68d6982a10a0ccd682b3a41ef824f31176910cb3) fixes family membership, per-family seed derivation, endpoint and all generated sources. No transfer bytes were generated during fitting. The generator logic is visible, so both populations are development. [history.py](history.py) reads old reports only.
+2. [A](a/BASELINES.md) archived M/R/R0, pinned paths, probes and actual compiler calls. [control_panel.py](control_panel.py) captures each clean system and its diagnostic overlay, then M, R, R0 stock inverse results. The three LZ controls and all 18 controls use the same supplied bytes. Diagnostic calls record codec, level, requested internal threads, n, internal cap, returned size and two internal hashes. All reported primary identities are SHA-256. A/H/no-MIX use a prior research reader and separately named private envelope.
+3. [native.sh](native.sh) and [direct.py](direct.py) compare independent C bodies and Python readers and require identical scalar-option and optimized bytes. [26e037f2](https://github.com/adnaneben/kolmo/commit/26e037f2) retains the first J. Initial fit builds predate J. The old prefix option and final option have separate evidence. Raw binary, object and archive digests are in [builds.json](evidence/builds.json). The C archive changed across builds while the underlying C object stayed identical. Do not equate a different archive digest with a different algorithm.
+4. [57ab3e96](https://github.com/adnaneben/kolmo/commit/57ab3e9698cc0d149c110387cfa7893a9cce628f) locks [T](switch.h), P and Q2 before transfer. [system.py](system.py) matches complete arms, clean vs trace, optimized vs alternate build and stock refusal. [nested.py](nested.py) further checks every distinct private video inner body using the scalar inverse and direct stock intermediates. The accounting parser never changes any decoded input. Additional levels were added to the test runner only. No change to the predictor.
+5. [ca0befba](https://github.com/adnaneben/kolmo/commit/ca0befba) predeclared the separate post-test failure challenge. [9c170d79](https://github.com/adnaneben/kolmo/commit/9c170d79) holds the main evidence. [report.py](report.py) reconstructs the 32 main file rows and 111 larger full-system cells. Each key includes split, pin, level, worker request, rebuild flag, generated source hash, seed, cap, arm, build and reader. Roles and pin-qualified binary records supply the build join. Do not combine repeated arms or use the same panel as independent validation.
+
+## Additional isolated studies
+
+The core replay excludes the separate development studies below. Use the same guard on each command with a fresh absolute scratch directory where required. Inspect existing evidence before repeating an experiment.
+
+- [B](b/README.md) uses `b/replay.sh DIR` with sort/inverse boundaries, cyclic references, sanitizers and exact grid. [C](c/README.md) uses `c/check.sh` with matched symbol probabilities. [Math](math/README.md) uses `math/check.sh`.
+- [D](d/README.md) uses `d/replay.sh DIR`. [E](e/README.md) uses `e/check.py DIR screen`, then `e/check.py DIR oracle`, `e/verify.py DIR` and the independent gap study.
+- [F](f/README.md) uses `f/check.py --mode opt`, scalar, asan, tsan and `f/coarse.py`. Check exact ABI and runtime availability. LeakSanitizer was disabled. No external suppressions were applied to F. Native archive hashes alone do not attest the physical processor or executed ISA.
+- [Path controls](path/README.md) include real regular file and pipe APIs. S3 is an isolated generated zero file at level 1 on stock controls only. CLI, production extraction and candidate file or pipe parity remain open.

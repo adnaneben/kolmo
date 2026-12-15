@@ -8,7 +8,7 @@ for v in opt portable; do
     mkdir "$d"
     flags="-O2 -fno-vectorize -fno-slp-vectorize -ffp-contract=off"
     if [ "$v" = opt ]; then
-        case "$(uname -s)" in Darwin) cpu=-mcpu=native ;; *) cpu=-march=native ;; esac
+        case "$(uname -s)" in Darwin) cpu=-mcpu=native ;; *) cpu="-march=native -fno-plt" ;; esac
         flags="-O3 $cpu -ffp-contract=off"
     elif ! cc --version | grep -qi clang; then
         flags="-O2 -fno-tree-vectorize -ffp-contract=off"
@@ -16,7 +16,7 @@ for v in opt portable; do
     echo "$flags" > "$d/flags"
     for k in b c d e; do CFLAGS="$flags" sh "$p/$k/build.sh" "$d"; done
     extra=""
-    if test -f "$p/j/j.c"; then
+    if test -f "$p/j/j.c" && test "${SKIP_J:-0}" != 1; then
         cc $flags ${JFLAGS:-} -std=c11 -Wall -Wextra -Werror -c "$p/j/j.c" -o "$d/j.o"
         extra="-DWITH_J $d/j.o"
     fi
