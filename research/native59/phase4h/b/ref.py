@@ -84,7 +84,7 @@ def magnitude(top, read):
     return prefix, min(width, 7)
 
 
-def expand(src, start, n):
+def expand(src, start, n, *, explicit=False):
     estimates = {}
     last = {}
     table = []
@@ -109,10 +109,15 @@ def expand(src, start, n):
         return bit
 
     while len(result) < n:
+        limit = 4096
+        if explicit:
+            limit = int.from_bytes(src[at:at+2], "little")
+            require(0 < limit <= 256)
+            at += 2
         require(at < len(src) and src[at] in (0, 1))
         local, new = src[at], {}
         buff = Interval(src, at+1)
-        for _ in range(4096):
+        for counter in range(limit):
             axis = "rank"
             keys = (("r", 1), (("r1", a, b), 12), (("r2", ra//8, rb//8), 20))
             if table:
@@ -134,6 +139,7 @@ def expand(src, start, n):
             rb += b - rb//8
             result.extend(bytes([value]) * repeat)
             if len(result) == n:
+                require(not explicit or counter + 1 == limit)
                 break
         require(buff.dist == 0)
         at = buff.at

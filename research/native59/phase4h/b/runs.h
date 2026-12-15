@@ -61,8 +61,18 @@ static unsigned price(Model *m, unsigned k, unsigned val) {
     p = predict(v,p,12);
     p = predict(w,p,20);
     unsigned q = predict(l,p,12);
+#ifdef H4B_TRIAL
+    size_t before0 = m->r[0].pos, before1 = m->r[1].pos;
+#endif
     if (m->mode != 1) val = decision(m->r,p ? p : 1,val);
     if (m->mode != 0) val = decision(m->r+1,q ? q : 1,val);
+#ifdef H4B_TRIAL
+    if (m->mode == 2) {
+        unsigned type = m->axis ? 2 : (k >= 176);
+        tally(type,p,val,0,m->r[0].pos-before0);
+        tally(type,q,val,1,m->r[1].pos-before1);
+    }
+#endif
     observe(u,val);
     observe(v,val);
     observe(w,val);
