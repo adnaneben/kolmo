@@ -1,0 +1,84 @@
+--- model.c
++++ model.c
+@@ -99,10 +99,12 @@
+ }
+ 
+ static unsigned estimate(const Learner *l, const int16_t *a, const int16_t *b,
+-                         const int *feature) {
++                         const int *feature, const unsigned *live, unsigned count) {
+     int dot = 0;
+-    for (unsigned j = 0; j < SIGNALS; ++j)
++    for (unsigned r = 0; r < count; ++r) {
++        unsigned j = live[r];
+         dot += (a[j] + b[j]) * feature[j];
++    }
+     int d = dot / 4096;
+     if (d < -512) return 1;
+     if (d > 512) return 65535;
+@@ -114,8 +116,10 @@
+     return (int16_t)(w < -8192 ? -8192 : w > 8192 ? 8192 : w);
+ }
+ 
+-static void learn(int16_t *a, int16_t *b, const int *feature, int error) {
+-    for (unsigned j = 0; j < SIGNALS; ++j) {
++static void learn(int16_t *a, int16_t *b, const int *feature, int error,
++                  const unsigned *live, unsigned count) {
++    for (unsigned r = 0; r < count; ++r) {
++        unsigned j = live[r];
+         int step = feature[j] * error;
+         a[j] = adjusted(a[j], step / 262144);
+         b[j] = adjusted(b[j], step / 524288);
+@@ -175,6 +179,7 @@
+         for (int shift = 7; shift >= 3; shift -= 4) {
+             Page *page[MODELS];
+             unsigned support = 0;
++            unsigned live[SIGNALS], count = 0;
+             for (unsigned j = 0; j < models; ++j) {
+                 uint16_t tag;
+                 Page *p = lookup(bank, map, s, j, keys[j], byte, &tag);
+@@ -182,16 +187,24 @@
+                     memset(p, 0, sizeof *p);
+                     p->tag = tag;
+                 }
+-                if (j < CHAIN && (p->count[0][0] | p->count[0][1])) support = j;
++                /* Empty root implies a fresh tree. All four nodes on the
++                 * nibble path are distinct, so all four features are zero.
++                 * Observe still runs for every model after every bit. */
++                if (p->count[0][0] | p->count[0][1]) {
++                    if (j < CHAIN) support = j;
++                    live[count++] = j;
++                }
+                 page[j] = p;
+             }
++            live[count] = MODELS;
+             unsigned node = 1;
+             for (int k = shift; k > shift - 4; --k) {
+                 unsigned p1 = 32768;
+                 int feature[SIGNALS];
+                 int16_t *a = NULL, *b = NULL;
+                 if (mix) {
+-                    for (unsigned j = 0; j < MODELS; ++j) {
++                    for (unsigned r = 0; r < count; ++r) {
++                        unsigned j = live[r];
+                         const uint8_t *c = page[j]->count[node - 1];
+                         feature[j] = learner->power[c[1]] - learner->power[c[0]];
+                     }
+@@ -201,7 +214,7 @@
+                     unsigned bucket = !active ? 0 : streak < 3 ? 1 : streak < 16 ? 2 : 3;
+                     a = learner->weight[(bucket * CHAIN + support) * 4 + (unsigned)k / 2];
+                     b = learner->weight[128 + (classes & 15) * 8 + (unsigned)k];
+-                    p1 = estimate(learner, a, b, feature);
++                    p1 = estimate(learner, a, b, feature, live, count + 1);
+                 } else {
+                     for (unsigned j = 0; j < CHAIN; ++j) {
+                         const uint8_t *c = page[j]->count[node - 1];
+@@ -222,7 +235,8 @@
+                     hi = (hi << 8) | 255u;
+                     lo <<= 8;
+                 }
+-                if (mix) learn(a, b, feature, (int)bit * 65536 - (int)p1);
++                if (mix) learn(a, b, feature, (int)bit * 65536 - (int)p1,
++                               live, count + 1);
+                 for (unsigned j = 0; j < models; ++j)
+                     observe(page[j]->count[node - 1], bit);
+                 node = 2 * node + bit;

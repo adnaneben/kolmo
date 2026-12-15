@@ -1,0 +1,25 @@
+H
+raw=2 backoff=2 mix=10 malformed=500 resealed=212 allocation_failures=24
+91675218a776d53e3ecb33379d66844c3a87f4473dea840440c0497e18d82865
+compact
+slots=1024 distinct=1024 heap=336418
+slots=2048 distinct=1980 heap=647714
+slots=4096 distinct=3149 heap=1270306
+slots=8192 distinct=3735 heap=2146850
+slots=16384 distinct=3979 heap=3850786
+slots=32768 distinct=4167 heap=7258658
+slots=65536 distinct=4229 heap=14074402
+slots=131072 distinct=4314 heap=27705890
+raw=2 backoff=2 mix=10 malformed=500 resealed=212 allocation_failures=24
+91675218a776d53e3ecb33379d66844c3a87f4473dea840440c0497e18d82865
+sparse
+slots=1024 distinct=1024 heap=336418
+slots=2048 distinct=1980 heap=647714
+slots=4096 distinct=3149 heap=1270306
+slots=8192 distinct=3735 heap=2146850
+slots=16384 distinct=3979 heap=3850786
+slots=32768 distinct=4167 heap=7258658
+slots=65536 distinct=4229 heap=14074402
+slots=131072 distinct=4314 heap=27705890
+raw=2 backoff=2 mix=10 malformed=500 resealed=212 allocation_failures=24
+91675218a776d53e3ecb33379d66844c3a87f4473dea840440c0497e18d82865
