@@ -1,0 +1,82 @@
+{
+  "events": {
+    "19/bypassed": 6,
+    "19/rejected": 3,
+    "19/selected": 8,
+    "20/declined": 3,
+    "20/rejected": 3,
+    "20/selected": 26,
+    "20/t15/bypassed": 5,
+    "20/t15/selected": 5,
+    "52/bypassed": 3,
+    "52/declined": 1,
+    "52/selected": 4,
+    "54/bypassed": 3,
+    "54/selected": 1,
+    "56/bypassed": 2,
+    "56/selected": 3,
+    "57/bypassed": 7,
+    "57/declined": 3,
+    "57/selected": 6,
+    "58/bypassed": 8,
+    "58/declined": 8,
+    "58/selected": 7,
+    "R12/bypassed": 3,
+    "R12/rejected": 1,
+    "R12/selected": 4
+  },
+  "level_inversions": [
+    [
+      "special-06-members-M-8e-T1",
+      "special-06-members-M-9e-T1",
+      3263
+    ]
+  ],
+  "nested": {
+    "18": 1,
+    "24": 31,
+    "7": 15
+  },
+  "plain_M_larger": [],
+  "private": 18,
+  "private_blocks": [
+    "pan2",
+    "pan4",
+    "pan3",
+    "strobe",
+    "static",
+    "white"
+  ],
+  "private_success": [
+    "pan1",
+    "split",
+    "cut"
+  ],
+  "private_vs_V0_losses": [],
+  "read_failures": {
+    "M>R0:-1": 26,
+    "M>R:-1": 26
+  },
+  "rebuild_larger": [],
+  "routes": {
+    "AUDIO/t0": 8,
+    "BWT18/t0": 7,
+    "CM/t0": 41,
+    "CM/t1": 17,
+    "FONT/t0": 1,
+    "GRAPH/t0": 7,
+    "KCOL/t0": 6,
+    "KJPG/t0": 4,
+    "KLZH2/t0": 13,
+    "KLZH2/t1": 6,
+    "KLZMA/t0": 7,
+    "KMP3/t0": 3,
+    "SRB/t0": 7,
+    "STORE/t0": 32,
+    "VIDEO/PDF/t0": 26,
+    "VIDEO/PDF/t15": 5
+  },
+  "stock": 190,
+  "team_comparisons": 16,
+  "team_mismatch": []
+}

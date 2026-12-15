@@ -1,0 +1,52 @@
+{
+  "M": {
+    "clean": "80a0ac5388fc9b8a99eee444f5b881b9db9ee6845818994d8cd382b5f5a9fedc",
+    "driver": "2b9053193e8e99a9ed2d6e65891f0e8e4b5559d0b281589b634f62f2d34e6845",
+    "edited": {
+      "blocks.c": "449438229ecebb1ec6cfd3e196c8628a54c992a61e1e8dc698c4eef66d91dc6a",
+      "compress.c": "7d0f05f29b99fd1966e639f5fff5cba62530c194f36b7697c760c93cbadb2553"
+    },
+    "flags": [
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off"
+    ],
+    "observed": "c7463b68ba0e1173aa7f486f7359d47cc192f7662e7cb151a00a7cea9c0f3946",
+    "pin": "8e2d15029a09eebb9060f473a774c944774304c8"
+  },
+  "R": {
+    "clean": "56ec337ad364b5b79c8313591ecdf9c14d60f956cd589b61949e7eff519caad8",
+    "driver": "2b9053193e8e99a9ed2d6e65891f0e8e4b5559d0b281589b634f62f2d34e6845",
+    "edited": {
+      "blocks.c": "b23950476a86743bd09d1c6cf2997a2809b8b23c1c801c4a5881c242a1b7d8f7",
+      "compress.c": "b84bb92670966a76e5907a0a5ee09928d2cc1e6236f86d569f0650af4f87a0c6"
+    },
+    "flags": [
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off"
+    ],
+    "observed": "16b1649175cc2fbf4485093bb22d59b9a719ee6f6c242e9875925f1dde085222",
+    "pin": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a"
+  },
+  "R0": {
+    "clean": "b21bb4b4a3a3141546b1a3a4b8812944b92fd68a10ada441de4b463bbf2f2ce1",
+    "driver": "2b9053193e8e99a9ed2d6e65891f0e8e4b5559d0b281589b634f62f2d34e6845",
+    "edited": {
+      "blocks.c": "b23950476a86743bd09d1c6cf2997a2809b8b23c1c801c4a5881c242a1b7d8f7",
+      "compress.c": "b84bb92670966a76e5907a0a5ee09928d2cc1e6236f86d569f0650af4f87a0c6"
+    },
+    "flags": [
+      "-O3",
+      "-mcpu=native",
+      "-ffp-contract=off"
+    ],
+    "observed": "d085f5555f85491d74e35581c30f67ef18008a0d46ed899b4dcd54434bca6084",
+    "pin": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2"
+  },
+  "host": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "cpu": "arm64",
+    "os": "Darwin"
+  }
+}

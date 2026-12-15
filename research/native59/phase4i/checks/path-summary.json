@@ -1,0 +1,47 @@
+{
+  "M": {
+    "batch_in": 46044,
+    "batch_out": 13073,
+    "buffer_in": 394633221,
+    "buffer_out": 41022034,
+    "file_in": 2097169,
+    "file_out": 220215,
+    "pipe_in": 2097169,
+    "pipe_out": 220323,
+    "range_calls": 258,
+    "rows": 64,
+    "tar_in": 71680,
+    "tar_out": 11866,
+    "team_checks": 6
+  },
+  "R": {
+    "batch_in": 46044,
+    "batch_out": 13073,
+    "buffer_in": 394633221,
+    "buffer_out": 41022054,
+    "file_in": 2097169,
+    "file_out": 220215,
+    "pipe_in": 2097169,
+    "pipe_out": 220323,
+    "range_calls": 258,
+    "rows": 64,
+    "tar_in": 71680,
+    "tar_out": 11866,
+    "team_checks": 6
+  },
+  "R0": {
+    "batch_in": 46044,
+    "batch_out": 13073,
+    "buffer_in": 394633221,
+    "buffer_out": 41022054,
+    "file_in": 2097169,
+    "file_out": 220215,
+    "pipe_in": 2097169,
+    "pipe_out": 220323,
+    "range_calls": 258,
+    "rows": 64,
+    "tar_in": 71680,
+    "tar_out": 11866,
+    "team_checks": 6
+  }
+}

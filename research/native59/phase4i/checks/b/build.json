@@ -1,0 +1,126 @@
+{
+  "E0": [
+    {
+      "binary": "56c428b285641ba201fe301d228821c82aa1e41c8f9ed7af27af61757de34e29",
+      "flags": [
+        "cc",
+        "-std=c11",
+        "-fPIC",
+        "-shared",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O3",
+        "e.c",
+        "-o",
+        "check.so"
+      ],
+      "source": "64fb402151f07ced18ef4e57a0183bb1e432bce2d4bb9531d1306bab7bca90f9"
+    },
+    {
+      "binary": "d5836d1f4435755f534c6d7ca5678e19f209321049d788b516179cf12f2bfd6e",
+      "flags": [
+        "cc",
+        "-std=c11",
+        "-fPIC",
+        "-shared",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O0",
+        "cost.c",
+        "-o",
+        "check.so"
+      ],
+      "source": "64fb402151f07ced18ef4e57a0183bb1e432bce2d4bb9531d1306bab7bca90f9"
+    }
+  ],
+  "E1": [
+    {
+      "binary": "cd639f3e88562fa12bd8c87e4adf3c5e8b50bca24265e233dabdb629f79827bd",
+      "flags": [
+        "cc",
+        "-std=c11",
+        "-fPIC",
+        "-shared",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O3",
+        "-DI4B_DEPTH=1",
+        "e.c",
+        "-o",
+        "check.so"
+      ],
+      "source": "8305ac01025c4e28c686b10d8c32d7faeb4856828a756e0f687ae0e7ee5e10d0"
+    },
+    {
+      "binary": "39b45ed7bd2a58f8b7f9763b9dc3eb17110337da3830dfd3495444fe32510055",
+      "flags": [
+        "cc",
+        "-std=c11",
+        "-fPIC",
+        "-shared",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O0",
+        "-DI4B_DEPTH=1",
+        "cost.c",
+        "-o",
+        "check.so"
+      ],
+      "source": "8305ac01025c4e28c686b10d8c32d7faeb4856828a756e0f687ae0e7ee5e10d0"
+    }
+  ],
+  "E2": [
+    {
+      "binary": "aceab016719f2e37cc100ba6bfd206136a92eb68b49a7a45cf9889a541fd3038",
+      "flags": [
+        "cc",
+        "-std=c11",
+        "-fPIC",
+        "-shared",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O3",
+        "-DI4B_DEPTH=8",
+        "e.c",
+        "-o",
+        "check.so"
+      ],
+      "source": "8305ac01025c4e28c686b10d8c32d7faeb4856828a756e0f687ae0e7ee5e10d0"
+    },
+    {
+      "binary": "5aab2ea7f27c432a9bd21d7918c2c411b1c9d25ceb279bb00fc8dd6457d3c854",
+      "flags": [
+        "cc",
+        "-std=c11",
+        "-fPIC",
+        "-shared",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O0",
+        "-DI4B_DEPTH=8",
+        "cost.c",
+        "-o",
+        "check.so"
+      ],
+      "source": "8305ac01025c4e28c686b10d8c32d7faeb4856828a756e0f687ae0e7ee5e10d0"
+    }
+  ],
+  "cc": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "host": "Darwin/arm64",
+  "python": "3.9.6",
+  "scripts": {
+    "cases.py": "27e1d28aca6b2ea1d03381c567dad005574329784f8ef3ede4d6b7a7bb84abf2",
+    "cost.c": "e6bfc3d0fe0a9972b9bf5d1e7e01bfb1465267319ba284ae6f74bc1a539f1aac",
+    "exact.py": "79eb737b7347903816b513058c366a02d5b0183677752f3165cddc243fbab5c3",
+    "independent.py": "f2bb6a88266e72575eeb3b1353a3ec9b6f55c9eaf2a6017859cead6afabce9b0",
+    "inspect_path.py": "a3c47330c9d743ce03121487edccfd1eeeed6efd96d2b430c91e94ca0f797a4d",
+    "ref.py": "0aae98bdd7901488b0684d71e4769aec24f9b1aa32094edf1e0499bb19982d55",
+    "run.py": "6ad5a1c54ee9b9ce9b268e34ae48543b98773706ba3f4390a55f74475ade0604"
+  }
+}

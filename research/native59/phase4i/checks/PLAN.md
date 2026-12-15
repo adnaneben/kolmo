@@ -1,0 +1,11 @@
+# Complementary development checks, 15 December 2026
+
+[Scope and owner](https://github.com/adnaneben/kolmo/issues/57#issuecomment-7729377194) · [primary plan](../PLAN.md) · [matrix](matrix.json) · [standard](../../../../docs/ACCEPTANCE.md)
+
+This work shares the primary development slot. It adds no E version, sparse design, selected primary family, transfer, comparator counted twice, independent evaluation or timing. Evaluate only after committing each generator. Pinned plans for A to D control every case. F stripe 65,549 B, period 16, LCG seed 43317 and impulses every 211, resource tests only. Retain all outcomes. Only a correctness or harness fix permits retry on exposed cases. Never change the primary result based on the diagnostic cases. Classify rejection per scope. Unknown is never a successful outcome.
+
+Review one-shot diagnostic results against historical failures using the same service. Additional A checks target CLI aliases, B refitted prices, C sparse base choice versus paid J, D image/word/SQLite controls and MED leaf, E video and specialty gaps, F inverse, mutation and resource limits. Additional stock path probes will cover API range, nonzero multiblock data, pipe output limits and archive vs batch. Keep counters distinct from performance. No interaction with independent resources. Real observations remain missing until measured by an authorized operator.
+
+Budget in matrix.json excludes individual inner steps of exact summations and safety assertions. Limit shared scratch to 8 GiB, 1 GiB per stock job unless specified. Store hashes and small ledgers only. At one job per second, purely hypothetical, 5,850 settings would require 1.625 hours of serial work before candidate, reads and auxiliary cases. Allow at least an order of magnitude uncertainty. No runtime observations here. At 65 x 10 levels x 4 hosts x 378 the illustrative independent single-cap, single-path cost is 982,800 arm-phase invocations. Missing cells and separately funded extensions cannot be omitted from an acceptance verdict.
+
+F resource-only fixture formula for i from 0 through 65,548 inclusive is (i%16)*13 unless i%211==0. Update the seed 43317 LCG by 1664525*x+1013904223 modulo 2^32 at every i, taking its high byte at the exceptions. No scoring. E is governed by the adjacent e/PLAN.md. Earlier checks locked separately.

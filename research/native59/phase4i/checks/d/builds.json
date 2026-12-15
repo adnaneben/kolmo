@@ -1,0 +1,126 @@
+{
+  "sqlite_version": "3.54.0",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "M": {
+    "pin": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "commands": [
+      [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Isrc",
+        "driver.c",
+        "$stock/M/build/libkolmo.a",
+        "-o",
+        "clean",
+        "-Wl,-dead_strip",
+        "-lm",
+        "-lpthread"
+      ],
+      [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Isrc",
+        "driver.c",
+        "src/kolmo.c",
+        "$stock/M/build/libkolmo.a",
+        "-o",
+        "trace",
+        "-Wl,-dead_strip",
+        "-lm",
+        "-lpthread"
+      ]
+    ],
+    "sha": {
+      "clean": "2c7950407d68ab65b0f1621493a6d4c4e27ab4a8f610787c29e60374186d714c",
+      "trace": "596b8c93f037ee40446e9a974e4fe0fa82668765fb92152703bf6316f61b972f",
+      "driver.c": "a7a9062e10e43fa0e904f09407bae91193e46b546f87d1e32cabca6bee93fa10",
+      "src/core/blocks.c": "1c3eecf5ddbd2740011accbba916db55a6b6b66df719af2328e3bd209f5ef6bc",
+      "src/core/compress.c": "a35372412e66a4429975204aaf59f3fb5126466a0b267885bb1c134f788b8db3",
+      "src/plan/planner.c": "99672dbbe18d758dd29695e8b67fe0c215213f81e10824a3972d94f4abadef0b",
+      "src/codecs/codec.c": "915a9e10b3bd96e0ac42f5c46e8e60760bb7b7f70c156defb709c33ff01d0922",
+      "src/kolmo.c": "c5bbb35c38273e13ce1bce5cc8997ada1002d4e1cdc72cd60305c5d9ac69fbb0"
+    },
+    "library": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c"
+  },
+  "R": {
+    "pin": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+    "commands": [
+      [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Isrc",
+        "driver.c",
+        "$stock/R/build/libkolmo.a",
+        "-o",
+        "clean",
+        "-Wl,-dead_strip",
+        "-lm",
+        "-lpthread"
+      ],
+      [
+        "cc",
+        "-O3",
+        "-mcpu=native",
+        "-ffp-contract=off",
+        "-Isrc",
+        "driver.c",
+        "src/kolmo.c",
+        "$stock/R/build/libkolmo.a",
+        "-o",
+        "trace",
+        "-Wl,-dead_strip",
+        "-lm",
+        "-lpthread"
+      ]
+    ],
+    "sha": {
+      "clean": "4fefc8f8fca9ae2ec2a33d02efb631225c62f9eea94a5248dfc21e3eecbc942c",
+      "trace": "ad4ad25632a46d7e74ea2111a89a15b532bbd8462ff04897ddc17309cdc9b958",
+      "driver.c": "a7a9062e10e43fa0e904f09407bae91193e46b546f87d1e32cabca6bee93fa10",
+      "src/core/blocks.c": "d34766aea7a86c27e01c1bc3fdb88e34238b3eb8808409c5122ccb41bf2b589d",
+      "src/core/compress.c": "7c42f1d0c2b235f8a2042c691bedf4a2d0634e0cd9e69911241689215bc6509f",
+      "src/plan/planner.c": "05b48372ce5387eb6de41c283d3812fdc9d0cf6184cc61323b86c49a42ede34c",
+      "src/codecs/codec.c": "2e516453e30cdaa364f5b4672d682eaa77904cccc099bf5f07d3c1a74b8d21e8",
+      "src/kolmo.c": "8c4f15cd9a66fcd463ebb7b207ed600f8f08f16196abe03782520612c270d5d2"
+    },
+    "library": "a9b7423a9ab4eb9640f8094c89c32845c4d7db8b8a5fb3853eca9c6293c30899"
+  },
+  "dri": {
+    "command": [
+      "cc",
+      "-std=c11",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-O3",
+      "dri.c",
+      "-o",
+      "$tmp/dri"
+    ],
+    "sha": "873f0c68f2289438464a5814a3a88f4d1c48494b611872ee55d0f84182f63ccb",
+    "source": "a4313877c61cccdbcdfa2def857b460a338fb204d0e46f6c4639aeef778348c1"
+  },
+  "san": {
+    "command": [
+      "cc",
+      "-std=c11",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-O1",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all",
+      "dri.c",
+      "-o",
+      "$tmp/san"
+    ],
+    "sha": "a94c3070ee71ded071a7377cb3a68c7cf916dc05f949172a2b2ccf7db9e367a4",
+    "source": "a4313877c61cccdbcdfa2def857b460a338fb204d0e46f6c4639aeef778348c1"
+  }
+}

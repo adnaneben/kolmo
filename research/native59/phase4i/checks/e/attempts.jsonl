@@ -1,0 +1,1 @@
+{"error":"Traceback (most recent call last):\n  File \"video.py\", line 175, in run\n    row = trial(s,d,c,arm)\n  File \"video.py\", line 140, in trial\n    coded = invoke(d,\"hb1\",layout)\n  File \"video.py\", line 76, in invoke\n    assert res.returncode == (3 if fail else 0), (op, res.returncode, res.stderr[:300])\nAssertionError: ('hb1', 3, b'')\n","id":"white-V0"}

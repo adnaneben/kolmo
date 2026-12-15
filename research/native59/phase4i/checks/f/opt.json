@@ -1,0 +1,35 @@
+{
+  "arch": "arm64",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "files": {
+    "b.c": "8305ac01025c4e28c686b10d8c32d7faeb4856828a756e0f687ae0e7ee5e10d0",
+    "c.c": "84e1c4b1a2c1848359f6ac6bf73bb3af104edf083faa7a9e24fbad827b0d6ad5",
+    "cohort": "25a7db06eb53ca0b00c681f3aedde3888dfeca8a6e567d14af649149e22de6f7",
+    "independent.py": "f2bb6a88266e72575eeb3b1353a3ec9b6f55c9eaf2a6017859cead6afabce9b0",
+    "pool.c": "03849f80d6de9502db976d2a820c6e96d4838145cddfe6bad9cc21a3f71210c6",
+    "pool.csv": "74a045e18b875e97a533cf0c513ade8d7b7c4596decd50e60aad7429806c171c",
+    "pool.sh": "44c03de853f3c6665c3f9f9dd5f4c873accebe0deb7d38225f7bbe55380355f1"
+  },
+  "host": "Darwin",
+  "mode": "opt",
+  "reads": {
+    "E1": {
+      "restored": "091734ab7fe8a0ca795a4f2baa52224256f76c9099ccb2ffd621e5fa2dd65b28",
+      "size": 1224,
+      "source": "091734ab7fe8a0ca795a4f2baa52224256f76c9099ccb2ffd621e5fa2dd65b28",
+      "wire": "56558502f9aace5350d790608cf9031171407d441ed6064b299cb425feaad085"
+    },
+    "E2": {
+      "restored": "091734ab7fe8a0ca795a4f2baa52224256f76c9099ccb2ffd621e5fa2dd65b28",
+      "size": 1224,
+      "source": "091734ab7fe8a0ca795a4f2baa52224256f76c9099ccb2ffd621e5fa2dd65b28",
+      "wire": "56558502f9aace5350d790608cf9031171407d441ed6064b299cb425feaad085"
+    },
+    "IC": {
+      "restored": "091734ab7fe8a0ca795a4f2baa52224256f76c9099ccb2ffd621e5fa2dd65b28",
+      "size": 978,
+      "source": "091734ab7fe8a0ca795a4f2baa52224256f76c9099ccb2ffd621e5fa2dd65b28",
+      "wire": "f7a7479f11e46b78894a933f23bc84c221793a134a846f4473b31e546b5a17e8"
+    }
+  }
+}
