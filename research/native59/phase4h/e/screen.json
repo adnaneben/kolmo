@@ -1,0 +1,128 @@
+{
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "default": {
+    "binary": "9320a80ae47a24264cfeaf32f39b0fd160aeca529a777fc0f683802b831b530b",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-O3",
+      "-fPIC",
+      "-shared",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-pedantic",
+      "e.c",
+      "-o",
+      "$OUT/default.so"
+    ]
+  },
+  "local": {
+    "binary": "d30e28c8a29b376c97931978a5eb79c12e5dcbf7255850d7353447e2f14a9f95",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-O3",
+      "-fPIC",
+      "-shared",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-pedantic",
+      "-DH4E_LOCAL",
+      "e.c",
+      "-o",
+      "$OUT/local.so"
+    ]
+  },
+  "machine": "Darwin/arm64",
+  "mutation": {
+    "legal_changed": 74,
+    "legal_unchanged": 2,
+    "refused": 284
+  },
+  "once": {
+    "binary": "f26b5ced73288390f3777e584791a7d7b9dbdbaa099625899bd25c0103570584",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-O3",
+      "-fPIC",
+      "-shared",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-pedantic",
+      "-DH4E_ONCE",
+      "e.c",
+      "-o",
+      "$OUT/once.so"
+    ]
+  },
+  "once_plain": {
+    "binary": "efb83848789ac830ad401a4c733a3cf1dc1b10ddc6b2efe29f0a3200cbe0d77d",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-O3",
+      "-fPIC",
+      "-shared",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-pedantic",
+      "-DH4E_ONCE",
+      "-DH4E_PLAIN",
+      "e.c",
+      "-o",
+      "$OUT/once_plain.so"
+    ]
+  },
+  "plain": {
+    "binary": "59077aef18225ef4833f2b9e7627f7fbdcea45c515c68e23c6e84fc0e516e388",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-O3",
+      "-fPIC",
+      "-shared",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-pedantic",
+      "-DH4E_PLAIN",
+      "e.c",
+      "-o",
+      "$OUT/plain.so"
+    ]
+  },
+  "portable": {
+    "binary": "9b12629b05cdf107ee0b87c0c0592d57398d4de7b77aba01580d4ace463cb582",
+    "command": [
+      "cc",
+      "-std=c11",
+      "-O0",
+      "-fPIC",
+      "-shared",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-pedantic",
+      "probe.c",
+      "-o",
+      "$OUT/portable.so"
+    ]
+  },
+  "python": "3.15.2",
+  "rows_sha256": "c0330a771943a43cab4d580f588c9ec3456f06c7955a0d6cdb6199ee146d80c7",
+  "seed": 58378,
+  "source": {
+    "build.sh": "84baaf34083a8d77de654e56e503b5b525688561ee2135627ba97fdd79c8dab6",
+    "check.py": "a927b9a63993736d7a8a0e952fce841b6b7b248dc1226e072611f33e623c0f0f",
+    "e.c": "64fb402151f07ced18ef4e57a0183bb1e432bce2d4bb9531d1306bab7bca90f9",
+    "probe.c": "1466350f7511d7dfc8d12d0b258701222b2376ae6c5ea8bd1fa7f2a20bc867ef",
+    "ref.py": "0aae98bdd7901488b0684d71e4769aec24f9b1aa32094edf1e0499bb19982d55",
+    "san.c": "13a02f284180310e71c3be651f305f6f3c3fda0925269ec610dae20f145bf8af"
+  },
+  "work_bytes": 4194332
+}
