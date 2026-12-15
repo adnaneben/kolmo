@@ -54,7 +54,7 @@ def product(a,stock,key,x,arm,lev,t):
     old=arm in ('Q','Q2')
     mode=('old' if old else 'opt')+suffix
     if arm=='P':
-        assert lev in (8,9)
+        assert 1<=lev<=10
     exe=path/mode
     args=(x,n,lev,t,True,arm!='P')
     f,record=invoke(exe/'clean',*args)
@@ -92,7 +92,7 @@ def run(d,a,stage,keys):
     extended=stage=='coverage'
     for key in keys:
         seed,x=panel.generate(key)
-        for lev,t in ([(8,1)]+([(9,4),(9,10)] if key in ('ties','events','offset','weights','arm','drift','dna','wav') else [])
+        for lev,t in ([(8,1)]+([(9,4),(9,10)]+[(i,1) for i in [1,2,3,4,5,6,7,10]] if key in ('ties','events','offset','weights','arm','drift','dna','wav') else [])
                       if extended else [(9,1)]):
             for stock in systems:
                 tag=f'{key}.{stock}.{lev}.{t}.0'
