@@ -1,2 +1,2 @@
-raw_sha_equal	normalized_sha256	members	files	project_LICENSE	NOTICE	third_party_LICENSE	objects
-0	55c9b01ee3ae49390d490efe8487bfdfdc1271fe19a39e3fc231e5d722dca95d	221	204	0	0	1	0
+raw_sha_equal	gzip_mtime_equal	tar_mtime_differences	tar_file_mtimes	tar_directory_mtimes	non_mtime_metadata_equal	normalized_sha256	members	files	project_LICENSE	NOTICE	third_party_LICENSE	objects
+0	0	23	6	17	1	55c9b01ee3ae49390d490efe8487bfdfdc1271fe19a39e3fc231e5d722dca95d	221	204	0	0	1	0
