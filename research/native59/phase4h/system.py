@@ -1,4 +1,8 @@
 """Matched full-buffer arms. Every accepted archive has its own stock or private reader."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4h/system.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from importlib import import_module
 import json
@@ -9,6 +13,9 @@ import sys
 from a import control
 import panel
 from direct import sha
+import identity
+# D160-1 (2026-12-16): every row records `exe`, the SHA-256 of the binaries that made it, and an
+# existing row is reused only when they match (identity.py). Committed evidence predates this.
 
 control.NAMES[50]='private'
 systems=('M','R','R0')
@@ -88,6 +95,17 @@ def product(a,stock,key,x,arm,lev,t):
                 trace=trace,clean_trace_equal=True,portable_equal=not old,**detail)
 
 
+def binaries(a,stock,arm):
+    old=arm in ('Q','Q2')
+    suffix='2' if arm in ('Q2','T') else ''
+    mode=('old' if old else 'opt')+suffix
+    paths=[a/stock/mode/'clean',a/stock/mode/'trace']
+    if not old:
+        paths.append(a/stock/('portable'+suffix)/'clean')
+        paths+=[p for p in (a/'native'/v/'trial' for v in ('opt','portable')) if p.exists()]
+    return paths+[a/pin/'clean' for pin in systems]
+
+
 def run(d,a,stage,keys):
     extended=stage=='coverage'
     for key in keys:
@@ -100,19 +118,21 @@ def run(d,a,stage,keys):
                 assert original['source']==sha(x)
                 for arm in (('P','Q','S','Q2','T') if stage=='fit' else ('P','Q2','T')) if lev==9 else ('P',):
                     dest=d/(tag+'.'+arm+'.product')
-                    if dest.exists():
+                    exe=identity.identity(d,binaries(a,stock,arm))
+                    if identity.reuse(dest,exe):
                         continue
                     result=product(a,stock,key,x,arm,lev,t)
                     if t>1:
                         older=json.loads((d/f'{key}.{stock}.{lev}.1.0.{arm}.product').read_text())
                         assert older['wire']==result['wire']
-                    result.update(seed=seed,stage=stage,base=original['size'],delta=result['size']-original['size'])
+                    result.update(seed=seed,stage=stage,base=original['size'],delta=result['size']-original['size'],exe=exe)
                     dest.write_text(json.dumps(result,sort_keys=True)+'\n')
                     print(key,stock,lev,t,arm,result['route'],result['size'],result['delta'],
                           result['trace'].get('pick'),flush=True)
 
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     stage=sys.argv[3]
     run(Path(sys.argv[1]),Path(sys.argv[2]),stage,sys.argv[4:] or getattr(panel,stage))

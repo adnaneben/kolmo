@@ -14,16 +14,31 @@ def table(path):
 def task(name,*args):
     subprocess.run([sys.executable,'-B',str(P/name),*args],check=True,cwd=root,stdout=subprocess.DEVNULL)
     print(name,'verified',flush=True)
+def amendments():
+    """AMENDMENTS.json (2026-12-16 review fixes) binds each harness file changed or added
+    after the evidence to its recorded digest. SHA256SUMS and LOCK.json stay the record of
+    the files that produced the evidence; any change not listed there still fails."""
+    path=P/'AMENDMENTS.json'
+    return json.loads(path.read_text())['files'] if path.exists() else {}
 def check():
     manifest=P/'SHA256SUMS'
     files={str(f.relative_to(P)):digest(f) for f in P.rglob('*')
-           if f.is_file() and f!=manifest and '__pycache__' not in f.parts}
+           if f.is_file() and f not in (manifest,P/'AMENDMENTS.json') and '__pycache__' not in f.parts}
     assert all(not f.is_symlink() for f in P.rglob('*'))
-    assert manifest.read_text()==''.join(f'{v}  {k}\n' for k,v in sorted(files.items()))
+    amend=amendments()
+    recorded=dict(files)
+    for rel,a in amend.items():
+        assert files.get(rel)==a['amended'],('amended file differs from AMENDMENTS.json',rel)
+        if a['locked'] is None:del recorded[rel]
+        else:recorded[rel]=a['locked']
+    assert manifest.read_text()==''.join(f'{v}  {k}\n' for k,v in sorted(recorded.items()))
     lock=json.loads((P/'LOCK.json').read_text())
     assert digest(P/'LOCK.json')=='61f31800fd2b26356ca400d04e5b5955f24d47dba1fd55cea897e2ed4ca95c00'
     assert lock['panel']==score.catalog('transfer')
-    for rel,h in lock['sources'].items():assert digest(P/rel)==h,rel
+    for rel,h in lock['sources'].items():
+        now=digest(P/rel)
+        assert now==h or (rel in amend and amend[rel]['locked']==h and amend[rel]['amended']==now),rel
+    if amend:print(len(amend),'files amended after the evidence, each bound in AMENDMENTS.json',flush=True)
     builds=json.loads((D/'builds.json').read_text())
     for name,h in lock['binaries'].items():
         key,_,suffix=name.partition('-')

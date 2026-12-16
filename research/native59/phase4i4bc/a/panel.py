@@ -1,4 +1,8 @@
 """Exposed op-6 diagnostics only. Original generated P5/P6, six paired groups."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i4bc/a/panel.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 KINDS = ('screen','ripple','noise','bands','contour','speckle')
 CASES = {f'{kind}-{c}': (kind,c) for kind in KINDS for c in (1,3)}

@@ -1,4 +1,8 @@
 """Generate standalone experimental systems from verified scratch exports."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i/private.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from make import *
 
@@ -62,6 +66,7 @@ static const kolmo_codec codec_bwt5={C_BSC5,"disabled",NULL,NULL,NULL,NULL};''')
     print(key,flush=True)
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     for key in sys.argv[3:]:
         build(Path(sys.argv[1]),Path(sys.argv[2]),key[1:],key[0])

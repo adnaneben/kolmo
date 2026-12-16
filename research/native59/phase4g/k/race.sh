@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Run via guard.py at repository root. Only the new disjoint-call primitive.
+# Run via research/native59/devguard/devguard.py at repository root (was guard.py before 2026-12-16). Only the new disjoint-call primitive.
 set -eu
 k=$PWD/research/native59/phase4g/k
 d=$PWD/research/native59/phase4d

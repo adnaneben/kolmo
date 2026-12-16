@@ -1,5 +1,5 @@
 #!/bin/sh
-# From repository root, under guard.py. The first argument is private scratch.
+# From repository root, under research/native59/devguard/devguard.py (was guard.py before 2026-12-16). The first argument is private scratch.
 set -eu
 p=research/native59/phase4g/pdf
 w=${1:?absolute scratch path required}

@@ -1,11 +1,29 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 set -eu
+# Since 2026-12-16 this runs under the shared slot-and-log guard (devguard, finding B155-1);
+# evidence committed before then was produced under phase4cdef/guard.py, which took no slot.
 cd "$(dirname "$0")"
 if [ "${1:-}" != --guarded ]; then
-    exec python3 -B ../../phase4cdef/guard.py nice -n 19 sh ./check.sh --guarded "$@"
+    exec python3 -B ../../devguard/devguard.py nice -n 19 sh ./check.sh --guarded "$@"
 fi
 shift
+# `asan` and `tsan` (added 2026-12-16, finding D159-2) build check.c with the
+# sanitizer and run every admission schedule, including the 4- and 10-job
+# races that G4_BOUNDED leaves out, then compare both CSVs with the committed
+# ones. The committed CSVs and the README's bounded sanitizer runs predate
+# these modes. check.c has no switch for allocation faults during a race, so
+# that case still needs a change to check.c.
+case "${1:-}" in
+    asan)
+        CHECK_FLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all"
+        unset G4_BOUNDED
+        set -- ;;
+    tsan)
+        CHECK_FLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=thread"
+        unset G4_BOUNDED
+        set -- ;;
+esac
 here=$PWD
 p=$(cd ../.. && pwd)
 src=$p/../../src

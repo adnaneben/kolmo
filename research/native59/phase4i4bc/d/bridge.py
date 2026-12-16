@@ -1,4 +1,8 @@
 """Verify the original exports, copy M to scratch, build a gated SRB overlay."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i4bc/d/bridge.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 import csv
 from hashlib import sha256
@@ -131,7 +135,8 @@ def build(s,d,arm):
     (d/(arm+'.json')).write_text(json.dumps(receipt,indent=2)+'\n')
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     if sys.argv[1]=='inventory':
         Path(sys.argv[2]).write_text(json.dumps(inventory(),indent=2,sort_keys=True)+'\n')
     else:

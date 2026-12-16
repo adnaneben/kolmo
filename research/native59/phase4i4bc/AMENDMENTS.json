@@ -1,0 +1,131 @@
+{
+ "files": {
+  "a/inverse.py": {
+   "amended": "ce8be92061cdebf77bb2ef71f3cf25edfd08163128df14cd8df6197fe64fb481",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "fe88d680b86380569229c4d24f39e64363a5f57c10da9a7938f2786aecb54110"
+  },
+  "a/overlay.py": {
+   "amended": "b5191a14f068b73fad2e2b9c37ccc26b1b45355a9b8208e0afeac99708707407",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "6ff19501d411693187350a24a3b470b04f47bbd6c60fc388584823d35e284bbb"
+  },
+  "a/panel.py": {
+   "amended": "e2680ce7d1fb4e8133cbb0fcee0934de7696f365c086c60b9ccebda7ecc432be",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "962e4941b31dc508646aa270631003b8d2ae2306654214891cef3bdc84fd1112"
+  },
+  "a/run.py": {
+   "amended": "633b389288d8bd1921a19e378c3a520c1e277b35258871df009a7dc191202007",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "ef14466b742e7633da87d09edf45b9ad53e2956348ff904597cca27334dc306b"
+  },
+  "a/verify.py": {
+   "amended": "6b1f9c553eabfc0f954efd256934670db4adface627caddb6064dbd313059486",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "abbacf776d8495ba4298cea4e973c0d12401c97c039210268642e1ba2c07e12b"
+  },
+  "b/data.py": {
+   "amended": "050b7948a2ee4fbe757f90c3015c21b36b01037d94a3da3b5299266c4cc1184e",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "e2ca73f3439cc0b0273adb3c291fb00fd93182fa644aa93e7ffea9567d36f463"
+  },
+  "b/oracle.py": {
+   "amended": "3eb6a7e07113804d8c9070be1c306b94284da5919d2b749eeff92fda5d00ed5d",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "2b37d161aef5b601a42e7afafda9789daacd2758100290b99f46498b9d4b97be"
+  },
+  "boundaries.py": {
+   "amended": "ada1e92fe2c729640adca45b5428e054ddae4787ff0312c4d0ccfd0448d84079",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "4b80d42e586138f681cbdefc0df3bb0ac9a0c7348a85e07d3b25aa27f5ef699b"
+  },
+  "d/bridge.py": {
+   "amended": "1ebd6a53cda58f5e4a9ebb8b681b8c95a0f7977b985005807e2bdf101961a842",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "7c2e69ab19b11a24fe30b3b8bffdab6405e6eec0abb60ed4997d96f173729072"
+  },
+  "e/collect.py": {
+   "amended": "4ef6c83fb32d9ba09fe782f375c897bd4e05a4b62fd391ef37b51cf00fdd2865",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "9ecfe062b72b86f3ebbfb979c00811f54583aeadb8ddb661cc6d51774f5585eb"
+  },
+  "e/path/bridge.py": {
+   "amended": "db3d2123e59d4affa0f975fe9cf9729cfa4f933b37fdf0b840bff90973948643",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "5e82a86d685ddddfc80d87cacd367ef4f39335e4d5ec3bdcabafd2fe1184dbad"
+  },
+  "e/path/panel.py": {
+   "amended": "37ffa8ae278aafc177877774691e68fe225b38a938948644fa7d0d2d1df13106",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "b9b1d66ac370060726a0ea4e5dd2e57f897185aca6e34b19fcec308817f92bd0"
+  },
+  "e/path/recipes.py": {
+   "amended": "1fbf6f3b6bf9bb956ba6b57da92b2b039bd61ceff33bd485ae46eaebaa79bba5",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "683289f0ec36d735cfc633b9e360dbd354dc9ab298bf30e554acac34732035e9"
+  },
+  "families.py": {
+   "amended": "e9983a9cfd9f4c2d06fc08dcb062a44d87de0382e8dab9c506a49000a189e052",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "d3ceacbce33c33075ef493b0d982229129edeb126a1e411cd5fdabb51befb574"
+  },
+  "measure.py": {
+   "amended": "b90ac42d62b58e762ca3be8d5dafdaea696a39a366a4a87b5070b79a281c590d",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "ffcfa4d74c9bbcfc1921118aed563b2df268b5fd289c3d775230ede11e846444"
+  },
+  "overlay.py": {
+   "amended": "cd7ffe4f52de2ef1cee2818bef510bbace075c50963e1a5faa5b5336c936a417",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "4d4e62a5f9b99ce881a31552d82c595b5bbc76c017fb623e5e7b339a1331a6c8"
+  },
+  "score.py": {
+   "amended": "c5541c53a9c19a213710398d682597031a4adc01fa42dd0050415c6d0d5398c5",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "66db9c942047d9bb0c7d087d639881f24f7c9dc456a2dc8b57524432787d77dc"
+  },
+  "verify.py": {
+   "amended": "b21c12214af55f906a0a140211fb577b6e635c6c8c340008bf96b2e3a6fe5a46",
+   "findings": [
+    "accepts the amendments listed here and in ../phase4i/AMENDMENTS.json"
+   ],
+   "locked": "8c5ed071d6b6632afae4c1338b293c045bdad8e7cac70f069bcd115a37617765"
+  }
+ },
+ "note": "Harness files changed or added after the evidence, by the 2026-12-16 review fixes (branch claude/p4-guard-fixes-20261216). SHA256SUMS and LOCK.json are unchanged and remain the record of the files that produced the evidence. Each entry binds the recorded digest ('locked', null for a new file) to the current one ('amended'). The verifiers accept exactly these changes."
+}

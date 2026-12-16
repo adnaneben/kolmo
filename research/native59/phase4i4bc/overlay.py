@@ -1,6 +1,10 @@
 """Generate a temporary replacement of the M compression translation unit.
 Only the outer, single-segment, one-shot development adapter can emit KPD2.
 """
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i4bc/overlay.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from measure import *
 from make import change,trace,shared,scalar,FLAGS

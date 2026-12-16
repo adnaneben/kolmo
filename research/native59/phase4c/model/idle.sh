@@ -1,8 +1,8 @@
 #!/bin/sh
 # Untimed work only. Do not overlap existing reserved runs.
+# Since 2026-12-16 this delegates to the shared slot-and-log guard
+# (../../devguard/devguard.py, finding B155-1), which holds both development
+# slots for the whole job. The earlier version only read the last log line at
+# launch. Evidence in this directory was produced with that earlier version.
 set -eu
-for log in "$HOME"/Kolmo-Reviews/review-*/evidence/quiet-window.log; do
-  [ -r "$log" ] || exit 1
-  tail -n 1 "$log" | grep -q ' end ' || { echo "Quiet run active" >&2; exit 1; }
-done
-exec nice -n 19 "$@"
+exec python3 -B "$(dirname "$0")/../../devguard/devguard.py" nice -n 19 "$@"

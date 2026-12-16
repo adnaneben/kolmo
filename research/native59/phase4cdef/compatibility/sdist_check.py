@@ -1,5 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Compare two source distributions by archive bytes and normalized payload."""
+"""Compare two source distributions by archive bytes and normalized payload.
+
+Changed 2026-12-16 (review finding C158-3): the archive digests and gzip mtimes
+are recorded as observed instead of being required to differ, so the check keeps
+working once sdists become byte-identical, and every equality column is computed
+rather than printed as a literal. The payload, canonical archive and non-mtime
+metadata must still be equal. Committed sdist evidence predates this change.
+"""
 import copy
 import gzip
 import hashlib
@@ -62,20 +69,22 @@ def inspect(path):
 def main():
     require(len(sys.argv) == 3)
     first, second = inspect(sys.argv[1]), inspect(sys.argv[2])
-    require(first["digest"] != second["digest"])
-    require(first["gzip_mtime"] != second["gzip_mtime"])
+    raw_equal = first["digest"] == second["digest"]
+    gzip_mtime_equal = first["gzip_mtime"] == second["gzip_mtime"]
     for field in ("normalized", "canonical", "members", "files", "project_license", "notice", "third_party", "objects"):
         require(first[field] == second[field])
+    canonical_equal = first["canonical"] == second["canonical"]
     require(first["metadata"].keys() == second["metadata"].keys())
     changed = [name for name in first["metadata"]
                if first["metadata"][name] != second["metadata"][name]]
-    require(changed)
-    require(all(first["metadata"][name][1:] == second["metadata"][name][1:] for name in changed))
+    metadata_equal = all(first["metadata"][name][1:] == second["metadata"][name][1:] for name in changed)
+    require(metadata_equal)
+    require(not raw_equal or not changed)
     changed_files = sum(first["metadata"][name][2] for name in changed)
     changed_dirs = sum(first["metadata"][name][3] for name in changed)
     print("raw_sha_equal\tgzip_mtime_equal\ttar_mtime_differences\ttar_file_mtimes\ttar_directory_mtimes\tnon_mtime_metadata_equal\tcanonical_equal\tcanonical_sha256\tnormalized_sha256\tmembers\tfiles\tproject_LICENSE\tNOTICE\tthird_party_LICENSE\tobjects")
-    print("\t".join(map(str, [0, 0, len(changed), changed_files, changed_dirs, 1,
-                              1, first["canonical"], first["normalized"], first["members"], first["files"],
+    print("\t".join(map(str, [int(raw_equal), int(gzip_mtime_equal), len(changed), changed_files, changed_dirs,
+                              int(metadata_equal), int(canonical_equal), first["canonical"], first["normalized"], first["members"], first["files"],
                               int(first["project_license"]), int(first["notice"]),
                               first["third_party"], first["objects"]])))
 

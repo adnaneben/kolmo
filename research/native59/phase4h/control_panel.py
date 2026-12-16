@@ -1,4 +1,8 @@
 """Pinned system and old research controls. Save private replay bytes only to scratch."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4h/control_panel.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
@@ -8,6 +12,9 @@ import sys
 from hashlib import sha256
 import panel
 from a import control
+import identity
+# D160-1 (2026-12-16): every row records `exe`, the SHA-256 of the binaries that made it, and an
+# existing row is reused only when they match (identity.py). Committed evidence predates this.
 
 def sha(x):
     return sha256(x).hexdigest()
@@ -50,6 +57,12 @@ def cells(stage, keys):
                         yield key,arm,9,1,True
 
 
+def binaries(d,a,arm):
+    if arm in ('H','A','noMix'):
+        return [d/{'A':'A','H':'H','noMix':'H'}[arm]]
+    return [a/pin/variant for pin in control.SYSTEMS for variant in ('clean','diagnostic')]
+
+
 def run(d,a,stage,keys):
     last = None
     for key,arm,lev,t,rebuild in cells(stage, keys):
@@ -57,7 +70,8 @@ def run(d,a,stage,keys):
             seed,x = panel.generate(key)
             last = key
         tag = f'{key}.{arm}.{lev}.{t}.{int(rebuild)}'
-        if (d/(tag+'.json')).exists():
+        exe = identity.identity(d, binaries(d,a,arm))
+        if identity.reuse(d/(tag+'.json'), exe):
             continue
         if arm in ('H','A','noMix'):
             z,y,info = prior(d,arm,t,x)
@@ -69,12 +83,14 @@ def run(d,a,stage,keys):
         r = dict(stage=stage,key=key,arm=arm,level=lev,t=t,rebuild=rebuild,seed=seed,
                  n=len(x),source=sha(x),size=len(z) if z else None,wire=sha(z) if z else None,
                  restored=sha(y) if z else None,**info)
+        r['exe'] = exe
         (d/(tag+'.json')).write_text(json.dumps(r,sort_keys=True)+'\n')
         print(tag, r['size'], info['route'],flush=True)
 
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     d,a,stage = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
     keys = sys.argv[4:] or getattr(panel,stage)
     run(d,a,stage,keys)

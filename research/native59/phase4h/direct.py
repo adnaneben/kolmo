@@ -1,4 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4h/direct.py: refusing python -O; its checks are assert statements')
 from importlib import import_module
 import json
 from pathlib import Path
@@ -6,6 +10,9 @@ from subprocess import check_output
 import sys
 from hashlib import sha256
 import panel
+import identity
+# D160-1 (2026-12-16): every row records `exe`, the SHA-256 of the binaries that made it, and an
+# existing row is reused only when they match (identity.py). Committed evidence predates this.
 
 
 def sha(x):
@@ -20,7 +27,8 @@ def run(d,k,keys):
         args=[k,str(n)]
         opt,portable=[d/v/'trial' for v in ('opt','portable')]
         path=d/(key+'.'+k+'.direct')
-        if path.with_suffix('.result').exists():
+        exe=identity.identity(d,[opt,portable])
+        if identity.reuse(path.with_suffix('.result'),exe):
             continue
         z=check_output([opt,*args,'0'],input=x)
         other=check_output([portable,*args,'0'],input=x)
@@ -52,12 +60,13 @@ def run(d,k,keys):
             assert sum(cost.values())==8*len(z) and min(cost.values())>=0, (key,k,cost,len(z))
         info=dict(key=key,arm=k,seed=seed,source=sha(x),n=n,cap=2*n+4096,
                   size=len(z) or None,wire=sha(z) if z else None,restored=sha(y) if z else None,
-                  bits=cost,portable_equal=True,reference=bool(z))
+                  bits=cost,portable_equal=True,reference=bool(z),exe=exe)
         path.with_suffix('.result').write_text(json.dumps(info,sort_keys=True)+'\n')
         print(k,key,len(z) or 'decline',flush=True)
 
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     for k in sys.argv[2]:
         run(Path(sys.argv[1]),k,sys.argv[4:] or getattr(panel,sys.argv[3]))

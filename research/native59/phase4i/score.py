@@ -1,4 +1,8 @@
 """Recompute evidence, comparisons and one paired family resample. No codec runs."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i/score.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from collections import Counter,defaultdict
 import csv,json,random,sys,statistics as st
@@ -143,5 +147,6 @@ def run(out):
     print('Negative contrasts',len(adverse),'new inversions',sum(r['new_inverse'] for r in inversions))
     dash.render(M,O,out)
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     run(Path(sys.argv[1]) if sys.argv[1:] else D)

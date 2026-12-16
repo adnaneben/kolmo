@@ -1,4 +1,8 @@
 """Reconcile complete cells without combining distinct systems or data splits."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4h/report.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 import csv
 import io
@@ -137,7 +141,8 @@ def report(d):
 
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     d=Path(sys.argv[1]) if len(sys.argv)>1 else HERE/'evidence'
     for name,value in report(d).items():
         if len(sys.argv)>1:

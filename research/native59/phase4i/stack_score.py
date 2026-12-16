@@ -1,4 +1,8 @@
 """Matched transformation effects, all complete archives including stored escapes."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i/stack_score.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 import sys
 from score import D, rows, write, pct, Counter
@@ -37,5 +41,6 @@ def audit(folder):
         choices=[r for r in pairs if r['arm']==k]
         print(k,Counter(r['label'] for r in choices),sum(r['delta_plain'] for r in choices),sum(r['delta_with'] for r in choices))
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     audit(Path(sys.argv[1]) if len(sys.argv)>1 else D)

@@ -1,9 +1,11 @@
 #!/bin/sh
 # Build the pinned Python sdist twice and compare archive and normalized payloads.
 set -eu
+# Since 2026-12-16 this runs under the shared slot-and-log guard (devguard, finding B155-1);
+# evidence committed before then was produced under phase4cdef/guard.py, which took no slot.
 here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 if [ "${1:-}" != --guarded ]; then
-    exec python3 "$here/../guard.py" nice -n 19 sh "$0" --guarded "$@"
+    exec python3 -B "$here/../../devguard/devguard.py" nice -n 19 sh "$0" --guarded "$@"
 fi
 shift
 root=$(git -C "$here" rev-parse --show-toplevel)

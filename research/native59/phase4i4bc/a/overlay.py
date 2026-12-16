@@ -1,4 +1,8 @@
 """Generate an M-only temporary op-6 alternative. No change to stock source."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i4bc/a/overlay.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
 import sys, json, hashlib, subprocess as sp, os, shutil
@@ -85,5 +89,6 @@ size_t a_force(int mode,const uint8_t *x,size_t n,size_t W,unsigned C,size_t h,
     (tmp/(suffix+'.json')).write_text(st+'\n')
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     build(*map(Path,sys.argv[1:4]),sys.argv[4])

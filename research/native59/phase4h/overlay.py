@@ -1,4 +1,8 @@
 """Disposable integration. Require exact source pins and never patch the working tree."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4h/overlay.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 import json
 import os
@@ -91,7 +95,8 @@ static const kolmo_codec codec_bwt5={C_BSC5,"off",NULL,NULL,NULL,NULL};''')
 
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     for arm in sys.argv[2:] or PINS:
         for mode in ['opt','old','portable','opt2','old2','portable2']:
             build(Path(sys.argv[1]),arm,mode)

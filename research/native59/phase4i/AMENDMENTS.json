@@ -1,0 +1,111 @@
+{
+ "files": {
+  "b/verify.py": {
+   "amended": "0d0a99ceb920a5bca33d3604f0a04d4864c94b4c805e0f5b2601e50309dffad1",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "14a374e3272e8970bebe20ea8ed1cb44aa3136ac46a08f058f6eea9fc3b15137"
+  },
+  "collect.py": {
+   "amended": "b61511f1b4815b2f22aca912c47591d1b12ec654bef87f76e4886119304b9159",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "1427481dc5b82802369a6c7eb28945a0bd720a43ea5e656f3b0bc7a77e27248d"
+  },
+  "contrast.py": {
+   "amended": "76efaed7917a4ad04c6a89bdbcc345277b55147909bf96bbaded026686b341fb",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "2cd2ea6ccd760580e74e94c15f114612823846007c9b2c706742965fdf6e00d3"
+  },
+  "fixed.py": {
+   "amended": "82137bd91c79a11dcffc1b44164b17093aa9f531f2dbe5266e2da49eed0c1c47",
+   "findings": [
+    "E-m5 attempt ledger",
+    "explicit python -O refusal"
+   ],
+   "locked": "e4e48a33879cb5f4f37bbdc5aa05ad851a8a8985a186350db0d7779ebf60e039"
+  },
+  "graph.py": {
+   "amended": "db3aeb637e4357b32b7be69f6a1561fde7cb27c041b84a3f3fb4f5863b34b365",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "74fb0996f9088a8980fb96eae54fc906fbf52f713d4b34ccbafe477eb3ae968a"
+  },
+  "ledger.py": {
+   "amended": "f0cd692793743709f7cc01d9f5c281558719313e92d7d457f55f6389f2283630",
+   "findings": [
+    "E-m5 attempt ledger"
+   ],
+   "locked": null
+  },
+  "ledger_test.py": {
+   "amended": "b23a0f14fb206328a9d9060c873d8e9a9d9b4c81ec7cca9a4edd4cef7493ca30",
+   "findings": [
+    "E-m5 offline test"
+   ],
+   "locked": null
+  },
+  "locked.py": {
+   "amended": "cb8731d5febb96eadb1f415fbb5f38630d514965c854b0b9d5fefdd782f1e05e",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "c8184a446b6aed8681a10bcfb69b9770d7a3fcb8ac5dbd1b29fb52b1bad0318c"
+  },
+  "private.py": {
+   "amended": "2999c02e9bf18c8de2b6690bff68bd10a6909becd86bc24ef7c64afe983e170b",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "7a533d73155e1cf75950dfb2d0acb91c67d6c280b3f42e9e4b1c1a8513f4ef8d"
+  },
+  "score.py": {
+   "amended": "7c2fabf1e697af951838c6587a672d5492d9478ebdea77daef002c075d4d5575",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "451030b4cdd4030931a57ddb70f3874ae26de2d504d703abc0665dd8c8896e41"
+  },
+  "screen.py": {
+   "amended": "2b5075c8ec105186d9d972132dfe89d8288e763691fbfa708a0f42b14350efe7",
+   "findings": [
+    "E-m5 attempt ledger"
+   ],
+   "locked": "6a03ffbaf23620c453fb5520964e5c216a48cd71c76b9583cb06b5d7a31d89f8"
+  },
+  "sizes.py": {
+   "amended": "6385095e92405a151c1608bb09d53ba6424891a7ae417b658f0e6e3f1395a8fe",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "83cb3b1b03d9b2b9d18666eecce38e2b5c5360d93d0df82384bfd3be9364072c"
+  },
+  "stack.py": {
+   "amended": "8bddd6b3f3bb44c86cd65be23ac1e9e7462fba731057c7e625cbe96a5ece82be",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "301c795dd6f064eb30600dd7a3c9109a75c24674044b308b509b60b5941bd20d"
+  },
+  "stack_score.py": {
+   "amended": "42cf07ef7369e58b8e0e28b74a3cb3691814a6e1e9a719db64d2fba0636cfc88",
+   "findings": [
+    "explicit python -O refusal"
+   ],
+   "locked": "13522fb9b558010144c010e806f5041734d70094816034e0b5c6ff57c8cde296"
+  },
+  "verify.py": {
+   "amended": "cc04484b68e23502f54838b2c7bf7f9b3677f217b576d7d6718559c305a94ec1",
+   "findings": [
+    "accepts the amendments listed here"
+   ],
+   "locked": "9ea893a09f1819a74caf5d0945e51c478cdf7de5095f7c383940bd403e1e848c"
+  }
+ },
+ "note": "Harness files changed or added after the evidence, by the 2026-12-16 review fixes (branch claude/p4-guard-fixes-20261216). SHA256SUMS and LOCK.json are unchanged and remain the record of the files that produced the evidence. Each entry binds the recorded digest ('locked', null for a new file) to the current one ('amended'). The verifiers accept exactly these changes."
+}

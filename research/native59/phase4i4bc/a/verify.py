@@ -1,4 +1,8 @@
 """Audit without native libraries. Use --collect SCRATCH only for initial staging."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i4bc/a/verify.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 import copy,csv,io,json,re,sys
 from pathlib import Path
@@ -93,7 +97,8 @@ def effects(book):
     return table.getvalue()
 
 def run():
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     if len(sys.argv)>1:
         assert sys.argv[1]=='--collect'
         t=Path(sys.argv[2])

@@ -1,4 +1,8 @@
 """Recompute old observations using reports only. No historical codecs or inputs."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4h/history.py: refusing python -O; its checks are assert statements')
 import csv
 import json
 from pathlib import Path
