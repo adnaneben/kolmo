@@ -149,7 +149,8 @@ static int sdec_frame(sdec_t *D, const uint8_t *frame, size_t len) {
     }
     if (win < maxraw) win = maxraw;
     if (win > (uint64_t)osz) win = (uint64_t)osz;
-    if (win > D->ocap || (D->ocap > win && D->ocap - win > KOLMO_STREAM_STEP)) {   /* never hold more than this frame needs */
+    /* never hold more than this frame needs; never a null buffer, even for a frame of original size 0 */
+    if (!D->out || win > D->ocap || (D->ocap > win && D->ocap - win > KOLMO_STREAM_STEP)) {
         free(D->out); D->ocap = 0; D->out = malloc(win ? (size_t)win : 1);
         if (!D->out) { free(P.poff); free(P.roff); return KOLMO_ERR_ALLOC; }
         D->ocap = (size_t)win;

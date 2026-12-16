@@ -316,7 +316,12 @@ static void *decompress_worker(void *arg) {
         kmem_reserve((uint64_t)need, J->memcap); kmem_tls_job = 1;
         int fq_extra; uint64_t fq_each; int fqt = fq_threads(J, i, &fq_extra, &fq_each);
         const uint64_t b0 = J->P->roff[i], b1 = J->P->roff[i + 1];
-        if (!buffered) r = decode_block(J, i, xp, S, payload, tbuf, J->dst + b0, fqt);
+        /* a zero-length block is decoded (its payload, codec and checksum must give no bytes) into a buffer of its own:
+         * it writes nothing, and the output may be a null pointer (a frame of original size 0), which no codec's memcpy
+         * may receive, not even for 0 bytes */
+        uint8_t none[16];
+        if (b1 == b0) r = decode_block(J, i, xp, S, payload, tbuf, none, fqt);
+        else if (!buffered) r = decode_block(J, i, xp, S, payload, tbuf, J->dst + b0, fqt);
         else if (J->output_fd < 0 && J->clip_lo <= b0 && b1 <= J->clip_hi)   /* whole block inside the range */
             r = decode_block(J, i, xp, S, payload, tbuf, J->dst + (b0 - J->clip_lo), fqt);
         else if (!rbuf && !(rbuf = S->rbuf = grow(S->rbuf, &S->rbcap, J->maxraw + 64))) r = KOLMO_ERR_ALLOC;
