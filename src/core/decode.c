@@ -348,6 +348,11 @@ static int frame_admit(const parsed_t *P, uint64_t maxraw, uint64_t memcap) {
     if ((P->memd ? P->memd : floor) > memcap) return KOLMO_ERR_MEMORY;
     return 0;
 }
+/* run_decode's range argument: 0 decodes the whole frame; 1 the bytes [lo, hi) (kolmo_read_range: the blocks that
+ * overlap them, so not a zero-length block at either end); RD_BLOCKS the blocks lo .. hi - 1 by index, every one of
+ * them, zero-length blocks included (the stream decoder's windows: dst receives their bytes, offsets roff[lo] up to
+ * roff[hi] of the original). A decoder of the whole output decodes every block, as kolmo_decompress does. */
+#define RD_BLOCKS 2
 static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, int threads, uint64_t lo, uint64_t hi, int range,
                           const kolmo_decode_limits *limits);
 /* A nested frame inside a whole frame's block (q, n bytes): its header and index checked (frame_head), its payloads
@@ -664,6 +669,11 @@ out:
 static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *dst, int output_fd, int threads, uint64_t lo, uint64_t hi, int range,
                           const kolmo_decode_limits *limits) {
     parsed_t P; int r = parse(src, n, &P, limits); if (r) return r;
+    uint32_t first = 0, last = P.nb;
+    if (range == RD_BLOCKS) {                                   /* blocks by index: their bytes are the range */
+        if (lo >= hi || hi > P.nb) { free(P.poff); free(P.roff); return KOLMO_ERR_CORRUPT; }
+        first = (uint32_t)lo; last = (uint32_t)hi; lo = P.roff[first]; hi = P.roff[last];
+    }
     if (P.nb == 1 && codec_is_whole_frame(P.idx[12])) {          /* format 2: a whole frame (codec_is_whole_frame), decoded whole */
         /* admitted like every frame before anything is allocated (its declared figure covers the nested frame) */
         int a = frame_admit(&P, P.orig, kmem_limit_of(limits ? limits->max_memory : 0));
@@ -688,7 +698,8 @@ static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *d
      * kolmo_decode_memory gives the figure. Within it, the governor sets how many blocks decode at once. */
     J.memcap = kmem_limit_of(limits ? limits->max_memory : 0); J.cmmap = kmem_tls_cmmap;
     { int a = frame_admit(&P, J.maxraw, J.memcap); if (a) { free(P.poff); free(P.roff); return a; } }
-    if (range) {
+    if (range == RD_BLOCKS) { J.lo = first; J.hi = last; J.clip_lo = lo; J.clip_hi = hi; }
+    else if (range) {
         uint32_t a = 0, b = P.nb;
         while (a < P.nb && P.roff[a + 1] <= lo) a++;
         b = a; while (b < P.nb && P.roff[b] < hi) b++;

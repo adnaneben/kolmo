@@ -154,17 +154,23 @@ static int sdec_frame(sdec_t *D, const uint8_t *frame, size_t len) {
         if (!D->out) { free(P.poff); free(P.roff); return KOLMO_ERR_ALLOC; }
         D->ocap = (size_t)win;
     }
+    /* Every block of every window is decoded, a zero-length block too, as kolmo_decompress decodes it (its payload,
+     * codec and checksum must give no bytes): the stream decoder accepts and refuses exactly the frames the one-shot
+     * decoder does. Windows used to be byte ranges, whose reader skips a zero-length block at either end, so a frame
+     * with a block forged to raw 0 (orig lowered to match, the CRC recomputed) decoded here without that block's
+     * bytes when the block fell on a window's edge (phase 4 review, lane A, finding A1). */
     int64_t dl = 0; uint32_t b = 0;
     while (b < P.nb && dl >= 0) {
         uint32_t e = b; uint64_t lo = P.roff[b];
         while (e < P.nb && (e == b || P.roff[e + 1] - lo <= win)) e++;
-        uint64_t hi = P.roff[e];
-        int64_t r = hi > lo ? run_decode(frame, -1, len, D->out, -1, nt, lo, hi, 1, limits) : 0;
+        int64_t r = run_decode(frame, -1, len, D->out, -1, nt, b, e, RD_BLOCKS, limits);
         if (r < 0) { dl = r; break; }
+        if ((uint64_t)r != P.roff[e] - lo) { dl = KOLMO_ERR_CORRUPT; break; }
         if (r > 0 && io_write_full(D->out_fd, D->out, (size_t)r)) { dl = KOLMO_ERR_IO; break; }
         dl += r; b = e;
     }
     free(P.poff); free(P.roff);
+    if (dl >= 0 && (uint64_t)dl != (uint64_t)osz) dl = KOLMO_ERR_CORRUPT;   /* exactly the header's original size */
     if (dl < 0) return (int)dl;
     D->total += dl;
     return 0;
