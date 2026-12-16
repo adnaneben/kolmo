@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Run with python3 tests/independence/test_scan_fixtures.py from any directory."""
 from pathlib import Path
+import struct
 import subprocess
 import sys
+import tempfile
 import unittest
 
 import scan_fixtures as scanner
@@ -64,6 +66,47 @@ class FixtureInventory(unittest.TestCase):
         for codec, body in [(54, child * 25), (58, child * 2), (58, outer), (58, child[:-1])]:
             with self.assertRaises((scanner.R.Corrupt, scanner.F.Bad)):
                 walk(codec, body)
+
+    def test_tests_fully_parsed(self):
+        # Every fixture under tests/ must parse completely, or its inventory may be short.
+        rows, unparsed, total = scanner.scan([str(ROOT / "tests")])
+        self.assertGreater(total, 0)
+        self.assertEqual(unparsed, [])
+        self.assertTrue(rows)
+
+    def test_unparsed_graph_counted(self):
+        # A graph that no longer parses must be counted, not silently dropped.
+        frame = bytearray((ROOT / "tests/v12/pic.ppm.max.kolmo").read_bytes())
+        nb = struct.unpack_from("<I", frame, 20)[0]
+        po = 32 + 16 * nb
+        for k in range(nb):
+            comp, codec = struct.unpack_from("<I", frame, 32 + 16 * k + 4)[0], frame[32 + 16 * k + 12]
+            if codec == 12:
+                frame[po + 4] ^= 0xFF  # graph header byte
+                break
+            po += comp
+        else:
+            self.fail("no graph block")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "broken.kolmo").write_bytes(frame)
+            rows, unparsed, total = scanner.scan([d])
+        self.assertEqual((rows, len(unparsed), total), ([], 1, 1))
+
+    def test_sub_leaf_errors_raise(self):
+        self.assertEqual(scanner.sub_leaves(21, bytes([1, 18, 0])), [18])
+        with self.assertRaises(IndexError):
+            scanner.sub_leaves(21, bytes([2, 18, 0]))
+
+    def test_all_mode(self):
+        # Frames stored without the .kolmo suffix are outside the default scope and inside --all.
+        frame = (ROOT / "tests/v12/text.txt.max.kolmo").read_bytes()
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "seed").write_bytes(frame)
+            (Path(d) / "other").write_bytes(b"not a frame")
+            self.assertEqual(scanner.scan([d]), ([], [], 0))
+            rows, unparsed, total = scanner.scan([d], everything=True)
+        self.assertEqual((len(rows), unparsed, total), (1, [], 1))
+        self.assertEqual([h[:2] for h in rows[0][1]], [("block", 18)])
 
 
 if __name__ == "__main__":

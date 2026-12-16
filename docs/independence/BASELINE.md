@@ -595,7 +595,8 @@ ordinary user archives. Requirements that follow:
 
 ### 8.2 Fixtures and tests that become rejection tests
 
-Frame files containing codec 18 (`tests/independence/scan_fixtures.py`: 44 of 476 frame files; none contains codec 5):
+Frame files containing codec 18 (`tests/independence/scan_fixtures.py`: 46 of 485 `*.kolmo` frame files under `tests/`
+and `fuzz/corpus/`; none contains codec 5, and every file parses fully):
 
 | place | files | where codec 18 sits |
 |---|---|---|
@@ -606,6 +607,15 @@ Frame files containing codec 18 (`tests/independence/scan_fixtures.py`: 44 of 47
 | | `clip.y4m.L8/L9` | nested frame (video) |
 | `fuzz/corpus/v12/` | `fastq.max`, `fastq.max1`, `image.max1`, `jsonl.max1`, `log.max1`, `table.max1`, `text.max`, `text.max1`, `zeros.max1` | block |
 | | `video.max1` | nested frame (video) |
+| `fuzz/corpus/srbframe/` | `t1.9e`, `t2.9e` | nested frame (codec 18 inside a codec 58 rebuild wrapper). Main reads both and installed 0.0.2 refuses both, so recovery plans must keep a pre-retirement reader for them. The `t1.Ue`/`t2.Ue` siblings nest codec 7 instead. |
+
+Scope of that count: the default scan reads only `*.kolmo` files under `tests/` and `fuzz/corpus/`, the fixtures the
+test suites and fuzz targets read. `scan_fixtures.py --all` reads every file in the repository that starts with frame
+magic (CZN1 or CZNS), whatever its name. On this tree that is 1,907 files, of which 119 contain codec 18: the 46 above
+and 73 archived fuzz seeds in `fuzz/campaign3/corpus/`, which CI does not read. 623 archived seeds do not parse
+fully. The archived seeds need no rejection pin, but a retirement check of the fuzz campaigns should run `--all`. A
+file whose graph or planes/zero-run sub-leaf does not parse counts as not fully parsed instead of being dropped;
+under `tests/` that count must stay zero (`tests/independence/test_scan_fixtures.py`).
 
 Each needs: the pin in `tests/v12/MANIFEST`/`frames.json` changed from "decodes to hash H" to "refused with the
 retirement status", and a re-encoded counterpart (codec 59) added so the same inputs stay covered. `tests/make_v12_frames.py`
