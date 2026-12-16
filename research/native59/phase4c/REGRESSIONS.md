@@ -3,8 +3,10 @@
 **Inverse acceptance.** For the two-zero column, primary 1 is invalid
 and primary 2 is canonical. The B4 component accepted the first tuple
 and 27,787 other noncanonical binary tuples through length 12. Both 4C
-walks reject these cases. Preserve this distinction when reading existing
-P4B1 data. A component-level success alone says nothing about whether an
+walks reject these cases. Since 16 December the B4 inverse rejects them
+too ([checks-20261216.csv](transform/checks-20261216.csv) supersedes the
+enumeration below). Preserve this distinction when reading P4B1 data
+written or checked before that change. A component-level success alone says nothing about whether an
 entire malformed frame would pass the frame length and CRC checks.
 [Full enumeration](transform/checks.csv)
 

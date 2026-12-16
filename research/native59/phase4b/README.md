@@ -19,7 +19,7 @@ From this directory, on a dedicated Linux checkout of the pinned main plus this 
 ```sh
 set -eu
 python3 verify.py
-sh test-transform.sh | cmp - evidence/transform.csv
+sh test-transform.sh | cmp - evidence/transform-20261216.csv
 sh harness.sh
 sh frame-test.sh
 sh heap-test.sh > ../../../build/p4b/heap.csv
@@ -34,5 +34,9 @@ sh routes/build.sh
 python3 routes/check.py | cmp - routes/max-only.csv
 python3 routes/check.py --ultra-only | cmp - routes/ultra-only.csv
 ```
+
+Since 16 December [harness.sh](harness.sh) also runs [hostile.c](hostile.c), optimized and with ASan+UBSan. It fails unless it mutated a nonzero number of transform tuples and P4B1 frames with zero failures. The conformance tool's own hostile pass has no codec stream to mutate for this transform-only candidate and still reports 0. On Apple Clang, frame-test.sh and the TSan line need `-no-pie` removed, because Apple's linker rejects it under `-Werror`.
+
+Evidence of 16 December supersedes three older files without replacing them. [transform-20261216.csv](evidence/transform-20261216.csv) adds the canonical-inverse enumeration and four checks per ramp, against two before. [conformance-20261216.log](evidence/conformance-20261216.log) adds the hostile pass. [frames-20261216.csv](evidence/frames-20261216.csv) adds the policy 4 and 5 rows that frame_test.c gained after [frames.csv](evidence/frames.csv) was written. Every older row is unchanged. [five.csv](evidence/five.csv) and the panel rows of [final.csv](evidence/final.csv) reproduce unchanged, now with their last column computed rather than printed as a literal.
 
 The public reference implementation links only into comparison tools. The standalone test, timing adapter and candidate use the new source, main's own KRANS and parallel helpers, CRC32C, and independent input/fixture utilities. Source archive bytes in the replay come from git archive on the named base. A different Git archiver may change that probe. The long conformance run includes unimplemented-stage skips. The final transform was rechecked with [final-check.sh](final-check.sh), which reuses the main library for the historical reference.

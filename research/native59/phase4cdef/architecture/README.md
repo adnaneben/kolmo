@@ -29,7 +29,14 @@ In [run 49365322397](https://github.com/adnaneben/kolmo/actions/runs/49365322397
 
 The [qualification workflow](../../../../.github/workflows/phase4cdef.yml) now splits the producers. The standard macOS 15 arm64 job and the Linux pair can run independently. Each completed group immediately enables its readers. All three hosts read the Linux pair. Both Linux hosts read Apple output. Producer-side checks include native readback. Missing, duplicate or unexpected origins fail the relevant group. Require every job to succeed before treating the full hosted matrix as passed.
 
-What changed in the tests
+What changed in the tests (16 December)
+
+- The workflow names each producer artefact `phase4-<matrix os>-<runner.arch>`. The runner, not the producer's scripts, supplies `runner.arch`. [produce.sh](produce.sh) also writes `job.txt` from the runner's own `RUNNER_OS`, `RUNNER_ARCH`, run ID and attempt. It then seals every file it wrote in `SHA256SUMS`.
+- [receive.py](receive.py) refuses an artefact whose files differ from the seal. It also refuses one whose `job.txt`, `origin.txt` or `cpu.txt` (`uname -sm`) disagrees with the job named by the artefact. It prints the seal's SHA-256 with the run and attempt, so each reader's log records which producer bytes it read. This binds the artefact to the job (review finding C157-4). It is not an attestation: a producer that lies consistently in every record is caught only by the artefact name.
+- The P4X1 envelope is now canonical, so readers compare against [peers-canonical.csv](../evidence/peers-canonical.csv). The Linux artefacts in the table below predate both changes. They no longer match and cannot be reread with the new reader. Only a new hosted run can produce matching artefacts, and none has run from this commit.
+- In run 49382955227, attempts 1 and 2 of the macOS producer were cancelled after about 15 minutes without running a step. GitHub's annotation reads "The job was not acquired by Runner of type hosted even after multiple attempts", with a note on macOS arm64 capacity. Attempt 3 ran and passed.
+
+What changed in the tests (14 December)
 
 - [produce.sh](produce.sh) records platform, CPU model and compiler alongside actual executed kernel paths. A hosted model string does not establish physical host independence.
 - [receive.py](receive.py) checks every P4X1 frame and input against the pinned manifest. Each consumer now decodes and deterministically re-encodes **every foreign frame at each of T1, T4 and T10**. The earlier check assigned one thread count per received frame. A separate reference decoder reads each frame at T1.
@@ -44,7 +51,7 @@ The new T1/4/10 reader passed locally on Apple arm64 against the actual Linux ar
 
 Both Linux producers and local Mac gave P4X1 frames.csv SHA-256 424fd4b91205ea7fae19d48bfc69b6267a66bc3a1c5dda31a740747a32f058e1. Native and scalar N4 each gave dd2d72432efb044e5109c7dee516db44dd703b7976c436fbcd24a4525dc8c821. The initial Linux jobs executed SSE2, AVX2 and AVX-512BW on x86 and NEON on arm64. Every supported path passed 16,460 delta/restore checks and 28,929 prefix checks.
 
-To read previously unpacked Linux artifacts from the repository root on an idle test host, set N4 to a clean checkout of the pinned archive, and X86 and ARM to directories with n4/ and x4/ subdirectories. Keep the artifact ZIP digests with the test record.
+To read previously unpacked Linux artifacts from the repository root on an idle test host, set N4 to a clean checkout of the pinned archive. Set X86 and ARM to the unpacked artifact directories. Each directory must keep its artifact name (for example `phase4-ubuntu-latest-X64`) and must contain n4/, x4/, cpu.txt, job.txt and SHA256SUMS. Keep the artifact ZIP digests with the test record.
 
 ```sh
 p=research/native59/phase4cdef

@@ -22,7 +22,7 @@ uses Rosetta. Both the architecture and the flags matter when reproducing these
 | Portable C at -O3 | Passed. Clang vectorised the forward difference loop. |
 | Explicit AArch64 NEON and automatic selection | Passed natively, also under ASan + UBSan and separately TSan |
 | x86-64 SSE2 | Passed under translation with the x86-64 baseline explicitly selected |
-| x86-64 AVX2 and AVX-512BW | Compiled and inspected. Neither was available to the translated process. |
+| x86-64 AVX2 and AVX-512BW | Compiled and inspected locally, where neither was available to the translated process. Later executed natively and passed on the hosted Linux x86-64 runner of [run 49365322397](https://github.com/adnaneben/kolmo/actions/runs/49365322397), with the same case counts (see the [architecture notes](../phase4cdef/architecture/README.md)). |
 | Metal | Objective-C host compiled. [No device](evidence/metal.csv) was visible and no offline Metal compiler was installed. Shader compilation and execution are unverified. |
 
 Each executed direct or dispatch path passed 16,460 difference and restoration
