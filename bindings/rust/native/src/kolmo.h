@@ -127,8 +127,9 @@ typedef struct {
 /* Zero fields mean no limit, except max_memory: 0 = auto (50% of physical memory or of the cgroup's limit),
  * KOLMO_MEM_MAX = none, otherwise bytes. Every frame declares what one block needs to decode (header byte 11); a frame
  * whose figure exceeds max_memory fails with KOLMO_ERR_MEMORY before anything is allocated (kolmo_decode_memory gives
- * the figure). Large frame indexes need additional headroom. Within the budget, fewer blocks decode concurrently
- * when memory is short. Calls without limits use auto. */
+ * the figure), and one whose figure is within it decodes, whatever the size of its index. A frame that declares
+ * nothing needs headroom for a large index too. Within the budget, fewer blocks decode concurrently when memory is
+ * short. Calls without limits use auto. */
 typedef struct {
     uint64_t max_output_bytes;
     uint32_t max_block_bytes;
@@ -165,7 +166,8 @@ int64_t kolmo_stream_compress(int in_fd, int out_fd, const kolmo_params *p, uint
 int64_t kolmo_stream_decompress(int in_fd, int out_fd, int threads);
 /* as kolmo_stream_decompress, with decoding limits per frame and max_output_bytes for the whole input (NULL: none);
  * max_memory (or the process limit) budgets codec work, large offset arrays and, when it fits, the output window.
- * One block of output may sit outside it at a tight cap. Compressed member bytes are buffered separately. */
+ * One block of output, and the part of a declared frame's offset arrays that its figure leaves no room for, may sit
+ * outside it at a tight cap. Compressed member bytes are buffered separately. */
 int64_t kolmo_stream_decompress_limited(int in_fd, int out_fd, int threads, const kolmo_decode_limits *limits);
 /* One-shot CZN1 file I/O. Input must remain a stable regular file of at least n
  * bytes. Supply an empty seekable output fd without O_APPEND. Workers use
@@ -197,7 +199,7 @@ void kolmo_release_buffers(void);
  * (KOLMO_MEM_MAX) into *out; 0 or -1. kolmo_mem_floor: the least a mode accepts as an explicit limit.
  * kolmo_decode_memory: the per-block figure declared by the header. For v12 frames without a declaration it
  * returns the largest block's buffer estimate if the index is present, otherwise zero. Errors are negative.
- * Large frame indexes require additional metadata headroom, as described in docs/MEMORY-MODEL.md. */
+ * A frame with no declaration and a large index needs metadata headroom above it (docs/MEMORY-MODEL.md). */
 int      kolmo_mem_parse(const char *s, uint64_t *out);
 uint64_t kolmo_mem_floor(kolmo_mode mode);
 uint64_t kolmo_mem_auto(void);

@@ -1,4 +1,7 @@
-/* Valid dense CZN1 and CZNS members on both sides of the offset metadata allowance. */
+/* Valid dense CZN1 and CZNS members on both sides of the offset metadata allowance. A declared frame decodes at its
+ * declared figure on every path whatever its block count (rule 2, docs/MEMORY-MODEL.md; phase 4 review, lane A, A2);
+ * a frame with no declaration is charged its metadata in full. A damaged frame that would be refused on memory reports
+ * the damage on the file-to-file path too, as on the buffer path (A4). */
 #include "kolmo.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +30,68 @@ static void verify_file(FILE *out, const uint8_t *expected, size_t size, unsigne
     CHECK(fgetc(out) == EOF && !ferror(out));
 }
 
+static void set_crc(uint8_t *frame, unsigned blocks) {
+    uint32_t crc = kolmo_crc32c(0, frame, 28);
+    crc = kolmo_crc32c(crc, frame + 32, (size_t)16 * blocks);
+    for (unsigned b = 0; b < 4; ++b) frame[28 + b] = (uint8_t)(crc >> (8 * b));
+}
+
+/* The file-to-file decoder and the buffer decoder under the same limit: the same code. */
+static int64_t file_code(const uint8_t *frame, size_t len, uint64_t limit) {
+    FILE *in = tmpfile(), *out = tmpfile();
+    CHECK(in && out);
+    CHECK(fwrite(frame, 1, len, in) == len && !fflush(in));
+    kolmo_set_memlimit(limit);
+    int64_t r = kolmo_decompress_file(fileno(in), fileno(out), len, 4, NULL, 0);
+    kolmo_set_memlimit(0);
+    fclose(in);
+    fclose(out);
+    return r;
+}
+static int64_t buffer_code(const uint8_t *frame, size_t len, uint64_t limit, size_t n) {
+    uint8_t *out = malloc(n ? n : 1);
+    CHECK(out);
+    kolmo_decode_limits limits = {0};
+    limits.max_memory = limit;
+    int64_t r = kolmo_decompress_limited(frame, len, out, n, 4, &limits);
+    free(out);
+    return r;
+}
+
+/* Frames the limit refuses, intact, damaged (the CRC left as it was) or forged (the CRC recomputed): the file path
+ * reports what the buffer path reports, with the index read whole (a limit at least its size, or an index within the
+ * 64 KiB allowance) or only checked in pieces (4,096 blocks under a limit below the index). A damaged frame reports
+ * CHECKSUM, never MEMORY (phase 4 review, lane A, A4). */
+static void check_damaged_file(const uint8_t *frame, size_t len, uint64_t declared, unsigned blocks) {
+    const size_t index = 32 + (size_t)16 * blocks;
+    const uint64_t n = (uint64_t)frame[12] | (uint64_t)frame[13] << 8 | (uint64_t)frame[14] << 16 | (uint64_t)frame[15] << 24;
+    const uint64_t limits[2] = {declared - 1, index / 2};
+    uint8_t *g = malloc(len);
+    CHECK(g);
+    for (int l = 0; l < 2; ++l) {
+        const uint64_t limit = limits[l];
+        CHECK(file_code(frame, len, limit) == KOLMO_ERR_MEMORY && buffer_code(frame, len, limit, n) == KOLMO_ERR_MEMORY);
+        /* damaged: an entry's checksum, then the declared figure itself (header byte 11) */
+        memcpy(g, frame, len);
+        g[32 + 16 * (blocks / 2) + 8] ^= 0x40;
+        CHECK(file_code(g, len, limit) == KOLMO_ERR_CHECKSUM && buffer_code(g, len, limit, n) == KOLMO_ERR_CHECKSUM);
+        memcpy(g, frame, len);
+        g[11] = 0xf0;
+        CHECK(file_code(g, len, limit) == KOLMO_ERR_CHECKSUM && buffer_code(g, len, limit, n) == KOLMO_ERR_CHECKSUM);
+        memcpy(g, frame, len);
+        g[11] = 0;
+        CHECK(file_code(g, len, limit) == KOLMO_ERR_CHECKSUM && buffer_code(g, len, limit, n) == KOLMO_ERR_CHECKSUM);
+        /* forged: an entry's size no longer sums to the original, the CRC recomputed */
+        memcpy(g, frame, len);
+        g[32 + 16 * (blocks / 2)] ^= 1;
+        set_crc(g, blocks);
+        int64_t fr = file_code(g, len, limit), br = buffer_code(g, len, limit, n);
+        /* a CRC-valid index above both the limit and the allowance is not read whole: refused on memory */
+        CHECK(br == KOLMO_ERR_CORRUPT && fr == (index > limit && index > 65536 ? KOLMO_ERR_MEMORY : br));
+    }
+    free(g);
+}
+
 static void check_dense(unsigned blocks) {
     const size_t n = blocks * (size_t)4096;
     uint8_t *raw = malloc(n);
@@ -48,11 +113,24 @@ static void check_dense(unsigned blocks) {
     CHECK(declared > 0);
     const uint64_t metadata = 16 * ((uint64_t)blocks + 1);
     const uint64_t headroom = metadata > 65536 ? metadata - 65536 : 0;
+    /* The declared figure is a step value, so it is a limit an encoder can write this frame under (kmem_cap_step):
+     * the frame decodes at it, the offsets above the allowance held beside it, and is refused one byte below. */
     kolmo_decode_limits limits = {0};
-    limits.max_memory = (uint64_t)declared + headroom - 1;
+    limits.max_memory = (uint64_t)declared - 1;
     CHECK(kolmo_check_frame(frame, (size_t)len, &limits) == KOLMO_ERR_MEMORY);
-    ++limits.max_memory;
-    CHECK(kolmo_check_frame(frame, (size_t)len, &limits) == 0);
+    {
+        uint8_t *decoded = malloc(n);
+        CHECK(decoded);
+        CHECK(kolmo_decompress_limited(frame, (size_t)len, decoded, n, 4, &limits) == KOLMO_ERR_MEMORY);
+        ++limits.max_memory;
+        CHECK(kolmo_check_frame(frame, (size_t)len, &limits) == 0);
+        for (int threads = 1; threads <= 4; threads += 3) {
+            memset(decoded, 0, n);
+            CHECK(kolmo_decompress_limited(frame, (size_t)len, decoded, n, threads, &limits) == (int64_t)n);
+            CHECK(!memcmp(raw, decoded, n));
+        }
+        free(decoded);
+    }
 
     FILE *mixed = tmpfile();
     CHECK(mixed);
@@ -75,14 +153,18 @@ static void check_dense(unsigned blocks) {
     FILE *regular = tmpfile(), *restored = tmpfile();
     CHECK(regular && restored);
     CHECK(fwrite(frame, 1, (size_t)len, regular) == (size_t)len && !fflush(regular));
-    uint64_t fd_metadata = metadata + 32 + 16 * (uint64_t)blocks;
-    uint64_t fd_cap = (uint64_t)declared + (fd_metadata > 65536 ? fd_metadata - 65536 : 0);
-    kolmo_set_memlimit(fd_cap - 1);
+    const uint64_t fd_metadata = metadata + 32 + 16 * (uint64_t)blocks;
+    const uint64_t fd_headroom = fd_metadata > 65536 ? fd_metadata - 65536 : 0;
+    kolmo_set_memlimit((uint64_t)declared - 1);
     CHECK(kolmo_decompress_file(fileno(regular), fileno(restored), (size_t)len, 4, NULL, 0) == KOLMO_ERR_MEMORY);
-    kolmo_set_memlimit(fd_cap);
-    CHECK(kolmo_decompress_file(fileno(regular), fileno(restored), (size_t)len, 4, NULL, 0) == (int64_t)n);
-    kolmo_set_memlimit(0);
-    verify_file(restored, raw, n, 1);
+    for (int threads = 1; threads <= 4; threads += 3) {
+        kolmo_set_memlimit((uint64_t)declared);
+        CHECK(ftruncate(fileno(restored), 0) == 0);
+        CHECK(kolmo_decompress_file(fileno(regular), fileno(restored), (size_t)len, threads, NULL, 0) == (int64_t)n);
+        kolmo_set_memlimit(0);
+        verify_file(restored, raw, n, 1);
+    }
+    check_damaged_file(frame, (size_t)len, (uint64_t)declared, blocks);
     fclose(regular);
     fclose(restored);
     uint8_t clip[27];
@@ -93,12 +175,28 @@ static void check_dense(unsigned blocks) {
          * stay identical. In that representation the scheduler must leave the admitted codec space alone. */
         CHECK(frame[32 + 12] == 32); /* KLZH2 */
         frame[11] = 0;
-        uint32_t crc = kolmo_crc32c(0, frame, 28);
-        crc = kolmo_crc32c(crc, frame + 32, (size_t)16 * blocks);
-        for (unsigned b = 0; b < 4; ++b) frame[28 + b] = (uint8_t)(crc >> (8 * b));
+        set_crc(frame, blocks);
         /* KLZH2 needs two MiB beyond the largest block's buffer floor. */
         int64_t floor = kolmo_decode_memory(frame, (size_t)len);
         CHECK(floor > 0);
+        /* No declaration, so no guarantee to keep: admission charges the offsets above the allowance in full. */
+        limits.max_memory = (uint64_t)floor + headroom - 1;
+        CHECK(kolmo_check_frame(frame, (size_t)len, &limits) == KOLMO_ERR_MEMORY);
+        ++limits.max_memory;
+        CHECK(kolmo_check_frame(frame, (size_t)len, &limits) == 0);
+        {
+            FILE *regular = tmpfile(), *restored = tmpfile();
+            CHECK(regular && restored);
+            CHECK(fwrite(frame, 1, (size_t)len, regular) == (size_t)len && !fflush(regular));
+            kolmo_set_memlimit((uint64_t)floor + fd_headroom - 1);
+            CHECK(kolmo_decompress_file(fileno(regular), fileno(restored), (size_t)len, 4, NULL, 0) == KOLMO_ERR_MEMORY);
+            kolmo_set_memlimit((uint64_t)floor + (2u << 20) + fd_headroom);
+            CHECK(kolmo_decompress_file(fileno(regular), fileno(restored), (size_t)len, 4, NULL, 0) == (int64_t)n);
+            kolmo_set_memlimit(0);
+            verify_file(restored, raw, n, 1);
+            fclose(regular);
+            fclose(restored);
+        }
         limits.max_memory = (uint64_t)floor + (2u << 20) + headroom;
         uint8_t *decoded = malloc(n);
         CHECK(decoded);

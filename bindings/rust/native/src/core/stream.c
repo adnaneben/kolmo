@@ -115,13 +115,14 @@ static int sin_take(sin_t *r, uint8_t **buf, size_t *cap, size_t *have, uint64_t
 
 typedef struct { int out_fd, threads; const kolmo_decode_limits *limits; uint8_t *out; size_t ocap; int64_t total; } sdec_t;
 
+/* the output window: win bytes, and never a null buffer (a window of zero-length blocks decodes into it too) */
 static int sdec_window(sdec_t *D, uint64_t win) {
     if (win > SIZE_MAX) return KOLMO_ERR_ALLOC;
-    if (D->ocap == win) return 0;
+    if (D->out && D->ocap == win) return 0;
     free(D->out);
     D->ocap = 0;
-    D->out = win ? malloc((size_t)win) : NULL;
-    if (win && !D->out) return KOLMO_ERR_ALLOC;
+    D->out = malloc(win ? (size_t)win : 1);
+    if (!D->out) return KOLMO_ERR_ALLOC;
     D->ocap = (size_t)win;
     return 0;
 }
@@ -134,7 +135,7 @@ static int sdec_frame(sdec_t *D, const uint8_t *frame, size_t len, parsed_t *P) 
     P->idx = frame + HDR;          /* reading a CZN1 payload or its extensions may have moved the frame buffer */
     uint64_t memcap = kmem_limit_of(limits ? limits->max_memory : 0);
     uint64_t metadata = frame_offset_bytes(P->nb);
-    uint64_t codec_cap = frame_codec_budget(memcap, metadata);
+    uint64_t codec_cap = frame_block_budget(P, memcap, metadata);
     int r = frame_prepare(P, limits, codec_cap);
     if (r) return r;
     /* The output window and the current decode share this cap. A single whole block can keep its output outside
@@ -158,17 +159,18 @@ static int sdec_frame(sdec_t *D, const uint8_t *frame, size_t len, parsed_t *P) 
     r = sdec_window(D, win);
     if (r) { free(P->poff); free(P->roff); return r; }
     uint64_t window_cap = !single && memcap != KMEM_UNLIMITED ? memcap - D->ocap : memcap;
+    /* Every block of every window is decoded, a zero-length block too, as kolmo_decompress decodes it (its payload,
+     * codec and checksum must give no bytes): the stream decoder accepts and refuses exactly the frames the one-shot
+     * decoder does. Windows used to skip a zero-length block at either end, as the range reader does, and a window of
+     * zero-length blocks only, so a frame with a block forged to raw 0 (orig lowered to match, the CRC recomputed)
+     * decoded here without that block's bytes; with one block per window that was every such block (phase 4 review,
+     * lane A, finding A1). */
     int64_t dl = 0; uint32_t b = 0;
     while (b < P->nb) {
         uint32_t e = b + 1; uint64_t lo = P->roff[b];
         while (!single && e < P->nb && P->roff[e + 1] - lo <= win) e++;
         uint64_t hi = P->roff[e];
-        if (hi == lo) { b = e; continue; }
-        /* Match the range reader's treatment of zero-length blocks at window edges. */
-        uint32_t first = b, last = e;
-        while (P->roff[first + 1] == lo) first++;
-        while (P->roff[last - 1] == hi) last--;
-        int64_t d = run_decode_parsed(P, frame, -1, D->out, -1, single ? 1 : nt, first, last, lo, hi, 1,
+        int64_t d = run_decode_parsed(P, frame, -1, D->out, -1, single ? 1 : nt, b, e, lo, hi, 1,
                                       limits, window_cap, metadata);
         /* For frames without a declaration, a block may need more codec memory than the window left available. */
         if (d == KOLMO_ERR_MEMORY && window_cap < memcap) {
@@ -180,10 +182,12 @@ static int sdec_frame(sdec_t *D, const uint8_t *frame, size_t len, parsed_t *P) 
             continue;
         }
         if (d < 0) { r = (int)d; break; }
+        if ((uint64_t)d != hi - lo) { r = KOLMO_ERR_CORRUPT; break; }
         if (io_write_full(D->out_fd, D->out, (size_t)d)) { r = KOLMO_ERR_IO; break; }
         dl += d; b = e;
     }
     free(P->poff); free(P->roff);
+    if (!r && (uint64_t)dl != P->orig) r = KOLMO_ERR_CORRUPT;   /* exactly the header's original size */
     if (r) return r;
     D->total += dl;
     return 0;

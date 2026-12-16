@@ -94,7 +94,7 @@ uint64_t kolmo_mem_auto(void) { return kmem_limit_of(0); }
 int kolmo_check_frame(const uint8_t *src, size_t n, const kolmo_decode_limits *limits) {
     parsed_t P; int r = scan_whole_frame(src, n, &P); if (r) return r;
     if ((r = frame_limits(&P, limits))) return r;
-    uint64_t cap = frame_codec_budget(kmem_limit_of(limits ? limits->max_memory : 0), frame_offset_bytes(P.nb));
+    uint64_t cap = frame_block_budget(&P, kmem_limit_of(limits ? limits->max_memory : 0), frame_offset_bytes(P.nb));
     return frame_admit(&P, P.maxraw, cap);
 }
 /* ------------------------------------------------------------------ decode cost (kolmo.h, docs/SECURITY.md) */
@@ -317,6 +317,22 @@ int64_t kolmo_compress_file(int input_fd, int output_fd, size_t n, const kolmo_p
     return compress_impl((const uint8_t *)"", input_fd, n, NULL, output_fd, INT64_MAX, p);
 }
 
+/* The header's CRC (FORMAT.md section 5) over an index read in 64 KiB pieces, for an index not read whole: 0 when it
+ * matches, KOLMO_ERR_CHECKSUM when it does not */
+static int file_index_crc(int fd, const uint8_t *header, size_t index_size) {
+    const size_t piece = (size_t)1 << 16;
+    uint8_t *buf = malloc(piece);
+    if (!buf) return KOLMO_ERR_ALLOC;
+    uint32_t c = kolmo_crc32c(0, header, 28); int r = 0;
+    for (size_t off = HDR; !r && off < index_size;) {
+        size_t k = index_size - off < piece ? index_size - off : piece;
+        r = read_block(fd, buf, k, (off_t)off);
+        if (!r) { c = kolmo_crc32c(c, buf, k); off += k; }
+    }
+    free(buf);
+    return r ? r : c == get32(header + 28) ? 0 : KOLMO_ERR_CHECKSUM;
+}
+
 int64_t kolmo_decompress_file(int input_fd, int output_fd, size_t n, int threads,
                             const void *dict, size_t dictlen) {
     uint8_t header[HDR];
@@ -331,9 +347,17 @@ int64_t kolmo_decompress_file(int input_fd, int output_fd, size_t n, int threads
     if (nb > (n - HDR) / IDX) return KOLMO_ERR_CORRUPT;
     size_t index_size = HDR + (size_t)nb * IDX;
     if (header[10] & ~1 || get64(header + 12) > (uint64_t)INT64_MAX) return KOLMO_ERR_CORRUPT;
-    uint64_t cap = frame_codec_budget(kmem_limit_of(0), index_size + frame_offset_bytes(nb));
-    uint64_t declared = kmem_declared(header[11]);
-    if ((declared ? declared : blk_dec_floor(0)) > cap) return KOLMO_ERR_MEMORY;
+    /* A frame that no index can get admitted (a declared figure above the limit; with none, the smallest block's floor
+     * beside the metadata) is still read and checked first, as the buffer decoder checks it, so a damaged frame reports
+     * CHECKSUM or CORRUPT, not MEMORY (phase 4 review, lane A, finding A4). Only an index larger than both the limit
+     * and the metadata allowance is not read whole: its CRC is checked in pieces before the frame is refused. */
+    uint64_t limit = kmem_limit_of(0), declared = kmem_declared(header[11]);
+    int refused = declared ? declared > limit
+                           : blk_dec_floor(0) > frame_codec_budget(limit, index_size + frame_offset_bytes(nb));
+    if (refused && index_size > limit && index_size > FRAME_METADATA_ALLOWANCE) {
+        int c = file_index_crc(input_fd, header, index_size);
+        return c ? c : KOLMO_ERR_MEMORY;
+    }
     uint8_t *index = malloc(index_size);
     if (!index) return KOLMO_ERR_ALLOC;
     memcpy(index, header, HDR);

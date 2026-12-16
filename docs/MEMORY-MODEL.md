@@ -194,14 +194,24 @@ in this lane; the integration lane builds them on the Mac.
 ### Decoder metadata and stream buffers
 
 The v12 header declares the working set for one block. `kolmo_decode_memory` exposes this figure, or the largest
-block's buffer estimate for a frame with no declaration. A frame with a large index can need metadata headroom
-above the reported figure.
+block's buffer estimate for a frame with no declaration. A frame that declares its figure decodes under any limit
+at or above that figure, whatever the size of its index (rule 2: the encoder may declare a figure equal to its
+limit). A frame with no declaration and a large index can need metadata headroom above the reported figure.
 
-- Buffer decoding charges two offset arrays at 16 bytes for each of `blocks + 1` entries. Regular file-to-file decoding
-  also charges a copy of the header and index at `32 + 16 * blocks` bytes. Bytes above the 64 KiB allowance
-  reduce the codec budget before the offset arrays are allocated. That reduction starts at 4,096 blocks for the
-  buffer path and 2,047 blocks for the file-to-file path. The regular-file path checks the fixed-header estimate
-  before allocating the full index and verifies its CRC after reading it.
+- Buffer decoding holds two offset arrays at 16 bytes for each of `blocks + 1` entries. Regular file-to-file decoding
+  also holds a copy of the header and index at `32 + 16 * blocks` bytes. Bytes above the 64 KiB allowance
+  reduce the codec budget before the offset arrays are allocated (fewer blocks at once, smaller stream windows).
+  That reduction starts at 4,096 blocks for the buffer path and 2,047 blocks for the file-to-file path.
+- For a frame that declares its figure, the reduction stops at that figure (`frame_block_budget`,
+  `src/core/decode.c`). What the limit cannot hold beside the figure is held outside it, as the stream's compressed
+  input is: at most the metadata above the allowance, 16 bytes per block (32 file to file), against the 16 bytes per
+  block of index the input already carries. Charging it in full refused such frames at a limit equal to their figure
+  (phase 4 review, lane A, A2). A frame with no declaration has no such guarantee and is charged in full.
+- The regular-file path reads the index and checks it (CRC and entries) before it refuses a frame on memory, as the
+  buffer path does, so a damaged frame reports `KOLMO_ERR_CHECKSUM` or `KOLMO_ERR_CORRUPT`, not
+  `KOLMO_ERR_MEMORY` (A4). Only an index larger than both the limit and the 64 KiB allowance is not read whole: its
+  CRC is checked in 64 KiB pieces before the frame is refused, so a damaged one still reports
+  `KOLMO_ERR_CHECKSUM`, and a forged one with a valid CRC reports `KOLMO_ERR_MEMORY`.
 - Longest-first sorting requires another 8 bytes per scheduled block. Sorting is optional. If the frame has no
   declaration, the scheduler skips any sort that would reduce the admitted codec budget.
 - The stream decoder includes the output window in the nested codec budget when space permits. At a tight cap it may
