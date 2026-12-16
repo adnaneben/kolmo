@@ -1,0 +1,16 @@
+candidate: Phase 4B transform
+vectors: 856 records; encoder outputs equal to the reference: 0, different: 0
+random: 40 cases, 0 failures
+hostile: 0 mutated streams, 0 failures
+check-independence: 1426 passed, 0 failed, 1336 skipped (stage not provided), seed 20261213
+candidate: Phase 4B transform
+vectors: 736 records (--quick: inputs above 1.1 MB skipped); encoder outputs equal to the reference: 0, different: 0
+random: 25 cases, 0 failures
+hostile: 0 mutated streams, 0 failures
+check-independence: 799 passed, 0 failed, 1144 skipped (stage not provided), seed 20261213
+transform: 11377 mutated tuples, 204 accepted, 0 of them non-canonical
+P4B1: 11996 mutated frames, 0 accepted, 0 of them with other bytes
+hostile: 23373 mutated streams, 0 failures
+transform: 4541 mutated tuples, 72 accepted, 0 of them non-canonical
+P4B1: 4800 mutated frames, 0 accepted, 0 of them with other bytes
+hostile: 9341 mutated streams, 0 failures

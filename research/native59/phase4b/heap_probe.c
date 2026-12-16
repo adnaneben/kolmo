@@ -2,6 +2,9 @@
  * GNU ld test only. Count requested bytes from linked objects, excluding
  * allocator headers and allocations made internally by dynamic libraries. */
 #include <assert.h>
+#ifdef NDEBUG
+#error "Test assertions required: the checks and their CSV columns live inside assert()"
+#endif
 #include <stddef.h>
 #include <stdint.h>
 #include <stdatomic.h>

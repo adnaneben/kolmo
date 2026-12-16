@@ -1,0 +1,8 @@
+fixture,bytes,threads,checks,result
+exhaustive_binary,0-15,all,65535,pass
+canonical_binary,1-8,steps 2/4/8,1403510 tuples 1530 accepted,pass
+ramp2,16777215,2,4,pass
+ramp7,16777216,4,4,pass
+ramp3,16777217,8,4,pass
+ramp1,16777217,10,4,pass
+ramp256,134217728,16,4,pass

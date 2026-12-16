@@ -2,6 +2,9 @@
 #include "transform.h"
 #include "indep.h"
 #include <assert.h>
+#ifdef NDEBUG
+#error "Test assertions required: the checks and their CSV columns live inside assert()"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +23,10 @@ static void tiny(void) {
         assert(!b4_forward(d,d,a,n,r,j,4));
         assert(a[n]==77 && d[n]==0xcb && !memcmp(d,u,n));
         assert(!memcmp(i,j,(n?1+(n-1)/r:1)*4));
+        /* Phase 4D writes the column over the order words (transform.h). */
+        a[n]=77;
+        assert(!b4_forward(x,(uint8_t *)a,a,n,r,j,4) && a[n]==77);
+        assert(!memcmp(a,u,n) && !memcmp(i,j,(n?1+(n-1)/r:1)*4));
         assert(!b4_inverse(d,d,a,n,r,i,10) && d[n]==0xcb && !memcmp(d,x,n));
         cases++;
     }
@@ -43,17 +50,56 @@ static void large(int n,int period,int threads) {
     }
     assert(rank==n && pos==n);
     assert(!b4_inverse(u,d,a,n,step,rows,threads) && !memcmp(x,d,n));
-    /* The primary slot has no predecessor byte. It must nevertheless
-     * contain a representable link even if a sample points there early. */
-    assert(a[rows[0]]==a[0]);
+    /* The column and primary fix the text and so every sample. A sample
+     * that names the primary early, or any other wrong sample, must be
+     * refused by the transform itself, not left to an outer checksum. */
+    int count=1+(n-1)/step;
+    int32_t keep=rows[count-1];
+    rows[count-1]=rows[0];
+    assert(b4_inverse(u,d,a,n,step,rows,threads)==-1);
+    rows[count-1]=keep%n+1;
+    assert(b4_inverse(u,d,a,n,step,rows,threads)==-1);
+    rows[count-1]=keep;
     assert(!b4_inverse(u,u,a,n,step,rows,threads) && !memcmp(x,u,n));
-    printf("ramp%d,%d,%d,2,pass\n",period,n,threads);
+    printf("ramp%d,%d,%d,4,pass\n",period,n,threads);
     free(a); free(x); free(u); free(d);
+}
+/* Every (column, samples) tuple over a binary alphabet, for one and for
+ * several samples. Exactly one tuple per input may be accepted, and each
+ * accepted output must transform back to the same tuple. Four or more
+ * samples also cover the four-lane walk. */
+static void canonical(void) {
+    enum { N=8 };
+    uint8_t col[N],out[N],back[N];
+    int32_t a[N+2],rows[N],again[N];
+    unsigned tuples=0,accepted=0;
+    for(int n=1;n<=N;n++) for(int r=2;r<=8;r*=2) {
+        int count=1+(n-1)/r;
+        unsigned total=1;
+        for(int k=0;k<count;k++) total*=(unsigned)n;
+        unsigned found=0;
+        for(unsigned bits=0;bits<(1u<<n);bits++) {
+            for(int k=0;k<n;k++) col[k]=(bits>>k)&1?255:0;
+            for(unsigned code=0;code<total;code++) {
+                unsigned v=code;
+                for(int k=0;k<count;k++) { rows[k]=1+(int32_t)(v%(unsigned)n); v/=(unsigned)n; }
+                tuples++;
+                if(b4_inverse(col,out,a,n,r,rows,1)) continue;
+                found++;
+                assert(!b4_forward(out,back,a,n,r,again,1));
+                assert(!memcmp(back,col,n) && !memcmp(again,rows,4*(size_t)count));
+            }
+        }
+        assert(found==1u<<n);
+        accepted+=found;
+    }
+    printf("canonical_binary,1-8,steps 2/4/8,%u tuples %u accepted,pass\n",tuples,accepted);
 }
 int main(int argc,char **argv) {
     (void)argv;
     puts("fixture,bytes,threads,checks,result");
     tiny();
+    canonical();
     if(argc>1) {
         large((1<<24)-1,2,2);
         large(1<<24,7,4);

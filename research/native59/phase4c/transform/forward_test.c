@@ -2,6 +2,9 @@
 #include "transform.h"
 #include "indep.h"
 #include <assert.h>
+#ifdef NDEBUG
+#error "Test assertions required: the checks and their CSV columns live inside assert()"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

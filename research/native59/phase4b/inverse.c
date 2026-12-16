@@ -60,6 +60,8 @@ static inline void group(Jobs *j,int task,int worker,int mode) {
         common=end-k*j->step;
     }
     if(lanes==LANES) {
+        /* Segment 0 keeps at least its final step for the check below. */
+        if(!start) common--;
         for(int t=0;t<common;t++) {
             for(int i=0;i<LANES;i++) row[i]=visit(j,row[i],--ptr[i],mode);
         }
@@ -67,9 +69,24 @@ static inline void group(Jobs *j,int task,int worker,int mode) {
     for(int i=0;i<lanes;i++) {
         int k=start+i;
         uint8_t *lo=j->out+k*j->step;
+        if(!k) {
+            /* A canonical walk enters the primary row only on its very last
+             * step. The primary is absorbing, so an earlier entry is still
+             * there one step before the end. */
+            while(ptr[i]>lo+1) row[i]=visit(j,row[i],--ptr[i],mode);
+            if(row[i]==(uint32_t)j->rows[0]) j->bad[worker]=1;
+        }
         while(ptr[i]>lo) row[i]=visit(j,row[i],--ptr[i],mode);
         if(row[i]!=(uint32_t)j->rows[k]) j->bad[worker]=1;
     }
+}
+/* Visiting row p returns p in every mode. Modes 0 and 1 rebuild the rank
+ * from its low 24 bits within the symbol range that contains p-1. */
+static uint32_t absorbing(const Jobs *j,uint32_t p) {
+    if(j->wide) return p;
+    int c=255;
+    while(j->starts[c]>p-1) c--;
+    return (((p-1)&(MOD-1))<<8)|(uint32_t)c;
 }
 static void walk(void *ctx,int id,int worker) {
     Jobs *j=ctx;
@@ -82,7 +99,8 @@ int b4_inverse(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,const i
         (step!=n && (step<2 || (step&(step-1))))) return -1;
     if(!n) return rows[0]?-1:0;
     int count=1+(n-1)/step;
-    for(int i=0;i<count;i++) if(rows[i]<1 || rows[i]>n) return -1;
+    /* Distinct suffixes have distinct rows, so only rows[0] may be the primary. */
+    for(int i=0;i<count;i++) if(rows[i]<1 || rows[i]>n || (i && rows[i]==rows[0])) return -1;
     threads=threads<1?1:threads>MAX_TEAM?MAX_TEAM:threads;
     if(n<65536) threads=1;
     Jobs j={.src=src,.out=out,.map=(uint32_t *)a,.rows=rows,.n=n,
@@ -98,10 +116,15 @@ int b4_inverse(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,const i
         }
         if(base-j.starts[c]>MOD) j.wide=1;
     }
-    /* Even for inconsistent in-range samples, the hole maps to a valid
-     * rank. Never read uninitialised scratch during the bounded walk. */
+    /* The primary row has no predecessor byte. Make it absorbing: its link
+     * leads back to itself, so every walk stays in bounds and never reads
+     * uninitialised scratch. LF from row 0 is injective and row 0 has no
+     * predecessor, so its path ends at the primary after at most n steps.
+     * The tuple is canonical exactly when that takes n steps. A shorter path
+     * either ends a later segment at the primary, which no sample may name,
+     * or is still absorbed one step before segment 0 ends. Both are rejected. */
     kolmo_par_for(threads,j.tiles,links,&j);
-    j.map[rows[0]]=j.map[0];
+    j.map[rows[0]]=absorbing(&j,(uint32_t)rows[0]);
     uint8_t *copy=NULL;
     if(j.wide && src==out) {
         copy=malloc((size_t)n);
