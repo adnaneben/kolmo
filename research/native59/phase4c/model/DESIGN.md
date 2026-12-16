@@ -85,7 +85,12 @@ excluded. This is an allocation bound, with no process RSS measurement.
 
 This is original Kolmo research by Codex under Apache-2.0. The algorithms
 use standard arithmetic interval subdivision, count smoothing, hash-based
-prediction and online logistic regression. Prior Kolmo research documents
+prediction and online logistic regression. Together they form a
+PAQ/lpaq-family context mixer (Matt Mahoney's PAQ series, in particular
+lpaq1): hashed nibble pages with check tags and count-pair states, a
+match model, a small logistic mixer with selected weight rows and a
+carryless binary arithmetic coder. lpaq1 and paq8 are GPL. No side-by-side
+comparison with their sources has been made ([provenance](../PROVENANCE.md)). Prior Kolmo research documents
 and public test contracts informed the experiment. No vendor code,
 probability tables or third-party implementation were imported into the
 candidate. [baseline.c](baseline.c) explicitly calls the historical test

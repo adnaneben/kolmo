@@ -10,10 +10,17 @@ files by content so they can be checked after integration.
 |---|---|---|
 | Inverse | Stable occurrences, prior Kolmo cyclic pair research and the B4 compact column contract. | B4 handles other sample layouts or larger blocks. The trial uses the project forward oracle to classify canonical small inputs. |
 | Forward | Prefix refinement, shortest-period detection and exact expansion of equivalent suffixes. | Larger blocks delegate to B4. The tests switch to B4 as the order reference above 8,192 bytes. |
-| Model | Count smoothing, binary arithmetic intervals and integer online regression. Both link tables are generated locally. | The standalone model uses libc. The historical codec 18 implementation is linked separately for the panel comparator. |
+| Model | A PAQ/lpaq-family context mixer: hashed nibble pages with 16-bit check tags and count-pair node states, a match model with a predicted-byte streak, an 11-input logistic mixer with two selected weight rows and a carryless 32-bit binary arithmetic coder. Both link tables are generated locally. | The standalone model uses libc. The historical codec 18 implementation is linked separately for the panel comparator. |
+| Forward sort lineage | Prefix doubling with skipped sorted runs is the Larsson–Sadakane (qsufsort) method. Period detection is the Knuth–Morris–Pratt prefix function. | See the [transform notes](transform/README.md). |
 
 No third-party implementation or probability table was imported into the
-4C candidates. The [transform notes](transform/README.md) and [model
+4C candidates. The model's design lineage is the PAQ family by Matt
+Mahoney and others, in particular lpaq1, which combine the same
+elements. lpaq1 and paq8 are GPL. The 16 December review saw no copied
+code and found at most 1.5% structural similarity to Kolmo's own qlfc,
+range coder, mixer and predictor, but it did not compare model.c with
+the lpaq1 or paq8 sources (review finding B155-6). Do that side by side
+before any product use. The [transform notes](transform/README.md) and [model
 notes](model/DESIGN.md) identify prior exposure and remaining review.
 No clean-room certification or notice change is implied.
 

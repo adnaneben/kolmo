@@ -4,14 +4,14 @@
 
 ## Two different comparisons
 
-[§58](../s58/paired.csv) measured H versus research A and its identical twin on Apple M5. All 960 cells restored across five rounds and T1/4/10. The estimates below are medians of within-round ratios. The combined latency is derived from the two measured intervals. It is not a direct end-to-end measurement.
+[§58](../s58/paired.csv) measured H versus research A and its identical twin on Apple M5. All 960 cells restored across five rounds and T1/4/10. The estimates below are medians of within-round ratios. The combined latency is derived from the two measured intervals. It is not a direct end-to-end measurement. A is policy 4 built from the reference objects, while H uses the Phase 4E kernels and the paired inverse, so every H/A ratio also contains a build difference ([16 December correction](../s58/README.md)). The direction of the events and tar costs is robust and the no-go stands. Their exact magnitudes are not separated from that build term.
 
 | T1 workload | Size saved vs A | H encode time / A | H decode time / A | Combined latency / A | Larger peak RSS ratio |
 |---|---:|---:|---:|---:|---:|
 | events.jsonl | 20.55% | 7.20× | 17.91× | 10.37× | 7.90× |
 | src.tar | 9.01% | 6.84× | 13.10× | 9.02× | 1.73× |
 
-Both exceed the 4 MiB RSS slack and the section 3 limit at every thread count. Neither can pass a bounded tier even if every incoming size win held on fresh data. No meaningful thread scaling was observed on the 27 groups with all four medians at least 1 ms. Retain the 21 timer-limited groups and outlier control pairs. Trailer decode H was slower than both A controls in all 15 pairs. G is rejected on trailer (+1,045,500 B). On random, H and G store equally sized raw frames, yet T1 H encoding took 110.730 ms against G's 0.149 ms. With G below 1 ms this is a warning about the work performed, not a scored speed ratio.
+Both exceed the 4 MiB RSS slack and the section 3 limit at every thread count. Neither can pass a bounded tier even if every incoming size win held on fresh data. No meaningful thread scaling was observed on the 27 groups with all four medians at least 1 ms. Retain the 21 timer-limited groups and outlier control pairs. Trailer decode H was about 2.7% slower than both A controls in all 15 pairs, and gray decode H was about 2.7× faster than A (H/A 0.372–0.377). A and H wrote identical frames on both inputs. Both are build observations, not effects of H's router, and neither changes this decision. G is rejected on trailer (+1,045,500 B). On random, H and G store equally sized raw frames, yet T1 H encoding took 110.730 ms against G's 0.149 ms. With G below 1 ms this is a warning about the work performed, not a scored speed ratio.
 
 [The new controls](../controls/README.md) cover the exact eight exposed inputs with 96 successful untimed checks. M runs actual main 8e2d1502 level 9 as a one-shot buffer service, verified against CLI digests. C runs its default standalone codec 18. H is a complete P4X1 frame, M a complete production container and C a bare payload. No comparison here implies equal services.
 
