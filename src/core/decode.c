@@ -59,6 +59,17 @@ static uint64_t frame_codec_budget(uint64_t cap, uint64_t metadata) {
     return charge >= cap ? 0 : cap - charge;
 }
 static uint64_t frame_offset_bytes(uint32_t blocks) { return 2 * ((uint64_t)blocks + 1) * sizeof(uint64_t); }
+/* The codec budget a frame is admitted and scheduled against. Rule 2 (docs/MEMORY-MODEL.md): a frame written under
+ * a limit decodes under the same limit, and the encoder may declare a figure equal to it (kmem_cap_step), whatever
+ * the block count. So a declared figure within the limit is never refused for the metadata: the metadata takes the
+ * room the limit leaves beside the figure (fewer blocks at once, smaller stream windows), and when there is none, the
+ * rest of it is held outside the limit, as the stream's compressed input is. Charging all of it refused such frames
+ * from 4,096 blocks (2,047 file to file) at a limit equal to their figure (phase 4 review, lane A, finding A2). A
+ * frame with no declaration has no such guarantee and is charged in full. */
+static uint64_t frame_block_budget(const parsed_t *P, uint64_t cap, uint64_t metadata) {
+    uint64_t b = frame_codec_budget(cap, metadata);
+    return P->memd && P->memd <= cap && b < P->memd ? P->memd : b;
+}
 
 static int frame_limits(const parsed_t *P, const kolmo_decode_limits *limits) {
     if (limits && ((limits->max_output_bytes && P->orig > limits->max_output_bytes) ||
@@ -331,7 +342,12 @@ static void *decompress_worker(void *arg) {
         kmem_reserve((uint64_t)need, J->memcap); kmem_tls_job = 1;
         int fq_extra; uint64_t fq_each; int fqt = fq_threads(J, i, &fq_extra, &fq_each);
         const uint64_t b0 = J->P->roff[i], b1 = J->P->roff[i + 1];
-        if (!buffered) r = decode_block(J, i, xp, S, payload, tbuf, J->dst + b0, fqt);
+        /* a zero-length block is decoded (its payload, codec and checksum must give no bytes) into a buffer of its own:
+         * it writes nothing, and the output may be a null pointer (a frame of original size 0), which no codec's memcpy
+         * may receive, not even for 0 bytes */
+        uint8_t none[16];
+        if (b1 == b0) r = decode_block(J, i, xp, S, payload, tbuf, none, fqt);
+        else if (!buffered) r = decode_block(J, i, xp, S, payload, tbuf, J->dst + b0, fqt);
         else if (J->output_fd < 0 && J->clip_lo <= b0 && b1 <= J->clip_hi)   /* whole block inside the range */
             r = decode_block(J, i, xp, S, payload, tbuf, J->dst + (b0 - J->clip_lo), fqt);
         else if (!rbuf && !(rbuf = S->rbuf = grow(S->rbuf, &S->rbcap, J->maxraw + 64))) r = KOLMO_ERR_ALLOC;
@@ -672,7 +688,7 @@ out:
 static int64_t run_decode_parsed(const parsed_t *P, const uint8_t *src, int input_fd, uint8_t *dst, int output_fd,
                                  int threads, uint32_t first, uint32_t last, uint64_t lo, uint64_t hi, int range,
                                  const kolmo_decode_limits *limits, uint64_t cap, uint64_t metadata) {
-    uint64_t codec_cap = frame_codec_budget(cap, metadata);
+    uint64_t codec_cap = frame_block_budget(P, cap, metadata);
     int r = frame_admit(P, P->maxraw, codec_cap);
     if (r) return r;
     if (P->nb == 1 && codec_is_whole_frame(P->idx[12])) {
@@ -733,7 +749,7 @@ static int64_t run_decode(const uint8_t *src, int input_fd, size_t n, uint8_t *d
     uint64_t metadata = frame_offset_bytes(P.nb);
     if (input_fd >= 0) metadata += HDR + (uint64_t)P.nb * IDX;
     uint64_t cap = kmem_limit_of(limits ? limits->max_memory : 0);
-    r = frame_prepare(&P, limits, frame_codec_budget(cap, metadata));
+    r = frame_prepare(&P, limits, frame_block_budget(&P, cap, metadata));
     if (r) return r;
     uint32_t first = 0, last = P.nb;
     if (range) {
