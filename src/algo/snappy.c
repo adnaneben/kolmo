@@ -11,7 +11,43 @@
  *            3 multiply, as many top bits as the table has (14-bit table; earlier releases);
  *   bit 2    skip: 0 step = skip >> 5, skip += step (1.1.4 and later); 1 step = skip++ >> 5 (earlier).
  * Every variant is a pure function of the input bytes: the decoder re-creates the page on any machine.
- * File-scope names carry the prefix snp_. */
+ * File-scope names carry the prefix snp_.
+ *
+ * Provenance. The compressor is a C rewrite of snappy.cc's compression path, with its names (next_emit, skip,
+ * candidate, ...): snp_fragment is CompressFragment, snp_literal and snp_copy are EmitLiteral and EmitCopy, snp_hash
+ * the table index, and snp_compress RawCompress's loop over 64 KiB fragments with its table size. With the variants of
+ * earlier releases and builds it is an altered version of snappy's code, not the original software. The decoder
+ * (snp_length, snp_decompress, written from format_description.txt), the CRC-32C table and the variant switch are
+ * written for Kolmo. The changes are Kolmo's contributors' (2026); Kolmo's own parts are Apache-2.0. The parts that
+ * follow snappy keep its licence; its notice follows, unaltered, from snappy.cc (see also NOTICE):
+ *
+ *  Copyright 2005 Google Inc. All Rights Reserved.
+ *
+ *  Redistribution and use in source and binary forms, with or without
+ *  modification, are permitted provided that the following conditions are
+ *  met:
+ *
+ *      * Redistributions of source code must retain the above copyright
+ *  notice, this list of conditions and the following disclaimer.
+ *      * Redistributions in binary form must reproduce the above
+ *  copyright notice, this list of conditions and the following disclaimer
+ *  in the documentation and/or other materials provided with the
+ *  distribution.
+ *      * Neither the name of Google Inc. nor the names of its
+ *  contributors may be used to endorse or promote products derived from
+ *  this software without specific prior written permission.
+ *
+ *  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ *  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ *  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+ *  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+ *  OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ *  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+ *  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+ *  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+ *  THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ *  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ *  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 enum { SNP_NVAR = 8, SNP_BLOCK = 65536 };
 
 static inline uint32_t snp_ld32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }   /* little-endian hosts (kolmo.h) */

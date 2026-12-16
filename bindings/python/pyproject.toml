@@ -10,6 +10,9 @@ version = "0.0.2"
 description = "kolmo — structure-aware lossless compressor: best ratio across tables, logs and scientific data, with decode that scales across cores. Installs as `kolmoc`, imports as `kolmo`."
 readme = "README.md"
 license = { text = "Apache-2.0" }
+# Licence files: LICENSE, NOTICE and LICENSE-libsais next to this file (sync-native.sh copies them from the repository)
+# match setuptools' default license-file patterns, so the sdist and the wheel's .dist-info carry them. NOTICE lists the
+# code that follows libbsc, libsais, zlib, bzip2, snappy and libjpeg, with those licences' texts.
 authors = [{ name = "Adnane Aqartit and contributors" }]
 requires-python = ">=3.8"
 keywords = ["compression", "lossless", "columnar", "entropy", "simd"]

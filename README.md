@@ -254,7 +254,9 @@ version 12, so 0.0.1 reads 0.0.2 output and 0.0.2 reads 0.0.1 output.
 
 Needs only a C compiler. There is no third-party codec library and no `vendor/` directory: every coder is in
 `src/algo` and `src/codecs`. The BWT coder is ported from libbsc and its suffix sorter is taken over from libsais;
-both are Apache-2.0 and listed in `NOTICE`.
+both are Apache-2.0 and listed in `NOTICE`. The exact rebuilds of deflate, bzip2, Snappy and progressive JPEG streams
+follow the code of the encoders they reproduce (zlib and puff, libbzip2, snappy, libjpeg); those parts keep their
+permissive licences and are listed in `NOTICE` too.
 
 On a Mac: `bash mac/setup.sh` once, then `bash mac/bench.sh` for the full benchmark and `bash mac/tune.sh` for an
 overnight genetic search of the build-time settings (`tune/ga.py`).
@@ -331,4 +333,5 @@ bindings/python    PyPI package kolmoc   bindings/rust     crate kolmo        pa
 
 ## Licence
 
-Apache-2.0 (see LICENSE). Code ported from libbsc and libsais keeps its original copyright and licence (see NOTICE).
+Apache-2.0 (see LICENSE). Code ported or adapted from libbsc, libsais, zlib, bzip2, snappy and libjpeg keeps its
+original copyright and licence (see NOTICE, which also carries those licences' texts).

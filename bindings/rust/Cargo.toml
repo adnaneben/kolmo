@@ -4,6 +4,8 @@ version = "0.0.2"
 edition = "2021"
 description = "Structure-aware lossless compressor: best ratio across tables, logs and scientific data, with decode that scales across cores."
 license = "Apache-2.0"
+# LICENSE, NOTICE and LICENSE-libsais at the crate root (copied by sync-native.sh) ship in the package. NOTICE lists the
+# code that follows libbsc, libsais, zlib, bzip2, snappy and libjpeg, with those licences' texts.
 repository = "https://github.com/adnaneben/kolmo"
 homepage = "https://github.com/adnaneben/kolmo"
 readme = "README.md"

@@ -9,6 +9,8 @@ It fails when:
   1. a release-facing file claims something 0.0.x removed: a bundled or vendored codec library, a build switch or
      feature that no longer exists, XXH3/xxHash checksums, dictionary training as a working example, or a 1.x / 1.2
      version as current. Lines that describe the removal or the history (they contain one of ALLOW) are accepted.
+     NOTICE is read up to its appendix of third-party licence texts (from the first "---- " heading on), which are
+     reproduced unaltered and so are not checked.
   2. the version labels disagree: VERSION, pyproject.toml, Cargo.toml, the CLI's KOLMO_VERSION_STR, the Homebrew
      formula's url, the top released CHANGELOG heading (after any Unreleased section) and the README's Status line.
   3. (0.0.2) a release-facing file or `kolmo -h` shows an option removed in 0.0.2 as current usage (-m MODE, -x, -s,
@@ -53,10 +55,18 @@ ALLOW = re.compile(r"\bno\b|\bnot\b|removed|no longer|were\b|was\b|earlier|histo
                    r"rival|vs\b|than\b|compare|kolmoc==1\.0\.1|older|replace|instead|before", re.I)
 
 
+# Files that end with third-party licence texts reproduced unaltered: lines from the first one starting with the
+# given prefix on are not checked (NOTICE: the "---- <licence> ----" headings of its appendix).
+VERBATIM_FROM = {"NOTICE": "---- "}
+
+
 def stale_lines():
     bad = []
     for rel in FILES:
+        stop = VERBATIM_FROM.get(rel)
         for n, line in enumerate((ROOT / rel).read_text(encoding="utf-8").splitlines(), 1):
+            if stop and line.startswith(stop):
+                break
             for pat, why in STALE:
                 if re.search(pat, line) and not ALLOW.search(line):
                     bad.append(f"{rel}:{n}: {why}: {line.strip()[:140]}")

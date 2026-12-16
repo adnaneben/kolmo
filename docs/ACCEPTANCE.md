@@ -259,9 +259,10 @@ superseded (section 8c).
 ### 8a. Native algorithm independence (mandatory for 0.0.3)
 
 Every libsais- and libbsc-derived production implementation is **independently replaced, qualified and removed before
-the 0.0.3 release candidate is frozen**. The scope is the code `NOTICE` lists: `src/algo/sais/`, `src/algo/lzp.c`,
-`src/algo/qlfc.c`, `qlfc_model.h`, `qlfc_tables.h`, `rangecoder.h`, `src/codecs/bwt.c` and `bwt_stream.c`, and the
-copies of them under `bindings/python/native/src` and `bindings/rust/native/src`.
+the 0.0.3 release candidate is frozen**. The scope is the libsais- and libbsc-derived code `NOTICE` lists:
+`src/algo/sais/`, `src/algo/lzp.c`, `src/algo/qlfc.c`, `qlfc_model.h`, `qlfc_tables.h`, `rangecoder.h`,
+`src/codecs/bwt.c` and `bwt_stream.c`, and the copies of them under `bindings/python/native/src` and
+`bindings/rust/native/src`.
 
 - **Owner of the replacements: Codex.** KSA (suffix sorting), KBWT (including the CPU forward and inverse transforms),
   KLZP, KQLFC and new models, KRange. rANS and other coders are evaluated as candidates.
@@ -272,9 +273,10 @@ copies of them under `bindings/python/native/src` and `bindings/rust/native/src`
   baselines (section 1 paired runs, A = baseline) until their replacement passes section 8d. They are then removed.
 - **Notices stay until removal is verified**: across the source, the bindings (`bindings/python/native/src`,
   `bindings/rust/native/src`) and the distribution artifacts (sdist, wheels, crate package, Homebrew source), with the
-  provenance of every replacement reviewed. Only then are the third-party notices (`NOTICE`, `src/algo/sais/LICENSE` and its copies under
-  `bindings/{python,rust}/native/src/algo/sais/LICENSE`) changed. The package-contents check (sdist, wheel and crate
-  file lists) must be added or updated in the notice-removal PR, and `tests/check_release_docs.py` kept passing.
+  provenance of every replacement reviewed. Only then are the third-party notices (`NOTICE`, `src/algo/sais/LICENSE`
+  and its copies under `bindings/{python,rust}/native/src/algo/sais/LICENSE` and `bindings/{python,rust}/LICENSE-libsais`)
+  changed. The package-contents check (sdist, wheel and crate file lists) must be added or updated in the
+  notice-removal PR, and `tests/check_release_docs.py` kept passing.
 - **One final integrated assessment**, on the exact SHA of the release candidate: performance (section 1 dimensions,
   every tier of section 3) and compatibility (section 8c), as one report (section 5).
 

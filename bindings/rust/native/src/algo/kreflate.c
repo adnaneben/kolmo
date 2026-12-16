@@ -1,16 +1,73 @@
 /* Kolmo reflate (kreflate): exact reconstruction of DEFLATE streams. Copyright 2026 Adnane Aqartit and contributors,
- * Apache-2.0. API in kreflate.h.
+ * Apache-2.0, except the parts marked below as following zlib, which keep zlib's licence. API in kreflate.h.
  *
  * Provenance. The approach (inflate the stream, predict the encoder's choices with a reference encoder, code only the
  * mispredictions with an adaptive arithmetic coder) is the published design of preflate (Dirk Steinke) and preflate-rs
  * (Microsoft), both Apache-2.0. This module was written from that design as their documentation describes it; their
  * source code was not consulted, nothing was copied or translated, and the format below is Kolmo's own (not
- * compatible with theirs). The reference encoder follows zlib's deflate (Jean-loup Gailly and Mark Adler, zlib
- * licence) as RFC 1951 and zlib's algorithm notes describe it: hash chains over three-byte hashes, the lazy and
- * greedy parsers with their good/lazy/nice/chain parameters and level table, the heap Huffman construction with its
- * depth tie-break and length repair, and the run-length coding of the code lengths. It is a re-implementation written
- * for this module to reproduce zlib's decisions, not zlib's code. The range coder is the carry-propagating binary
- * coder of the LZMA family, written for this module, with count-based adaptive probabilities.
+ * compatible with theirs). The reference encoder reproduces the decisions of zlib's deflate (Jean-loup Gailly and Mark
+ * Adler): hash chains over three-byte hashes, the lazy and greedy parsers with their good/lazy/nice/chain parameters
+ * and level table, the heap Huffman construction with its depth tie-break and length repair, and the run-length coding
+ * of the code lengths. The parser (rf_predict, rf_pick and the candidate lists) is organised differently from zlib's
+ * deflate.c. The range coder is the carry-propagating binary coder of the LZMA family, written for this module, with
+ * count-based adaptive probabilities.
+ *
+ * ALTERED SOURCE VERSION. These parts follow zlib code closely, step for step and with zlib's names or shortened forms
+ * of them, and are marked here as altered versions of it, not the original software:
+ *   - rf_build_tree, rf_down and rf_smaller: trees.c's build_tree, gen_bitlen, pqdownheap and smaller() (zlib 1.2.x),
+ *     reduced to the code lengths (no opt_len/static_len accounting, one structure instead of the tree arrays);
+ *   - rf_ops_zlib: trees.c's scan_tree/send_tree run-length choice, writing operations instead of bits;
+ *   - rf_presets: the values of deflate.c's configuration_table for levels 1-9;
+ *   - rf_hd_build and rf_hd_sym: puff.c's construct() and decode() (Mark Adler, zlib 1.2.12 contrib/puff, version
+ *     2.3), with a 9-bit lookup table added in front of the canonical decode; the length and distance tables
+ *     (rf_lbase, rf_lext, rf_dbase, rf_dext) are puff's (RFC 1951's values).
+ * The changes are Kolmo's contributors' (2026). The notices of zlib and puff follow unaltered; see also NOTICE.
+ *
+ * zlib (trees.c, deflate.c), from zlib.h of zlib 1.2.12:
+ *
+ *  Copyright (C) 1995-2022 Jean-loup Gailly and Mark Adler
+ *
+ *  This software is provided 'as-is', without any express or implied
+ *  warranty.  In no event will the authors be held liable for any damages
+ *  arising from the use of this software.
+ *
+ *  Permission is granted to anyone to use this software for any purpose,
+ *  including commercial applications, and to alter it and redistribute it
+ *  freely, subject to the following restrictions:
+ *
+ *  1. The origin of this software must not be misrepresented; you must not
+ *     claim that you wrote the original software. If you use this software
+ *     in a product, an acknowledgment in the product documentation would be
+ *     appreciated but is not required.
+ *  2. Altered source versions must be plainly marked as such, and must not be
+ *     misrepresented as being the original software.
+ *  3. This notice may not be removed or altered from any source distribution.
+ *
+ *  Jean-loup Gailly        Mark Adler
+ *  jloup@gzip.org          madler@alumni.caltech.edu
+ *
+ * puff (contrib/puff/puff.c), from puff.h of zlib 1.2.12:
+ *
+ *  Copyright (C) 2002-2013 Mark Adler, all rights reserved
+ *  version 2.3, 21 Jan 2013
+ *
+ *  This software is provided 'as-is', without any express or implied
+ *  warranty.  In no event will the author be held liable for any damages
+ *  arising from the use of this software.
+ *
+ *  Permission is granted to anyone to use this software for any purpose,
+ *  including commercial applications, and to alter it and redistribute it
+ *  freely, subject to the following restrictions:
+ *
+ *  1. The origin of this software must not be misrepresented; you must not
+ *     claim that you wrote the original software. If you use this software
+ *     in a product, an acknowledgment in the product documentation would be
+ *     appreciated but is not required.
+ *  2. Altered source versions must be plainly marked as such, and must not be
+ *     misrepresented as being the original software.
+ *  3. This notice may not be removed or altered from any source distribution.
+ *
+ *  Mark Adler    madler@alumni.caltech.edu
  *
  * Diff layout: three header bytes, the stream length, then one range-coded stream.
  *
