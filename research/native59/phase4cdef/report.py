@@ -2,6 +2,14 @@
 import csv,sys
 from pathlib import Path
 from collections import defaultdict
+# Changed 2026-12-16 (finding B155-3): the -O protection was itself an assert, so
+# python -O stripped it with every other check. Checks are now explicit. The
+# committed totals.csv and capacity.csv were written by the earlier version.
+if not __debug__:
+    raise SystemExit('report.py: refusing python -O')
+def require(ok,what):
+    if not ok:
+        raise SystemExit('report.py: check failed: '+what)
 here=Path(__file__).resolve().parent
 def read(path):
     with (here/path).open() as f:
@@ -10,30 +18,30 @@ rows=read('evidence/panel.csv')
 frames=read('evidence/frames.csv')
 history=read('history/history.csv')
 anchors=read('qualification/anchors/frames.tsv')
-assert __debug__ and len(rows)==41 and len(history)==18 and len(anchors)==180
+require(len(rows)==41 and len(history)==18 and len(anchors)==180,'row counts')
 byname={(r['panel'],r['name']):r for r in rows}
-assert len(byname)==len(rows)
+require(len(byname)==len(rows),'unique panel names')
 groups=defaultdict(list)
 for r in rows:
     groups[r['panel']].append(r)
-    assert r['A']==r['C']==r['D'] and r['F']==r['G']
-    assert int(r['oracle'])==min(int(r[f'arm{a}']) for a in range(-1,7))
+    require(r['A']==r['C']==r['D'] and r['F']==r['G'],'A=C=D and F=G sizes: '+r['name'])
+    require(int(r['oracle'])==min(int(r[f'arm{a}']) for a in range(-1,7)),'oracle: '+r['name'])
     for k in 'EFGH':
-        assert int(r['regret_'+k])==int(r[k])-int(r['oracle'])>=0
+        require(int(r['regret_'+k])==int(r[k])-int(r['oracle'])>=0,'regret '+k+': '+r['name'])
 for anchor in anchors:
     row=byname[anchor['panel'],anchor['name']]
-    assert anchor['decoded_sha256']==row['sha256']
+    require(anchor['decoded_sha256']==row['sha256'],'anchor digest: '+anchor['name'])
     row[anchor['tool']]=anchor['bytes']
 for old in history:
     row=byname[old['panel'],old['name']]
-    assert old['raw_sha256']==row['sha256']
+    require(old['raw_sha256']==row['sha256'],'history digest: '+old['name'])
     for k in ['p3','p4']: row[k]=old[k+'_frame']
 hashes={}
 for f in frames:
     r=byname[f['panel'],f['name']]
     k=f['config']
     if len(k)==1:
-        assert f['frame']==r[k] and f['verified']=='1'
+        require(f['frame']==r[k] and f['verified']=='1','frame size or verification: '+f['name']+' '+k)
         hashes[r['name'],k]=f['sha256']
     n=int(r['n'])
     a=int(f['planned'])
@@ -42,9 +50,9 @@ for f in frames:
     f['bound_capacity']=20+n
     f['heap_at_bound']=int(f['encode_heap'])+(0 if a==-1 else n+16 if a==6 else inner)
 for r in rows:
-    assert len({hashes[r['name'],k] for k in 'ACD'})==1
-    assert hashes[r['name'],'F']==hashes[r['name'],'G']
-assert len(hashes)==328
+    require(len({hashes[r['name'],k] for k in 'ACD'})==1,'A, C and D frames identical: '+r['name'])
+    require(hashes[r['name'],'F']==hashes[r['name'],'G'],'F and G frames identical: '+r['name'])
+require(len(hashes)==328,'328 single-letter frames')
 def write(path,records):
     with (here/'evidence'/path).open('w') as o:
         w=csv.DictWriter(o,fieldnames=list(records[0]),lineterminator='\n')

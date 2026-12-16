@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# From repository root via guard.py. All generated files are private.
+# From repository root via research/native59/devguard/devguard.py (was guard.py before 2026-12-16). All generated files are private.
 set -eu
 k=$PWD/research/native59/phase4g/k
 old=$PWD/research/native59/phase4cdef/krans-pack

@@ -1,9 +1,11 @@
 #!/bin/sh
 # Run from any directory. Temporary objects, outputs and sources live here.
 set -eu
+# Since 2026-12-16 this runs under the shared slot-and-log guard (devguard, finding B155-1);
+# evidence committed before then was produced under phase4cdef/guard.py, which took no slot.
 cd "$(dirname "$0")"
 if [ "${1:-}" != --guarded ]; then
-    exec python3 ../guard.py nice -n 19 sh ./check.sh --guarded "$@"
+    exec python3 -B ../../devguard/devguard.py nice -n 19 sh ./check.sh --guarded "$@"
 fi
 shift
 p=$PWD/../..

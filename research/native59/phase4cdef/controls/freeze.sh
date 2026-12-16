@@ -1,6 +1,8 @@
 #!/bin/sh
 # Build from two pinned Git archives. Never run a timed cell or touch the input package.
 set -eu
+# Since 2026-12-16 this runs under the shared slot-and-log guard (devguard, finding B155-1);
+# evidence committed before then was produced under phase4cdef/guard.py, which took no slot.
 [ "$#" = 2 ] || { echo 'expected old-package-dir fresh-absolute-destination' >&2; exit 2; }
 old=$(CDPATH='' cd "$1" && pwd -P)
 case "$2" in /*) ;; *) exit 2 ;; esac
@@ -8,7 +10,7 @@ case "$2" in /*) ;; *) exit 2 ;; esac
 cd "$(dirname "$0")/../../../.."
 p=research/native59/phase4cdef
 test -z "$(git status --porcelain -- "$p/controls" "$p/guard.py")" || exit 2
-python3 "$p/guard.py" nice -n 19 sh -eu -s -- "$old" "$2" "$p" <<'BUILD'
+python3 -B research/native59/devguard/devguard.py nice -n 19 sh -eu -s -- "$old" "$2" "$p" <<'BUILD'
 old=$1
 out=$2
 p=$3

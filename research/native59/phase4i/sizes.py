@@ -1,6 +1,10 @@
 """Supplementary generated threshold controls. One off-score original family.
 Stock buffer only. Main and R, T1 level 1 for large sizes, T4 for cap axis.
 """
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i/sizes.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from lab import *
 from itertools import chain
@@ -36,5 +40,6 @@ def execute(d,mode):
                 del o,f
         print(n,flush=True)
 if __name__=='__main__':
-    assert __debug__ and sys.argv[2] in ('small','large')
+    if not __debug__ or not (sys.argv[2] in ('small','large')):
+        raise SystemExit('assertions required and valid arguments')
     execute(Path(sys.argv[1]),sys.argv[2])

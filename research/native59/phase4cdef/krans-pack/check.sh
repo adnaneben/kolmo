@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Run from repository root through guard.py. All objects stay in build/.
+# Run from repository root through research/native59/devguard/devguard.py (was guard.py before 2026-12-16). All objects stay in build/.
 set -eu
 k=research/native59/phase4cdef/krans-pack
 b=research/native59/phase4b

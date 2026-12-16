@@ -1,4 +1,8 @@
 """Untimed, resumable generation by exposed diagnostic key only."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i4bc/a/run.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
 import sys, json, ctypes as c, struct, functools, os
@@ -124,7 +128,8 @@ def trial(t,libs,info,x,role,level,team):
 
 def run(d,t,keys):
     libs=setup(d,t)
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     assert not [k for k in os.environ if k.startswith('KOLMO_')]
     for key in keys:
         info=shape(key)

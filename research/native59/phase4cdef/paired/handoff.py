@@ -66,8 +66,10 @@ def main(root):
         check(k not in seen and s['case']==x['case'] and s['H_bytes']==x['H'],k)
         check(sha(root/k)==x['raw_sha256']==s['raw_sha256'],k)
         seen.add(k)
+        # Changed 2026-12-16 (review note C157-5): eligibility comes only from the recorded
+        # codec-18 return code; it was also tied to the name 5.bin. cells.tsv predates this.
         eligible=x['C_rc']!='-3'
-        check(eligible==(k!='5.bin') and (not eligible or x['C']==x['C_rc']),k)
+        check(not eligible or x['C']==x['C_rc'],k)
         data.append([k,x['case'],s['n'],s['raw_sha256'],x['H'],s['H_sha256'],
                      x['M'],x['M_sha256'],x['C'],x['C_sha256'],x['C_rc'],
                      'H M M2 C C2' if eligible else 'H M M2'])

@@ -1,8 +1,16 @@
 """Compare a fixed production planner and the failed experimental policy.
 Ordinary-planner calls on misses are shared by definition. No repeated fit.
 """
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i/fixed.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
+# E-m5 (2026-12-16): an attempt ledger (ledger.py) records each cell before it runs.
+# Restart skips only cells with results and marks attempted cells without one as
+# blocked instead of re-running them. The committed 4I evidence predates the ledger.
 from lab import *
+from ledger import Ledger, durable
 
 def bounds(d,r,x,f):
     lib=load(d/('I'+r['system'][1:]+'-clean'))
@@ -35,6 +43,7 @@ def evaluate(d,split,pin):
         verify_lock(d)
     directory=d.parent/'out'/split
     directory.mkdir(exist_ok=True,parents=True)
+    held=[]
     for item in panel.catalog(split):
         key=item['id']
         name=directory/(key+'.P'+pin)
@@ -45,11 +54,17 @@ def evaluate(d,split,pin):
             (directory/(key+'.I'+pin)).read_text().splitlines())} if dev else {}
         state=name.with_suffix('.P'+pin+'.partial')
         done={z['plan']['id'] for z in map(json.loads,state.read_text().splitlines())} if state.exists() else set()
+        ledger=Ledger(name.with_suffix('.P'+pin+'.attempts'),done)
+        blocked=[]
         with state.open('a') as out:
             for l in [9,8,10,1,2,3,4,5,6,7]:
                 for t in (1,4,10):
                     r=cell(item,x,'P'+pin,l,t)
                     if r['id'] in done:continue
+                    if r['id'] in ledger.blocked:
+                        blocked.append(r['id'])
+                        continue
+                    ledger.begin(r['id'])
                     z=auto.get(cell(item,x,'I'+pin,l,t)['id'])
                     aux={}
                     if z and z.get('gate','pass')=='pass':
@@ -67,14 +82,22 @@ def evaluate(d,split,pin):
                             if pin=='M' and t==1:aux['bounds']=bounds(d,r,x,f)
                         elif t==1 and l==9:
                             aux['bounds']=bounds(d,r,x,f)
-                    out.write(encode(dict(plan=r,obs=o,**aux)))
-                    out.flush()
+                    durable(out,encode(dict(plan=r,obs=o,**aux)))
+                    ledger.done(r['id'])
+        ledger.close()
+        if blocked:
+            held.append(name.name)
+            print('blocked',name.name,'cells attempted without a result:',*blocked,flush=True)
+            continue
         rows=[json.loads(s) for s in state.read_text().splitlines()]
         assert len(rows)==30
         for l in range(1,11):
             assert len({a['obs']['wire'] for a in rows if a['plan']['level']==l})==1
         state.rename(name)
         print(name.name,flush=True)
+    if held:
+        raise SystemExit(f'{len(held)} item(s) blocked by unfinished attempts, not re-run: {held}')
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     evaluate(Path(sys.argv[1]),sys.argv[2],sys.argv[3])

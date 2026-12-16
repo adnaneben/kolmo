@@ -1,5 +1,5 @@
 #!/bin/sh
-# From the worktree root, via guard.py. Compile and verify one variant at a time.
+# From the worktree root, via research/native59/devguard/devguard.py (was guard.py before 2026-12-16). Compile and verify one variant at a time.
 set -eu
 c=research/native59/phase4cdef/pdf-repeat
 w=build/pdf-repeat

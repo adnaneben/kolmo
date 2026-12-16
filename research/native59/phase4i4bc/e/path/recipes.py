@@ -1,4 +1,8 @@
 """New exposed generators for the supplemental stock path panel."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i4bc/e/path/recipes.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 import hashlib,struct
 M=1024*1024

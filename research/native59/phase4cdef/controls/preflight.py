@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Untimed exposed-panel bridge check. Invoke via ../guard.py."""
+"""Untimed exposed-panel bridge check. Invoke via research/native59/devguard/devguard.py (was ../guard.py before 2026-12-16)."""
 import csv
 import hashlib
 import os

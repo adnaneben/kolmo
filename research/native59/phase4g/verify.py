@@ -9,6 +9,11 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[3]
 D = Path(__file__).resolve().parent
 BASE = "d9377d62c257d17ee9b3543ee85c5547af50005c"
+# Head of #159. Added 2026-12-16 for finding D159-1: later stacked phases (4H, 4I, ...)
+# change other research packages, so the package-only rule is applied to the 4G range
+# itself, and work after it may only touch research/native59/. Phase 4G's own files stay
+# bound to SHA256SUMS. Results in this package were verified before this change.
+HEAD4G = "0d80020ebb3f464f3362a2a93b87edede04765db"
 
 
 def require(ok, message):
@@ -132,10 +137,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--record", action="store_true", help="write digests of tracked files after checks")
     args = p.parse_args()
-    git("merge-base","--is-ancestor",BASE,"HEAD")
+    git("merge-base","--is-ancestor",BASE,HEAD4G)
+    git("merge-base","--is-ancestor",HEAD4G,"HEAD")
     prefix = D.relative_to(ROOT).as_posix() + "/"
-    for path in git("diff","--name-only",BASE,"--"):
-        require(path.startswith(prefix), "unexpected tracked delta: "+path)
+    for path in git("diff","--name-only",BASE,HEAD4G,"--"):
+        require(path.startswith(prefix), "unexpected tracked delta in the 4G range: "+path)
+    for path in git("diff","--name-only",HEAD4G,"--"):
+        require(path.startswith("research/native59/"),
+                "unexpected tracked delta outside research/native59 after 4G: "+path)
     files = sorted(ROOT/x for x in git("ls-files","--",prefix) if x != prefix+"SHA256SUMS")
     for file in files:
         require(file.is_file() and not file.is_symlink(),str(file))

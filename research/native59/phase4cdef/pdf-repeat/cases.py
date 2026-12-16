@@ -1,4 +1,8 @@
 """Build small deterministic PDF-like stream documents. No external data."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4cdef/pdf-repeat/cases.py: refusing python -O; its checks are assert statements')
 from hashlib import shake_256
 from pathlib import Path
 import subprocess

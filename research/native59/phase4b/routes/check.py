@@ -1,4 +1,8 @@
 """Exact bytes, stock decoding and same-cap replay. No timing."""
+# Changed 2026-12-16 (finding B153-3): the checks were asserts and the CSV printed
+# stock_decode and thread_equal as literal 1. Each row now records the comparison
+# results, and any failed check stops the run after its row is written. The committed
+# max-only.csv and ultra-only.csv were written by the earlier version.
 import csv, hashlib, os, pathlib, struct, subprocess, sys
 root=pathlib.Path(__file__).resolve().parents[4]
 d=root/"build/p4b"
@@ -33,10 +37,12 @@ for kind,name,data in inputs():
         args=[level,*lim]
         base=run("stock",["-T1",*args],data)
         trial=run("route",["-T1",*args],data)
-        assert run("stock",["-d",*lim],base)==data
-        assert run("stock",["-d",*lim],trial)==data
-        assert run("route",["-d",*lim],trial)==data
-        assert run("route",["-T4",*args],data)==trial
-        if "--ultra-only" in sys.argv or kind!="gif" or level!="-Ue": assert base==trial
-        writer.writerow([kind,name,sha(data),level,cap,len(base),len(trial),len(trial)-len(base),base[44],trial[44],sha(trial),1,1])
+        stock_decode=int(run("stock",["-d",*lim],base)==data and run("stock",["-d",*lim],trial)==data
+                         and run("route",["-d",*lim],trial)==data)
+        thread_equal=int(run("route",["-T4",*args],data)==trial)
+        same=base==trial or not ("--ultra-only" in sys.argv or kind!="gif" or level!="-Ue")
+        writer.writerow([kind,name,sha(data),level,cap,len(base),len(trial),len(trial)-len(base),base[44],trial[44],sha(trial),stock_decode,thread_equal])
         sys.stdout.flush()
+        if not (stock_decode and thread_equal and same):
+            raise SystemExit(f"check failed for {kind} {name} {level} {cap}: "
+                             f"stock_decode={stock_decode} thread_equal={thread_equal} unchanged_where_required={int(same)}")

@@ -1,4 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4g/k/hashes.py: refusing python -O; its checks are assert statements')
 from pathlib import Path
 import hashlib, sys, csv
 root = Path(sys.argv[1])

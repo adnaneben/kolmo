@@ -1,4 +1,8 @@
 """Save records from a fresh guarded scratch area. Never touch the locked inputs."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4h/collect.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 import json
 from pathlib import Path
@@ -7,6 +11,9 @@ import sys
 from a.build import PINS
 from direct import sha
 from panel import fit,transfer
+import identity
+# D160-1 (2026-12-16): every control, product and primitive row must name the binaries that made
+# it, and they must match the files present now. Committed evidence predates this check.
 
 
 def collect(out,d,a):
@@ -18,6 +25,8 @@ def collect(out,d,a):
         return json.loads(s.read_text())
     controls=[read(r) for r in sorted(d.glob('*.*.*.*.*.json'))]
     products=[read(r) for r in sorted(d.glob('*.product'))]
+    for r in controls+products:
+        identity.bound(d,r)
     for stage in ('fit','transfer','coverage'):
         for kind,table in [('controls',controls),('product',products)]:
             emit(kind+'-'+stage,[r for r in table if r['stage']==stage])
@@ -25,6 +34,7 @@ def collect(out,d,a):
     for folder in [d,d/'withj',d/'j2']:
         for path in sorted(folder.glob('*.result')):
             r=read(path)
+            identity.bound(folder,r)
             if folder==d/'withj':
                 r['arm']='prefix'
             direct.append(r)
@@ -51,5 +61,6 @@ def collect(out,d,a):
 
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     collect(*map(Path,sys.argv[1:]))

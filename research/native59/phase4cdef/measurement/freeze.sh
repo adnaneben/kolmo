@@ -1,6 +1,8 @@
 #!/bin/sh
 # Freeze from an integrated, committed checkout. Never execute codec cells here.
 set -eu
+# Since 2026-12-16 this runs under the shared slot-and-log guard (devguard, finding B155-1);
+# evidence committed before then was produced under phase4cdef/guard.py, which took no slot.
 [ "$#" = 1 ] || exit 2
 case "$1" in /*) ;; *) echo 'need a fresh absolute output directory' >&2; exit 2;; esac
 [ ! -e "$1" ] && [ ! -L "$1" ] || exit 2
@@ -10,7 +12,7 @@ test -z "$(git status --porcelain -- research/native59 src/algo src/arch tests/i
     { echo 'commit all candidate and adapter sources first' >&2; exit 2; }
 # The guard monitors the full build. Clone only committed inputs into a
 # private temporary directory and refuse to reuse any existing package.
-python3 "$i/guard.py" nice -n 19 sh -eu -s -- "$1" "$i" <<'BUILD'
+python3 -B research/native59/devguard/devguard.py nice -n 19 sh -eu -s -- "$1" "$i" <<'BUILD'
 out=$1
 i=$2
 m=$i/measurement

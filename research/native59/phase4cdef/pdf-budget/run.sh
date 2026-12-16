@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run through ../guard.py from repository root. BASE is an already-built main checkout.
+# Run through research/native59/devguard/devguard.py from repository root (was ../guard.py before 2026-12-16). BASE is an already-built main checkout.
 set -eu
 P=research/native59/phase4cdef/pdf-budget
 D=build/pdf-budget

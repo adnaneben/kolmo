@@ -1,4 +1,8 @@
 """Post-screen 4I.4C falsification only. No extra votes for admission."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i4bc/boundaries.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from measure import *
 from f.d2 import decode

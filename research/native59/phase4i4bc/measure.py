@@ -1,4 +1,8 @@
 """Original development runner. DO NOT use for offline replay."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i4bc/measure.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from families import *
 import sys,os,ctypes as ct,platform
@@ -108,7 +112,8 @@ def collate(split):
             data+=v
     (E/(split+'.jsonl')).write_text(''.join(json.dumps(x,separators=(',',':'))+'\n' for x in data))
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     if sys.argv[1]=='prep':prep(Path(sys.argv[2]))
     elif sys.argv[1]=='collate':collate(sys.argv[2])
     else:measure(sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]))

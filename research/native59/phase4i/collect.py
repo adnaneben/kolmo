@@ -1,4 +1,8 @@
 """Assemble public ledgers from generated scratch once. Never ship input or binary files."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i/collect.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from lab import *
 from locked import verify_lock
@@ -44,5 +48,6 @@ def collect(d):
     (dst/'builds.json').write_text(json.dumps(builds,sort_keys=True,indent=2)+'\n')
     print(len(raw),len(extra),len(direct))
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     collect(Path(sys.argv[1]))

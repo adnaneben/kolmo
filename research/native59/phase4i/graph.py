@@ -1,6 +1,10 @@
 """Isolate the legal image leaf on three precommitted graph exposures.
 The -9 controls in contrast.py all selected other coders. No primary vote.
 """
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i/graph.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from lab import *
 from d.edge import generate
@@ -18,5 +22,6 @@ def run(d):
             o,f=system(d,r,x,policy=0,private=True,scalar=True)
             print(encode(dict(plan=r,obs=o,baseline=row['id'],delta=len(f)-obs['size'])),end='',flush=True)
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     run(Path(sys.argv[1]))

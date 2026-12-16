@@ -9,12 +9,14 @@ import io
 import os
 from pathlib import Path
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 
 from audit import PIN, P4B, ROOT, check
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "devguard"))
+import devguard  # noqa: E402
 
 BASE = "8e2d15029a09eebb9060f473a774c944774304c8"
 # CLI, encoder flags, decoder flags. All files use the same neutral input name.
@@ -35,42 +37,39 @@ HERE = Path(__file__).resolve().parent
 
 
 def idle():
-    if sys.platform != "darwin":
-        return
-    logs = list(Path.home().glob("Kolmo-Reviews/review-*/evidence/quiet-window.log"))
-    check(logs, "quiet-window log unavailable")
-    for log in logs:
-        active = set()
-        lines = log.read_text().splitlines()
-        for line in lines:
-            fields = line.split()
-            if len(fields) >= 3 and fields[1] == "start":
-                active.add(fields[2])
-            elif len(fields) >= 3 and fields[1] == "end":
-                active.discard(fields[2])
-        check(lines and " end " in lines[-1] and not active, "stop for exclusive queue")
+    # Since 2026-12-16 the shared guard decides (finding B155-1): this process must
+    # run under devguard.py, still hold both development slots, and see quiet logs.
+    # The earlier copy skipped every check off macOS, used set semantics and took no
+    # slot. Evidence under qualification/ was produced with that earlier copy.
+    try:
+        devguard.poll()
+    except devguard.Refused as error:
+        check(False, f"stop for exclusive queue: {error}")
 
 
 def run(cwd, args, version=False, observe=False):
     idle()
-    with subprocess.Popen(args, cwd=cwd, env=ENV, stdin=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT if version else subprocess.PIPE,
-                          start_new_session=True) as child:
-        try:
-            while True:
-                try:
-                    out, err = child.communicate(timeout=0.4)
-                    break
-                except subprocess.TimeoutExpired:
-                    idle()
-        finally:
-            if child.poll() is None:
-                os.killpg(child.pid, signal.SIGTERM)
-        if observe:
-            return child.returncode, out, err
-        if child.returncode and not version:
-            raise RuntimeError(f"{Path(args[0]).name} failed: {err.decode()[:400]}")
-        return out
+    child = subprocess.Popen(args, cwd=cwd, env=ENV, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT if version else subprocess.PIPE,
+                             start_new_session=True)
+    try:
+        while True:
+            try:
+                out, err = child.communicate(timeout=0.4)
+                break
+            except subprocess.TimeoutExpired:
+                idle()
+    finally:
+        if child.poll() is None:
+            devguard.stop(child)  # SIGTERM, then SIGKILL after a bounded grace
+        for stream in (child.stdout, child.stderr):
+            if stream:
+                stream.close()
+    if observe:
+        return child.returncode, out, err
+    if child.returncode and not version:
+        raise RuntimeError(f"{Path(args[0]).name} failed: {err.decode()[:400]}")
+    return out
 
 
 def git(*args):

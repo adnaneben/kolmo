@@ -11,6 +11,8 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE.parent / 'devguard'))
+import devguard  # noqa: E402
 BASE = '8e2d15029a09eebb9060f473a774c944774304c8'
 FIXTURES = ROOT / 'tests/v12/r0.0.2/in'
 K = 1024
@@ -34,20 +36,13 @@ def background():
 
 
 def idle():
-    logs = list(Path.home().glob('Kolmo-Reviews/review-*/evidence/quiet-window.log'))
-    if sys.platform == 'darwin' and not logs:
-        raise SystemExit('quiet-window.log not found')
-    for log in logs:
-        active = set()
-        for line in log.read_text().splitlines():
-            fields = line.split()
-            if len(fields) >= 3:
-                if fields[1] == 'start':
-                    active.add(fields[2])
-                if fields[1] == 'end':
-                    active.discard(fields[2])
-        if active:
-            raise SystemExit(f'quiet window active {active}')
+    # Since 2026-12-16 the shared guard decides (finding B155-1): run this script under
+    # research/native59/devguard/devguard.py. The earlier copy used set semantics, did
+    # not check the last line and took no slot; evidence here predates the change.
+    try:
+        devguard.poll()
+    except devguard.Refused as error:
+        raise SystemExit(f'quiet window active or unknown: {error}')
 
 
 class Plan(C.Structure):

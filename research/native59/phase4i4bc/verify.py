@@ -12,18 +12,31 @@ def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 def read(p):
     return json.loads(p.read_text())
+def amendments(folder):
+    """AMENDMENTS.json (2026-12-16 review fixes) binds each harness file changed or added
+    after the evidence to its recorded digest. SHA256SUMS stays the record of the files
+    that produced the evidence; any change not listed there still fails."""
+    path=folder/'AMENDMENTS.json'
+    return read(path)['files'] if path.exists() else {}
 def manifest():
     all_files={}
     for p in D.rglob('*'):
         assert not p.is_symlink(),p
-        if p.is_file() and '__pycache__' not in p.parts and p!=D/'SHA256SUMS':
+        if p.is_file() and '__pycache__' not in p.parts and p not in (D/'SHA256SUMS',D/'AMENDMENTS.json'):
             all_files[p.relative_to(D).as_posix()]=digest(p)
+    amend=amendments(D)
+    for rel,a in amend.items():
+        assert all_files.get(rel)==a['amended'],('amended file differs from AMENDMENTS.json',rel)
+        if a['locked'] is None:del all_files[rel]
+        else:all_files[rel]=a['locked']
     expected=''.join(all_files[k]+'  '+k+'\n' for k in sorted(all_files))
     assert expected==(D/'SHA256SUMS').read_text(), 'directory or digest mismatch'
     assert digest(H/'SHA256SUMS')=='01fa8147d7316ef5d983c0a4f38147c1a7adec9a6259ee3d21914d1e95251966'
+    prior=amendments(H)
     for row in (H/'SHA256SUMS').read_text().splitlines():
         sha,name=row.split('  ',1)
-        assert digest(H/name)==sha,name
+        now=digest(H/name)
+        assert now==sha or (name in prior and prior[name]['locked']==sha and prior[name]['amended']==now),name
     links=0
     for doc in D.rglob('*.md'):
         for ref in re.findall(r'\]\(([^)\n]+)\)',doc.read_text()):

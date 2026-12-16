@@ -1,4 +1,8 @@
 """One page with two files under a PDF 1.7 EmbeddedFiles name tree."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4cdef/pdf-budget/page.py: refusing python -O; its checks are assert statements')
 import zlib
 
 

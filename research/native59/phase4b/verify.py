@@ -41,13 +41,18 @@ for name in ["runs:1048577:16","skew:3000000:20"]:
         expected=f"c18 {name} set={r['case']} rc={r['bytes']} fnv={r['encoded_fnv']}"
         require(expected in vectors,name)
     print(name, "best reference",min(int(r["bytes"]) for r in refs),"candidate",x["predict_frame"])
+# Added 2026-12-16 (review note B153-4): the README headline (all nine repository
+# files larger than codec 18, +6.12% in total) is now checked, not only printed.
+headline={"repository":(1396070,1315596,"+6.12%",(0,9,0))}
 for group in ("synthetic","repository","archive"):
     panel=[r for r in rows if r["panel"]==group]
     default=sum(int(r["c18"]) for r in panel)
     pred=sum(int(r["predict"]) for r in panel)
     deltas=[int(r["predict"])-int(r["c18"]) for r in panel]
-    print(group,pred,default,f"{100*(pred/default-1):+.2f}%", "W/L/T",
-          sum(x<0 for x in deltas),sum(x>0 for x in deltas),deltas.count(0))
+    wlt=(sum(x<0 for x in deltas),sum(x>0 for x in deltas),deltas.count(0))
+    print(group,pred,default,f"{100*(pred/default-1):+.2f}%", "W/L/T",*wlt)
+    if group in headline:
+        require(headline[group]==(pred,default,f"{100*(pred/default-1):+.2f}%",wlt),("headline",group))
 for f,count in [("max-only",38),("ultra-only",16)]:
     trials=table("routes/"+f+".csv")
     require(len(trials)==count,f)

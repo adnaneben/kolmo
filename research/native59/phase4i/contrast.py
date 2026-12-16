@@ -1,4 +1,8 @@
 """Experimental factorial. Never pass alternative prices to i4_pick."""
+# Added 2026-12-16 (review: -O-unsafe asserts). Results committed earlier were produced
+# without this line, which only refuses python -O / PYTHONOPTIMIZE.
+if not __debug__:
+    raise SystemExit('research/native59/phase4i/contrast.py: refusing python -O; its checks are assert statements')
 # SPDX-License-Identifier: Apache-2.0
 from lab import *
 
@@ -29,5 +33,6 @@ def images(d):
             print(encode(dict(plan=r,obs=o)),end='',flush=True)
 
 if __name__=='__main__':
-    assert __debug__
+    if not __debug__:
+        raise SystemExit('assertions required')
     images(Path(sys.argv[1]))
