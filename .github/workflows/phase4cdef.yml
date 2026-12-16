@@ -33,7 +33,7 @@ jobs:
         run: sh "$P/architecture/produce.sh" "$RUNNER_TEMP/fixtures" "$GITHUB_WORKSPACE/n4-base"
       - uses: actions/upload-artifact@v4
         with:
-          name: phase4-${{ matrix.os }}
+          name: phase4-${{ matrix.os }}-${{ runner.arch }}
           path: ${{ runner.temp }}/fixtures/
           if-no-files-found: error
           retention-days: 5
@@ -57,7 +57,7 @@ jobs:
         run: sh "$P/architecture/produce.sh" "$RUNNER_TEMP/fixtures" "$GITHUB_WORKSPACE/n4-base"
       - uses: actions/upload-artifact@v4
         with:
-          name: phase4-${{ matrix.os }}
+          name: phase4-${{ matrix.os }}-${{ runner.arch }}
           path: ${{ runner.temp }}/fixtures/
           if-no-files-found: error
           retention-days: 5

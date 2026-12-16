@@ -26,6 +26,10 @@ size_t x4_preferred(size_t n) {
 static size_t payload_bound(size_t n,int arm) {
     return arm==X4_RAW?n:arm==X4_MODEL?m4_bound(n):b4_bound(n);
 }
+int x4_tag(int arm) {
+    if(arm<X4_RAW || arm>X4_MODEL) return -1;
+    return arm==X4_RAW?0:arm==X4_MODEL?X4_MODEL+1:arm==B4_SMALL?B4_SMALL+1:B4_PREDICT+1;
+}
 size_t x4_encode_heap(const uint8_t *x,size_t n,int arm,int t,size_t cap) {
     if(!x || n>X4_MAX || arm<X4_RAW || arm>X4_MODEL || t<1 || t>16 || cap<X4_HEADER)
         return SIZE_MAX;
@@ -57,7 +61,7 @@ size_t x4_pack(const uint8_t *x,size_t n,uint8_t *y,size_t cap,int arm,int t,siz
     else if(tmp) memcpy(y+X4_HEADER,tmp,z);
     free(tmp);
     memcpy(y,"P4X1",4);
-    put(y+4,(uint32_t)(arm+1));
+    put(y+4,(uint32_t)x4_tag(arm));
     put(y+8,(uint32_t)n);
     put(y+12,(uint32_t)z);
     put(y+16,crc(y,X4_HEADER+z));
@@ -65,8 +69,8 @@ size_t x4_pack(const uint8_t *x,size_t n,uint8_t *y,size_t cap,int arm,int t,siz
 }
 size_t x4_decode_heap(const uint8_t *y,size_t z,size_t n,int t) {
     if(!y || n>X4_MAX || t<1 || t>16 || z<X4_HEADER || z>x4_bound(n) ||
-       memcmp(y,"P4X1",4) || get(y+4)>7 || get(y+8)!=n ||
-       get(y+12)!=z-X4_HEADER || get(y+16)!=crc(y,z)) return SIZE_MAX;
+       memcmp(y,"P4X1",4) || get(y+4)>7 || x4_tag((int)get(y+4)-1)!=(int)get(y+4) ||
+       get(y+8)!=n || get(y+12)!=z-X4_HEADER || get(y+16)!=crc(y,z)) return SIZE_MAX;
     int arm=(int)get(y+4)-1;
     size_t k=z-X4_HEADER;
     const uint8_t *p=y+X4_HEADER;

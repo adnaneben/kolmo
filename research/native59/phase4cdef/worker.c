@@ -67,6 +67,14 @@ static void audit(const uint8_t *x,size_t n,int a,int t,const uint8_t *y,size_t 
         }
         memcpy(v,y,z);
         uint32_t short_len=(uint32_t)(z-1-X4_HEADER);
+        /* One envelope per payload: every other tag, resealed, is refused. */
+        for(unsigned tag=0;tag<=7;tag++) {
+            if(tag==y[4]) continue;
+            v[4]=(uint8_t)tag;
+            seal(v,z);
+            REQUIRE(x4_unpack(v,z,r,n,t,SIZE_MAX));
+        }
+        memcpy(v,y,z);
         for(unsigned k=0;k<4;k++) v[12+k]=(uint8_t)(short_len>>(k*8));
         seal(v,z-1);
         REQUIRE(x4_unpack(v,z-1,r,n,t,SIZE_MAX));
@@ -102,6 +110,7 @@ int main(int argc,char **argv) {
         REQUIRE(h!=SIZE_MAX);
         z=x4_pack(x,n,y,cap,a,t,h);
         REQUIRE(z>=X4_HEADER && z<=x4_bound(n) && y[cap]==0xad);
+        REQUIRE(y[4]==x4_tag(a) || !y[4]);
         if(argc==6) {
             audit(x,n,a,t,y,z,r);
             size_t tight=x4_bound(n),budget=x4_encode_heap(x,n,a,t,tight);

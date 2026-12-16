@@ -5,13 +5,13 @@ The [C API](exchange.h) accepts a trusted 0–128 MiB length, non-null disjoint 
 | Offset | Little-endian field |
 |---|---|
 | 0 | Four ASCII bytes P4X1 |
-| 4 | 32-bit route tag, 0 raw, 1 through 6 P4B1 policies 0 through 5, 7 M4C1 mixer |
+| 4 | 32-bit route tag: 0 raw, 1 P4B1 with 1 MiB blocks (policy 0), 5 P4B1 with 4 MiB blocks (policies 1 to 5), 7 M4C1 mixer. Other values are refused |
 | 8 | Trusted raw size must match this 32-bit count |
 | 12 | Payload bytes, excluding envelope, no trailing bytes |
 | 16 | CRC32C over first 16 bytes then entire payload |
 | 20 | Exactly one raw or strictly shrinking nested stream |
 
-Policy 0 uses 1 MiB P4B1 blocks. Other P4B1 policies use 4 MiB. Their algorithm-selection labels are diagnostic. The inner records contain the actual transform decisions. M4 is a serial whole-block coder, automatic only to 8 MiB. Decoding rejects mismatched lengths and model family, checks inner integrity and reconstructs through the inner codec. Checksums detect accidental damage. They do not authenticate inputs. Discard output on error. Allocation failure is an error, never an invitation to silently switch algorithms.
+Policy 0 uses 1 MiB P4B1 blocks. Other P4B1 policies use 4 MiB. P4B1 records the block size but not the policy, so the envelope carries one tag per block-size class and the decoder refuses every other tag ([x4_tag](exchange.h)). Until 16 December each 4 MiB policy wrote its own tag, 2 to 6, and the decoder accepted any of those five on any 4 MiB frame: one stream had five valid encodings (review finding B155-2). Frames from policies 1, 2, 3 and 5 now carry tag 5 with unchanged payload and length. The tag names a block-size class, never the encoder's route. Their algorithm-selection labels are diagnostic. The inner records contain the actual transform decisions. M4 is a serial whole-block coder, automatic only to 8 MiB. Decoding rejects mismatched lengths and model family, checks inner integrity and reconstructs through the inner codec. Checksums detect accidental damage. They do not authenticate inputs. Discard output on error. Allocation failure is an error, never an invitation to silently switch algorithms.
 
 ## Capacity and cost
 

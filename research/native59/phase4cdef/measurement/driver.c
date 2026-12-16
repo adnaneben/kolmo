@@ -105,7 +105,8 @@ int main(int argc,char **argv) {
     }
     require(back[n]==0x39 && !memcmp(raw,back,n),"restoration");
     if(!enc) method=route(raw,n);
-    require(!y[4] || (int)y[4]-1==method,"wrong track");
+    /* The stored tag names the block-size class, not the policy. */
+    require(!y[4] || y[4]==x4_tag(method),"wrong track");
     size_t heap=enc?x4_encode_heap(raw,n,method,t,cap):x4_decode_heap(y,z,n,t);
     require(heap!=SIZE_MAX,"heap query");
     if(prep) {

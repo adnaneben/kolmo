@@ -1,0 +1,2 @@
+raw_sha_equal	gzip_mtime_equal	tar_mtime_differences	tar_file_mtimes	tar_directory_mtimes	non_mtime_metadata_equal	canonical_equal	canonical_sha256	normalized_sha256	members	files	project_LICENSE	NOTICE	third_party_LICENSE	objects
+0	0	23	6	17	1	1	8ef4830aa9e5b72cd0c1cf2a7f922b7860e10cc530ba394a15b2b0c851191738	15e943ef0a47faf03e16094e8c810a406aec1cf045822b4895ff67bb54a6c76a	220	203	0	0	1	0

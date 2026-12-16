@@ -2,7 +2,9 @@
  * Probe the unmodified production functions, never a new format registration.
  * Link dead-section elimination so only the covered paths reach this binary. */
 #include "kolmo.c"
-#include <assert.h>
+/* Checks stay compiled under NDEBUG: they set QoS, write the input and the
+ * table file. */
+#define CHECK(x) do { if(!(x)) { fprintf(stderr,"production.c/%d failed %s\n",__LINE__,#x); abort(); } } while(0)
 #ifdef __APPLE__
 #include <pthread/qos.h>
 #endif
@@ -23,23 +25,23 @@ static void report(const char *name,size_t n,size_t tn) {
 
 int main(int argc,char **argv) {
 #ifdef __APPLE__
-    assert(!pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND,0));
-    assert(qos_class_self()==QOS_CLASS_BACKGROUND);
+    CHECK(!pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND,0));
+    CHECK(qos_class_self()==QOS_CLASS_BACKGROUND);
 #endif
-    assert(argc==2);
+    CHECK(argc==2);
     const size_t rows=32768, n=rows*11;
     uint8_t *raw=malloc(n+1),*t=malloc(n+TBL_SLACK(n)+64),*r=malloc(n+64);
-    assert(raw && t && r);
+    CHECK(raw && t && r);
     for(size_t i=0;i<rows;i++)
-        assert(snprintf((char *)raw+11*i,12,"%u,%u,%u,%u\n",(unsigned)(i%10),
+        CHECK(snprintf((char *)raw+11*i,12,"%u,%u,%u,%u\n",(unsigned)(i%10),
             10+(unsigned)(i%90),10+(unsigned)(i*7%90),10+(unsigned)(i*13%90))==11);
     unsigned modes=0;
     int64_t tn=tbl2_encode(raw,n,',',4,0,NULL,t,&modes);
     fprintf(stderr,"table bytes %zu -> %lld\n",n,(long long)tn);
-    assert(tn>(int64_t)(n+TSLACK) && (size_t)tn<=n+TBL_SLACK(n)-64);
-    assert(!tbl2_decode(t,tn,',',r,n) && !memcmp(r,raw,n));
+    CHECK(tn>(int64_t)(n+TSLACK) && (size_t)tn<=n+TBL_SLACK(n)-64);
+    CHECK(!tbl2_decode(t,tn,',',r,n) && !memcmp(r,raw,n));
     FILE *out=fopen(argv[1],"wb");
-    assert(out && fwrite(t,1,(size_t)tn,out)==(size_t)tn && !fclose(out));
+    CHECK(out && fwrite(t,1,(size_t)tn,out)==(size_t)tn && !fclose(out));
     puts("case,raw,stream,encode_raw,encode_stream,difference,block_hypothesis,decode,declared");
     report("table_roundtrip",n,(size_t)tn);
     for(size_t m=32u<<20; m<=(128u<<20); m*=2) {
