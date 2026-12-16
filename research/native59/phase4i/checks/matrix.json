@@ -1,0 +1,133 @@
+{
+  "pins": {
+    "M": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "R": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+    "R0": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2",
+    "base": "65e0ca3e4dc2e60940df617b201f1fa4629c13d2"
+  },
+  "source": "../a/panel.py",
+  "development": 39,
+  "transfer_max": 26,
+  "split_rule": "Three dev, two conditional transfer per category, no new primary split. V aliases R.",
+  "levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "threads": [
+    1,
+    4,
+    10
+  ],
+  "resources": [
+    1,
+    2,
+    4,
+    10
+  ],
+  "size_boundaries": [
+    4096,
+    1048576,
+    67108864
+  ],
+  "landmarks": [
+    4096,
+    65536,
+    131072,
+    262144,
+    1048576,
+    2097152,
+    8388608,
+    67108864
+  ],
+  "caps_MiB": [
+    256,
+    512,
+    1024
+  ],
+  "io": [
+    "buffer",
+    "file",
+    "pipe",
+    "incremental",
+    "range"
+  ],
+  "hosts": [
+    "M5",
+    "Intel",
+    "AMD",
+    "separate ARM64"
+  ],
+  "eligibility": {
+    "M_rebuild": [
+      8,
+      9,
+      10
+    ],
+    "R_rebuild": [],
+    "R0_rebuild": []
+  },
+  "hardware": "Untimed Mac only, no assumptions of equivalence with other devices",
+  "goal": "ordinary 9 T1 sum <= 98/100 each M and R, owner per-cell gates, no missing cells for a claim",
+  "sensitivity": {
+    "documents": [
+      1,
+      2,
+      3,
+      7
+    ],
+    "media": [
+      5,
+      6,
+      8
+    ],
+    "structured": [
+      3,
+      4,
+      9,
+      10
+    ],
+    "backup": [
+      11,
+      12,
+      13
+    ]
+  },
+  "multiplier": 3,
+  "limits": {
+    "shared_scratch_GiB": 8,
+    "primary_stock_dev": 3510,
+    "primary_stock_transfer_max": 2340,
+    "extra_diagnostic_arm_encodes_max": 2000,
+    "extra_resource_calls_per_build_max": 1500,
+    "eligible_private_transfer_configurations": 1
+  },
+  "independent": {
+    "status": "unsigned plan only",
+    "seed": 43317,
+    "phases": [
+      "encode",
+      "decode",
+      "roundtrip"
+    ],
+    "orders": [
+      "ABC",
+      "BCA",
+      "CAB",
+      "ACB",
+      "CBA",
+      "BAC"
+    ],
+    "warmups": 1,
+    "minimum_valid": 5,
+    "max_whole_round_replacements": 2,
+    "distinct_controls": 2
+  }
+}

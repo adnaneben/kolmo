@@ -1,0 +1,5 @@
+arm,observed_calls,bytes_attempted,calls18,callsHB1,calls24,other,declined,probes,hash_lookups,peak_declaration
+M,23,332166,10,0,0,13,4,0,0,5931644
+P,23,332166,0,10,0,13,3,0,0,9975800
+G,23,332166,5,0,5,13,3,10,20340,5931644
+Q,23,332166,0,5,5,13,3,10,20340,9975800

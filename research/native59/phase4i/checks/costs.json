@@ -1,0 +1,100 @@
+{
+  "assumption": "Each size recut is a condition. Never an independent observation. No jobs requested.",
+  "category": {
+    "1": "prose",
+    "2": "SQL",
+    "3": "structured",
+    "4": "database",
+    "5": "image",
+    "6": "JPEG-embedded",
+    "7": "PDF",
+    "8": "audio-video",
+    "9": "scientific",
+    "10": "tensor-columnar",
+    "11": "code",
+    "12": "mixed",
+    "13": "negative"
+  },
+  "development_transfer_max": {
+    "M_rebuild": 780,
+    "ordinary": 2340
+  },
+  "primary_dev": {
+    "ordinary": 3510,
+    "rebuild_with_no_effect_controls_M": 1170
+  },
+  "profiles": {
+    "precision_example_78_families_extended": {
+      "arm_invocations": 23587200,
+      "assumption_serial_hours_at_1s_each": 6552.0,
+      "caps": 4,
+      "family_slots": 78,
+      "hosts": 4,
+      "levels": 10,
+      "paths": 5,
+      "phase_cells": 1123200,
+      "row_space_GiB_at_2KiB": 44.989,
+      "with_replacements": 30326400
+    },
+    "precision_example_78_families_four_hosts": {
+      "arm_invocations": 1179360,
+      "assumption_serial_hours_at_1s_each": 327.6,
+      "caps": 1,
+      "family_slots": 78,
+      "hosts": 4,
+      "levels": 10,
+      "paths": 1,
+      "phase_cells": 56160,
+      "row_space_GiB_at_2KiB": 2.249,
+      "with_replacements": 1516320
+    },
+    "three_per_category_one_per_bucket_four_hosts": {
+      "arm_invocations": 2358720,
+      "assumption_serial_hours_at_1s_each": 655.2,
+      "caps": 1,
+      "family_slots": 156,
+      "hosts": 4,
+      "levels": 10,
+      "paths": 1,
+      "phase_cells": 112320,
+      "row_space_GiB_at_2KiB": 4.499,
+      "with_replacements": 3032640
+    },
+    "two_per_category_ordinary_9_one_host": {
+      "arm_invocations": 9828,
+      "assumption_serial_hours_at_1s_each": 2.73,
+      "caps": 1,
+      "family_slots": 26,
+      "hosts": 1,
+      "levels": 1,
+      "paths": 1,
+      "phase_cells": 468,
+      "row_space_GiB_at_2KiB": 0.019,
+      "with_replacements": 12636
+    },
+    "two_per_category_ordinary_all_one_host": {
+      "arm_invocations": 98280,
+      "assumption_serial_hours_at_1s_each": 27.3,
+      "caps": 1,
+      "family_slots": 26,
+      "hosts": 1,
+      "levels": 10,
+      "paths": 1,
+      "phase_cells": 4680,
+      "row_space_GiB_at_2KiB": 0.187,
+      "with_replacements": 126360
+    }
+  },
+  "requests": {
+    "decline-or-lose": 119,
+    "fallback": 119,
+    "recover": 8,
+    "refuse-incompatible": 8,
+    "selected": 119,
+    "threshold-bypass": 119,
+    "unsupported": 32
+  },
+  "size_grid": 1560,
+  "status": "unsigned hypothetical only",
+  "unsupported_are_not_scores": true
+}

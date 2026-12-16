@@ -1,0 +1,722 @@
+{
+  "version": 1,
+  "phase": "4I.5",
+  "purpose": "unsigned design only",
+  "authorized": false,
+  "state": "NO-GO",
+  "candidate": null,
+  "sealed_manifest": null,
+  "proposed_scopes": [],
+  "executed": [],
+  "scores": null,
+  "pins": {
+    "M": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "R": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+    "R0": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2",
+    "owner_standard_blob": "afe90f815dcd886b97a9b68f1da72a492d6bbd62"
+  },
+  "master_sections": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "entry_requires": [
+    "owner-scope",
+    "new-reviewed-survivor",
+    "independent-sealed-families",
+    "licensed-lineage-disjoint",
+    "frozen-routes-options",
+    "safety-cap-provenance",
+    "exact-builds",
+    "physical-hosts",
+    "powered-family-count",
+    "expanded-cell-ledger",
+    "authorized-resources",
+    "Claude-control"
+  ],
+  "key": [
+    "scorecard",
+    "comparison",
+    "candidate_sha",
+    "baseline_sha",
+    "binary_pair",
+    "host",
+    "dispatch",
+    "device",
+    "split",
+    "family",
+    "input_sha256",
+    "category",
+    "subtype",
+    "presentation",
+    "size_bytes",
+    "level",
+    "mode",
+    "io",
+    "io_options",
+    "cap_bytes",
+    "cap_policy",
+    "partition",
+    "route_control",
+    "partner",
+    "workers_requested",
+    "jobs",
+    "state",
+    "phase",
+    "external_config"
+  ],
+  "observation_suffix": [
+    "pass_id",
+    "round",
+    "replacement_of",
+    "arm",
+    "order_slot"
+  ],
+  "family_record": [
+    "opaque_id",
+    "origin",
+    "rights",
+    "recipe",
+    "seed_or_null",
+    "digest",
+    "bytes",
+    "lineage_cluster",
+    "population",
+    "natural_or_generated",
+    "semantic_type",
+    "validity",
+    "derivatives"
+  ],
+  "populations": {
+    "history": "read-only",
+    "development": "fit only",
+    "fresh_transfer": "once, development only",
+    "new_sealed": "Claude only, separate authority"
+  },
+  "minimum_per_major_category": {
+    "development": 3,
+    "transfer": 2,
+    "independent_sealed": null,
+    "thin": "inconclusive"
+  },
+  "categories": {
+    "10": [
+      "f16 bf16 f32",
+      "safetensors",
+      "GGUF",
+      "PyTorch",
+      "TFLite",
+      "ONNX",
+      "level 2 control",
+      "Parquet plain Snappy V1 V2",
+      "Arrow IPC",
+      "unsupported compression and encryption",
+      "adjacent column cuts"
+    ],
+    "11": [
+      "C/C++",
+      "Python",
+      "JavaScript",
+      "other source",
+      "source with blobs",
+      "inert x86-64",
+      "inert ARM64",
+      "thin/fat binary",
+      "branch alignment segment transitions"
+    ],
+    "12": [
+      "FASTA",
+      "FASTQ",
+      "quality strings",
+      "TrueType",
+      "TTC",
+      "OTF/CFF bypass",
+      "tar",
+      "heterogeneous concatenation",
+      "compressed archives",
+      "duplicates",
+      "multisegment"
+    ],
+    "13": [
+      "empty",
+      "one byte",
+      "tiny",
+      "equal prefixes",
+      "periodic rotations",
+      "noisy long offsets and trailers",
+      "echo boundaries",
+      "skew",
+      "drift",
+      "seeded incompressible",
+      "already compressed",
+      "STORE"
+    ],
+    "01": [
+      "ASCII",
+      "multilingual UTF-8 including Arabic",
+      "XML",
+      "HTML",
+      "SVG",
+      "mixed text and binary"
+    ],
+    "02": [
+      "text SQL DDL",
+      "INSERT VALUES",
+      "COPY",
+      "escaping NULL blobs multilingual",
+      "mixed schemas"
+    ],
+    "03": [
+      "JSON",
+      "JSONL",
+      "CSV",
+      "TSV",
+      "ragged wide quoted tables",
+      "logs",
+      "timestamps",
+      "lines",
+      "dictionaries",
+      "records",
+      "columns",
+      "explicit extraction"
+    ],
+    "04": [
+      "valid SQLite 512..65536 page powers of two",
+      "indexes overflow free pages",
+      "WAL",
+      "stable and churned",
+      "reserved-byte bypass",
+      "random blobs",
+      "incomplete negative",
+      "inert padded controls"
+    ],
+    "05": [
+      "PNM",
+      "PAM",
+      "BMP",
+      "TIFF",
+      "NPY image",
+      "gray RGB RGBA palette",
+      "8/16-bit endian",
+      "odd phase and width",
+      "synthetic photo scan noise tiny",
+      "unsupported layout",
+      "JPEG",
+      "PNG",
+      "GIF",
+      "TIFF-LZW",
+      "PackBits"
+    ],
+    "06": [
+      "JPEG restart/no restart",
+      "alternate quantization and all-one tables",
+      "baseline/progressive",
+      "PDF DCT accepted and refused",
+      "GIF/TIFF LZW",
+      "bzip2 members",
+      "mixed archives",
+      "PSD/PSB",
+      "PackBits reader"
+    ],
+    "07": [
+      "PDF born digital",
+      "scanned",
+      "mixed",
+      "embedded images fonts attachments",
+      "Flate settings",
+      "repeated and unique streams",
+      "indirect lengths",
+      "sync flush",
+      "LZW",
+      "opaque and encrypted bypass",
+      "probe decline",
+      "cache hit/miss",
+      "cap contention"
+    ],
+    "08": [
+      "WAV",
+      "AIFF",
+      "mono/stereo PCM",
+      "silence noise speech music",
+      "MP3 reservoir and low rate",
+      "Y4M still motion and multiframe",
+      "nested fallback"
+    ],
+    "09": [
+      "signed and unsigned integers",
+      "decimal",
+      "narrow wide jumps",
+      "f32/f64 NaN payload infinities signed zero",
+      "matrix",
+      "sensors",
+      "NPY numeric",
+      "time series",
+      "interleaving"
+    ]
+  },
+  "sizes": {
+    "S0": [
+      0,
+      4095
+    ],
+    "S1": [
+      4096,
+      1048575
+    ],
+    "S2": [
+      1048576,
+      67108864
+    ],
+    "S3": [
+      67108865,
+      null
+    ]
+  },
+  "sizes_inclusive": true,
+  "exact_bytes": [
+    0,
+    1,
+    1024,
+    3072,
+    16384,
+    262144,
+    1048576,
+    4194304,
+    16777216,
+    67108864
+  ],
+  "threshold_bytes": [
+    4096,
+    65536,
+    131072,
+    262144,
+    1048576,
+    2097152,
+    8388608,
+    67108864
+  ],
+  "additional_thresholds": [
+    "page",
+    "format",
+    "pixel",
+    "block",
+    "window",
+    "memory",
+    "route"
+  ],
+  "threshold_deltas": [
+    -1,
+    0,
+    1
+  ],
+  "extra_per_feasible_family": [
+    "natural >64 MiB",
+    "multiblock",
+    "rename",
+    "misleading extension/signature",
+    "mixed",
+    "near miss",
+    "attempted win",
+    "attempted loss/decline",
+    "boundary bypass",
+    "fallback"
+  ],
+  "operating_patterns": [
+    "one large file",
+    "directory of small files",
+    "enterprise documents scans embedded resources",
+    "source distribution",
+    "packages",
+    "backups",
+    "unrelated mixture"
+  ],
+  "presentation": [
+    "single file",
+    "one packaged archive",
+    "independent archives"
+  ],
+  "primary": {
+    "scorecard": "product",
+    "comparison": [
+      "C/M",
+      "C/R"
+    ],
+    "level": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "U"
+    ],
+    "mode": [
+      "ordinary"
+    ],
+    "host": [
+      "physical Apple M5",
+      "physical x86-64 Intel",
+      "physical x86-64 AMD",
+      "physical separate ARM64"
+    ],
+    "dispatch": [
+      "portable",
+      "actual native SIMD"
+    ],
+    "device": [
+      "CPU",
+      "GPU where supported"
+    ],
+    "io": [
+      "regular file",
+      "buffer",
+      "stdin/stdout",
+      "incremental",
+      "seek/range",
+      "partial read"
+    ],
+    "cap": [
+      "default",
+      "256 MiB",
+      "512 MiB",
+      "1024 MiB",
+      "tight legal",
+      "exact declaration",
+      "declaration minus one byte"
+    ],
+    "workers": [
+      1,
+      4,
+      10
+    ],
+    "phase": [
+      "encode",
+      "decode",
+      "measured round trip"
+    ],
+    "state": [
+      "first call",
+      "warm",
+      "cold cache"
+    ]
+  },
+  "additional": {
+    "io_variants": [
+      "tiny reads",
+      "chunk cuts",
+      "nonseekable",
+      "large multisegment",
+      "aligned/misaligned",
+      "short destination",
+      "exact destination"
+    ],
+    "resource_team": [
+      1,
+      2,
+      4,
+      10
+    ],
+    "scaling_extra": [
+      "2",
+      "6",
+      "8",
+      "physical core count"
+    ],
+    "jobs": [
+      "fixed single file",
+      "independent files",
+      "simultaneous encodes",
+      "simultaneous decodes",
+      "mixed"
+    ],
+    "comparisons": [
+      "C/R0 if distinct and applicable",
+      "C_M/M",
+      "C_R/R"
+    ],
+    "scorecards": {
+      "primitive": [
+        "each distinct 18",
+        "E0",
+        "KLZ",
+        "KLZH2",
+        "KLZMA",
+        "other paid alternatives"
+      ],
+      "isolation": [
+        "stock",
+        "codec only",
+        "planner only",
+        "both"
+      ],
+      "capabilities": [
+        "C_e/M_e",
+        "C_e/C_plain",
+        "M_e/M_plain",
+        "C_plain/R_plain",
+        "R_e/R_plain only if real",
+        "C_e/R_e only if real",
+        "Ultra+ separate"
+      ]
+    },
+    "modes": [
+      "e off",
+      "e on all supported levels",
+      "environment and CLI aliases",
+      "Ultra+ only if supported"
+    ],
+    "route_control": [
+      "automatic",
+      "alone",
+      "forced plain",
+      "forced transformed stream",
+      "no transform",
+      "each legal transform on/off",
+      "each default type path",
+      "unaffected control",
+      "negative refusal"
+    ],
+    "partner": [
+      "KLZ",
+      "KLZH2",
+      "KLZMA",
+      "BWT",
+      "CM",
+      "GR6+",
+      "all other reachable coders",
+      "all legal transforms",
+      "KIMG",
+      "predictor graph and legal leaves",
+      "CMI",
+      "16-bit",
+      "Kaud",
+      "Kvid",
+      "table",
+      "log",
+      "record",
+      "other type paths"
+    ],
+    "outcomes": [
+      "planned",
+      "valid",
+      "eligible",
+      "attempted",
+      "selected",
+      "bypassed",
+      "declined",
+      "fallback",
+      "unsupported",
+      "failed",
+      "contaminated",
+      "pending"
+    ]
+  },
+  "external": {
+    "workers": [
+      1
+    ],
+    "cross": [
+      "category",
+      "subtype",
+      "size",
+      "level",
+      "mode",
+      "host",
+      "io",
+      "cap",
+      "state",
+      "phase",
+      "external_config"
+    ],
+    "use_all_applicable_primary_values": true,
+    "equal_service_required": true,
+    "file_config_reference": "benchmark/perfgraph/configs.py at M",
+    "config_ids": [
+      "zstd-1",
+      "zstd-3",
+      "zstd-9",
+      "zstd-19",
+      "zstd-22",
+      "xz-6",
+      "xz-9e",
+      "brotli-1",
+      "brotli-5",
+      "brotli-9",
+      "brotli-11",
+      "bzip3",
+      "7z-lzma2-mx9",
+      "7z-ppmd-mx9",
+      "zpaq-m4",
+      "zpaq-m5"
+    ],
+    "specialist_roles": {
+      "10": "container-preserving weight or column compressor",
+      "12": "file-exact sequence or archive compressor",
+      "04": "file-exact database compressor",
+      "05": "source-preserving image compressor",
+      "06": "byte-reversible JPEG or embedded-media packer",
+      "07": "byte-reversible PDF packer",
+      "08": "PCM lossless plus exact foreign metadata",
+      "09": "bit-exact numeric compressor"
+    },
+    "specialist_pins": null,
+    "separate_unbounded": [
+      "paq8px",
+      "cmix"
+    ],
+    "version_flags_resource_lock": null
+  },
+  "run_design": {
+    "seed": 43317,
+    "shuffle": "CPython 3.11.9 random.Random(seed).shuffle on byte-sorted canonical JSON tuple keys",
+    "arms": {
+      "A": "baseline",
+      "B": "duplicate baseline",
+      "C": "locked candidate"
+    },
+    "warmup": [
+      "ABC"
+    ],
+    "rounds": [
+      "ABC",
+      "BCA",
+      "CAB",
+      "ACB",
+      "CBA",
+      "BAC"
+    ],
+    "valid_min": 5,
+    "replacement_max": 2,
+    "replace": "first two contaminated indices in chronological order, original arm order",
+    "max_load_exclusive": 8,
+    "minimum_call_ms": 1,
+    "minimum_clock_ticks": 100,
+    "bootstrap_replicates": 20000,
+    "bootstrap_seed": 43318,
+    "fwer": 0.05,
+    "power_target": 0.9
+  },
+  "budget": {
+    "authorized_arm_phase_invocations": 0,
+    "authorized_paid_compute": 0,
+    "proposed_product_cells_per_fixed_tuple": 18,
+    "nominal_per_cell": 21,
+    "maximum_per_cell": 27,
+    "nominal_per_fixed_tuple": 378,
+    "maximum_per_fixed_tuple": 486,
+    "expanded_manifest_cells": null,
+    "future_cap": null
+  },
+  "result_template": {
+    "status": null,
+    "bytes": null,
+    "encode": null,
+    "decode": null,
+    "combined": null,
+    "tier_latency": null,
+    "roundtrip_latency": null,
+    "physical_peak": null,
+    "confidence": null,
+    "verdict": null,
+    "reason": null,
+    "evidence": null
+  },
+  "gate1": "on record, eight exclusions to reconfirm",
+  "gate2": "open",
+  "phase5": "NO-GO",
+  "primary_size_claim": {
+    "mode": "ordinary",
+    "level": "9",
+    "requested_workers": 1,
+    "baseline": [
+      "M",
+      "R"
+    ],
+    "metric": "sum of complete C bytes / sum of complete baseline bytes on matched population",
+    "target_max": 0.98
+  },
+  "sensitivity": {
+    "default": "equal category, then equal family, then equal locked children",
+    "other_views": [
+      "equal family",
+      "byte totals"
+    ],
+    "illustrative_3x": {
+      "documents": [
+        "01",
+        "02",
+        "03",
+        "07"
+      ],
+      "media": [
+        "05",
+        "06",
+        "08"
+      ],
+      "structured": [
+        "03",
+        "04",
+        "09",
+        "10"
+      ],
+      "backup": [
+        "11",
+        "12",
+        "13"
+      ]
+    },
+    "weight_other": 1
+  },
+  "observation_fields": [
+    "utc_start",
+    "utc_stop",
+    "load1_start",
+    "load1_stop",
+    "thermal",
+    "power",
+    "memory_pressure",
+    "affinity",
+    "timer_ticks",
+    "frequency",
+    "wall_ns",
+    "cpu_ns",
+    "instructions",
+    "raw_MiB_per_s",
+    "first_output_ns",
+    "phase_peak_physical_bytes",
+    "retained_bytes",
+    "archive_bytes",
+    "frame_sha256",
+    "restored_sha256",
+    "byte_comparison",
+    "clock_quality",
+    "spawned_workers",
+    "available_workers",
+    "active_workers",
+    "worker_cpu",
+    "task_count",
+    "imbalance",
+    "cap_bytes",
+    "dispatch_observed",
+    "route_observed",
+    "contaminated",
+    "reason",
+    "error",
+    "evidence"
+  ],
+  "sustained_proposal": {
+    "seconds": 1800,
+    "sample_window_seconds": 60,
+    "warmup_seconds": 300,
+    "thermal_start": "matched idle band and nominal thermal state",
+    "energy": "independently calibrated only",
+    "authorized": false
+  }
+}

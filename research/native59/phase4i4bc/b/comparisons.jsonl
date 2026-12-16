@@ -1,0 +1,10 @@
+{"best":[-1098,"ramps-16384"],"charge":48493,"common":24,"control":"TC0","control_coded":49085,"loss":4,"tc_coded":47562,"tie":2,"win":18,"worst":[905,"math-16384"]}
+{"best":[0,"chord-1536"],"charge":46967,"common":24,"control":"TC1","control_coded":47562,"loss":0,"tc_coded":47562,"tie":24,"win":0,"worst":[0,"trigger-16384"]}
+{"best":[-15893,"chord-16384"],"charge":109674,"common":14,"control":"18M","control_coded":34944,"loss":4,"tc_coded":23828,"tie":2,"win":18,"worst":[955,"math-16384"]}
+{"best":[-15893,"chord-16384"],"charge":109674,"common":14,"control":"18R","control_coded":34944,"loss":4,"tc_coded":23828,"tie":2,"win":18,"worst":[955,"math-16384"]}
+{"best":[-15893,"chord-16384"],"charge":109674,"common":14,"control":"18R0","control_coded":34944,"loss":4,"tc_coded":23828,"tie":2,"win":18,"worst":[955,"math-16384"]}
+{"best":[-15317,"light-16384"],"charge":87464,"common":19,"control":"KLZMA8","control_coded":50090,"loss":11,"tc_coded":27343,"tie":2,"win":11,"worst":[1613,"conflict-16384"]}
+{"best":[-15317,"light-16384"],"charge":91497,"common":18,"control":"B","control_coded":52585,"loss":9,"tc_coded":26932,"tie":2,"win":13,"worst":[1019,"math-16384"]}
+{"best":[-14144,"light-16384"],"charge":84865,"common":21,"control":"E0","control_coded":65409,"loss":8,"tc_coded":28643,"tie":2,"win":14,"worst":[356,"dwell-16384"]}
+{"best":[-14398,"light-16384"],"charge":85755,"common":21,"control":"E1","control_coded":66299,"loss":8,"tc_coded":28643,"tie":2,"win":14,"worst":[356,"dwell-16384"]}
+{"best":[-15358,"inverse-16384"],"charge":117848,"common":19,"control":"J","control_coded":80472,"loss":6,"tc_coded":26593,"tie":3,"win":15,"worst":[2774,"conflict-16384"]}

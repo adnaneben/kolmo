@@ -1,0 +1,358 @@
+{
+  "binaries": {
+    "B": "18540435221d5b992d6a0c33e6a539073af32ba6cecc2662209e5ce9c4675647",
+    "B-scalar": "d52a3d7f099a0e86d48b87317fa51017fb2f3e8d3dd490406c0a391c0769e434",
+    "C": "d18ee2a225adef302612d321cc82c32e61c27c76a91f54b5a132dea541010819",
+    "C-scalar": "8d63f5812c54683c3ad8b66c9c6241c27b80e0471cbba5410e3711944026d2df",
+    "C0": "fff15463fa6d80e7f2240e7e63320577636ddbee60f2a67946842036437c91dd",
+    "C0-scalar": "56b282077e59d001de1c49f16b0d4bf033f34eed5460c32446bfc283f2431a80",
+    "E0": "75104c582520d79ebea517f7a5988de4ff0be424b9c6ef43adfef72f07564377",
+    "E0-scalar": "f0b35d3d10d75c365b69a947dba4a24b81cb2cd89ac6549f9eb7aef8b9096030",
+    "E1": "9987eaf817eb2e948c1422b0b8a4465d1a0f388becf2a067c5878cd7794e15cc",
+    "E1-scalar": "dd384a2561c03427a6375f52ef37e96008295826e2ffb5de5d0b74f49d5eebce",
+    "E2": "ff295cc44c0c253d196a27e82e4a43d1e6f966e4a766091bd4d2fb01ad332e55",
+    "E2-scalar": "71754b6ffb57e9c9cb6a3b9bcaf6eee13dca8e15f423341a2703da14aceaec91",
+    "IM-clean": "762b1b907a567a40e984adf3aad3847f62710aea40d401e4a78fb032e67de8f1",
+    "IM-scalar": "28f27c02a3f25658e86016026e88756390b2930713b9e98b81a3a2c8ae2b4cee",
+    "IM-trace": "c98bd2dcf0467a685888f1456ef69981c1d7baecd7d6b438f9cfb9cacc26edf4",
+    "IR-clean": "31981955cba46bf4434e10dd71f7123682b5793c852683eebe0a219aa152e3cb",
+    "IR-scalar": "81d34259a1472fbe3cec4d016c2dd0fb1a893bf543c4f704321b63d4b48be9d7",
+    "IR-trace": "c4c106d5b462c737e78990e1d14c0f4f22c3c9a3ea35a3af35453db3cf4712cb",
+    "IR0-clean": "0f337f749531dcc2114d7c9b0713a19d9ace27f01b19fe60901873ff455426f1",
+    "IR0-scalar": "49cd80dcb1763767f68efa4b446014eabaf4cafc6aa1fd03e3178fe543c68748",
+    "IR0-trace": "07b614c22a6c2ecad439650938583c3a45b476ab1af860b6d462b7c0bf6ef59f",
+    "M-clean": "18082521996e3ea2af816fcb642f709a2ddf59be63bd42da4acd6bb124073fa1",
+    "M-trace": "6644df3fbdedde46248f8f45cb5ee44c8f4ff5593965e5d21aff9a2dc3758201",
+    "OM-clean": "19d76289fd093fffb99b3d5b300884e9b090d5301c0a010ccaabf0f1c03d49c0",
+    "OM-trace": "ecd3f01cae1543a3fe49591cb4b8390a9b8a7ef061291d783713db6ac5cd5248",
+    "OR-clean": "19153e62725f6a49c05923d0478c960f0a43445a34d1b5fd22dd2dd794e8e453",
+    "OR-trace": "bf77fb65be9df61d49ea66c3be7bcefd6ce492e5d08142660d5c7cd5e3847740",
+    "OR0-clean": "f7fa894f941c0c05d89a8ba20a84a6fc516a0e5407ea058ea313b76a66291b21",
+    "OR0-trace": "3dc2f4e75fb0fbbb7cc1067ccdc4f45c424a1df64977fc147da3cd7db590ee55",
+    "R-clean": "6d32ba8a9a32a9c479ad43acb76dfca9347f274fdd24b58795f471ee40c34d19",
+    "R-trace": "f042770dee6aca8b48dc19307368658a853f2d269eedb41985a0e024a73ca513",
+    "R0-clean": "0682397ee0be7d21005a2cb076f80c50e1a2b462a15566c15a2303c58980cd84",
+    "R0-trace": "df47298b517a4ed17de4e11bd42f4a121b0d86b6f4fa957dbfdf56bb1abba269"
+  },
+  "candidate": "PM",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "outcome": "evaluate once, no design changes, no timing",
+  "paired": [
+    "PR",
+    "PR0"
+  ],
+  "panel": [
+    {
+      "category": 1,
+      "id": "a01_html",
+      "kind": "html",
+      "rights": "original generated control",
+      "seed": 1377965195,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 1,
+      "id": "a01_dialogue",
+      "kind": "dialogue",
+      "rights": "original generated control",
+      "seed": 689131529,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 2,
+      "id": "a02_queries",
+      "kind": "queries",
+      "rights": "original generated control",
+      "seed": 205255259,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 2,
+      "id": "a02_migration",
+      "kind": "migration",
+      "rights": "original generated control",
+      "seed": 2482086781,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 3,
+      "id": "a03_tsv",
+      "kind": "tsv",
+      "rights": "original generated control",
+      "seed": 936382809,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 3,
+      "id": "a03_json",
+      "kind": "json",
+      "rights": "original generated control",
+      "seed": 1477383710,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 4,
+      "id": "a04_freelist",
+      "kind": "freelist",
+      "rights": "original generated control",
+      "seed": 150322782,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 4,
+      "id": "a04_withoutrowid",
+      "kind": "withoutrowid",
+      "rights": "original generated control",
+      "seed": 2302884354,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 5,
+      "id": "a05_pam",
+      "kind": "pam",
+      "rights": "original generated control",
+      "seed": 3507824222,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 5,
+      "id": "a05_tiff",
+      "kind": "tiff",
+      "rights": "original generated control",
+      "seed": 858604911,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 6,
+      "id": "a06_jpeg",
+      "kind": "jpeg",
+      "rights": "original generated control",
+      "seed": 1077545640,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 6,
+      "id": "a06_png",
+      "kind": "png",
+      "rights": "original generated control",
+      "seed": 3528675867,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 7,
+      "id": "a07_pdfraster",
+      "kind": "pdfraster",
+      "rights": "original generated control",
+      "seed": 2623416714,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 7,
+      "id": "a07_pdfattachment",
+      "kind": "pdfattachment",
+      "rights": "original generated control",
+      "seed": 3924725952,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 8,
+      "id": "a08_au",
+      "kind": "au",
+      "rights": "original generated control",
+      "seed": 3737114653,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 8,
+      "id": "a08_midi",
+      "kind": "midi",
+      "rights": "original generated control",
+      "seed": 892039831,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 9,
+      "id": "a09_decimal",
+      "kind": "decimal",
+      "rights": "original generated control",
+      "seed": 3167069476,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 9,
+      "id": "a09_matrix",
+      "kind": "matrix",
+      "rights": "original generated control",
+      "seed": 3230098577,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 10,
+      "id": "a10_onnx",
+      "kind": "onnx",
+      "rights": "original generated control",
+      "seed": 1438132543,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 10,
+      "id": "a10_tflite",
+      "kind": "tflite",
+      "rights": "original generated control",
+      "seed": 1547330824,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 11,
+      "id": "a11_rust",
+      "kind": "rust",
+      "rights": "original generated control",
+      "seed": 3968127911,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 11,
+      "id": "a11_wasm",
+      "kind": "wasm",
+      "rights": "original generated control",
+      "seed": 1388016181,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 12,
+      "id": "a12_fastq",
+      "kind": "fastq",
+      "rights": "original generated control",
+      "seed": 3972220094,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 12,
+      "id": "a12_zip",
+      "kind": "zip",
+      "rights": "original generated control",
+      "seed": 3270054005,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 13,
+      "id": "a13_echo",
+      "kind": "echo",
+      "rights": "original generated control",
+      "seed": 714339765,
+      "source": "panel.py",
+      "split": "transfer"
+    },
+    {
+      "category": 13,
+      "id": "a13_drift",
+      "kind": "drift",
+      "rights": "original generated control",
+      "seed": 3582345532,
+      "source": "panel.py",
+      "split": "transfer"
+    }
+  ],
+  "pins": {
+    "M": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "R": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+    "R0": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2"
+  },
+  "python": "3.15.2",
+  "settings": {
+    "cap": "2n+4096",
+    "gate": "0.98 each and no hard failures",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "memory": 1073741824,
+    "mode": "buffer",
+    "policy": 0,
+    "primary": "9 T1 plain",
+    "product_e": [],
+    "stock_e": [
+      "M"
+    ],
+    "t": [
+      1,
+      4,
+      10
+    ],
+    "variants": "HB1, graph KLZH2, incumbent automatic planner; adaptive exit rejected"
+  },
+  "sources": {
+    "../phase4h/a/build.py": "8481d4d6ba0912248b698909e3ef7cc1ca5348b386ebe07ead9a20a4ad7efdfb",
+    "../phase4h/a/control.py": "0454c310cc67575afa3693b6cad07e201d539300ccdb940518c78501fbad23b5",
+    "../phase4h/a/driver.c": "2b9053193e8e99a9ed2d6e65891f0e8e4b5559d0b281589b634f62f2d34e6845",
+    "../phase4h/a/inventory.py": "8c96e4bc0d4a31fa700a174415f22419b5601f2dabc956e44c2fdbe28a67ba25",
+    "../phase4h/a/limits.c": "42558e59cc242da191a991e43c0aeacd7a8d1fe5f45678be10172fc7ee146216",
+    "../phase4h/a/limits.py": "bd2a09d31c94a941c5105124cd337b40df6c624b44a932ea5629efc62ef3f143",
+    "../phase4h/a/probes.py": "729f850f9e050ed3dad3d427fb1814a678a991ee366c4fed9e5d823d5ccf79d9",
+    "../phase4h/a/verify.py": "99df9954bab5b3df0e48ea6a1a5da7ae0c39f0468a794e98534619fbac765849",
+    "../phase4h/b/check.c": "a83e9d368bc3dc6bf01e7cf86631a8b7a64a46f4088de558012a1ac33afbcff7",
+    "../phase4h/b/edges.py": "dd212d79cbc2d139bec082cc44eb6078e76b6dd520a0a9c085e52c84d7f06964",
+    "../phase4h/b/order.h": "feab55b7fb55f54b5156fda68206483c91a88ee4a8fc6e3239ab83b62b5c9838",
+    "../phase4h/b/ref.py": "309441e08c427f3681dc9311445e1e9297171c4e5b7146cb88da0f7996b4de97",
+    "../phase4h/b/rotate.c": "8a27db1601a1be6b4849d572d097df7797c197f99abc882c1ccf25e26219b649",
+    "../phase4h/b/rotate.py": "e46c4fc14d86e5f9aad0e871b41161152ebdf1ff2e21875dddfe189e9635a46d",
+    "../phase4h/b/runs.h": "8cd088e0f1f793a67c79524408adc7e68ffc8490da4ecec62a2fa0d81a55eb75",
+    "../phase4h/b/sort.c": "0e667821bebb857b03ad0d7f3ae45979401cac6ed873cbb21487ed48c01efb76",
+    "../phase4h/b/study.c": "b038bad294d6a7b3e4c8dd19374de918bb0d714fe6842f0024581f448e732850",
+    "../phase4h/b/study.py": "8a0e1295fa9328de7d94d025b5ab96508a0ad986dfa506a85f3b96b0001c6ee2",
+    "../phase4h/e/check.py": "a927b9a63993736d7a8a0e952fce841b6b7b248dc1226e072611f33e623c0f0f",
+    "../phase4h/e/e.c": "64fb402151f07ced18ef4e57a0183bb1e432bce2d4bb9531d1306bab7bca90f9",
+    "../phase4h/e/gap.py": "a1acf9568d86f8fbecbe27a1fafb6ca36bfd7bce0e32e2244e533356e6ff3372",
+    "../phase4h/e/probe.c": "1466350f7511d7dfc8d12d0b258701222b2376ae6c5ea8bd1fa7f2a20bc867ef",
+    "../phase4h/e/ref.py": "0aae98bdd7901488b0684d71e4769aec24f9b1aa32094edf1e0499bb19982d55",
+    "../phase4h/e/san.c": "13a02f284180310e71c3be651f305f6f3c3fda0925269ec610dae20f145bf8af",
+    "../phase4h/e/verify.py": "94903309045f909afbf50f0114f6cc2577c8cbd1e5c5ef9151f43cdabd013e28",
+    "PLAN.md": "06df015ad8c337d2843040c506f144a7055e0d33acff499568298a93a6ad80f7",
+    "a/panel.py": "f62cd277c91e04e971d30d918abc5ae6c8f35f33414049084cf291dde0070f8c",
+    "b/b.c": "8305ac01025c4e28c686b10d8c32d7faeb4856828a756e0f687ae0e7ee5e10d0",
+    "c/c.c": "84e1c4b1a2c1848359f6ac6bf73bb3af104edf083faa7a9e24fbad827b0d6ad5",
+    "c/ref.py": "c603817b4407ce41108bc1cf3d377a959156bab08e92b3af15f1de6d036e4bb2",
+    "contrast.py": "2cd2ea6ccd760580e74e94c15f114612823846007c9b2c706742965fdf6e00d3",
+    "fixed.py": "e4e48a33879cb5f4f37bbdc5aa05ad851a8a8985a186350db0d7779ebf60e039",
+    "integrate.h": "a2fe227c5999807e604c219a291b6bacdfaf9344ba66863b15d9808a82e9aa15",
+    "lab.py": "daf62c58adc0ec3cf375631d898b78703883d20eebef8a1d3be6c5e84fa891f1",
+    "locked.py": "c8184a446b6aed8681a10bcfb69b9770d7a3fcb8ac5dbd1b29fb52b1bad0318c",
+    "make.py": "9422b11fd629dcf95389645b36e109ed56dcd875830a30fe8112332f9f45ee80",
+    "private.py": "7a533d73155e1cf75950dfb2d0acb91c67d6c280b3f42e9e4b1c1a8513f4ef8d",
+    "screen.py": "6a03ffbaf23620c453fb5520964e5c216a48cd71c76b9583cb06b5d7a31d89f8",
+    "service.c": "211ca55df8498382ff89612e66a83530622cd8235eae52a8e831b79a2ac478b9"
+  },
+  "system": "macOS-27.2.1-arm64-arm-64bit-Mach-O"
+}

@@ -1,0 +1,64 @@
+{
+  "arms": {
+    "h4j": [],
+    "i4c": [],
+    "step": [
+      "-DI4C_NO_MODAL",
+      "-Di4c_enc=step_enc",
+      "-Di4c_dec=step_dec"
+    ]
+  },
+  "binary_strings": 8190,
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "flags": [
+    "cc",
+    "-std=c11",
+    "-O2",
+    "-fPIC",
+    "-Wall",
+    "-Wextra",
+    "-Werror"
+  ],
+  "link": [
+    "cc",
+    "-dynamiclib",
+    "i4c.o",
+    "step.o",
+    "h4j.o",
+    "-o",
+    "ic-check.dylib"
+  ],
+  "machine": "arm64",
+  "nonmodal": [
+    [
+      65,
+      518,
+      648,
+      1042
+    ],
+    [
+      66,
+      519,
+      649,
+      1040
+    ]
+  ],
+  "objects": {
+    "h4j.o": "670f871dc8dfe44e45ff906fc01601db2e7a6b06ccefd9875800ac0420cf810f",
+    "i4c.o": "e9e142e97d2d4f7d07550f72137b5e756427fd7ecc1c700ea5806c6b036dfe7d",
+    "ic-check.dylib": "1ad388eca1c3c2b825d3c8ccfca4d5c18c3d4619c6e8d3e1c3fbc75e2f653aee",
+    "step.o": "48af1dd09154e55c1dcc14f52e22ba55d8203c1b313be4c22f3b3673b42f0ebd"
+  },
+  "primary_digests_checked": 13,
+  "sources": {
+    "c/c.c": "84e1c4b1a2c1848359f6ac6bf73bb3af104edf083faa7a9e24fbad827b0d6ad5",
+    "cases.py": "6993c5f74c7de7e632481f7de03b68a222e6935b5b2575c0b6c8b853879683ff",
+    "checks/f/independent.py": "f2bb6a88266e72575eeb3b1353a3ec9b6f55c9eaf2a6017859cead6afabce9b0",
+    "oracle.py": "6c91b3ee7a483015468f72ea9db5cbd6f390d1eef48cd9fbee9db12a00143917",
+    "phase4h/j/j.c": "8fefe429885dddf0bcaef10dbcabbc42afec00ca0f3987aa77fd96ccb2446324",
+    "phase4h/j/ref.py": "0535a69a9dba4ca695cb17b58dcb8e7ee9dfd82d44a1c9443756e37cf317a89f",
+    "probe.py": "262f2e398894b620d5a36e84fa5f53f881d485b6b99026ef0751ac40558cdb55",
+    "verify.py": "eef34136f312556473b5d296ffdba5b4bbc2451dd1bdd789a0b651716002405f"
+  },
+  "system": "Darwin"
+}

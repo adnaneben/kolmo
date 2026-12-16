@@ -1,0 +1,31 @@
+{
+  "compiled": {
+    "J": {
+      "command": "cc -std=c11 -Wall -Wextra -Werror -ffp-contract=off -dynamiclib -fPIC -O3 -mcpu=native $research/phase4h/j/j.c -o $scratch/J",
+      "sha": "3b995db31074a4dadaf22508622227761253a78b1ea1169aea6b203d87e7bf16"
+    },
+    "TC": {
+      "command": "cc -std=c11 -Wall -Wextra -Werror -ffp-contract=off -dynamiclib -fPIC -O3 -mcpu=native $research/phase4i4bc/b/tc.c -o $scratch/TC",
+      "sha": "e94af5c8fa1e83fa9dd64c9479f7f87149a4d9874135f04f5548b15ca0cab4a9"
+    },
+    "TC-scalar": {
+      "command": "cc -std=c11 -Wall -Wextra -Werror -ffp-contract=off -dynamiclib -fPIC -O2 -fno-vectorize -fno-slp-vectorize $research/phase4i4bc/b/tc.c -o $scratch/TC-scalar",
+      "sha": "11652bf8987bd87ae3a7e03b8aad07848b285c0495b2ff25c4a08ce817ce8275"
+    }
+  },
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "controls": {
+    "B": "18540435221d5b992d6a0c33e6a539073af32ba6cecc2662209e5ce9c4675647",
+    "E0": "75104c582520d79ebea517f7a5988de4ff0be424b9c6ef43adfef72f07564377",
+    "E1": "9987eaf817eb2e948c1422b0b8a4465d1a0f388becf2a067c5878cd7794e15cc",
+    "M-clean": "18082521996e3ea2af816fcb642f709a2ddf59be63bd42da4acd6bb124073fa1",
+    "R-clean": "6d32ba8a9a32a9c479ad43acb76dfca9347f274fdd24b58795f471ee40c34d19",
+    "R0-clean": "0682397ee0be7d21005a2cb076f80c50e1a2b462a15566c15a2303c58980cd84"
+  },
+  "platform": "arm64",
+  "sources": {
+    "j.c": "8fefe429885dddf0bcaef10dbcabbc42afec00ca0f3987aa77fd96ccb2446324",
+    "tc.c": "d22f196202f1e281ddf9a108002ae1c76a6076ccb64d9859f8e3a3863a61e61d",
+    "tc.h": "1916e54e31f42ef8ab9f862fd233d0e01f2de1a56a0b8c137469f49fe37b6346"
+  }
+}

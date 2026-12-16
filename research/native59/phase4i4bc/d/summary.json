@@ -1,0 +1,26 @@
+{
+  "declines": 292,
+  "growth": [],
+  "nested": 146,
+  "reads": 1320,
+  "totals": {
+    "All9e": 299616,
+    "Gate9e": 299086,
+    "Gate_inv9": 163,
+    "Gate_invU": 0,
+    "M8e": 299841,
+    "M9": 319566,
+    "M9e": 296369,
+    "MUe": 254960,
+    "M_inv9": 519,
+    "M_invU": 0,
+    "R09": 319566,
+    "R9": 319566,
+    "all_delta": 3247,
+    "delta": 2717,
+    "mem_delta": 0,
+    "raw": 457234,
+    "regret": 3073,
+    "switch": 5
+  }
+}

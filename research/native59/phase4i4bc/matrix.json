@@ -1,0 +1,93 @@
+{
+  "authority": "4I.4B and 4I.4C only",
+  "claim": 7736164000,
+  "pins": {
+    "M": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "R": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a",
+    "R0": "a2e430fed2fbc6dc357a78651cadf0e1fed611f2",
+    "previous": "cbffb2bb2e1b3f54aa402dde10df56c51e6e04ab"
+  },
+  "master_sha256": "682e1e7f5e263568de3be143cea8502eb752949bbce7055dab1b86c4c60c78d6",
+  "levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "teams": [
+    1,
+    4,
+    10
+  ],
+  "cap": 1073741824,
+  "products": [
+    "M",
+    "R",
+    "R0",
+    "N"
+  ],
+  "splits": {
+    "dev": 39,
+    "fresh": 26
+  },
+  "categories": [
+    "markup",
+    "SQL",
+    "structured",
+    "SQLite",
+    "raster",
+    "embedded",
+    "PDF",
+    "audio-video",
+    "numeric",
+    "model",
+    "code",
+    "collections",
+    "adverse"
+  ],
+  "size": [
+    "[0,4KiB)",
+    "[4KiB,1MiB)",
+    "[1MiB,64MiB]",
+    ">64MiB"
+  ],
+  "primary": "ordinary buffer -9 T1, one per family, sum(N)/sum(stock) <= 0.98 against each M and R, per-cell gates stand",
+  "secondary": [
+    "-8 matched and context vs -9",
+    "-U",
+    "selected periodic integer series conditional on gate",
+    "off-scope unchanged M"
+  ],
+  "matrixCells": {
+    "dev": 4680,
+    "fresh": 3120
+  },
+  "budget": {
+    "scratchGiB": 8,
+    "auxiliaryLogicalCells": 600,
+    "primaryEncoderCallsMax": 18000,
+    "diagnosticCases": {
+      "a": 320,
+      "b": 320,
+      "c": 500,
+      "d": 400,
+      "e": 380,
+      "f": 300
+    },
+    "timing": 0,
+    "independent": 0
+  },
+  "hardware": "Darwin arm64 native CPU. Physical Intel/AMD/other ARM, GPU, natural sources missing unless explicitly evidenced.",
+  "rules": [
+    "Precommit generators, split and owner gates before generating. Only complete automatic products count.",
+    "S0/S1 dense, S2/S3 and paths separate. Expose unavailable cells. No acceptance inferred from samples.",
+    "Record all adverse evidence and prespecified sensitivities. No new level inversions. No replay of old transfers.",
+    "At most one lock and fresh run. Reject or narrow before transfer. No phase 4I.5."
+  ]
+}

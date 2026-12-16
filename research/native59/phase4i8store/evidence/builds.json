@@ -1,0 +1,25 @@
+{
+  "pins": {
+    "M": "8e2d15029a09eebb9060f473a774c944774304c8",
+    "R": "ab747ee3a732ebac64b02edee31eacd9cd9f2f2a"
+  },
+  "archives": {
+    "M": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c",
+    "R": "a9b7423a9ab4eb9640f8094c89c32845c4d7db8b8a5fb3853eca9c6293c30899"
+  },
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+  "baseline": {
+    "M": "73d7309c1b86117183414b73ae5f2106ce682d348648d0a7a5c3ccc4b66c5204",
+    "R": "44999428246ee1fba1cf82efdfd8867ca19fbd08efb4a9f40dd8b69d3ad46a6d"
+  },
+  "overlay": {
+    "clean": {
+      "sha": "52cdd42ca89e37a37f0a6b12deeb676263dbdefbcfa0a697342d4c9fdf8b7ea6",
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$scratch/src -DI4_ALT $research/phase4i/service.c $scratch/src/kolmo.c $export/M/build/libkolmo.a -lm -lpthread -o $scratch/S-clean"
+    },
+    "trace": {
+      "sha": "568c8cdf860a5b60603996d20c7f32905538a9617a3505075198e21ee16912c1",
+      "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$scratch/src -DI4_ALT $research/phase4i/service.c $scratch/src/kolmo.c $export/M/build/libkolmo.a -lm -lpthread -o $scratch/S-trace"
+    }
+  }
+}

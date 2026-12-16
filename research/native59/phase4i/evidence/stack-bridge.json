@@ -1,0 +1,4 @@
+{
+  "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$stock/M/src $lab/cm/kolmo.c $stock/M/build/libkolmo.a -lm -lpthread -o $lab/cm1",
+  "sha": "00f7ac24e6f450cf3fdd5a7eb6e329addb925260fd34c3c07c85eca4a888efb9"
+}

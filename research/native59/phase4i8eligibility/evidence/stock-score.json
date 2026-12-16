@@ -1,0 +1,341 @@
+{
+  "activation": true,
+  "below_floor_refusals": 3,
+  "blockers": [],
+  "eligible_rows": [
+    "remap",
+    "adc",
+    "digest",
+    "edge4096"
+  ],
+  "observations": [
+    {
+      "counts_toward_quorum": true,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "no_net_bwt_body"
+        ]
+      ],
+      "family": "block-fragments",
+      "input_sha256": "9e97e8f385c40da9ae92675993a77502405bdd6bb696b24bcdc1407963966a28",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "fragments",
+      "n": 52224,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": true,
+      "eligible": true,
+      "failed_block_predicates": [
+        []
+      ],
+      "family": "paginated-remap",
+      "input_sha256": "2b0bf3559c197b3208735a674801464de9535073fe0fe25621d7fac24a648993",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "remap",
+      "n": 57344,
+      "observed_blocks": 1,
+      "stock_store_blocks": [
+        0
+      ],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": true,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "no_net_bwt_body"
+        ]
+      ],
+      "family": "overlapping-phrases",
+      "input_sha256": "f826e52726fe6cad94f46e53f32e85f5bf36c58f7c04178edfdb737991841f6d",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "knots",
+      "n": 47104,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": true,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "no_net_bwt_body"
+        ]
+      ],
+      "family": "independent-records",
+      "input_sha256": "3f2100643cf0b4d3bbe102ba6d9297527a449103dbd869e8d110f5819ae6a35a",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "journal",
+      "n": 53248,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": true,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "no_net_bwt_body"
+        ]
+      ],
+      "family": "correlated-channel",
+      "input_sha256": "fe4db05e85f010b452a4dca89717a5736b5d0edf8fe374d99262af2de1d54184",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "channel",
+      "n": 45056,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": true,
+      "eligible": true,
+      "failed_block_predicates": [
+        []
+      ],
+      "family": "packed-samples",
+      "input_sha256": "e417000be72435ed893d81811e92aded85738da6ed3058c8689330352c659348",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "adc",
+      "n": 41280,
+      "observed_blocks": 1,
+      "stock_store_blocks": [
+        0
+      ],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": true,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "no_net_bwt_body"
+        ]
+      ],
+      "family": "restricted-alphabet",
+      "input_sha256": "58d13138daf513d804a68b938cfb78409198aec088cb780855ab26235938bb30",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "radix",
+      "n": 38336,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": true,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "body_input_raw",
+          "no_net_bwt_body",
+          "no_transform_flag",
+          "final_input_raw",
+          "plain_or_word_plan"
+        ]
+      ],
+      "family": "local-markov-drift",
+      "input_sha256": "858897f025030066c9fbf8a919a72d527bd85a320efdd7dfeb8663f4f0939512",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "walk",
+      "n": 46080,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": false,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "body_input_raw",
+          "no_net_bwt_body",
+          "no_metadata",
+          "no_transform_flag",
+          "final_input_raw",
+          "plain_or_word_plan"
+        ]
+      ],
+      "family": "structured-control",
+      "input_sha256": "16b30e58ac893ddb5fc0815503da7f4040833bad520cd780628a6ebe1f4d1df3",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "markup",
+      "n": 22144,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": false,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "no_net_bwt_body"
+        ]
+      ],
+      "family": "bitmap-control",
+      "input_sha256": "af9bf9b3486fab42dd7001cbcd69c5e9deb5fda3c53f221692da4c8aaba7dbfe",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "pbm",
+      "n": 32780,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": false,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "job_armed",
+          "body_called",
+          "body_bwt",
+          "body_input_raw",
+          "body_input_full",
+          "final_bwt"
+        ]
+      ],
+      "family": "container-control",
+      "input_sha256": "544576cba3574fbf7d000f5877d107aa075fec586c2a7b7efe6ad93e921ca48b",
+      "job_failed": [
+        "plain_segment"
+      ],
+      "job_reached": true,
+      "key": "gzip",
+      "n": 45056,
+      "observed_blocks": 1,
+      "stock_store_blocks": [
+        0
+      ],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": false,
+      "eligible": true,
+      "failed_block_predicates": [
+        []
+      ],
+      "family": "random-control",
+      "input_sha256": "7c981362ff6eacaf5ef5f6b8f6970d5b9f3b3105ea44877c51a6dc36e42e0d97",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "digest",
+      "n": 32000,
+      "observed_blocks": 1,
+      "stock_store_blocks": [
+        0
+      ],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": false,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "job_armed"
+        ]
+      ],
+      "family": "edge-series",
+      "input_sha256": "780dffae64a7a0152f81b2bcc3c1525b0ccdc05e2d304fb04b157af35643916b",
+      "job_failed": [
+        "outer_armed",
+        "source_is_outer",
+        "length_is_outer"
+      ],
+      "job_reached": true,
+      "key": "edge4095",
+      "n": 4095,
+      "observed_blocks": 1,
+      "stock_store_blocks": [
+        0
+      ],
+      "wrapper_failed": [
+        "size_min"
+      ]
+    },
+    {
+      "counts_toward_quorum": false,
+      "eligible": true,
+      "failed_block_predicates": [
+        []
+      ],
+      "family": "edge-series",
+      "input_sha256": "4892f4e26482b836304c0f541d83ca23c0a733393c128c027f45b48a433536db",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "edge4096",
+      "n": 4096,
+      "observed_blocks": 1,
+      "stock_store_blocks": [
+        0
+      ],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": false,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "no_net_bwt_body"
+        ]
+      ],
+      "family": "edge-series",
+      "input_sha256": "d3bfba532e9af5203b2ab7fcbc7f7d7698e7493fb51f3af5dc11649f129afc6d",
+      "job_failed": [],
+      "job_reached": true,
+      "key": "edge65535",
+      "n": 65535,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": []
+    },
+    {
+      "counts_toward_quorum": false,
+      "eligible": false,
+      "failed_block_predicates": [
+        [
+          "job_armed",
+          "body_bwt",
+          "final_bwt",
+          "no_net_bwt_body"
+        ]
+      ],
+      "family": "edge-series",
+      "input_sha256": "da59cb07b5b322a751fd9b9e7ccb2a2e82a4d6c0d607e757c05a95732436a4e4",
+      "job_failed": [
+        "outer_armed",
+        "source_is_outer",
+        "length_is_outer"
+      ],
+      "job_reached": true,
+      "key": "edge65536",
+      "n": 65536,
+      "observed_blocks": 1,
+      "stock_store_blocks": [],
+      "wrapper_failed": [
+        "size_max"
+      ]
+    }
+  ],
+  "qualifying_independent_families": [
+    "packed-samples",
+    "paginated-remap"
+  ],
+  "stock_emitted_cells": 112
+}

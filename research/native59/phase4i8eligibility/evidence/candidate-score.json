@@ -1,0 +1,245 @@
+{
+  "cells": 24,
+  "defects": [],
+  "diagnostic_pass": false,
+  "effects": [
+    {
+      "after_inversions": [
+        605,
+        0
+      ],
+      "before_inversions": [
+        7674,
+        0
+      ],
+      "bytes_7_8_9": [
+        49722,
+        57396,
+        50322
+      ],
+      "candidate_7_8_9": [
+        49722,
+        50327,
+        50322
+      ],
+      "control": "M",
+      "delta": -7069,
+      "family": "paginated-remap",
+      "key": "remap",
+      "selected": true,
+      "worsened": false
+    },
+    {
+      "after_inversions": [
+        605,
+        0
+      ],
+      "before_inversions": [
+        7674,
+        0
+      ],
+      "bytes_7_8_9": [
+        49722,
+        57396,
+        50322
+      ],
+      "candidate_7_8_9": [
+        49722,
+        50327,
+        50322
+      ],
+      "control": "R",
+      "delta": -7069,
+      "family": "paginated-remap",
+      "key": "remap",
+      "selected": true,
+      "worsened": false
+    },
+    {
+      "after_inversions": [
+        0,
+        0
+      ],
+      "before_inversions": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": [
+        41332,
+        41332,
+        41332
+      ],
+      "candidate_7_8_9": [
+        41332,
+        41332,
+        41332
+      ],
+      "control": "M",
+      "delta": 0,
+      "family": "packed-samples",
+      "key": "adc",
+      "selected": false,
+      "worsened": false
+    },
+    {
+      "after_inversions": [
+        0,
+        0
+      ],
+      "before_inversions": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": [
+        41332,
+        41332,
+        41332
+      ],
+      "candidate_7_8_9": [
+        41332,
+        41332,
+        41332
+      ],
+      "control": "R",
+      "delta": 0,
+      "family": "packed-samples",
+      "key": "adc",
+      "selected": false,
+      "worsened": false
+    },
+    {
+      "after_inversions": [
+        0,
+        0
+      ],
+      "before_inversions": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": [
+        32052,
+        32052,
+        32052
+      ],
+      "candidate_7_8_9": [
+        32052,
+        32052,
+        32052
+      ],
+      "control": "M",
+      "delta": 0,
+      "family": "random-control",
+      "key": "digest",
+      "selected": false,
+      "worsened": false
+    },
+    {
+      "after_inversions": [
+        0,
+        0
+      ],
+      "before_inversions": [
+        0,
+        0
+      ],
+      "bytes_7_8_9": [
+        32052,
+        32052,
+        32052
+      ],
+      "candidate_7_8_9": [
+        32052,
+        32052,
+        32052
+      ],
+      "control": "R",
+      "delta": 0,
+      "family": "random-control",
+      "key": "digest",
+      "selected": false,
+      "worsened": false
+    },
+    {
+      "after_inversions": [
+        33,
+        0
+      ],
+      "before_inversions": [
+        132,
+        0
+      ],
+      "bytes_7_8_9": [
+        4016,
+        4148,
+        4049
+      ],
+      "candidate_7_8_9": [
+        4016,
+        4049,
+        4049
+      ],
+      "control": "M",
+      "delta": -99,
+      "family": "edge-series",
+      "key": "edge4096",
+      "selected": true,
+      "worsened": false
+    },
+    {
+      "after_inversions": [
+        33,
+        0
+      ],
+      "before_inversions": [
+        132,
+        0
+      ],
+      "bytes_7_8_9": [
+        4016,
+        4148,
+        4049
+      ],
+      "candidate_7_8_9": [
+        4016,
+        4049,
+        4049
+      ],
+      "control": "R",
+      "delta": -99,
+      "family": "edge-series",
+      "key": "edge4096",
+      "selected": true,
+      "worsened": false
+    }
+  ],
+  "failures": [],
+  "paired_winning_families": [
+    "paginated-remap"
+  ],
+  "totals": {
+    "M": {
+      "candidate": 127760,
+      "ratio": 0.9468753705680066,
+      "stock": 134928,
+      "without_family_delta": {
+        "edge-series": -7069,
+        "packed-samples": -7168,
+        "paginated-remap": -99,
+        "random-control": -7168
+      },
+      "worst_delta": 0
+    },
+    "R": {
+      "candidate": 127760,
+      "ratio": 0.9468753705680066,
+      "stock": 134928,
+      "without_family_delta": {
+        "edge-series": -7069,
+        "packed-samples": -7168,
+        "paginated-remap": -99,
+        "random-control": -7168
+      },
+      "worst_delta": 0
+    }
+  }
+}

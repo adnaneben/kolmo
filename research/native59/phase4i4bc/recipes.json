@@ -1,0 +1,457 @@
+[
+ {
+  "key": "epigraph",
+  "category": 1,
+  "split": "dev",
+  "seed": 6019063671711251678,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "atomfeed",
+  "category": 1,
+  "split": "dev",
+  "seed": 6067312649151523670,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "manpage",
+  "category": 1,
+  "split": "dev",
+  "seed": 11122490337134058505,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "syllabary",
+  "category": 1,
+  "split": "fresh",
+  "seed": 16861396591134934049,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "ical",
+  "category": 1,
+  "split": "fresh",
+  "seed": 8301027188012045961,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "ddlgraph",
+  "category": 2,
+  "split": "dev",
+  "seed": 8975610260841327458,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "auditview",
+  "category": 2,
+  "split": "dev",
+  "seed": 16441730951433587884,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "grantplan",
+  "category": 2,
+  "split": "dev",
+  "seed": 7359344330928706454,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "windowsql",
+  "category": 2,
+  "split": "fresh",
+  "seed": 16881584366810067719,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "trigram",
+  "category": 2,
+  "split": "fresh",
+  "seed": 121702498828774910,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "ndjson",
+  "category": 3,
+  "split": "dev",
+  "seed": 18315760151284432617,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "syslog",
+  "category": 3,
+  "split": "dev",
+  "seed": 10863663675319639822,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "tabular",
+  "category": 3,
+  "split": "dev",
+  "seed": 9055078184799226782,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "fixedquote",
+  "category": 3,
+  "split": "fresh",
+  "seed": 15652040954579266405,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "ndtrace",
+  "category": 3,
+  "split": "fresh",
+  "seed": 11521701180913455404,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "sessions",
+  "category": 4,
+  "split": "dev",
+  "seed": 12964267723338468058,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "merkle",
+  "category": 4,
+  "split": "dev",
+  "seed": 11890288158876855204,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "geopairs",
+  "category": 4,
+  "split": "dev",
+  "seed": 17363892972077400206,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "archivefts",
+  "category": 4,
+  "split": "fresh",
+  "seed": 5557526020345992751,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "molecule",
+  "category": 4,
+  "split": "fresh",
+  "seed": 5810976281870116958,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "checker",
+  "category": 5,
+  "split": "dev",
+  "seed": 2078888046979456876,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "sprite",
+  "category": 5,
+  "split": "dev",
+  "seed": 10885603859029318234,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "spectrum",
+  "category": 5,
+  "split": "dev",
+  "seed": 1983936726166111464,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "netpbm",
+  "category": 5,
+  "split": "fresh",
+  "seed": 15628739628709976236,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "stripes",
+  "category": 5,
+  "split": "fresh",
+  "seed": 13034383428352745592,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "macpaint",
+  "category": 6,
+  "split": "dev",
+  "seed": 10736115257378114040,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "fax",
+  "category": 6,
+  "split": "dev",
+  "seed": 8845356353750269331,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "deflate",
+  "category": 6,
+  "split": "dev",
+  "seed": 10718618411944561334,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "xz",
+  "category": 6,
+  "split": "fresh",
+  "seed": 1948180850874354843,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "icon",
+  "category": 6,
+  "split": "fresh",
+  "seed": 10914976935813180096,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "typeset",
+  "category": 7,
+  "split": "dev",
+  "seed": 10502606942540171153,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "gradients",
+  "category": 7,
+  "split": "dev",
+  "seed": 7696130264885981360,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "formfield",
+  "category": 7,
+  "split": "dev",
+  "seed": 10891826868866553192,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "pagenums",
+  "category": 7,
+  "split": "fresh",
+  "seed": 14552242899899047788,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "pdfmask",
+  "category": 7,
+  "split": "fresh",
+  "seed": 2737590242333979202,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "square",
+  "category": 8,
+  "split": "dev",
+  "seed": 10531264999141331236,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "pcmstereo",
+  "category": 8,
+  "split": "dev",
+  "seed": 7889145691280264635,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "yuvbars",
+  "category": 8,
+  "split": "dev",
+  "seed": 12405038828541209360,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "ulaw",
+  "category": 8,
+  "split": "fresh",
+  "seed": 314548329115091166,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "pulse",
+  "category": 8,
+  "split": "fresh",
+  "seed": 17751641977288946973,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "cadence",
+  "category": 9,
+  "split": "dev",
+  "seed": 15646273361955684672,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "angle",
+  "category": 9,
+  "split": "dev",
+  "seed": 16001120170206741864,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "impulses",
+  "category": 9,
+  "split": "dev",
+  "seed": 15074549115150314491,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "trajectory",
+  "category": 9,
+  "split": "fresh",
+  "seed": 7850195645077390621,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "encoder",
+  "category": 9,
+  "split": "fresh",
+  "seed": 14405663702352366117,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "halfvec",
+  "category": 10,
+  "split": "dev",
+  "seed": 14460530097915340038,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "weights",
+  "category": 10,
+  "split": "dev",
+  "seed": 369798040056620878,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "f32",
+  "category": 10,
+  "split": "dev",
+  "seed": 8689338328155905859,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "csr",
+  "category": 10,
+  "split": "fresh",
+  "seed": 3923358658236477587,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "lut",
+  "category": 10,
+  "split": "fresh",
+  "seed": 18359062958169007300,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "golang",
+  "category": 11,
+  "split": "dev",
+  "seed": 14814002631700067168,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "asm",
+  "category": 11,
+  "split": "dev",
+  "seed": 5625843295552929589,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "javascript",
+  "category": 11,
+  "split": "dev",
+  "seed": 14500292002921532550,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "lua",
+  "category": 11,
+  "split": "fresh",
+  "seed": 13336857232020008897,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "bytecode",
+  "category": 11,
+  "split": "fresh",
+  "seed": 9941473926450801064,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "rna",
+  "category": 12,
+  "split": "dev",
+  "seed": 18070227646466083860,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "archive",
+  "category": 12,
+  "split": "dev",
+  "seed": 5389585382487577831,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "subtitles",
+  "category": 12,
+  "split": "dev",
+  "seed": 9804806986026230706,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "bdf",
+  "category": 12,
+  "split": "fresh",
+  "seed": 7739924305558336132,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "mixed",
+  "category": 12,
+  "split": "fresh",
+  "seed": 12004504382201129652,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "one",
+  "category": 13,
+  "split": "dev",
+  "seed": 8612380550953102590,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "randbytes",
+  "category": 13,
+  "split": "dev",
+  "seed": 1514006880072531363,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "steps",
+  "category": 13,
+  "split": "dev",
+  "seed": 3845909340046337270,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "nearcycle",
+  "category": 13,
+  "split": "fresh",
+  "seed": 14228228476480228430,
+  "license": "original synthetic controls, Apache-2.0"
+ },
+ {
+  "key": "skew",
+  "category": 13,
+  "split": "fresh",
+  "seed": 8014350165226938604,
+  "license": "original synthetic controls, Apache-2.0"
+ }
+]

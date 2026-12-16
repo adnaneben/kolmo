@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Kolmo · Route coverage</title>
+<style>
+:root{--ink:#152e39;--muted:#516370;--line:#cbd8db;--paper:#fff;--accent:#046e64;--warm:#973520}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f1f6f6;font:14px/1.5 system-ui,sans-serif;
+font-variant-numeric:tabular-nums}header{background:#103540;color:white;border-bottom:4px solid #12a396}
+header>div,main{max-width:1580px;padding:1.15rem 3%;margin:auto}
+header small{color:#9cddd3;font-weight:700;letter-spacing:.12em}
+h1{font-size:clamp(22px,3vw,32px);letter-spacing:-.035em;margin:.15em 0}
+h2{font-size:18px;margin:0}p{margin:.35rem 0 1rem;color:var(--muted);max-width:96ch}
+section,details{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:1rem;margin:0 0 1rem}
+#filters{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+label{display:flex;flex-direction:column;gap:.15rem;min-width:0;color:var(--muted);font-size:12px;font-weight:600}
+button,select,input{font:inherit;border:1px solid #afbfc3;padding:.4em .65em;background:var(--paper);
+color:var(--ink);border-radius:5px;max-width:100%}select,input{font-size:14px;height:2.5em}
+button,select,summary{cursor:pointer}button:hover,summary:hover{color:var(--accent);background:#e7f7f5}
+button:disabled{opacity:.45;cursor:default}button.link{border:0;color:var(--accent);padding:0;text-decoration:underline}
+.flex{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:.55rem}
+#cards{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));margin-bottom:1rem}
+.card{border:1px solid var(--line);border-radius:8px;padding:1rem;background:var(--paper)}
+.card strong{display:block;font-size:24px;letter-spacing:-.02em;color:var(--accent)}
+.card span{display:block;font-size:12px;color:var(--muted)}
+.scroll{overflow:auto;max-height:32rem;border-top:1px solid var(--line)}
+table{border-collapse:separate;border-spacing:0;font-size:13px;width:100%}td,th{padding:.5rem .7rem;
+text-align:right;white-space:nowrap;border-bottom:1px solid #e0eaec}
+th{background:#edf3f4;position:sticky;top:0;z-index:1}td:first-child,th:first-child{text-align:left;
+position:sticky;left:0;background:#f6f9fa;border-right:1px solid var(--line)}
+th:first-child{z-index:2;background:#edf3f4}tr:hover td{background:#e8f5f3}
+td.warn{color:var(--warm);font-weight:600}td.wrap{white-space:normal;text-align:left;min-width:14em;max-width:26em}
+dialog{width:min(92vw,950px);color:var(--ink);border:none;border-radius:10px}dialog::backdrop{background:#0f2935ad}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:#f1f6f6;padding:.8rem;max-height:62vh;overflow:auto}
+summary{font-weight:600}#message:empty{display:none}#message{color:var(--warm)}
+</style>
+</head><body>
+<header><div><small>KOLMO &nbsp;/&nbsp; PHASE 4I &nbsp;·&nbsp; OFFLINE</small>
+<h1>Route coverage &amp; planner decisions</h1>
+Complete archives · Development diagnostics · No timing or qualification</div></header>
+<main>
+<p id="message">Loading the embedded records…</p>
+<noscript>Enable JavaScript or inspect cells.csv and routes.csv.</noscript>
+<section><div class="flex"><h2>Scope</h2><button id="reset">Clear filters</button></div>
+<div id="filters"></div></section>
+<div id="cards" aria-live="polite"></div>
+<section>
+<h2>Planner comparisons</h2>
+<p>Each row covers one service. Only demonstrated eligible opportunities enter the coverage fractions.
+An unknown comparison cannot count as a tie. Regret is measured in complete archive bytes above
+the minimum of automatic and eligible measured alternatives.</p>
+<div class="scroll" id="regret"></div>
+</section>
+<section>
+<div class="flex"><h2>Route evidence</h2>
+<label>Breakdown<select id="breakdown"><option value="all">Codecs and alternative arms</option>
+<option value="flags">Final codec and flag</option></select></label></div>
+<p>Choose a row to inspect its underlying cells. Each selected percentage uses the raw bytes of all valid
+inputs in that service. Leaves and nested references carry no additional raw bytes. Dashes indicate no evidence.</p>
+<div id="routes" class="scroll"></div>
+</section>
+<section>
+<div class="flex"><h2>Manifest &amp; raw records</h2>
+<div><button id="back">Previous</button> <span id="position"></span> <button id="next">Next</button></div></div>
+<p id="note"></p>
+<div id="cells" class="scroll"></div>
+</section>
+<details><summary>How to read this report</summary>
+<p>One cell represents a file under one condition. Repeated settings do not add independent families.
+The scope counters describe coverage only. The planner and route tables separate system, split, mode,
+I/O path and device. Select a level, thread count and cap to inspect individual conditions.
+One MiB is 1,048,576 bytes. S0 ends before 4 KiB, S1 before 1 MiB and S2 includes 64 MiB.</p>
+<p>Eligibility requires direct evidence. No recorded eligibility can mean unknown. Each non-bypassed
+trace entry is one attempt. A zero size denotes a decline unless another explicit outcome is recorded.
+Only an explicit trial outcome establishes rejection, bypass or fallback. Unlabelled trials may include
+probes. The final independent frame parse supplies successful selections. Codec and flag rows describe
+the same bytes in more detail. Nested counts and graph leaves represent parsed child references.
+Call depth, actual worker counts and precise causes can be missing.</p>
+<p>Costly counts file conditions with a smaller eligible measured archive. In route evidence this marks
+files using that route, without assigning causality to any one block. Missed counts the smallest eligible
+alternative arms in those files, including ties. Do not sum these overlapping file counts.
+Relative regret uses the best measured complete archive as its denominator.
+No blocked, failed or untested cell contributes an archive size. Unknown causes and unmeasured speed,
+latency and memory costs remain open.</p>
+<p>Inspect a cell to see its manifest and original observation, including calls, hashes and all measured alternatives.
+The companion cells.csv lists all planned conditions. The routes.csv file groups both route breakdowns.</p>
+</details>
+</main>
+<dialog id="detail"><div class="flex"><h2 id="record"></h2><button id="close">Close</button></div><pre id="raw"></pre></dialog>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function el(tag, text, className) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (className) e.className = className;
+  return e;
+}
+const num = x => x == null ? "—" : typeof x == "number" ? x.toLocaleString("en-US",{maximumFractionDigits:4}) : x;
+const pct = (n,d) => d ? (n*100/d).toFixed(2)+"%" : "—";
+const fraction = (n,d) => d ? num(n)+" / "+num(d)+" · "+pct(n,d) : "—";
+function link(name, event) {
+  const b = el("button",name,"link");
+  b.onclick = event;
+  return b;
+}
+function table(id, labels, lines) {
+  const t = el("table"), h = t.createTHead().insertRow(), body = t.createTBody();
+  for (const title of labels) h.append(el("th",title));
+  for (const fields of lines) {
+    const tr = body.insertRow();
+    fields.forEach((x,i) => {
+      const td = tr.insertCell();
+      if (x instanceof Node) td.append(x);
+      else td.textContent = num(x);
+      if (["costly","failed","contaminated","pending"].includes(x)) td.className = "warn";
+      if (["Explanation","Routes"].includes(labels[i])) td.className = "wrap";
+    });
+  }
+  $(id).replaceChildren(lines.length ? t : el("p","No matching records."));
+}
+function inspect([r,metrics,plan,observation]) {
+  $("record").textContent = r.id+" · plan line "+r.plan_line+(r.raw_line ? " · observation line "+r.raw_line : "");
+  $("raw").textContent = JSON.stringify({plan,observation,summary:r,metrics},null,2);
+  $("detail").showModal();
+}
+function services(data) {
+  const groups = new Map();
+  for (const [r,metrics] of data) {
+    const name = [r.system,r.split,r.mode,r.path,r.device].join(" · ");
+    if (!groups.has(name)) groups.set(name,{name,eligible:0,eligibleB:0,matched:0,matchedB:0,costly:0,
+      lost:0,worst:null,valid:0,bytes:0,blocks:0,routes:new Map()});
+    const g = groups.get(name);
+    if (r.status !== "ok") continue;
+    g.valid++; g.bytes+=r.n; g.blocks+=r.blocks;
+    if (r.eligible) {g.eligible++;g.eligibleB+=r.n;}
+    if (r.regret_B != null) {
+      g.matched++;g.matchedB+=r.n;g.lost+=r.regret_B;
+      if (r.regret_B>0) g.costly++;
+      if (!g.worst || r.regret_B > g.worst.regret_B) g.worst = r;
+    }
+    for (const [k,counts] of Object.entries(metrics)) {
+      if (!g.routes.has(k)) g.routes.set(k,{});
+      const into = g.routes.get(k);
+      for (const [field,x] of Object.entries(counts)) into[field] = (into[field] || 0)+x;
+    }
+  }
+  return Array.from(groups.values()).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function start([fields,data]) {
+  const selectors = [], page = 50;
+  let cursor = 0, focus = null, selected = [];
+  const names = {system:"System",split:"Split",category:"Category",kind:"Type",size_class:"Size",level:"Level",mode:"Mode",
+    path:"I/O path",cap:"Destination cap (B)",memory:"Memory (B)",device:"Device",t:"Requested threads",
+    workers:"Observed workers",status:"Status",comparison:"Planner result"};
+  function control(name, input) {
+    const label = el("label",name);
+    label.append(input); $("filters").append(label);
+    input.oninput = refresh;
+  }
+  for (const [k,name] of Object.entries(names)) {
+    const s = el("select"), values = new Set(data.map(([r])=>String(r[k]??"unknown")));
+    s.add(new Option("All",""));
+    for (const value of [...values].sort((a,b)=>a.localeCompare(b,"en",{numeric:true})))
+      s.add(new Option(k==="level" && value==="10" ? "10 · Ultra" : value,value));
+    selectors.push([k,s]);
+    control(name,s);
+  }
+  const query = el("input");query.type="search";query.placeholder="Cell, family, reason";
+  control("Search",query);
+  const records = new Map(data.map(x=>[x[0].id,x]));
+  function list() {
+    $("back").disabled = cursor===0;
+    $("next").disabled = cursor+page>=selected.length;
+    $("position").textContent = (selected.length ? num(cursor+1)+"–"+num(Math.min(cursor+page,selected.length))+" of " : "")+num(selected.length);
+    table("cells",["Cell","Status","System","Split","Type","Input B","Level","Mode","Path","T","Workers","Blocks","Routes",
+      "Auto B","Comparison","Best measured","Best B","Regret B","Regret %","Explanation"],
+      selected.slice(cursor,cursor+page).map(entry=>{
+        const r = entry[0];
+        return [link(r.id,()=>inspect(entry)),r.status,r.system,r.split,r.kind,r.n,r.level,r.mode,r.path,r.t,r.workers,
+          r.blocks,r.routes,r.auto_B,r.comparison,r.best_arms,r.best_B,r.regret_B,r.regret_pct_best,r.cause || r.reason || "—"];
+      }));
+  }
+  function refresh() {
+    const q = query.value.trim().toLowerCase();
+    const active = selectors.filter(([k,s])=>s.value);
+    const dataView = data.filter(([r])=>active.every(([k,s])=>String(r[k]??"unknown")===s.value)
+      && (!q || [r.id,r.key,r.reason,r.cause].join(" ").toLowerCase().includes(q)));
+    const groups = services(dataView);
+    const sum = k=>groups.reduce((total,g)=>total+g[k],0);
+    const status = k=>dataView.filter(([r])=>r.status===k).length;
+    const cards = [
+      ["Valid / planned",num(sum("valid"))+" / "+num(dataView.length),num(status("pending"))+" pending · "+num(status("unsupported"))+" unsupported"],
+      ["Failed or contaminated",num(status("failed")+status("contaminated")),num(status("failed"))+" failed · "+num(status("contaminated"))+" contaminated"],
+      ["Eligible files compared",pct(sum("matched"),sum("eligible")),num(sum("matched"))+" / "+num(sum("eligible"))+" demonstrated"],
+      ["Eligible bytes compared",pct(sum("matchedB"),sum("eligibleB")),num(sum("matchedB"))+" / "+num(sum("eligibleB"))+" raw B"],
+      ["Costly / compared",sum("matched") ? num(sum("costly"))+" / "+num(sum("matched")) : "—",
+       num(sum("valid")-sum("matched"))+" valid cells lack a comparison"]];
+    $("cards").replaceChildren(...cards.map(([title,x,sub])=>{
+      const c = el("div",title,"card");c.append(el("strong",x),el("span",sub));return c;
+    }));
+    table("regret",["Service","Valid files","Blocks","Raw B","Eligible files compared","Eligible B compared","Unknown","Costly",
+       "Excess B","Worst excess B","Worst cell"],
+      groups.map(g=>[g.name,g.valid,g.blocks,g.bytes,fraction(g.matched,g.eligible),fraction(g.matchedB,g.eligibleB),
+        g.valid-g.matched,g.matched ? g.costly : null,g.matched ? g.lost : null,g.worst?.regret_B,
+        g.worst ? link(g.worst.id,()=>inspect(records.get(g.worst.id))) : null]));
+    const routes = [];
+    for (const g of groups) for (const [key,v] of [...g.routes].sort()) {
+      if ((/\/t\d+$/.test(key))!==($("breakdown").value==="flags")) continue;
+      const filter = () => {
+        const same = dataView.filter(([r,m])=>[r.system,r.split,r.mode,r.path,r.device].join(" · ")===g.name && Object.hasOwn(m,key));
+        focus = key+" · "+g.name;
+        show(same);
+        $("note").scrollIntoView({block:"center"});
+      };
+      routes.push([link(key,filter),g.name,...fields.map(k=>v[k]),v.selected_bytes ? pct(v.selected_bytes,g.bytes) : null]);
+    }
+    table("routes",["ID / arm","Service","Eligible files","Attempt files","Calls","Declines","Rejected","Bypasses","Fallbacks",
+       "Selected files","Selected blocks","Raw B","Graph leaves","Nested","Compared","Costly","Missed","Share"],routes);
+    focus = null;
+    show(dataView);
+  }
+  function show(rows) {
+    cursor = 0;
+    selected = rows;
+    $("note").textContent = focus ? "Showing "+focus+"   " : "Open a cell to inspect the original records. Every planned condition remains available.";
+    if (focus) $("note").append(link("Show all in scope",refresh));
+    list();
+  }
+  $("breakdown").onchange = refresh;
+  $("back").onclick = ()=>{cursor-=page;list();};
+  $("next").onclick = ()=>{cursor+=page;list();};
+  $("close").onclick = ()=>$("detail").close();
+  $("reset").onclick = ()=>{for (const [k,s] of selectors) s.value="";query.value="";$("breakdown").value="all";refresh();};
+  refresh();
+  $("message").textContent="";
+}
+async function load() {
+  const payload = $("data").textContent;
+  if (payload.startsWith("[")) return JSON.parse(payload);
+  const compressed = Uint8Array.from(atob(payload), c=>c.charCodeAt(0));
+  const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).json();
+}
+load().then(start).catch(e=>{
+  $("message").textContent = "Unable to load records. Use a browser with gzip stream support or inspect the CSV files. "+e;
+});
+</script>
+</body></html>

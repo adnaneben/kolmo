@@ -1,0 +1,5 @@
+trace_sha256 0559e6800c7da526ae58bd532f7df9b0e67d833444e3e34644528c37edcea478
+batches_sha256 7cfa493375d20896c0d748798d212046ea3eae5377f0fd45111d0467722f4a9a
+adjacent_success 16 overlap_decline 16 short_decline 16
+klzh2 1770 payloads 1510 reads 1496
+faults 69 [('already_declined', 7), ('pack_failed', 42), ('preserved', 6), ('read_failed', 14)]

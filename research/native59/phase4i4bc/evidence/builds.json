@@ -1,0 +1,31 @@
+{
+ "M": "8e2d15029a09eebb9060f473a774c944774304c8",
+ "archive": "f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c",
+ "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Library/Developer/CommandLineTools/usr/bin\n",
+ "python": "3.15.2 (main, Oct 25 2026, 16:57:51) [Clang 21.0.0 (clang-2100.3.34.2)]",
+ "sqlite": "3.54.1",
+ "cpu": "arm64",
+ "clean": {
+  "sha": "cfb734cb3c1cbe1598824ebc41353332082619124fe16536a8d5ea1b1d9666f7",
+  "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$T/native -DI4_ALT $research/phase4i/service.c $T/native/kolmo.c $research/phase4i4bc/d2.c $S/M/build/libkolmo.a -lm -lpthread -o $T/lib/N-clean"
+ },
+ "scalar": {
+  "sha": "4537f885fb243d774839c0ae764ead8a4dcddaeb82e2e95377cbff45a022f6cd",
+  "command": "cc -O2 -ffp-contract=off -fno-vectorize -fno-slp-vectorize -dynamiclib -fPIC -I$T/native -DI4_ALT $research/phase4i/service.c $T/native/kolmo.c $research/phase4i4bc/d2.c $S/M/build/libkolmo.a -lm -lpthread -o $T/lib/N-scalar"
+ },
+ "trace": {
+  "sha": "2a42ddb426e4c2a267e5729f4905da4757aecc2939d28d4bc42ef54283ca4528",
+  "command": "cc -O3 -mcpu=native -ffp-contract=off -dynamiclib -fPIC -I$T/native -DI4_ALT $research/phase4i/service.c $T/native/kolmo.c $research/phase4i4bc/d2.c $S/M/build/libkolmo.a -lm -lpthread -o $T/lib/N-trace"
+ },
+ "binaries": {
+  "M-clean": "18082521996e3ea2af816fcb642f709a2ddf59be63bd42da4acd6bb124073fa1",
+  "M-trace": "6644df3fbdedde46248f8f45cb5ee44c8f4ff5593965e5d21aff9a2dc3758201",
+  "N-clean": "cfb734cb3c1cbe1598824ebc41353332082619124fe16536a8d5ea1b1d9666f7",
+  "N-scalar": "4537f885fb243d774839c0ae764ead8a4dcddaeb82e2e95377cbff45a022f6cd",
+  "N-trace": "2a42ddb426e4c2a267e5729f4905da4757aecc2939d28d4bc42ef54283ca4528",
+  "R-clean": "6d32ba8a9a32a9c479ad43acb76dfca9347f274fdd24b58795f471ee40c34d19",
+  "R-trace": "f042770dee6aca8b48dc19307368658a853f2d269eedb41985a0e024a73ca513",
+  "R0-clean": "0682397ee0be7d21005a2cb076f80c50e1a2b462a15566c15a2303c58980cd84",
+  "R0-trace": "df47298b517a4ed17de4e11bd42f4a121b0d86b6f4fa957dbfdf56bb1abba269"
+ }
+}

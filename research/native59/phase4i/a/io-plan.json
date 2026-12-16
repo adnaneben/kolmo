@@ -1,0 +1,18 @@
+{
+  "split":"development controls only",
+  "source":"io_probe.py",
+  "rights":"original generated inputs",
+  "seed":"phase4i/path/a",
+  "systems":["M","R","R0"],
+  "readers":["M","R","R0"],
+  "level":1,
+  "threads":1,
+  "memory_bytes":1073741824,
+  "groups":{
+    "large":{"raw_bytes":67109121,"io":"file","require_blocks":2,"description":"varied logs, binary records, mosaic raster and pseudorandom bands. Seek first byte, cross the first actual block, read past tail, at EOF, beyond EOF and with truncated frame."},
+    "pipe":{"raw_bytes":2097175,"io":"pipe","segment_bytes":1048576,"description":"mixed ledger, resource index and binary tail. Tiny fragmented writes, full stream and final member one byte over output limit."},
+    "directory":{"entries":16,"io":"archive+file","description":"Ordered nested paths, conflicting extensions and duplicate content. Record each full frame and complete packed archive. Check member metadata, extraction and cross-reads."}
+  },
+  "budget":"3 builds. 3 file encodes plus 9 full reads and 18 own range probes. 3 pipe encodes, 9 full reads, 3 short reads. 48 separate small-file encodes and 144 reads. 3 archive encodes and 9 complete extractions. Per process 1 GiB Kolmo limit, expected temporary storage below 512 MiB per serialized cell. No timing.",
+  "decision":"Preserve any discrepancy, cap anomaly or partial output. Stop that group on wrong bytes, missing checks or any invalid parse. Diagnostic only. No candidate votes or speed inference."
+}

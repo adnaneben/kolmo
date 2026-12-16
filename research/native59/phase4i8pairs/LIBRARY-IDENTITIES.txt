@@ -1,0 +1,10 @@
+# K4I8-PAIR-v1 library identities, rehashed 2026-12-16T14:3xZ from regular non-symlink copies in private scratch X
+# (copied through phase4i8store/guarded.py from /private/tmp/kolmo-store-eligibility.FlSGJrPe/lib and /private/tmp/kolmo-4i-dec15/stock/{M,R}/build).
+# All seven equal BUILD.json and the owner brief. No rebuild was needed.
+56b17797073be679138015aad20009c06bab280463aee8a1a74fdf48e8ad518a  a/lib/A-stock
+73d7309c1b86117183414b73ae5f2106ce682d348648d0a7a5c3ccc4b66c5204  a/lib/M-clean
+44999428246ee1fba1cf82efdfd8867ca19fbd08efb4a9f40dd8b69d3ad46a6d  a/lib/R-clean
+52cdd42ca89e37a37f0a6b12deeb676263dbdefbcfa0a697342d4c9fdf8b7ea6  a/lib/S-clean
+568c8cdf860a5b60603996d20c7f32905538a9617a3505075198e21ee16912c1  a/lib/S-trace
+f4657ac94baf95bd7314c0a28cfb09ac458956d537268b937b336c147d08436c  archives/M-libkolmo.a
+a9b7423a9ab4eb9640f8094c89c32845c4d7db8b8a5fb3853eca9c6293c30899  archives/R-libkolmo.a

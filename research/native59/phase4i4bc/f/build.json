@@ -1,0 +1,33 @@
+{
+  "artifacts": {
+    "B-vectors": "eb0974e055452e7e9bfd9c7ba57902c908107ae755331a41976139623bbff391",
+    "frame.log": "6726001f20924520d8176a31b700c9e3021161520d47ee98de47272ace7add72",
+    "raw": "ab3a57b15dba7ea908ec5e7c075f4b811a94736fc374c58a2b0435ca78bf5f34",
+    "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tc.o": "eed5e56cd27e8ea94511d9261a8631de9855ace2041b1514a1a21135dd608391",
+    "test": "0633d5332fdc557351ad0715c1129d95ceb182d43b1ffbee661f89c31ba3c2cf"
+  },
+  "counters": {
+    "model": 789664
+  },
+  "records": {
+    "tc.jsonl": "aef9797ce76d07be54f2a46f102698d0de803a0ca49aec8a1d35f7e35cdbd478",
+    "vectors.jsonl": "b05236d0dc24e15706d63b3b416bf95980d2af0678bb426e14f153e9923bc761"
+  },
+  "sources": {
+    "../b/WIRE.md": "709085dea40d824a1ed98f76ec831e6c3061b8fbb1e391a7994e0d8470526b85",
+    "../b/tc.c": "d22f196202f1e281ddf9a108002ae1c76a6076ccb64d9859f8e3a3863a61e61d",
+    "../b/tc.h": "1916e54e31f42ef8ab9f862fd233d0e01f2de1a56a0b8c137469f49fe37b6346",
+    "inverse.py": "0a3c0363a3700d3571eced53e20f2c1c68048ef942ec8e52bd7939160c35e847",
+    "plan.json": "db652a7ce41c2355d2c8c5186207933b827f76127c5780e2da34464a3022aee8",
+    "probe.c": "893b63db4aa611f2d3f8c4f79ceabcdd150cb3d287057500a8e0edfeb2cb7303",
+    "probe.sh": "c6f21cc535d9f64f2ba77e5a02b353ecf04926d77fa1dc8108edbe0e876945ec",
+    "probes.py": "04fe5cdda8cff105e32aeda42a02e0aa85d41af8dfb2551add45ce43a640f379"
+  },
+  "toolchain": [
+    "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "Target: arm64-apple-darwin27.2.0",
+    "Thread model: posix",
+    "InstalledDir: /Library/Developer/CommandLineTools/usr/bin"
+  ]
+}

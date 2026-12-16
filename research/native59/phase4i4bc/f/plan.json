@@ -1,0 +1,13 @@
+{
+  "scope": "Exposed F boundary controls only. Never a transfer, timing, or qualification run.",
+  "modes": [0,1],
+  "n": [1,3,4,17,1025,4093,32780,65541],
+  "formula": "byte i is (41 + 197*i + d(i,n)) modulo 256. Only lengths 1025 and 4093 add perturbations. See probes.py.",
+  "tc_enc": ["room","exact","short","deny","retry"],
+  "tc_dec": ["valid","deny","suffix","cut","tag","nminus","leadflip","endflip"],
+  "profile": "clang ASan+UBSan, scalar call site, optimized O1, no suppressions",
+  "caps": {"space_MiB":250,"jobs":300,"tc_calls":208,"vectors_already_produced_by_B_at_most":80},
+  "adverse": "Any wrong restore, out-of-bounds write, residual live direct allocation, non-repeatable wire, disagreement between readers or invalid evidence blocks support. Bit flips, wrong length and alternate valid streams need external integrity. Record every alias. A partial write implies staging if rollback is required.",
+  "control": "Independent Python integer arithmetic inverse built from the B contract. Rejoin existing B scratch vectors by digest, plus F probes. No C product reader code in the Python module.",
+  "primary": "Rejoin planned recipe x arm x level x team against all recorded primary rows. Never generate these inputs. Reject omissions, duplicate keys, illegal flags/routes, changed restores, inconsistent matched digests, byte counts, nonpositive or refused successes. Report all aggregate savings, individual losses and level reversals and refute mutated evidence."
+}
