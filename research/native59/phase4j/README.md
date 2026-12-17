@@ -80,3 +80,26 @@ file. Details: `CHANGES.md` (lane C); report `.../native-perf-20261217/lanes/C.m
 | `damage_test.c` | new: flipped and cut P4J1 frames of real files refused (ASan+UBSan) |
 | `trial_heap.c` | also `B4_P4J` encode and decode bounds |
 | `panel_threads.sh` | new: frames identical at several thread counts, decoded at each |
+
+## Lane E: lane D's model PJM as the column coder (policies 8-12, frame P4J2)
+
+`model/` is lane D's second-stage model PJM (brought in from `claude/p4j-d` unchanged in its own commit, then
+adjusted as listed in `CHANGES.md`). Policies `B4_PJM_LITE` (8), `B4_PJM_MIX` (9), `B4_PJM_FAST` (10),
+`B4_PJM_STRONG` (11) and `B4_PJM_AUTO` (12, strong or mix per block) write **P4J2** (`FORMAT.md`, "Version 2"): the
+P4J1 frame with the BWT column of COLUMN, DIFFERENCE and COPIED_COLUMN blocks coded by PJM instead of the run coder,
+and the coder named in entry byte 7. Policies 0-7 are unchanged (policy 7 still writes P4J1 with lane C's bytes).
+Mode choice is lane B's trial (the exact trial of blocks up to 128 KiB codes each candidate with the block's coder).
+Numbers: `CHANGES.md` (lane E); report `.../native-perf-20261217/lanes/E.md`.
+
+| file | status |
+|---|---|
+| `model/` | lane D's PJM; `pjm_enc_ws()` (error flag, caller's work area), `t2_bits()`, state fields reordered |
+| `FORMAT.md` | version 2 section |
+| `frame.h` | policies 8-12 |
+| `frame.c` | `col_enc()`/`col_dec()` dispatch on the coder; `encode_column_j()` holds the model state in the sort-order buffer; `copy_pays_j()` scratch in that buffer; P4J2 writing (`pack_j`) and checking (`prepare_j`); heap bounds |
+| `cli.c` | KW_POLICY 0..12; binary `p4j-e` (default policy 9, mix) |
+| `equiv_test.c` | part 6: P4J2 frames of every PJM policy, damaged frames, every other coder byte |
+| `damage_test.c` | `-p POLICY`; every other coder byte of real files' frames |
+| `trial_heap.c`, `heap_check.c` | the five PJM policies; the model's allocation counted |
+| `panel_builds.sh` | new: frames at 1 and 4 threads and from the scalar and x86-64 builds compared on the panel |
+| `build.sh` | links `model/pjm.c`; builds `p4j-e` in four variants; `damage` per policy |

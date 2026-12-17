@@ -272,3 +272,66 @@ Encode peak: at or below codec 18 on **every one of the 30 files** (largest: dev
 - Tests: `equiv_test.c` part 5 (new; parts 1-4 unchanged), `damage_test.c` (new), `trial_heap.c` (B4_P4J encode and
   decode bounds), `panel_threads.sh` (new), `build.sh` (test-scale twins of the equiv builds, targets `damage`, cli
   builds p4j-c). Results in lanes/C.md.
+
+## Lane E, 2026-12-17: lane D's model PJM as the column coder (policies 8-12, frame P4J2)
+
+**Format: new version.** Policies `B4_PJM_LITE` (8), `B4_PJM_MIX` (9), `B4_PJM_FAST` (10), `B4_PJM_STRONG` (11) and
+`B4_PJM_AUTO` (12) write **P4J2** (`FORMAT.md`, "Version 2"): P4J1 with version byte 2 and the column coder in entry
+byte 7 (0 runs, 1 lite, 2 mix, 3 fast, 4 strong). The BWT column of COLUMN, DIFFERENCE and COPIED_COLUMN blocks is
+coded by PJM (`model/pjm.c`, lane D, brought in unchanged from `claude/p4j-d` e8981c1c in its own commit); every other
+mode is coded as in P4J1 with byte 7 = 0. The decoder dispatches on byte 7 and refuses any other value (and a P4J1
+frame with byte 7 != 0). Policies 0-7 are unchanged: policy 7 still writes P4J1 with lane C's bytes (the `p4j-e-runs`
+rows equal `p4j-c`'s 82,513,660 B on the 30 files; equiv_test parts 1-5 give lane C's totals). Bench binary
+`bench/bin/p4j-e` (sha256 2dd130ac...9b5b) is `cli.c` with default policy 9; KW_POLICY=7..12 selects the preset.
+
+### Summary (bench.py, one thread, all 30 files; rows `bench/rows-p4j-e.tsv`)
+
+| codec | policy | out bytes | vs p4j-c | enc i/B | dec i/B | enc peak MiB max | dec peak MiB max |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| p4j-e-runs (= p4j-c) | 7 | 82,513,660 | 0 | 259.0 | 142.9 | 202.9 | 141.9 |
+| p4j-e-lite | 8 | 78,487,520 | -4.88% | 321.8 | 215.3 | 202.5 | 141.6 |
+| p4j-e-mix | 9 | 77,658,809 | -5.88% | 389.3 | 284.5 | 202.3 | 141.4 |
+| p4j-e-fast | 10 | 77,012,572 | -6.67% | 494.0 | 383.6 | 202.3 | 142.0 |
+| p4j-e-strong | 11 | 76,701,371 | -7.04% | 610.2 | 510.3 | 202.3 | 142.9 |
+| p4j-e-auto | 12 | 76,938,335 | -6.76% | 516.0 | 414.2 | 202.3 | 141.4 |
+| c18 | | 77,450,761 | | 543.4 | 435.4 | 302.6 | 220.1 |
+| bsc | | 78,935,358 | | 362.6 | 203.6 | 156.4 | 165.6 |
+| bsc -b128e2 | | 77,542,813 | | 501.6 | 381.9 | 244.1 | 257.7 |
+| bzip3 | | 77,278,574 | | 524.4 | 393.5 | 99.7 | 100.2 |
+| bzip3 -b128 | | 76,646,467 | | 552.2 | 429.0 | 611.8 | 612.3 |
+
+On all three totals (bytes, encode and decode instructions): **fast beats codec 18 and bzip3; auto beats codec 18.**
+Nothing beats bsc (it always retires fewer instructions); fast loses to bsc -b128e2 on decode (384 vs 382); strong and
+auto lose to bsc -b128e2 on both instruction counts; mix and lite are larger than codec 18, bsc -b128e2 and bzip3;
+bzip3 -b128 stays smaller than every preset (strong +0.07%). Per-file counts and the full verdict table: lanes/E.md.
+
+Encode peak: at or below codec 18 on every one of the 30 files for every preset. Decode peak is above codec 18 on
+2 (runs, lite), 3 (mix), 4 (fast) and 9 (strong, auto) files, by at most 9.4 MiB (feather 92.0 vs 82.6, the inverse's
+links of one 32 MiB block, as in lane C) and 0.1-1.7 MiB on the others (esc50 5.4 vs 4.7; a 478-byte CFF font 2.8 vs 1.1, where the model state dominates).
+
+### What changed, where (each marked `CLAUDE 2026-12-17 (lane E)` in the code)
+
+- `model/pjm.c`, `model/pjm.h` (lane D's files):
+  - `pjm_enc_ws()`: lane D's encoder body with an error flag and an optional caller-owned work area for the state
+    (`pjm_enc_ex()`, `pjm_enc_preset()` are wrappers; same bytes).
+  - `t2_bits(n)`: strong's second hash table uses 2^16 slots for blocks up to 512 KiB, 2^17 up to 1 MiB, 2^18 (lane
+    D's `T2_BITS`) above, and only those slots are initialised. Bytes change only for strong on blocks up to 1 MiB.
+    Before -> after on the 13 BWT strings of at most 1 MiB from the panels (`model/mkbwt.sh`, pjdrive): strong
+    389,688 -> 390,056 B (+0.09%; kennedy-xls +193 B, kv_small_1k.db +62, esc50 +54, the rest under +25); lite,
+    mix and fast identical. Reason: the 1 MiB table (4 B slots) dominated the peak of small files.
+  - State fields reordered so that lite and mix touch only the leading part of the 2,504,772-byte allocation (the
+    footprint counts touched pages); no change in bytes.
+- `frame.c`: `col_enc()` / `col_dec()` (the coder dispatch); `encode_column_j()` allocates one buffer of
+  max(4n, 2n rounded to 64 + state) bytes for a PJM block and uses it for the copy trial's scratch, the sort order
+  and the model state; `copy_pays()` / `copy_pays_j()` take that scratch (NULL keeps Codex's malloc path);
+  `pack_j()` writes version 1 or 2; `prepare_j()` / `prepare_any()` accept both; `encode_task()` /
+  `decode_task_j()` count the model state in `b4_encode_heap()` / `b4_decode_heap()`; the trial's candidate
+  costing stays on the run coder (a PJM-costed trial gave the same frames on all 30 files for mix, 77,658,809 B
+  either way, and cost up to 65 more encode i/B). Exact trials (blocks up to 128 KiB) code with the block's coder.
+- Encode peak before -> after the memory work (strong, bench footprint, MB): 16 KB files 4.3 -> 3.4-3.5 (c18 4.2),
+  esc50 6.48 -> 4.36 (c18 4.81), hold_highway font 5.46 -> 4.00 (c18 4.39). Steps that did not help (freeing the
+  order buffer early, a separate state allocation) are listed in lanes/E.md.
+- `frame.h`: policies 8-12. `cli.c`: KW_POLICY 0..12, binary `p4j-e` (default 9).
+- Tests: `equiv_test.c` part 6 (new; parts 1-5 unchanged), `damage_test.c -p` and every other coder byte,
+  `trial_heap.c` and `heap_check.c` with the PJM policies, `panel_builds.sh` (new), `build.sh` (links the model,
+  builds p4j-e in four variants, damage per policy). Results in lanes/E.md.

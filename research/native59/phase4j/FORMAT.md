@@ -1,4 +1,9 @@
-# P4J1 frame (phase4j, lane C, Claude 2026-12-17)
+# P4J1 and P4J2 frames (phase4j, lanes C and E, Claude 2026-12-17)
+
+> **CLAUDE 2026-12-17 (lane E): version 2.** Policies 8-12 (`B4_PJM_LITE`, `B4_PJM_MIX`, `B4_PJM_FAST`,
+> `B4_PJM_STRONG`, `B4_PJM_AUTO`) write **P4J2**: the P4J1 layout below with version byte 2 and one field more, the
+> column coder in entry byte 7 (section "Version 2" at the end). Policy 7 still writes version 1 with lane C's bytes.
+> The decoder reads P4B1, P4J1 and P4J2.
 
 P4J1 is the frame written by policy `B4_P4J` (= 7) of `phase4j/frame.c`. It is P4B1 (Codex, `phase4b/frame.c`,
 commit `e998066d`) with larger blocks, 32-bit entry fields and sampled rows. The block modes, their payloads and the
@@ -78,3 +83,48 @@ Per column block 8 + 4R bytes instead of 8: +4 bytes below 64 KiB (none for the 
 The bytes do not depend on the thread count. Blocks are coded and decoded in parallel; with more decoder threads
 than blocks, each block's inverse gets threads / k of them (histogram, links and chain groups). With one thread the
 R chains of a block are walked interleaved in one task (`inverse.c` `chains()`).
+
+## Version 2 (P4J2; lane E, Claude 2026-12-17)
+
+Written by policies 8-12. Everything above holds, with these differences:
+
+- **Magic** `P4J` and version byte 2: `50 34 4A 02`. The CRC covers it as before.
+- **Entry byte 7 is the column coder** (in version 1 it is reserved and must be 0):
+
+  | value | coder of the BWT column (the run-coder stream of P4J1) |
+  |---:|---|
+  | 0 | Codex's run coder (`runs.h`), as P4J1 |
+  | 1 | PJM preset lite (lane D's model, `model/pjm.c`) |
+  | 2 | PJM preset mix |
+  | 3 | PJM preset fast |
+  | 4 | PJM preset strong |
+  | 5-255 | refused |
+
+  The coder may be non-zero only for the modes with a BWT column (COLUMN, DIFFERENCE, COPIED_COLUMN); every other
+  mode must have 0 (DIRECT_RUN keeps the run coder). The policies write 1, 2, 3 or 4 for their preset;
+  `B4_PJM_AUTO` (12) picks strong or mix per block (mix when the column has more than 0.7 runs per byte, lane D's
+  rule) and writes the one it used. The encoder never writes 0 in a version-2 column entry, the decoder accepts it.
+- **Payload of a column block coded by PJM**: COLUMN and DIFFERENCE: the PJM stream of the m-byte column (`pjm.c`,
+  "STREAM": first byte `0x40 | shaped << 2 | preset`, then one arithmetic-coded stream ending in a 4-byte flush);
+  COPIED_COLUMN: the u32 m, then that stream. The stream's preset must equal coder - 1, and the stream must be at
+  least 5 bytes. The sampled rows, the inverse, the prefilter and the CRC are as in P4J1.
+- The PJM stream as of lane E: for blocks of at most 1 MiB the strong preset's hashed context table uses 2^16
+  (up to 512 KiB) or 2^17 slots (up to 1 MiB) instead of 2^18 (`pjm.c`, `t2_bits()`); lane D's stand-alone probe
+  used 2^18 for every block. Both directions derive it from m.
+
+What the decoder checks in addition (`frame.c` `prepare_j`, `col_dec`): magic version 1 or 2; in version 1 byte 7
+is 0; in version 2 byte 7 is at most 4, is 0 for a mode without a column, and a PJM-coded payload has at least 5
+stream bytes; the stream's first byte names the same preset; then PJM's own checks (`pjm_dec`: valid tree, every
+run inside the block, the stream consumed exactly and ending on its flush), every chain ending on its row, the CRC.
+
+**Memory.** Encoder: the PJM model state (`pjm_state_bytes()`, 2,504,772 bytes, of which lite and mix touch about
+0.65 MB, fast 1.4 MB, strong 1.7 to 2.4 MB) lives in the block's sort-order buffer, which a PJM policy allocates
+as max(4n, 2n rounded to 64 + state) bytes at the start of the column path: the column stays in its first m bytes
+(a copied block's coded column in the next m), the state starts behind them, and lane B's copy trial uses the same
+buffer as scratch before the sort. Blocks of more than about 0.85 MB keep the state inside the 4m bytes the sort
+used. Bound: `b4_encode_heap()`. Decoder: the state is allocated while the column is decoded and freed before the
+inverse's links are allocated; per block max(state, links) for COLUMN and DIFFERENCE, m + max(links, dictionary,
+state) for COPIED_COLUMN. Bound: `b4_decode_heap()`.
+
+**Threads.** Unchanged: each block's column is coded and decoded by one thread; the bytes do not depend on the
+thread count (PJM is integer-only, has no SIMD path and depends only on the column and the preset).
