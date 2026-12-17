@@ -114,7 +114,9 @@ static void kc_schema(kc_tc *t, uint64_t ne, kc_meta *m) {
         lf[nl].maxdef = (uint8_t)(d > 255 ? 255 : d); lf[nl].maxrep = (uint8_t)(r > 255 ? 255 : r); nl++;
         while (depth > 0 && rem[depth - 1] == 0) depth--;
     }
-    if (ok && depth == 0 && nl) { m->lf = lf; m->nleaf = nl; } else free(lf);
+    /* a footer may carry the schema field more than once (Thrift lets a field repeat; the last readable one wins):
+     * release the earlier leaves before replacing them (nightly fuzz_kcol, 2026-12-17: 96 bytes leaked per repeat) */
+    if (ok && depth == 0 && nl) { free(m->lf); m->lf = lf; m->nleaf = nl; } else free(lf);
 }
 
 static int kc_chunk_cmp(const void *x, const void *y) { const kc_chunk *a = x, *b = y; return a->a < b->a ? -1 : a->a > b->a; }
