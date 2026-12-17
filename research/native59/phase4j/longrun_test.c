@@ -149,6 +149,9 @@ static void unit_stream(const uint8_t *x,unsigned n,const char *what) {
     zp=runs_fast(x,NULL,n,p,NULL,cap);
     if(longest<RF_RUN_MAX) {
         check(zp==z && !memcmp(p,e,(size_t)z),"U2 plain = escape bytes below 2^23-1",n,(unsigned)zp);
+        /* CLAUDE 2026-12-17 (lane I): the P4J plain mode (versions 1 and 2, runs_j_plain_decode()) reads such a
+         * stream exactly as the old plain decoder */
+        check(runs_j_plain_decode(out,n,p,(unsigned)zp)==(int)n && !memcmp(out,x,n),"U2 P4J plain mode below 2^23-1",n,0);
     } else if(longest==RF_RUN_MAX) {
         check(zp>0,"U2 plain encodes a run of exactly 2^23-1",n,0);
         if(zp>0) {
@@ -161,6 +164,11 @@ static void unit_stream(const uint8_t *x,unsigned n,const char *what) {
             int alien=runs_j_decode(out,n,p,(unsigned)zp,NULL)==(int)n && !memcmp(out,x,n);
             check(same?alien:!alien,"U2 a plain stream with a run of 2^23-1 read in escape mode",n,(unsigned long)same);
             u2_same+=same;
+            /* CLAUDE 2026-12-17 (lane I): the P4J plain mode (versions 1 and 2) refuses a run of exactly 2^23-1, so
+             * neither the plain stream nor (when the bytes are the same) the escape stream decodes there: the
+             * relabelled frame of lanes/F-verify.md finding 1 is refused */
+            check(runs_j_plain_decode(out,n,p,(unsigned)zp)==0,"U2 P4J plain mode refuses a run of exactly 2^23-1",n,0);
+            if(same) check(runs_j_plain_decode(out,n,e,(unsigned)z)==0,"U2 P4J plain mode refuses the E = 1 escape stream",n,0);
         }
     } else {
         check(zp==0,"U2 plain refuses a run longer than 2^23-1",n,(unsigned)zp);
@@ -248,7 +256,9 @@ static unsigned long cover_runs[9][6],cover_pjm[9][6],fcases,fescaped,fdamaged,f
 /* Parse a P4J frame (FORMAT.md), decode each block's run-coded or PJM-coded string independently of
  * b4_unpack(), and return the number of run-coded runs of at least 2^23-1 bytes. *modes gets a bit per mode. */
 static unsigned inspect(const uint8_t *f,size_t z,unsigned n,int policy,unsigned *modes,size_t *longest_out) {
-    unsigned version=f[3],count=(unsigned)(((size_t)n+(1u<<25)-1)>>25),block=count?(unsigned)(((size_t)n+count-1)/count):0;
+    /* CLAUDE 2026-12-17 (lane I): the block size is read from the header (any equal split is valid, frame.c
+     * j_valid_block(); the encoder now writes one block up to 128 MiB). Was: count = ceil(n / 32 MiB). */
+    unsigned version=f[3],block=rd32(f+8),count=block?(unsigned)(((size_t)n+block-1)/block):0;
     unsigned big_total=0;
     size_t p=16,pay=16;
     *modes=0; *longest_out=0;
@@ -302,6 +312,9 @@ static void frame_case(const char *kind,const uint8_t *x,unsigned n,int policy,i
      * Version 3/4 -> 1/2: read in plain mode, so refused, except when every escape of the frame is a final run of
      * exactly 2^23-1 bytes (E = 1 leaves the stream's bytes as plain mode writes them; FORMAT.md "Long runs"):
      * then it decodes to the input. Never accepted with other bytes (b4_unpack() checks the CRC of the output). */
+    /* CLAUDE 2026-12-17 (lane I): the exception is closed: the P4J plain mode refuses a run of exactly 2^23-1 bytes
+     * (runs.h runs_j_plain_decode()), so a version 3/4 frame relabelled 1/2 is now always refused
+     * (lanes/F-verify.md, finding 1). frelabel_same must stay 0. */
     {
         uint8_t *g=xmalloc(z1);
         memcpy(g,f1,z1);
@@ -311,7 +324,7 @@ static void frame_case(const char *kind,const uint8_t *x,unsigned n,int policy,i
         int r=b4_unpack(g,z1,back,n,1);
         if(version<=2) check(r!=0,"F version 1/2 frame relabelled 3/4 refused",version,(unsigned long)r);
         else {
-            check(r!=0 || !memcmp(back,x,n),"F version 3/4 frame relabelled 1/2: refused or exact",version,0);
+            check(r!=0,"F version 3/4 frame relabelled 1/2 refused",version,0); /* CLAUDE 2026-12-17 (lane I): was "refused or exact" */
             frelabel_same+=r==0;
         }
         for(int k=0;k<3;k++) { /* cuts: one byte short, somewhere in the payload, anywhere */
@@ -440,7 +453,7 @@ int main(int argc,char **argv) {
 #ifndef LR_SAN
 #define LR_SAN ""
 #endif
-    printf("longrun_test %s: %lu frame cases (%lu with escapes, %lu damaged frames refused; %lu version 3/4 frames also exact when relabelled 1/2), %lu checks, %lu failures%s\n",
+    printf("longrun_test %s: %lu frame cases (%lu with escapes, %lu damaged frames refused; %lu version 3/4 frames accepted when relabelled 1/2, must be 0), %lu checks, %lu failures%s\n",
            what,fcases,fescaped,fdamaged,frelabel_same,checks,failures,LR_SAN);
     return failures?1:0;
 }

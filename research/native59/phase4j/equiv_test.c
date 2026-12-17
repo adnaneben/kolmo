@@ -351,7 +351,8 @@ static void part4(unsigned cases) {
  *      sanitizer build checks that; the damaged frame is an exact-size copy).
  * The test-scale build (-DP4J_TEST_SCALE) shrinks the P4J1 sizes (32 MiB blocks -> 256 KiB, 16 rows from
  * 64 KiB, 8 rows from 1 KiB) so that these inputs (up to 1.3 MB) take the multi-block and 16-row paths; the
- * normal build adds three real-size inputs (5d): 32 MiB + 1 byte of text-like bytes (two 16 MiB blocks with 16
+ * normal build adds three real-size inputs (5d): 32 MiB + 1 byte of text-like bytes (two 16 MiB blocks with 16 [CLAUDE
+ * 2026-12-17 (lane I): now ONE block of 32 MiB + 1 with 16 rows: the encoder writes one block up to 128 MiB]
  * rows each), 20 MiB of zeros (runs above the run coder's 2^23-1 cap) and 24 MiB of bytes that are 0 with
  * probability 3/4 (a COLUMN block with 16 rows in which 0 occurs more than 2^24 times: the inverse's `wide` mode,
  * in place, with 16 chains; also damaged). */
@@ -359,9 +360,11 @@ static void part4(unsigned cases) {
  * (the copy prefilter), which is why this test missed lanes/E-verify.md finding 1. Long runs through every mode
  * are tested by longrun_test.c (build.sh longrun). Every equiv build now has -DP4J_SELFCHECK. */
 #ifdef P4J_TEST_SCALE
-enum { T_BIG=1<<18, T_ROWS8=1<<10, T_ROWS16=1<<16 };
+/* CLAUDE 2026-12-17 (lane I): T_ONE, the largest block the encoder writes (frame.c J_ONE): 128 MiB, so every
+ * normal-scale frame has one block; the test scale keeps the old split (T_ONE = T_BIG) */
+enum { T_BIG=1<<18, T_ROWS8=1<<10, T_ROWS16=1<<16, T_ONE=T_BIG };
 #else
-enum { T_BIG=1<<25, T_ROWS8=1<<16, T_ROWS16=1<<24 };
+enum { T_BIG=1<<25, T_ROWS8=1<<16, T_ROWS16=1<<24, T_ONE=1<<27 };
 #endif
 static unsigned t_rows(unsigned m) { return m<T_ROWS8?1u:m<T_ROWS16?8u:16u; }
 static uint32_t rd32(const uint8_t *p) { return p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24; }
@@ -416,7 +419,8 @@ static void framer5(const uint8_t *x,unsigned n,int hurt) {
     if(b4_decode_heap(f1,z1,n,1)==SIZE_MAX) fail("P4J1 decode heap",n);
     /* structure (FORMAT.md) */
     if(memcmp(f1,"P4J\1",4) || rd32(f1+4)!=n) fail("P4J1 header",n);
-    unsigned count=(unsigned)(((size_t)n+T_BIG-1)/T_BIG),block=count?(unsigned)(((size_t)n+count-1)/count):0;
+    /* CLAUDE 2026-12-17 (lane I): T_ONE, was T_BIG */
+    unsigned count=(unsigned)(((size_t)n+T_ONE-1)/T_ONE),block=count?(unsigned)(((size_t)n+count-1)/count):0;
     if(rd32(f1+8)!=block) fail("P4J1 block size",n);
     size_t p=16,pay=16;
     for(unsigned i=0;i<count;i++) pay+=8+4*(size_t)f1[pay+6];
@@ -524,7 +528,8 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
     if(n && !b4_unpack(f1,z1,back,n-1,1)) fail("P4J2 frame accepted with length n-1",n);
     if(b4_decode_heap(f1,z1,n,1)==SIZE_MAX) fail("P4J2 decode heap",n);
     if(memcmp(f1,"P4J\2",4) || rd32(f1+4)!=n) fail("P4J2 header",n);
-    unsigned count=(unsigned)(((size_t)n+T_BIG-1)/T_BIG),block=count?(unsigned)(((size_t)n+count-1)/count):0;
+    /* CLAUDE 2026-12-17 (lane I): T_ONE, was T_BIG */
+    unsigned count=(unsigned)(((size_t)n+T_ONE-1)/T_ONE),block=count?(unsigned)(((size_t)n+count-1)/count):0;
     if(rd32(f1+8)!=block) fail("P4J2 block size",n);
     size_t p=16,pay=16;
     for(unsigned i=0;i<count;i++) pay+=8+4*(size_t)f1[pay+6];
