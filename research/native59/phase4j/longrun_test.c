@@ -257,7 +257,7 @@ static unsigned long cover_runs[9][6],cover_pjm[9][6],fcases,fescaped,fdamaged,f
  * b4_unpack(), and return the number of run-coded runs of at least 2^23-1 bytes. *modes gets a bit per mode. */
 static unsigned inspect(const uint8_t *f,size_t z,unsigned n,int policy,unsigned *modes,size_t *longest_out) {
     /* CLAUDE 2026-12-17 (lane I): the block size is read from the header (any equal split is valid, frame.c
-     * j_valid_block(); the encoder now writes one block up to 128 MiB). Was: count = ceil(n / 32 MiB). */
+     * j_valid_block(); the encoder now writes one block up to 64 MiB, two above). Was: count = ceil(n / 32 MiB). */
     unsigned version=f[3],block=rd32(f+8),count=block?(unsigned)(((size_t)n+block-1)/block):0;
     unsigned big_total=0;
     size_t p=16,pay=16;

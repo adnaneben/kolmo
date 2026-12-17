@@ -69,25 +69,27 @@ enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
  * The test build (-DP4J_TEST_SCALE, equiv_test part 5) shrinks the three sizes so that small random inputs take
  * the multi-block and 16-row paths; such frames are for tests only (a normal build refuses them: the block size
  * in the header must be the one J_BIG gives). */
-/* CLAUDE 2026-12-17 (lane I): BLOCKS UP TO 128 MiB. J_BIG (32 MiB) was both the largest block the encoder wrote
+/* CLAUDE 2026-12-17 (lane I): BLOCKS UP TO 64 MiB. J_BIG (32 MiB) was both the largest block the encoder wrote
  * and the only split the decoder accepted. Now two constants:
  *  J_BIG  keeps its value and meaning for the DECODER and the bound: a frame of n bytes may hold k equal blocks
  *         for any k from 1 to ceil(n / J_BIG) (j_valid_block()); so every frame lanes C to F wrote stays valid and
  *         b4_bound() does not change;
- *  J_ONE  the largest block the ENCODER writes: B4_MAX = 128 MiB, the largest input of a frame, so the encoder
- *         now writes ONE block for every input (j_enc_count()). Why: webster (41.5 MB) was cut into two blocks and
- *         came out 3.4% larger with PJM mix than as one block (akiyo 2.7%); codec 18 sorts such files as one block.
- *         Memory: one block of n bytes costs the encoder about 4n (sort order) + the sorter's buffers + the output
- *         it writes, against 4n/k + ... for k blocks at one thread; measured on the three panel files above 32 MiB
- *         it stays below codec 18's peak (lanes/I.md: webster 240 vs 292 MiB, akiyo 203 vs 237, devstral 282 vs
- *         302), and on 64 and 128 MiB inputs too (lanes/I.md). Inputs above 128 MiB are not one frame: the command
- *         line shell (kwrap.h, KW_SEG_MAX = B4_MAX) cuts them into independent 128 MiB frames.
+ *  J_ONE  the largest block the ENCODER writes, 64 MiB: one block when n <= 64 MiB, otherwise ceil(n / 64 MiB)
+ *         = 2 equal blocks (j_enc_count(); n is at most B4_MAX = 128 MiB). Why larger blocks: webster (41.5 MB) was
+ *         cut into two blocks and came out 3.4% larger with PJM mix than as one block (akiyo 2.7%); codec 18 sorts
+ *         such files as one block. Why not 128 MiB: memory. One block of n bytes costs the encoder about 4n (sort
+ *         order) + the sorter's buffers + the output it writes, plus the n-byte input the caller holds; at one thread
+ *         k blocks cost a k-th of the first three. Measured peaks, one thread, PJM mix (lanes/I.md): webster 240
+ *         MiB (codec 18: 292), akiyo 203 (237), devstral 282 (302), a 64 MiB input 394 (423) - all below codec 18 -
+ *         but a 128 MiB input 881 MiB against codec 18's 835 as one block, so above 64 MiB the encoder splits in
+ *         two. Inputs above 128 MiB are not one frame: the command-line shell (kwrap.h, KW_SEG_MAX = B4_MAX) cuts
+ *         them into independent frames of 128 MiB, each coded as two blocks of 64 MiB.
  * The test-scale build keeps the old split for the encoder (J_ONE = J_BIG there), so that equiv_test part 5 still
  * writes multi-block frames from small inputs and the decoder's multi-block path stays covered. */
 #ifdef P4J_TEST_SCALE
 enum { J_BIG=1<<18, J_ROWS8=1<<10, J_ROWS16=1<<16, J_ONE=J_BIG };
 #else
-enum { J_BIG=1<<25, J_ROWS8=1<<16, J_ROWS16=1<<24, J_ONE=B4_MAX };
+enum { J_BIG=1<<25, J_ROWS8=1<<16, J_ROWS16=1<<24, J_ONE=1<<26 };
 #endif
 enum { J_ENTRY=8, J_MAX_ROWS=16, J_ENTRY_MAX=J_ENTRY+4*J_MAX_ROWS };
 static const uint8_t J_MAGIC[4]={'P','4','J',1};
@@ -169,7 +171,7 @@ static unsigned j_rows(unsigned m) {
 /* number of blocks and block size of an n-byte input */
 /* CLAUDE 2026-12-17 (lane I): j_count(n) is now the LARGEST number of blocks a frame of n bytes may have
  * (ceil(n / J_BIG), as before: at most 4); it sizes b4_bound() and the decoder's limit. The encoder's own count is
- * j_enc_count(n) (one block up to J_ONE), its block size j_block(n). j_valid_block() is the decoder's test. */
+ * j_enc_count(n) (one block up to J_ONE = 64 MiB, else two), its block size j_block(n). j_valid_block() is the decoder's test. */
 static unsigned j_count(size_t n) {
     return (unsigned)((n+J_BIG-1)/J_BIG);
 }
@@ -183,7 +185,7 @@ static unsigned j_block(size_t n) {
 /* CLAUDE 2026-12-17 (lane I): is `block` a valid block size for an n-byte frame? n = 0: block 0. Otherwise the
  * frame holds count = ceil(n / block) blocks, which must be at most j_count(n), and block must be the equal split
  * ceil(n / count) (the last block is up to count - 1 bytes shorter). Every frame of lanes C to F (count =
- * j_count(n)) and every frame of this encoder (count = 1) passes. Returns the count, or 0 when invalid. */
+ * j_count(n)) and every frame of this encoder (count = j_enc_count(n), 1 or 2) passes. Returns the count, or 0 when invalid. */
 static unsigned j_valid_block(size_t n,uint32_t block) {
     if(!n) return 0;
     if(!block || block>n) return 0;
@@ -953,7 +955,7 @@ static size_t plan_encode(const uint8_t *src,size_t n,int policy,int threads,Blo
     unsigned block=policy==B4_SMALL?SMALL:LARGE;
     size_t largest[16]={0};
     if(policy>=B4_P4J) { /* CLAUDE 2026-12-17 (lane E): was policy==B4_P4J; the PJM policies take this path */
-        /* CLAUDE 2026-12-17 (lane I): now j_enc_count(n) blocks: one block for every n (J_ONE = 128 MiB) */
+        /* CLAUDE 2026-12-17 (lane I): now j_enc_count(n) blocks: one block up to J_ONE = 64 MiB, two above */
         /* CLAUDE 2026-12-17 (lane C): P4J1 blocks: j_count(n) equal blocks of j_block(n) bytes (one block up to
          * 32 MiB); the mode is chosen by lane B's trial inside the job, with B4_TRIAL's settings (auto_mode 3).
          * No staging buffer (see encode_task()), so the total is only the jobs' own heap. */
