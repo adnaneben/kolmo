@@ -35,13 +35,28 @@ static inline unsigned slot_of(uint32_t a) {
 static inline uint32_t roll6(uint32_t a,uint8_t out,uint8_t in) {
     return (a-(uint32_t)out*UINT32_C(39135393))*33u+in;
 }
-static unsigned reduce(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap) {
+/* CLAUDE 2026-12-17 B3 (lane B): reduce_until() is reduce() with one more early stop, the prefix test of
+ * understand/p4b.md opportunity p4b.6(a). Once the input position reaches `check` (once only), it gives up
+ * (returns 0, "no reduction", as C7 does) if the output so far is more than 31/32 of the input so far, that is,
+ * if the first `check` bytes shrank by less than about 3%. The frame passes check = n/8 for blocks of at least
+ * 256 KiB under the trial policy (B4_TRIAL) and check = UINT_MAX (never) everywhere else, so reduce() and the
+ * policies 0-5 keep their bytes exactly. Why 31/32 at n/8 (measured on the 30-file panel, 4 MiB blocks,
+ * research probe probes-b/prefix_ratio.c, lanes/B.md): every block that later passes the 7/8 test and gains from the copy had
+ * shrunk by at least 5% at n/8 (hold_highway.ttf 0.949, the closest), while webster, the gguf weights, ooffice,
+ * the parquet file and the zip were at 0.97-1.00 and never reach 7/8. Blocks the test stops wrongly lose only
+ * the copy (they are then coded as COLUMN, which the decoder accepts as before). The decision depends only on
+ * the block's bytes, so it is the same for every thread count. */
+static unsigned reduce_until(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap,unsigned check) {
     unsigned used=0;
     uint32_t a=0;
     int valid=0; /* CLAUDE 2026-12-17 C6: a == hash6(x+i-6) whenever valid */
     for(unsigned i=0;i<n;) {
         if(n-used<6) return 0;
         if(used>cap) return 0; /* CLAUDE 2026-12-17 C7: the caller would reject this result */
+        if(i>=check) { /* CLAUDE 2026-12-17 B3: the prefix test, once */
+            if((uint64_t)used*32>(uint64_t)i*31) return 0;
+            check=UINT32_MAX;
+        }
         if(i>=6) {
             if(!valid) { a=hash6(x+i-6); valid=1; }
             unsigned h=slot_of(a),back=dict[h];
@@ -66,6 +81,10 @@ static unsigned reduce(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,uns
         i++;
     }
     return used;
+}
+/* CLAUDE 2026-12-17 B3: Codex's reduce() (with C6 and C7) is reduce_until() without the prefix test. */
+static unsigned reduce(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap) {
+    return reduce_until(x,n,z,dict,cap,UINT32_MAX);
 }
 static int expand(const uint8_t *z,unsigned m,uint8_t *x,unsigned n,uint32_t *dict) {
     unsigned i=0;

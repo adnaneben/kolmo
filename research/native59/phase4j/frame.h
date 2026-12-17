@@ -6,7 +6,11 @@
 #define KOLMO_P4B_FRAME_H
 #include "transform.h"
 #include <stddef.h>
-enum { B4_SMALL, B4_LARGE, B4_AUTO, B4_COPY, B4_PREDICT, B4_MEAN };
+/* CLAUDE 2026-12-17 (lane B): new policy B4_TRIAL = 6. 4 MiB blocks like B4_PREDICT, but each block's mode is
+ * chosen by coding a sample of the block in the candidate modes (frame.c, trial()), not by choose()'s guess.
+ * It writes ordinary P4B1 frames (same header, entries and modes), so Codex's phase4b decoder reads them.
+ * Policies 0-5 are unchanged and give the same bytes as phase4b. */
+enum { B4_SMALL, B4_LARGE, B4_AUTO, B4_COPY, B4_PREDICT, B4_MEAN, B4_TRIAL };
 enum { RAW, COLUMN, DIRECT_RUN, STATIC, DIFFERENCE, COPIED, COPIED_COLUMN, DELTA, MEAN };
 /* Disjoint raw and encoded buffers. Caller supplies a trusted length.
  * Discard output on error. This is an isolated research format only. */

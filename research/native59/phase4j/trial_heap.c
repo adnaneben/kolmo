@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * CLAUDE 2026-12-17: new file, not Codex code (lane B). Heap-bound check for policy B4_TRIAL. A B4_TRIAL block
+ * decides its mode inside the encode job (trial(), exact_trial(), copy_pays()), so b4_encode_heap() must cover
+ * every path a job can take. This program counts exactly the codec's own requests (heap_check.c: phase4j's
+ * frame.c, sort.c and inverse.c with counting malloc/calloc/free; KRANS is compiled separately, as in Codex's
+ * probe) and asserts, for every input and thread team 1, 2 and 4, that the peak stays within b4_encode_heap()
+ * and that b4_pack_limited() refuses one byte less. Inputs: generated kinds at sizes on both sides of every
+ * threshold of the trial (64, 1024, TRIAL_EXACT = 128 KiB, the prefix stop at 256 KiB, COPY_TRIAL_MAX = 1 MiB,
+ * the 4 MiB block), plus any files named on the command line (build.sh target "heap" passes the panel).
+ *   trial_heap [FILE...]      prints one line per input: name n frame_bytes peak bound; exit 0 = all within */
+#include "heap_check.c"
+#include <stdio.h>
+
+static uint64_t state=UINT64_C(20261217);
+static uint64_t rnd(void) { /* splitmix64 */
+    uint64_t z=(state+=UINT64_C(0x9E3779B97F4A7C15));
+    z=(z^(z>>30))*UINT64_C(0xBF58476D1CE4E5B9);
+    z=(z^(z>>27))*UINT64_C(0x94D049BB133111EB);
+    return z^(z>>31);
+}
+static void gen(uint8_t *x,size_t n,int kind) {
+    uint64_t v=rnd();
+    for(size_t i=0;i<n;i++) switch(kind) {
+        case 0: x[i]=(uint8_t)rnd(); break;                                  /* incompressible: flat */
+        case 1: x[i]=(uint8_t)(i%4==0?(v+=rnd()%64-32):v>>(8*(i%4))); break; /* 4-byte lanes: DIFFERENCE */
+        case 2: x[i]=(uint8_t)(v+=rnd()%7-3); break;                         /* byte walk: DELTA/MEAN */
+        case 3: x[i]=(uint8_t)(rnd()%5==0?rnd():' '+i%37); break;            /* text-like, periodic */
+        default: /* random stretches with long copies of earlier ones: the copy prefilter passes */
+            if(i>=4096 && rnd()%64==0) {
+                size_t from=rnd()%(i-2048),len=256+rnd()%4096;
+                for(size_t j=0;j<len && i<n;j++,i++) x[i]=x[from+j];
+                i--;
+            } else x[i]=(uint8_t)(rnd()%(rnd()%2?256:16));
+    }
+}
+static int one(const char *name,const uint8_t *x,size_t n) {
+    static const int team[]={1,2,4};
+    size_t cap=b4_bound(n);
+    uint8_t *f=malloc(cap?cap:1); /* counted, but allocated before begin_probe(), so not in the peak */
+    int bad=0;
+    for(int t=0;t<3;t++) {
+        size_t bound=b4_encode_heap(x,n,B4_TRIAL,team[t]);
+        begin_probe();
+        size_t z=b4_pack(x,n,f,cap,B4_TRIAL,team[t]);
+        size_t used=atomic_load(&peak)-initial;
+        if(!z || live!=initial || used>bound) bad=1;
+        if(bound && b4_pack_limited(x,n,f,cap,B4_TRIAL,team[t],bound-1)) bad=1;
+        if(t==0 || bad) printf("%s n=%zu threads=%d frame=%zu peak=%zu bound=%zu %s\n",name,n,team[t],z,used,bound,bad?"FAIL":"ok");
+        if(bad) break;
+    }
+    free(f);
+    return bad;
+}
+int main(int argc,char **argv) {
+    static const size_t sizes[]={63,64,1023,1024,65536,131072,131073,262143,262144,700000,1048576,1048577,
+                                 3000000,4194304,4194305,5000000};
+    int bad=0;
+    uint8_t *x=malloc(5000000);
+    for(unsigned s=0;s<sizeof sizes/sizeof *sizes;s++)
+        for(int k=0;k<5;k++) {
+            char name[32];
+            snprintf(name,sizeof name,"kind%d",k);
+            gen(x,sizes[s],k);
+            bad|=one(name,x,sizes[s]);
+        }
+    free(x);
+    for(int a=1;a<argc;a++) {
+        FILE *fp=fopen(argv[a],"rb");
+        if(!fp) { perror(argv[a]); return 2; }
+        fseek(fp,0,SEEK_END); long len=ftell(fp); fseek(fp,0,SEEK_SET);
+        if(len>B4_MAX) { fclose(fp); continue; } /* one frame holds at most B4_MAX bytes */
+        uint8_t *y=malloc(len?(size_t)len:1);
+        if(fread(y,1,(size_t)len,fp)!=(size_t)len) return 2;
+        fclose(fp);
+        const char *base=strrchr(argv[a],'/');
+        bad|=one(base?base+1:argv[a],y,(size_t)len);
+        free(y);
+    }
+    printf("trial_heap: %s\n",bad?"FAIL":"every B4_TRIAL frame within b4_encode_heap (threads 1, 2, 4), one byte less refused");
+    return bad;
+}

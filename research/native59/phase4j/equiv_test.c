@@ -17,7 +17,8 @@
  * random over 2, 4 and 256 symbols, long runs, Fibonacci words (deep SA-IS recursion), skewed text-like
  * bytes and random bytes with long copies of earlier stretches (so that the prefilter finds copies); lengths 0 to 70000 (every length 0..300 at least once, plus 65535..65537 and 70000), and the BWT
  * column of every input as a second run-coder input.
- *   equiv_test [CASES [SEED]]     prints a summary line; exit 0 = equal, 1 = mismatch (first one is printed). */
+ *   4. (lane B) frames of policy B4_TRIAL decode exactly with Codex's phase4b decoder (part 4 below).
+ *   equiv_test [CASES [SEED [FRAME_CASES]]]  prints summary lines; exit 0 = equal, 1 = mismatch (first is printed). */
 #include "transform.h"
 #include "runs.h"
 #include "../phase4b/runs.h"
@@ -36,6 +37,7 @@
 #undef MIN_COPY
 #undef ESCAPE
 #include "copy.h"
+#include "frame.h" /* CLAUDE 2026-12-17 (lane B): part 4 */
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -247,6 +249,91 @@ static void one(const uint8_t *x,unsigned n) {
     } else coder(x,0);
     free(sa); free(sb); free(ra); free(rb); free(ca); free(cb); free(back);
 }
+/* Part 4. CLAUDE 2026-12-17 (lane B): frames of policy B4_TRIAL (the block mode chosen by trial). Checked on
+ * every frame: the bytes are the same at 1 and 3 threads; Codex's original decoder (phase4b/frame.c, linked as
+ * ref_b4_unpack, see build.sh) and phase4j's decoder both restore the input exactly; for one block of at least
+ * 64 and at most TRIAL_EXACT (128 KiB) bytes, where the exact trial codes every candidate, the frame is never
+ * larger than policy B4_LARGE's (the plain column); and b4_pack_limited() with the budget b4_encode_heap()
+ * reports gives the same frame while one byte less is refused. It runs after parts 1-3 with its own seed, so
+ * parts 1-3 test exactly the cases they tested before lane B. Besides the kinds above it uses inputs made for the
+ * trial: interleaved 2/4/8-byte integers that drift slowly (DIFFERENCE), a byte random walk (DELTA, MEAN,
+ * DIFFERENCE lag 1), and a concatenation of unrelated pieces; larger inputs (128 KiB to 1.3 MB, and three of 4.2
+ * to 5 MB, i.e. two blocks) take the sampled trial, the copy trial copy_pays() and the prefix stop (B3). */
+int ref_b4_unpack(const uint8_t *,size_t,uint8_t *,size_t,int);
+static unsigned long frames,frame_in,frame_out,frame_modes[9],frame_le_column;
+static const char *const kinds4[]={"lanes","walk","mixed"};
+static void generate4(uint8_t *x,unsigned n,int kind) {
+    if(kind==0) { memset(x,0,n); return; } /* "empty" writes nothing in generate(); here it means zeros */
+    if(kind<KINDS) { generate(x,n,kind); return; }
+    switch(kind-KINDS) {
+    case 0: { /* L-byte little-endian integers, each a slow random walk */
+        unsigned L=2u<<below(3);
+        uint64_t v=rnd();
+        for(unsigned i=0;i<n;i++) {
+            if(i%L==0) v+=(uint64_t)(int64_t)((int)below(64)-32);
+            x[i]=(uint8_t)(v>>(8*(i%L)));
+        }
+        break;
+    }
+    case 1: { uint8_t c=(uint8_t)rnd(); for(unsigned i=0;i<n;i++) x[i]=c=(uint8_t)(c+below(7)-3); break; }
+    default: /* pieces of the other kinds, each 1 to 64 KiB */
+        for(unsigned i=0;i<n;) {
+            unsigned len=1024+below(64512);
+            if(len>n-i) len=n-i;
+            generate4(x+i,len,(int)below(KINDS+2));
+            i+=len;
+        }
+    }
+}
+static void framer(const uint8_t *x,unsigned n) {
+    size_t cap=b4_bound(n);
+    uint8_t *f1=xmalloc(cap),*f3=xmalloc(cap),*back=xmalloc(n);
+    size_t z1=b4_pack(x,n,f1,cap,B4_TRIAL,1),z3=b4_pack(x,n,f3,cap,B4_TRIAL,3);
+    if(!z1) fail("trial pack",n);
+    if(z1!=z3 || memcmp(f1,f3,z1)) fail("trial frame depends on the thread count",n);
+    if(ref_b4_unpack(f1,z1,back,n,1) || memcmp(back,x,n)) fail("phase4b decoder on a trial frame",n);
+    if(n) memset(back,0,n);
+    if(b4_unpack(f1,z1,back,n,2) || memcmp(back,x,n)) fail("phase4j decoder on a trial frame",n);
+    size_t need=b4_encode_heap(x,n,B4_TRIAL,1);
+    if(need==SIZE_MAX || b4_pack_limited(x,n,f3,cap,B4_TRIAL,1,need)!=z1 || memcmp(f1,f3,z1))
+        fail("pack within b4_encode_heap",n);
+    if(need && b4_pack_limited(x,n,f3,cap,B4_TRIAL,1,need-1)) fail("pack one byte under b4_encode_heap",n);
+    unsigned count=(unsigned)(((size_t)n+(1u<<22)-1)>>22);
+    for(unsigned i=0;i<count;i++) frame_modes[f1[16+8*i+3]%9]++;
+    if(n>=64 && n<=(1u<<17)) {
+        size_t zc=b4_pack(x,n,f3,cap,B4_LARGE,1);
+        if(!zc) fail("column pack",n);
+        if(z1>zc) fail("exact trial larger than the plain column",n);
+        frame_le_column++;
+    }
+    if(getenv("P4J_FRAME_LOG")) { /* one line per frame, to compare builds with diff */
+        uint64_t h=UINT64_C(14695981039346656037);
+        for(size_t i=0;i<z1;i++) h=(h^f1[i])*UINT64_C(1099511628211);
+        printf("frame %lu %s n=%u z=%zu fnv=%016llx\n",frames,kind_name,n,z1,(unsigned long long)h);
+    }
+    frames++; frame_in+=n; frame_out+=z1;
+    free(f1); free(f3); free(back);
+}
+static void part4(unsigned cases) {
+    uint8_t *x=xmalloc(5000000);
+    unsigned big=0;
+    for(unsigned i=0;i<cases;i++) {
+        int kind=(int)(i%(KINDS+3));
+        unsigned n;
+        switch(i%64) {
+            case 0: n=big++<3?4194304+below(805697):131073+below(400000); break; /* two blocks (three times) */
+            case 1: case 2: case 3: case 4: n=131073+below(1168928); break;  /* one sampled block, copy_pays() */
+            default: n=below(4)?below(70001):below(131073+256);              /* exact trial (and just above) */
+        }
+        kind_name=kind<KINDS?kinds[kind]:kinds4[kind-KINDS];
+        generate4(x,n,kind);
+        uint8_t *in=xmalloc(n); /* exact size: ASan sees any read past the input */
+        memcpy(in,x,n);
+        framer(in,n);
+        free(in);
+    }
+    free(x);
+}
 int main(int argc,char **argv) {
     unsigned cases=argc>1?(unsigned)strtoul(argv[1],NULL,10):6600;
     state=argc>2?strtoull(argv[2],NULL,10):UINT64_C(20261217);
@@ -273,9 +360,18 @@ int main(int argc,char **argv) {
         free(in);
     }
     free(x);
+    /* CLAUDE 2026-12-17 (lane B): part 4, frames of policy B4_TRIAL, own seed (parts 1-3 are unchanged) */
+    unsigned fcases=argc>3?(unsigned)strtoul(argv[3],NULL,10):640;
+    state=UINT64_C(20261217)^UINT64_C(0xB4B4B4B4);
+    part4(fcases);
     printf("equiv_test: %u cases, %lu input bytes; sorter %lu equal, columns+rows+inverse %lu equal; "
            "run coder %lu streams equal, %lu damaged streams with equal verdicts (%lu accepted by both); "
            "prefilter %lu inputs equal, %lu damaged streams with equal verdicts (%lu accepted by both)\n",
            cases,inputs_bytes,sorts,columns,streams,damaged,accepted,reduced,copy_damaged,copy_accepted);
+    printf("equiv_test part 4 (B4_TRIAL frames): %lu frames, %lu -> %lu bytes, all decoded by phase4b and phase4j, "
+           "equal at 1 and 3 threads, within b4_encode_heap; %lu single exact blocks not larger than the column; "
+           "block modes RAW %lu COLUMN %lu DIRECT_RUN %lu STATIC %lu DIFFERENCE %lu COPIED %lu COPIED_COLUMN %lu "
+           "DELTA %lu MEAN %lu\n",frames,frame_in,frame_out,frame_le_column,frame_modes[0],frame_modes[1],
+           frame_modes[2],frame_modes[3],frame_modes[4],frame_modes[5],frame_modes[6],frame_modes[7],frame_modes[8]);
     return 0;
 }

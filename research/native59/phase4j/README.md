@@ -40,4 +40,22 @@ Checks (`sh research/native59/phase4j/build.sh`, from the repository root):
 The lane report, with exact commands and results, is
 `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/A.md` (outside the repository).
 
+## Lane B: choose the block mode by trial (policy `B4_TRIAL` = 6)
+
+A new encoder policy; the frame format and the decoder are unchanged, and Codex's original P4B1 decoder decodes its
+frames. Policies 0-5 still give P4B1's bytes exactly. Over the 30 panel files: output -13.6% against policy 4
+(97,554,842 -> 84,244,234 B), encode instructions -1.5%, decode instructions +9.2% (blocks moved from KRANS to the
+column). Details and numbers: `CHANGES.md` (lane B); report `.../native-perf-20261217/lanes/B.md`.
+
+| file | status |
+|---|---|
+| `frame.c` | `trial()` (sampled), `exact_trial()` (B4, blocks <= 128 KiB), `copy_pays()` (B2), the `flat` store (B1), the `B4_TRIAL` heap bound |
+| `copy.h` | `reduce_until()`: the prefix stop (B3); `reduce()` unchanged in behaviour |
+| `frame.h` | `B4_TRIAL` = 6 |
+| `cli.c` | new: command-line adapter for the bench shell `kwrap.h`, default policy `B4_TRIAL` (binary `p4j-b`) |
+| `equiv_test.c` | part 4: `B4_TRIAL` frames decoded by Codex's phase4b decoder, thread independence, heap budget |
+| `trial_heap.c` | new: measured heap of `B4_TRIAL` within `b4_encode_heap()` |
+| `panel_cross.sh` | new: every frame of a binary decoded by a reference binary (Codex's p4b1) on the panel |
+| `probes-b/` | research probes that informed the design (`mode_oracle`, `sample_probe`, `split_probe`, `prefix_probe`, `trial_probe`); not part of the codec |
+
 Nothing here links a libsais- or libbsc-derived file. Research code: not wired into Kolmo, no codec id.
