@@ -126,8 +126,10 @@ static int has_column(unsigned mode) {
  * at most 0.25% above 0.75. So auto now picks, from the column's runs per
  * byte r (one counting pass, integer arithmetic):
  *     r < 0.55 strong;  0.55 <= r < 0.70 fast;  r >= 0.70 mix.
- * Promise: the size of preset fast or smaller, at a model cost near fast's where most blocks are noisy and above
- * it where most are text-like. Panel (bench rows, 30 files): fast's bytes -8 KB, encode -0.2%, decode +2.2% cycles;
+ * Promise: about the size of preset fast (within 0.01% on the panel; smaller on text-like data, larger on noisy
+ * data such as model weights, where it saves cycles instead), at a model cost near fast's. Panel (bench
+ * rows-p4j-i.tsv, 30 files, blocks up to 64 MiB): fast's bytes +4 KB (+0.005%: devstral, one 40 MB block above 0.70
+ * runs per byte, takes mix at +0.6%), encode -5.9%, decode -0.2% cycles (with 32 MiB blocks: -8 KB, -0.2%, +2.2%);
  * development set (in-process model time only): 0.36% smaller than fast at +7.7% model time. The owner's target
  * (at most fast's bytes AND at most fast's cycles on the 30-file totals) is NOT met by this or any rule tried: even
  * the per-file oracle over the four presets reaches fast's bytes at only -2.7% encode / -1.3% decode cycles

@@ -123,3 +123,18 @@ runs"); every other frame, P4B1 included, keeps its bytes. Report `.../native-pe
 | `longrun_test.c`, `longrun_inputs.py` | new: unit tests of the run coder around 2^23, frames with long runs through every mode and policy 7-12 at 1 and 4 threads, the verifier's two inputs |
 | `equiv_test.c` | comment on part 5 (why it missed the bug); equiv and damage builds now have `-DP4J_SELFCHECK` (build.sh) |
 | `build.sh` | target `longrun` (native and ASan+UBSan); `cli` builds `p4j-f` (four variants) and `p4j-f-check` (self-check) |
+
+## Lane I: frame decisions (blocks up to 64 MiB, cheaper small-input trial, auto preset rule, one encoding per frame)
+
+CLAUDE 2026-12-17 (lane I, round 2 of the programme, steered by cycles). Report
+`.../native-perf-20261217/lanes/I.md`; numbers in `CHANGES-I.md` (a file of its own, so that the three round-2 lanes
+do not collide in `CHANGES.md`). The frame keeps versions 1 to 4; `FORMAT.md` lists the three changes at the top.
+
+| file | status |
+|---|---|
+| `frame.c` | encoder blocks up to 64 MiB (`J_ONE`; one block for webster, akiyo, devstral), decoder accepts any equal split into at most ceil(n/32 MiB) blocks (`j_valid_block()`); exact trial tries DIRECT_RUN only when half the bytes repeat their predecessor; B2 (copy trial) runs before the rest of the prefilter on 256 KiB-1 MiB blocks (same bytes); `B4_PJM_AUTO` picks strong/fast/mix by runs per byte (`auto_coder()`); P4J versions 1/2 decode run-coded streams in a plain mode that refuses a run of exactly 2^23-1 |
+| `copy.h` | `reduce_step()`: the prefilter can pause and resume with the same output (`reduce_until()` is the uninterrupted run) |
+| `runs.h` | `runs_j_plain_decode()` (lanes/F-verify.md finding 1 closed) |
+| `FORMAT.md` | block-size rule, the closed edge, auto's rule |
+| `equiv_test.c`, `longrun_test.c` | block-size expectations, auto's choice checked against the decoded column, relabelled 3/4 -> 1/2 frames must now be refused |
+| `build.sh` | `cli` also builds `p4j-i` (four variants) |

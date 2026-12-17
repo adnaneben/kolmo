@@ -106,12 +106,22 @@ Per column block 8 + 4R bytes instead of 8: +4 bytes below 64 KiB (none for the 
   at least `b4_bound(n)`). P4B1's path needed 5n + m plus an n-byte staging buffer. Bound: `b4_encode_heap()`.
 - Decoder, per block: 4(m+1) for the inverse's links, plus n for DIFFERENCE's lane buffer, plus m when a symbol
   occurs more than 2^24 times in a column inverted in place (inverse `wide` mode). Bound: `b4_decode_heap()`.
+- CLAUDE 2026-12-17 (lane I): with blocks up to 64 MiB the encoder's block is the whole input up to 64 MiB. Measured
+  peak footprint at one thread (`/usr/bin/time -l`, PJM mix; codec 18 `bench/bin/c18` in brackets): webster 41.5 MB
+  240 MiB (292), akiyo 203 (237), devstral 282 (302); 32 MiB input 194 (239), 64 MiB 394 (423), 64 MiB + 1 (two
+  blocks) 245 (423), 128 MiB 586 (835), 130 MiB 588 (844). Encoder peak at or below codec 18 on all 30 panel files
+  for policies 7, 9 and 12. The decoder's peak is above codec 18's on some files (akiyo 180 against 171 MiB, the
+  feather file 90 against 83, a 64 MiB input 333 against 303; lanes/I.md lists all).
 
 ## Threads
 
 The bytes do not depend on the thread count. Blocks are coded and decoded in parallel; with more decoder threads
 than blocks, each block's inverse gets threads / k of them (histogram, links and chain groups). With one thread the
 R chains of a block are walked interleaved in one task (`inverse.c` `chains()`).
+
+CLAUDE 2026-12-17 (lane I): since the encoder writes one block up to 64 MiB, an input of 32 to 64 MiB is now one
+block, encoded on one thread whatever the thread count (lanes C to F: two blocks, two threads). The decoder still
+uses all its threads inside the block (the R chains).
 
 ## Version 2 (P4J2; lane E, Claude 2026-12-17)
 
