@@ -2,11 +2,14 @@
  *
  * pjtest.c: tests for the PJM second-stage model probe (pjm.c).
  *
- * WHAT: three test modes, each printing one line per unit of work and a final PASS or FAIL line.
+ * WHAT: three test modes (four in the pjtest-seg build), each printing one line per unit of work and a final
+ *       PASS or FAIL line.
  *         pjtest roundtrip FILE...        every FILE is a block-sorted string (one block, as pjbwt writes it).
  *                                         For each preset: encode, decode, compare. For blocks up to 8 MiB also:
  *                                         a capacity of exactly the stream length must succeed with the same
- *                                         bytes, and one byte less must be refused.
+ *                                         bytes, and one byte less must be refused. CLAUDE 2026-12-17
+ *                                         (lane G): for blocks of several segments also the same bytes at four
+ *                                         threads and an exact decode at four threads (in every mode).
  *         pjtest seeds COUNT [LARGE]      COUNT generated inputs of 0..4096 bytes and LARGE (default COUNT/64)
  *                                         of 131072..400000 bytes (the size from which the symbol tree is shaped
  *                                         and sent in the stream), same checks, every preset.
@@ -21,6 +24,14 @@
  *       length and the output buffer has 64 guard bytes on each side that are verified after every call. Built
  *       with AddressSanitizer and UndefinedBehaviorSanitizer (test.sh does both builds) any read or write
  *       outside either buffer, and any undefined arithmetic, stops the run.
+ *         pjtest segments COUNT           CLAUDE 2026-12-17 (lane G): only in a build with a small segment size
+ *                                         (-DPJM_SEG_BYTES=4096: build.sh's pjtest-seg and pjtest-seg-san).
+ *                                         COUNT generated inputs of 0..10 segments, every K = 1..8: same bytes
+ *                                         at 1, 2, 3, 4 and 8 threads, capacity checks at 1 and 4 threads, exact
+ *                                         decode at 1..8 threads, damaged segment tables refused (see
+ *                                         mode_segments()).
+ *       CLAUDE 2026-12-17 (lane G): in the pjtest-seg build the other modes reach K > 1 too (their inputs of
+ *       4 KiB and more are cut into 4 KiB segments), so seeds, roundtrip and corrupt also test segmented streams.
  * WHO:  Claude, 2026-12-17, lane D of the native codec performance programme. New file.
  * SOURCES: none beyond pjm.h. The generator is SplitMix64 (Steele, Lea and Flood, "Fast splittable pseudorandom
  *       number generators", OOPSLA 2014), written from its published three-line definition.
@@ -97,6 +108,21 @@ static size_t check_one(const uint8_t *x, size_t n, int preset, int cap_checks, 
     if (!guard_ok) { printf("FAIL %s: decoder wrote outside its buffer\n", what); return 0; }
     if (rc) { printf("FAIL %s: decoder refused a correct stream\n", what); return 0; }
     if (n && memcmp(x, frame + GUARD, n)) { printf("FAIL %s: round trip differs\n", what); return 0; }
+    /* CLAUDE 2026-12-17 (lane G): the same stream at four threads, and its decode at four threads (only blocks of
+     * several segments use them; pjm_segments()) */
+    if (pjm_segments(n) > 1) {
+        uint8_t *y4 = must(cap);
+        int err = 0;
+        size_t z4 = pjm_enc_t(x, n, y4, cap, preset, NULL, &err, 4);
+        int same = z4 == z && !memcmp(y4, y, z);
+        free(y4);
+        if (!same) { printf("FAIL %s: four threads wrote other bytes\n", what); return 0; }
+        memset(frame, 0xA5, GUARD);
+        memset(frame + GUARD + n, 0x5A, GUARD);
+        rc = pjm_dec_t(y, z, frame + GUARD, n, 4);
+        for (size_t i = 0; i < GUARD; i++) rc |= frame[i] != 0xA5 || frame[GUARD + n + i] != 0x5A;
+        if (rc || memcmp(x, frame + GUARD, n)) { printf("FAIL %s: four-thread decode\n", what); return 0; }
+    }
     if (cap_checks) {
         uint8_t *tight = must(z + GUARD);
         memset(tight + z, 0xC3, GUARD);
@@ -277,6 +303,186 @@ static int mode_corrupt(long count, int argc, char **argv) {
     return bad;
 }
 
+#ifdef PJM_SEG_BYTES
+#define PJM_SEG_BYTES_TEST ((size_t)(PJM_SEG_BYTES))
+/* CLAUDE 2026-12-17 (lane G): segments (stream version 2, pjm.c "STREAM"). Built with a small segment size
+ * (-DPJM_SEG_BYTES=4096, build.sh: pjtest-seg) so that every K = 1..8 is reached with inputs of a few KiB.
+ * For each generated input and preset:
+ *   - K = pjm_segments(n) is the formula of pjm.c and byte 0 says it;
+ *   - the encoder writes the same bytes at 1, 2, 3, 4 and 8 threads, also at exactly the stream's capacity, and
+ *     refuses one byte less, at one thread and at four;
+ *   - the decoder returns the input at 1, 2, 3, 4 and 8 threads (guard bytes checked);
+ *   - damaged segment tables are refused: every K other than the right one, a shaped flag for a segment
+ *     beyond K-1, the reserved bit 3 of byte 0, version 1's first byte, each segment length set to 0..3, to more than the
+ *     stream holds, and to 0xFFFFFFFF, and the stream cut inside the table; each length moved by one byte either
+ *     way must be refused or decode without damage (counted).
+ * Inputs: the shapes of generate(), and on purpose runs that cross segment boundaries, a symbol that occurs in
+ * one segment only, and blocks of one symbol. */
+static int guarded_dec_t(const uint8_t *stream, size_t z, uint8_t *frame, size_t n, int threads, int *guard_ok) {
+    uint8_t *in = must(z ? z : 1);
+    memcpy(in, stream, z);
+    memset(frame, 0xA5, GUARD);
+    memset(frame + GUARD + n, 0x5A, GUARD);
+    int rc = pjm_dec_t(in, z, frame + GUARD, n, threads);
+    free(in);
+    *guard_ok = 1;
+    for (size_t i = 0; i < GUARD; i++)
+        if (frame[i] != 0xA5 || frame[GUARD + n + i] != 0x5A) *guard_ok = 0;
+    return rc;
+}
+/* must be refused, and must not write outside the output buffer */
+static int must_refuse(const uint8_t *s, size_t z, uint8_t *frame, size_t n, const char *what, const char *how) {
+    int guard_ok, bad = 0;
+    for (int t = 1; t <= 4; t *= 4) {
+        int rc = guarded_dec_t(s, z, frame, n, t, &guard_ok);
+        if (!guard_ok || !rc) {
+            printf("FAIL %s: %s was %s at %d thread(s)\n", what, how, guard_ok ? "accepted" : "written outside", t);
+            bad = 1;
+        }
+    }
+    return bad;
+}
+static int mode_segments(long count) {
+    const size_t seg = PJM_SEG_BYTES_TEST, biggest = 10 * seg;
+    const size_t cap = pjm_bound(biggest);
+    uint8_t *x = must(biggest), *y = must(cap), *y2 = must(cap + GUARD), *d = must(cap);
+    uint8_t *frame = must(biggest + 2 * GUARD);
+    int bad = 0;
+    long perK[9] = {0}, damaged = 0, refused_pm1 = 0, decoded_pm1 = 0;
+    for (long s = 0; s < count && !bad; s++) {
+        rng_state = 0x5E650000u + (uint64_t)s;
+        /* sizes around every multiple of the segment size, 0 .. 10 segments */
+        size_t n = (size_t)below(11) * seg;
+        if (below(3)) { /* within 32 bytes of the multiple, either side */
+            const int64_t m = (int64_t)n + (int64_t)below(65) - 32;
+            n = m < 0 ? 0 : (size_t)m > biggest ? biggest : (size_t)m;
+        }
+        unsigned kind = (unsigned)below(11);
+        if (kind < 8) {
+            generate(x, n, kind);
+        } else if (kind == 8) { /* runs across every boundary: long runs of few symbols */
+            for (size_t i = 0; i < n;) {
+                uint8_t c = (uint8_t)below(3);
+                size_t len = 1 + below((uint32_t)seg * 2);
+                for (; len && i < n; len--) x[i++] = c;
+            }
+        } else if (kind == 9) { /* a symbol that occurs in one segment only */
+            generate(x, n, 3);
+            if (n) {
+                size_t K = pjm_segments(n), k = below((uint32_t)K), lo = n * k / K, hi = n * (k + 1) / K;
+                for (size_t i = 0; i < n; i++) if (x[i] == 0xEE) x[i] = 0xED;
+                for (size_t i = lo; i < hi; i += 1 + below(64)) x[i] = 0xEE;
+            }
+        } else { /* one symbol */
+            memset(x, (int)below(256), n);
+        }
+        const size_t K = pjm_segments(n);
+        const size_t want = n / seg < 1 ? 1 : n / seg > 8 ? 8 : n / seg;
+        if (K != want) {
+            printf("FAIL seg %ld: pjm_segments(%zu) = %zu, expected %zu\n", s, n, K, want);
+            bad = 1;
+            break;
+        }
+        perK[K]++;
+        for (int p = 0; p < 5 && !bad; p++) {
+            char what[128];
+            snprintf(what, sizeof what, "seg %ld kind %u n %zu K %zu preset %s", s, kind, n, K, PRESET_NAME[p]);
+            int err = 0;
+            size_t z = pjm_enc_t(x, n, y, cap, PRESETS[p], NULL, &err, 1);
+            if (!z || err) { printf("FAIL %s: encoder returned 0\n", what); bad = 1; break; }
+            if (n && (((y[0] >> 4) & 7) + 1u != K || !(y[0] & 0x80))) {
+                printf("FAIL %s: byte 0 %02x\n", what, y[0]);
+                bad = 1;
+                break;
+            }
+            static const int TH[5] = {1, 2, 3, 4, 8};
+            for (int t = 1; t < 5 && !bad; t++) {
+                size_t z2 = pjm_enc_t(x, n, d, cap, PRESETS[p], NULL, &err, TH[t]);
+                if (z2 != z || memcmp(d, y, z)) {
+                    printf("FAIL %s: %d threads wrote other bytes\n", what, TH[t]);
+                    bad = 1;
+                }
+            }
+            for (int t = 1; t <= 4 && !bad; t *= 4) { /* exact capacity and one byte less, 1 and 4 threads */
+                memset(y2 + z, 0xC3, GUARD);
+                size_t z2 = pjm_enc_t(x, n, y2, z, PRESETS[p], NULL, &err, t);
+                int same = z2 == z && !memcmp(y2, y, z);
+                size_t z3 = z > 1 ? pjm_enc_t(x, n, y2, z - 1, PRESETS[p], NULL, &err, t) : 0;
+                for (size_t i = 0; i < GUARD; i++) same &= y2[z + i] == 0xC3;
+                if (!same || z3) { printf("FAIL %s: capacity checks at %d threads\n", what, t); bad = 1; }
+            }
+            for (int t = 0; t < 5 && !bad; t++) {
+                int guard_ok, rc = guarded_dec_t(y, z, frame, n, TH[t], &guard_ok);
+                if (!guard_ok || rc || (n && memcmp(frame + GUARD, x, n))) {
+                    printf("FAIL %s: decode at %d threads (rc %d, guards %d)\n", what, TH[t], rc, guard_ok);
+                    bad = 1;
+                }
+            }
+            if (bad || !n) continue;
+            /* damaged headers */
+            const size_t hdr = K > 1 ? 2 + 4 * (K - 1) : 1;
+            char how[96];
+            for (unsigned k2 = 1; k2 <= 8 && !bad; k2++) {
+                if (k2 == K) continue;
+                memcpy(d, y, z);
+                d[0] = (uint8_t)((d[0] & 0x8F) | (k2 - 1) << 4);
+                snprintf(how, sizeof how, "K %u instead of %zu", k2, K);
+                bad |= must_refuse(d, z, frame, n, what, how);
+                damaged++;
+            }
+            for (unsigned b = (unsigned)K - 1; K > 1 && b < 8 && !bad; b++) { /* byte 1: segments 1..K-1 */
+                memcpy(d, y, z);
+                d[1] |= (uint8_t)(1u << b);
+                bad |= must_refuse(d, z, frame, n, what, "a shaped-mask bit at or above K");
+                damaged++;
+            }
+            memcpy(d, y, z);
+            d[0] |= 8u;
+            bad |= must_refuse(d, z, frame, n, what, "the reserved bit 3 of byte 0");
+            damaged++;
+            memcpy(d, y, z);
+            d[0] = (uint8_t)(0x40 | (y[0] & 3));
+            bad |= must_refuse(d, z, frame, n, what, "a version 1 first byte");
+            damaged++;
+            for (size_t cut = 0; cut < hdr + 4 && cut < z && !bad; cut++) {
+                bad |= must_refuse(y, cut, frame, n, what, "a stream cut inside the segment table");
+                damaged++;
+            }
+            for (size_t k = 0; k + 1 < K && !bad; k++) {
+                const uint8_t *q = y + 2 + 4 * k;
+                const uint32_t len = (uint32_t)q[0] | (uint32_t)q[1] << 8 | (uint32_t)q[2] << 16 | (uint32_t)q[3] << 24;
+                const uint32_t vals[7] = {0, 1, 2, 3, (uint32_t)z, 0xFFFFFFFFu, (uint32_t)(z - hdr)};
+                for (int v = 0; v < 7 && !bad; v++) {
+                    memcpy(d, y, z);
+                    for (int i = 0; i < 4; i++) d[2 + 4 * k + i] = (uint8_t)(vals[v] >> (8 * i));
+                    snprintf(how, sizeof how, "segment %zu length %u (was %u)", k, vals[v], len);
+                    bad |= must_refuse(d, z, frame, n, what, how);
+                    damaged++;
+                }
+                for (int delta = -1; delta <= 1 && !bad; delta += 2) {
+                    memcpy(d, y, z);
+                    const uint32_t nl = len + (uint32_t)delta;
+                    for (int i = 0; i < 4; i++) d[2 + 4 * k + i] = (uint8_t)(nl >> (8 * i));
+                    int guard_ok, rc = guarded_dec_t(d, z, frame, n, 1, &guard_ok);
+                    if (!guard_ok) {
+                        printf("FAIL %s: segment %zu length %+d wrote outside\n", what, k, delta);
+                        bad = 1;
+                    }
+                    if (rc) refused_pm1++;
+                    else decoded_pm1++;
+                }
+            }
+        }
+    }
+    printf("%s segments: %ld inputs, by K:", bad ? "FAIL" : "ok", count);
+    for (int k = 1; k <= 8; k++) printf(" %d:%ld", k, perK[k]);
+    printf(", %ld damaged tables refused, lengths moved by one byte: %ld refused, %ld decoded without damage\n",
+           damaged, refused_pm1, decoded_pm1);
+    free(x); free(y); free(y2); free(d); free(frame);
+    return bad;
+}
+#endif
+
 int main(int argc, char **argv) {
     int bad;
     if (argc >= 3 && !strcmp(argv[1], "roundtrip")) {
@@ -290,8 +496,15 @@ int main(int argc, char **argv) {
         long count = strtol(argv[2], NULL, 10);
         if (count < 0) return 1;
         bad = mode_corrupt(count, argc - 3, argv + 3);
+#ifdef PJM_SEG_BYTES
+    } else if (argc >= 3 && !strcmp(argv[1], "segments")) { /* CLAUDE 2026-12-17 (lane G) */
+        long count = strtol(argv[2], NULL, 10);
+        if (count < 0) return 1;
+        bad = mode_segments(count);
+#endif
     } else {
-        fprintf(stderr, "usage: pjtest roundtrip FILE... | pjtest seeds COUNT [LARGE] | pjtest corrupt COUNT FILE...\n");
+        fprintf(stderr, "usage: pjtest roundtrip FILE... | pjtest seeds COUNT [LARGE] | pjtest corrupt COUNT FILE...\n"
+                        "       pjtest segments COUNT   (builds with -DPJM_SEG_BYTES=..., such as pjtest-seg)\n");
         return 1;
     }
     printf("%s\n", bad ? "FAIL" : "PASS");

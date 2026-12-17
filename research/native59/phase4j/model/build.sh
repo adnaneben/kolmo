@@ -8,6 +8,8 @@
 #       pjtest   round trip, seeded inputs, damaged streams (normal build)
 #       pjtest-san  the same with AddressSanitizer and UndefinedBehaviorSanitizer
 #       pjdrive-stats  pjdrive with -DPJ_STATS: the encoder prints coded bytes per decision class on stderr
+#       pjtest-seg, pjtest-seg-san  pjtest with 4 KiB segments (CLAUDE 2026-12-17, lane G)
+#       pjcyc    cycles and instructions of the model stage alone (CLAUDE 2026-12-17, lane G)
 # WHO:  Claude, 2026-12-17, lane D of the native codec performance programme. New file.
 # No derived file (BRIEF rule 3) is compiled or read: only pjm.c, the tools here, phase4b/sort.c, phase4b/inverse.c
 # (for pjbwt's optional self-check) and src/algo/par.c.
@@ -24,7 +26,15 @@ SORT="$p4b/sort.c $root/src/algo/par.c"
 cc $W -I. -I"$p4b" -I"$root/src" pjbwt.c $SORT "$p4b/inverse.c" -lpthread -o "$d/pjbwt"
 cc $W -I. -I"$p4b" -I"$root/src" pjdrive.c pjm.c $SORT -lpthread -o "$d/pjdrive"
 cc $W -DPJ_STATS -I. -I"$p4b" -I"$root/src" pjdrive.c pjm.c $SORT -lpthread -lm -o "$d/pjdrive-stats"
-cc $W -I. pjtest.c pjm.c -o "$d/pjtest"
-cc -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-   -fno-omit-frame-pointer -I. pjtest.c pjm.c -o "$d/pjtest-san"
-echo "built: $d/pjbwt $d/pjdrive $d/pjdrive-stats $d/pjtest $d/pjtest-san"
+# CLAUDE 2026-12-17 (lane G): pjm.c now uses Kolmo's thread helper (src/algo/par.c) for its segments, so the
+# tests link it too. pjtest-seg and pjtest-seg-san use 4 KiB segments (-DPJM_SEG_BYTES=4096) so that every
+# segment count is reached with small inputs (pjtest.c, mode segments); their streams are only readable by a
+# build with the same value. pjcyc: cycles and instructions of the model stage alone (pjcyc.c).
+PAR="$root/src/algo/par.c -lpthread"
+SAN="-std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer"
+cc $W -I. -I"$root/src" pjtest.c pjm.c $PAR -o "$d/pjtest"
+cc $SAN -I. -I"$root/src" pjtest.c pjm.c $PAR -o "$d/pjtest-san"
+cc $W -DPJM_SEG_BYTES=4096 -I. -I"$root/src" pjtest.c pjm.c $PAR -o "$d/pjtest-seg"
+cc $SAN -DPJM_SEG_BYTES=4096 -I. -I"$root/src" pjtest.c pjm.c $PAR -o "$d/pjtest-seg-san"
+cc $W -I. -I"$root/src" pjcyc.c pjm.c $PAR -o "$d/pjcyc"
+echo "built: $d/pjbwt $d/pjdrive $d/pjdrive-stats $d/pjtest $d/pjtest-san $d/pjtest-seg $d/pjtest-seg-san $d/pjcyc"

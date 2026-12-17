@@ -274,7 +274,9 @@ static unsigned inspect(const uint8_t *f,size_t z,unsigned n,int policy,unsigned
             memcpy(s,st,sz);
             int ok;
             if(coder) ok=!pjm_dec(s,sz,col,m);
-            else ok=(version>2?runs_j_decode(col,m,s,sz,NULL):runs_fast_decode(col,m,s,sz))==(int)m;
+            /* CLAUDE 2026-12-17 (lane R2): escape mode in versions 3 and 6 (was version > 2); PJM columns are now
+             * lane G's stream version 2, decoded by the same pjm_dec() */
+            else ok=(version==3 || version==6?runs_j_decode(col,m,s,sz,NULL):runs_fast_decode(col,m,s,sz))==(int)m;
             check(ok,"F block string decodes on its own",i,mode);
             size_t longest=0; unsigned big=0;
             if(ok) runs_of(col,m,&longest,&big);
@@ -304,8 +306,10 @@ static void frame_case(const char *kind,const uint8_t *x,unsigned n,int policy,i
     }
     unsigned modes; size_t longest;
     unsigned big=inspect(f1,z1,n,policy,&modes,&longest);
-    unsigned version=f1[3],base=policy==B4_P4J?1:2;
-    check(version==(big?base+2:base),"F version 3/4 exactly when a run-coded run >= 2^23-1",version,big);
+    /* CLAUDE 2026-12-17 (lane R2): the PJM policies write versions 5 (plain) and 6 (escape); was 2 and 4. The
+     * check names keep "1/2" and "3/4" for the plain and escape versions of either layout. */
+    unsigned version=f1[3],base=policy==B4_P4J?1:5,escv=policy==B4_P4J?3:6;
+    check(version==(big?escv:base),"F version 3/4 exactly when a run-coded run >= 2^23-1",version,big);
     if(force && !prefilter) check(modes==1u<<method,"F forced mode is the block's mode",modes,method);
     fescaped+=big>0;
     /* relabel to the other mode's version, CRC recomputed. Version 1/2 -> 3/4: refused (no escape in the frame).
@@ -318,11 +322,11 @@ static void frame_case(const char *kind,const uint8_t *x,unsigned n,int policy,i
     {
         uint8_t *g=xmalloc(z1);
         memcpy(g,f1,z1);
-        g[3]=(uint8_t)(version>2?version-2:version+2);
+        g[3]=(uint8_t)(version==escv?base:escv); /* CLAUDE 2026-12-17 (lane R2): was version +- 2 */
         wr32(g+12,kolmo_crc32c(kolmo_crc32c(kolmo_crc32c(0,g,12),g+16,z1-16),x,n));
         memset(back,0,n);
         int r=b4_unpack(g,z1,back,n,1);
-        if(version<=2) check(r!=0,"F version 1/2 frame relabelled 3/4 refused",version,(unsigned long)r);
+        if(version==base) check(r!=0,"F version 1/2 frame relabelled 3/4 refused",version,(unsigned long)r); /* CLAUDE 2026-12-17 (lane R2): was version <= 2 */
         else {
             check(r!=0,"F version 3/4 frame relabelled 1/2 refused",version,0); /* CLAUDE 2026-12-17 (lane I): was "refused or exact" */
             frelabel_same+=r==0;

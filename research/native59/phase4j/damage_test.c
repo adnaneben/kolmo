@@ -89,7 +89,7 @@ int main(int argc,char **argv) {
         refuse(fr,z-1,back,n,"cut",z-1,argv[a]);
         /* CLAUDE 2026-12-17 (lane E): every other coder byte of every column block, CRC recomputed */
         unsigned long coders=0;
-        if(fr[3]==2) {
+        if(fr[3]==5 || fr[3]==6) { /* CLAUDE 2026-12-17 (lane R2): the P4J2 layout is now versions 5 and 6; was fr[3]==2 */
             size_t e=16;
             for(unsigned i=0;i<count;i++) {
                 unsigned mode=fr[e+4];

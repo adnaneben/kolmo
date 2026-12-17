@@ -150,8 +150,10 @@ cli() {
     # p4j-f-check: p4j-f with the encoder self-check (-DP4J_SELFCHECK), native only, not for measurements
     run $CC $OPT -std=c11 -Wall -Wextra -DP4J_CLI_POLICY=B4_PJM_MIX $SELFCHECK -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-f-check"
     # CLAUDE 2026-12-17 (lane I): and p4j-i (lane I's frame decisions, default policy B4_PJM_MIX), same four variants
-    for v in b c e f i; do
-        PV=""; [ $v = b ] && PV="-DP4J_CLI_POLICY=6"; [ $v = e ] || [ $v = f ] || [ $v = i ] && PV="-DP4J_CLI_POLICY=B4_PJM_MIX"
+    # CLAUDE 2026-12-17 (lane R2): and p4j-r2 (lanes G, H and I merged; default policy B4_PJM_MIX). The older
+    # names are kept for the build commands, but every variant is now built from the merged sources.
+    for v in b c e f i r2; do
+        PV=""; [ $v = b ] && PV="-DP4J_CLI_POLICY=6"; [ $v = e ] || [ $v = f ] || [ $v = i ] || [ $v = r2 ] && PV="-DP4J_CLI_POLICY=B4_PJM_MIX"
         run $CC $OPT -std=c11 -Wall -Wextra $PV -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v"
         run $CC $OPT -std=c11 -Wall -Wextra $PV -DP4J_SCALAR -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v-scalar"
         if [ -n "$X86" ]; then

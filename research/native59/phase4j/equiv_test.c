@@ -529,7 +529,18 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
     if(!b4_unpack(f1,z1,back,n+1,1)) fail("P4J2 frame accepted with length n+1",n);
     if(n && !b4_unpack(f1,z1,back,n-1,1)) fail("P4J2 frame accepted with length n-1",n);
     if(b4_decode_heap(f1,z1,n,1)==SIZE_MAX) fail("P4J2 decode heap",n);
-    if(memcmp(f1,"P4J\2",4) || rd32(f1+4)!=n) fail("P4J2 header",n);
+    /* CLAUDE 2026-12-17 (lane R2): the PJM policies now write frame version 5 (P4J2 layout, PJM stream version 2
+     * columns; frame.c j_magic()); part 6's inputs have no run of 2^23-1 bytes, so never 6. Was "P4J\2". A copy
+     * relabelled 2 or 4 (the versions with PJM version 1 columns), CRC recomputed, must be refused. */
+    if(memcmp(f1,"P4J\5",4) || rd32(f1+4)!=n) fail("P4J2 header",n);
+    for(int v=2;v<=4;v+=2) {
+        uint8_t *g=xmalloc(z1);
+        memcpy(g,f1,z1);
+        g[3]=(uint8_t)v;
+        wr32(g+12,p6_crc(g,z1,x,n));
+        if(!b4_unpack(g,z1,back,n,1)) fail("P4J2 frame relabelled version 2 or 4 accepted",n);
+        free(g);
+    }
     /* CLAUDE 2026-12-17 (lane I): T_ONE, was T_BIG */
     unsigned count=(unsigned)(((size_t)n+T_ONE-1)/T_ONE),block=count?(unsigned)(((size_t)n+count-1)/count):0;
     if(rd32(f1+8)!=block) fail("P4J2 block size",n);
@@ -548,7 +559,9 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
              * auto_coder() gives for the block's column (runs per byte: < 0.55 strong, < 0.70 fast, else mix),
              * checked on the column decoded here from the PJM stream. Was: coder 2 or 4. */
             if(want?coder!=want:(coder<2 || coder>4)) fail("P4J2 coder byte is not the policy's preset",n);
-            if((st[0]&0xF8)!=0x40 || (st[0]&3u)+1!=coder) fail("P4J2 stream preset differs from the coder byte",n);
+            /* CLAUDE 2026-12-17 (lane R2): PJM stream version 2 (lane G): first byte 1 0 K-1 S0 0 preset, so
+             * (b & 0x88) == 0x80; was (b & 0xF8) == 0x40 (version 1). The preset bits are unchanged. */
+            if((st[0]&0x88)!=0x80 || (st[0]&3u)+1!=coder) fail("P4J2 stream preset differs from the coder byte",n);
             if(!want) {
                 uint8_t *colb=xmalloc((size_t)m+1);
                 if(pjm_dec(st,len-(mode==COPIED_COLUMN?4:0),colb,m)) fail("P4J2 auto column does not decode",n);
