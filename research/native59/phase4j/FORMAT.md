@@ -10,6 +10,23 @@
 > (section "Long runs" at the end). Lane C's rank-0 continuation, described here until lane E, could not be
 > decoded (lanes/E-verify.md, finding 1). Every other frame keeps version 1 or 2 and its bytes. The decoder reads
 > versions 1 to 4.
+>
+> **CLAUDE 2026-12-17 (lane I): three changes, no new version.**
+> 1. **Blocks up to 64 MiB.** The block size B in the header may now be any equal split of n into k blocks with
+>    1 <= k <= ceil(n / 32 MiB) (header table below). The encoder writes k = 1, one block, when n <= 64 MiB, and
+>    k = 2 above (n is at most `B4_MAX` = 128 MiB): one block of 128 MiB took more encoder memory than codec 18
+>    (881 against 835 MiB on a 128 MiB input; lanes/I.md), one of 64 MiB less (394 against 423). Every frame lanes C
+>    to F wrote (k = ceil(n / 32 MiB)) is still valid and decodes as before; for n <= 32 MiB nothing changes (k = 1
+>    is the only value). A decoder of lanes C to F refuses the new frames of more than 32 MiB (its block-size test),
+>    so no reader can misread them. Why no version bump: no frame that was valid changes its bytes or its meaning;
+>    only the encoder's choice changed. Inputs larger than 128 MiB are not one frame: the command-line shell
+>    (`kwrap.h`, `KW_SEG_MAX` = `B4_MAX`) cuts them into independent frames of 128 MiB.
+> 2. **One encoding for the 2^23 - 1 edge** (lanes/F-verify.md, finding 1): in versions 1 and 2 a run-coded
+>    stream with a run of exactly 2^23 - 1 bytes is now refused (section "Long runs"). The encoder never wrote one
+>    since lane F (it writes such a frame as version 3 or 4), so no frame of this encoder changes. Frames that lane
+>    C or E wrote with such a run (research binaries p4j-c, p4j-e) no longer decode.
+> 3. **Policy 12 (`B4_PJM_AUTO`)** picks strong, fast or mix per block from the column's runs per byte (section
+>    "Version 2"). Same entries and streams; only the encoder's choice changed.
 
 P4J1 is the frame written by policy `B4_P4J` (= 7) of `phase4j/frame.c`. It is P4B1 (Codex, `phase4b/frame.c`,
 commit `e998066d`) with larger blocks, 32-bit entry fields and sampled rows. The block modes, their payloads and the
@@ -24,7 +41,7 @@ All integers are little-endian.
 |---:|---:|---|
 | 0 | 4 | magic `P4J` and version byte 1: `50 34 4A 01` (P4B1's magic is `P4B1`) |
 | 4 | 4 | n, original length (at most `B4_MAX` = 128 MiB; the caller passes the same n to the decoder) |
-| 8 | 4 | block size B = ceil(n / k), k = ceil(n / 32 MiB): one block when n <= 32 MiB, otherwise k equal blocks of at most 32 MiB (the last may be up to k-1 bytes shorter). 0 when n = 0. The decoder refuses any other value. |
+| 8 | 4 | block size B. CLAUDE 2026-12-17 (lane I): n > 0: B = ceil(n / k) for a block count k with 1 <= k <= ceil(n / 32 MiB); the frame then holds ceil(n / B) blocks of B bytes, the last up to k-1 bytes shorter. The decoder computes k = ceil(n / B) from B and refuses B unless 1 <= B <= n, k <= ceil(n / 32 MiB) and B = ceil(n / k) (`frame.c` `j_valid_block()`). The encoder writes k = 1 (B = n) when n <= 64 MiB, k = 2 above. 0 when n = 0. (Lanes C to F: B = ceil(n / k) with k = ceil(n / 32 MiB) exactly, still accepted.) |
 | 12 | 4 | CRC-32C, as P4B1: `crc32c(crc32c(crc32c(0, bytes 0..11), bytes 16..z-1), original bytes)` |
 
 ## Entry table (immediately after the header)
@@ -89,12 +106,22 @@ Per column block 8 + 4R bytes instead of 8: +4 bytes below 64 KiB (none for the 
   at least `b4_bound(n)`). P4B1's path needed 5n + m plus an n-byte staging buffer. Bound: `b4_encode_heap()`.
 - Decoder, per block: 4(m+1) for the inverse's links, plus n for DIFFERENCE's lane buffer, plus m when a symbol
   occurs more than 2^24 times in a column inverted in place (inverse `wide` mode). Bound: `b4_decode_heap()`.
+- CLAUDE 2026-12-17 (lane I): with blocks up to 64 MiB the encoder's block is the whole input up to 64 MiB. Measured
+  peak footprint at one thread (`/usr/bin/time -l`, PJM mix; codec 18 `bench/bin/c18` in brackets): webster 41.5 MB
+  240 MiB (292), akiyo 203 (237), devstral 282 (302); 32 MiB input 194 (239), 64 MiB 394 (423), 64 MiB + 1 (two
+  blocks) 245 (423), 128 MiB 586 (835), 130 MiB 588 (844). Encoder peak at or below codec 18 on all 30 panel files
+  for policies 7, 9 and 12. The decoder's peak is above codec 18's on some files (akiyo 180 against 171 MiB, the
+  feather file 90 against 83, a 64 MiB input 333 against 303; lanes/I.md lists all).
 
 ## Threads
 
 The bytes do not depend on the thread count. Blocks are coded and decoded in parallel; with more decoder threads
 than blocks, each block's inverse gets threads / k of them (histogram, links and chain groups). With one thread the
 R chains of a block are walked interleaved in one task (`inverse.c` `chains()`).
+
+CLAUDE 2026-12-17 (lane I): since the encoder writes one block up to 64 MiB, an input of 32 to 64 MiB is now one
+block, encoded on one thread whatever the thread count (lanes C to F: two blocks, two threads). The decoder still
+uses all its threads inside the block (the R chains).
 
 ## Version 2 (P4J2; lane E, Claude 2026-12-17)
 
@@ -116,6 +143,10 @@ Written by policies 8-12. Everything above holds, with these differences:
   mode must have 0 (DIRECT_RUN keeps the run coder). The policies write 1, 2, 3 or 4 for their preset;
   `B4_PJM_AUTO` (12) picks strong or mix per block (mix when the column has more than 0.7 runs per byte, lane D's
   rule) and writes the one it used. The encoder never writes 0 in a version-2 column entry, the decoder accepts it.
+  CLAUDE 2026-12-17 (lane I): `B4_PJM_AUTO` now counts the runs of the block's column (r = runs / m, in integers:
+  100 runs < 55 m, 100 runs < 70 m) and writes strong (3+1 = 4) when r < 0.55, fast (3) when 0.55 <= r < 0.70, mix
+  (2) when r >= 0.70 (`frame.c` `auto_coder()`; why and what it promises: the comment there and lanes/I.md). The
+  decoder needs nothing new: the entry and the stream's first byte name the preset, as for every policy.
 - **Payload of a column block coded by PJM**: COLUMN and DIFFERENCE: the PJM stream of the m-byte column (`pjm.c`,
   "STREAM": first byte `0x40 | shaped << 2 | preset`, then one arithmetic-coded stream ending in a 4-byte flush);
   COPIED_COLUMN: the u32 m, then that stream. The stream's preset must equal coder - 1, and the stream must be at
@@ -171,13 +202,20 @@ The extra cost is one decision per bit length of E plus its k bits, about 2 log2
 **When the encoder writes 3 or 4.** `frame.c` codes every run-coder stream of a P4J frame with the escape and
 writes version 3 or 4 exactly when at least one stream of the frame holds a run of at least 2^23 - 1 bytes;
 otherwise it writes version 1 or 2, whose streams are then byte for byte those of the run coder without the escape.
-The decoder reads versions 1 and 2 without the escape (a length of 2^23 - 1 is a run of that length) and versions
+The decoder reads versions 1 and 2 without the escape (a length of 2^23 - 1 is a run of that length; CLAUDE
+2026-12-17 (lane I): now refused, see the end of this paragraph) and versions
 3 and 4 with it, and **refuses a version 3 or 4 frame in which no stream uses the escape**, so each frame the
 encoder writes has one version. One case can keep two readings: E = 1 is a single false decision, which leaves the
 coder's lower bound unchanged, so a stream whose only escaped run is its last run and has exactly 2^23 - 1 bytes
 has the same bytes with and without the escape unless that decision makes the coder emit a byte. Such a frame
 (version 3 or 4) then also decodes, to the same output, when relabelled 1 or 2 with the CRC recomputed (seen in
 `longrun_test.c`: two such streams in its unit part). The encoder never writes the relabelled form.
+
+CLAUDE 2026-12-17 (lane I): **that case is closed.** In versions 1 and 2 the run decoder now refuses a run of
+exactly 2^23 - 1 bytes in any run-coded stream (`runs.h` `runs_j_plain_decode()`; P4B1 frames keep Codex's decoder,
+where no run can reach that length). The encoder writes every stream with such a run as version 3 or 4, so each
+frame it writes is still valid, and the relabelled version 1/2 form of the edge case is refused: every frame has one
+version. `longrun_test.c` now requires the refusal (unit part U2 and every frame case of part F).
 
 **Which existing frames change.** None that a decoder could read before lane F, except one kind: a P4J1/P4J2 frame
 whose run-coded streams held a run of exactly 2^23 - 1 bytes was valid in versions 1 and 2 and is now written as

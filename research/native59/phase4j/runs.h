@@ -355,7 +355,15 @@ RF_INLINE int rf_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned limi
         unsigned len=rf_get_number(&a,m.run+ctx,22);
         /* CLAUDE 2026-12-17 (lane F): in escape mode the length RF_RUN_MAX is followed by E >= 1, and the run is
          * RF_RUN_MAX - 1 + E bytes (64-bit sum: E can be up to 2^32-1), checked against the bytes left. */
-        if(wide && len==RF_RUN_MAX) {
+        /* CLAUDE 2026-12-17 (lane I): wide == 2 is the plain mode of a P4J frame (versions 1 and 2): a run of
+         * exactly RF_RUN_MAX bytes is refused there. Since lane F the encoder writes every P4J stream that holds
+         * a run of RF_RUN_MAX bytes or more in escape mode (version 3 or 4), so no frame it writes has one in
+         * plain mode; refusing it removes the last case with two valid encodings (lanes/F-verify.md, finding 1:
+         * a stream whose only escape is its last run with E = 1 can have the same bytes in both modes, so the
+         * version 3/4 frame relabelled 1/2 also decoded). wide == 0 (P4B1, Codex's decoder) is unchanged; a
+         * P4B1 block is at most 4 MiB, so no run there can reach RF_RUN_MAX anyway. */
+        if(wide==2 && len==RF_RUN_MAX) return 0;
+        if(wide==1 && len==RF_RUN_MAX) { /* CLAUDE 2026-12-17 (lane I): was `wide &&` (wide is 0, 1 or 2 now) */
             if(!esc) rf_wide_init(&w);
             uint64_t full=(uint64_t)RF_RUN_MAX-1+rf_get_wide(&a,&w);
             esc++;
@@ -392,6 +400,11 @@ static int runs_fast_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned 
 static inline int runs_j_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned limit,unsigned *escapes) {
     if(escapes) *escapes=0;
     return rf_decode(out,n,src,limit,1,escapes);
+}
+/* CLAUDE 2026-12-17 (lane I): plain mode for the run-coded streams of P4J versions 1 and 2: the old decoder, except
+ * that a run of exactly RF_RUN_MAX bytes is refused (see rf_decode(), wide == 2). */
+static inline int runs_j_plain_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned limit) {
+    return rf_decode(out,n,src,limit,2,NULL);
 }
 /* Drop-in for Codex's single entry point runs() of phase4b/runs.h, same arguments and results. */
 static inline int runs_fast(const uint8_t *x,uint8_t *out,unsigned n,uint8_t *dst,const uint8_t *src,unsigned limit) {

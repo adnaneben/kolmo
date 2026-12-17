@@ -46,16 +46,33 @@ static inline uint32_t roll6(uint32_t a,uint8_t out,uint8_t in) {
  * the parquet file and the zip were at 0.97-1.00 and never reach 7/8. Blocks the test stops wrongly lose only
  * the copy (they are then coded as COLUMN, which the decoder accepts as before). The decision depends only on
  * the block's bytes, so it is the same for every thread count. */
-static unsigned reduce_until(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap,unsigned check) {
-    unsigned used=0;
-    uint32_t a=0;
-    int valid=0; /* CLAUDE 2026-12-17 C6: a == hash6(x+i-6) whenever valid */
-    for(unsigned i=0;i<n;) {
-        if(n-used<6) return 0;
-        if(used>cap) return 0; /* CLAUDE 2026-12-17 C7: the caller would reject this result */
+/* CLAUDE 2026-12-17 (lane I): reduce_until() can now PAUSE and be resumed, with exactly the same output. Why: in the
+ * P4J frame a block of 256 KiB to 1 MiB ran the prefilter over the whole block and only then lane B's copy trial
+ * (B2, copy_pays()), which on loghub-1m and silesia-xml-1m says "no copy": the full prefilter, about a quarter of
+ * those files' encode time, was wasted. frame.c (encode_column_j()) now pauses the prefilter right after B3's
+ * prefix test at n/8 has passed, runs B2, and resumes only when B2 says the copy pays. The decisions and bytes are
+ * those of the uninterrupted run: the state below is the loop's whole state, and a resumed iteration re-runs the
+ * two failure tests at the top of the loop, which passed with the same values before the pause.
+ * ReduceAt holds the loop state (i, used, a, valid, check as in Codex's/lane B's loop). reduce_step() runs the
+ * loop from that state; it stops at the top of the first iteration with i >= pause, AFTER the B3 test of that
+ * iteration (so pausing at pause = check means "B3 has just passed"). Returns 1 when finished (the result is
+ * r->used, 0 meaning "no reduction" as before), 0 when paused, -1 when the loop gave up (C7, B3 or the 6-byte
+ * room test: the result is 0, "no reduction"). reduce_until() is the uninterrupted run, unchanged in behaviour. */
+typedef struct { unsigned i,used,check; uint32_t a; int valid; } ReduceAt;
+static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap,unsigned pause) {
+    unsigned i=r->i,used=r->used,check=r->check;
+    uint32_t a=r->a;
+    int valid=r->valid;
+    for(;i<n;) {
+        if(n-used<6) return -1;
+        if(used>cap) return -1; /* CLAUDE 2026-12-17 C7: the caller would reject this result */
         if(i>=check) { /* CLAUDE 2026-12-17 B3: the prefix test, once */
-            if((uint64_t)used*32>(uint64_t)i*31) return 0;
+            if((uint64_t)used*32>(uint64_t)i*31) return -1;
             check=UINT32_MAX;
+        }
+        if(i>=pause) { /* CLAUDE 2026-12-17 (lane I): pause here; a resumed call starts this iteration again */
+            r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid;
+            return 0;
         }
         if(i>=6) {
             if(!valid) { a=hash6(x+i-6); valid=1; }
@@ -80,7 +97,13 @@ static unsigned reduce_until(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *di
         if(valid) a=roll6(a,x[i-6],x[i]); /* CLAUDE 2026-12-17 C6: now hash6(x+i-5), the next window */
         i++;
     }
-    return used;
+    r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid;
+    return 1;
+}
+/* CLAUDE 2026-12-17 (lane I): the uninterrupted run (lane B's reduce_until(), now a wrapper of reduce_step()) */
+static unsigned reduce_until(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap,unsigned check) {
+    ReduceAt r={.check=check};
+    return reduce_step(&r,x,n,z,dict,cap,UINT32_MAX)==1?r.used:0;
 }
 /* CLAUDE 2026-12-17 B3: Codex's reduce() (with C6 and C7) is reduce_until() without the prefix test. */
 static unsigned reduce(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap) {

@@ -43,7 +43,8 @@ typedef struct {
     unsigned nrows;
     int32_t rows[16];
     /* CLAUDE 2026-12-17 (lane E): the column coder of a P4J block (C_RUNS .. C_STRONG below, written to byte 7 of
-     * its P4J2 entry); while encoding it may be C_AUTO, which the PJM encoder resolves to C_MIX or C_STRONG.
+     * its P4J2 entry); while encoding it may be C_AUTO, which the PJM encoder resolves to C_MIX or C_STRONG
+     * (CLAUDE 2026-12-17 (lane I): now col_enc() resolves it, to C_STRONG, C_FAST or C_MIX; auto_coder()).
      * 0 (Codex's run coder) for every P4B1 block, every P4J1 block and every block without a BWT column. */
     unsigned coder;
     /* CLAUDE 2026-12-17 (lane F): the run coder's long-run escape (runs.h, "THE LONG-RUN ESCAPE"; FORMAT.md,
@@ -52,6 +53,8 @@ typedef struct {
      * mode), 0 for versions 1 and 2 and for P4B1 (plain mode, the old coder). Neither field is written as such: a
      * P4J frame whose blocks hold at least one escape is written as version 3 (P4J1 layout) or 4 (P4J2 layout). */
     unsigned esc;
+    /* CLAUDE 2026-12-17 (lane I): `wide` is now 0 (P4B1), 1 (P4J versions 3 and 4) or 2 (P4J versions 1 and 2, plain
+     * mode that refuses a run of exactly 2^23-1 bytes); see col_dec() */
     int wide;
 } Block;
 enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
@@ -66,10 +69,27 @@ enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
  * The test build (-DP4J_TEST_SCALE, equiv_test part 5) shrinks the three sizes so that small random inputs take
  * the multi-block and 16-row paths; such frames are for tests only (a normal build refuses them: the block size
  * in the header must be the one J_BIG gives). */
+/* CLAUDE 2026-12-17 (lane I): BLOCKS UP TO 64 MiB. J_BIG (32 MiB) was both the largest block the encoder wrote
+ * and the only split the decoder accepted. Now two constants:
+ *  J_BIG  keeps its value and meaning for the DECODER and the bound: a frame of n bytes may hold k equal blocks
+ *         for any k from 1 to ceil(n / J_BIG) (j_valid_block()); so every frame lanes C to F wrote stays valid and
+ *         b4_bound() does not change;
+ *  J_ONE  the largest block the ENCODER writes, 64 MiB: one block when n <= 64 MiB, otherwise ceil(n / 64 MiB)
+ *         = 2 equal blocks (j_enc_count(); n is at most B4_MAX = 128 MiB). Why larger blocks: webster (41.5 MB) was
+ *         cut into two blocks and came out 3.4% larger with PJM mix than as one block (akiyo 2.7%); codec 18 sorts
+ *         such files as one block. Why not 128 MiB: memory. One block of n bytes costs the encoder about 4n (sort
+ *         order) + the sorter's buffers + the output it writes, plus the n-byte input the caller holds; at one thread
+ *         k blocks cost a k-th of the first three. Measured peaks, one thread, PJM mix (lanes/I.md): webster 240
+ *         MiB (codec 18: 292), akiyo 203 (237), devstral 282 (302), a 64 MiB input 394 (423) - all below codec 18 -
+ *         but a 128 MiB input 881 MiB against codec 18's 835 as one block, so above 64 MiB the encoder splits in
+ *         two. Inputs above 128 MiB are not one frame: the command-line shell (kwrap.h, KW_SEG_MAX = B4_MAX) cuts
+ *         them into independent frames of 128 MiB, each coded as two blocks of 64 MiB.
+ * The test-scale build keeps the old split for the encoder (J_ONE = J_BIG there), so that equiv_test part 5 still
+ * writes multi-block frames from small inputs and the decoder's multi-block path stays covered. */
 #ifdef P4J_TEST_SCALE
-enum { J_BIG=1<<18, J_ROWS8=1<<10, J_ROWS16=1<<16 };
+enum { J_BIG=1<<18, J_ROWS8=1<<10, J_ROWS16=1<<16, J_ONE=J_BIG };
 #else
-enum { J_BIG=1<<25, J_ROWS8=1<<16, J_ROWS16=1<<24 };
+enum { J_BIG=1<<25, J_ROWS8=1<<16, J_ROWS16=1<<24, J_ONE=1<<26 };
 #endif
 enum { J_ENTRY=8, J_MAX_ROWS=16, J_ENTRY_MAX=J_ENTRY+4*J_MAX_ROWS };
 static const uint8_t J_MAGIC[4]={'P','4','J',1};
@@ -90,17 +110,43 @@ static int has_column(unsigned mode) {
 }
 /* Code the column col[0..m) into dst (at most cap bytes) with *coder. Returns the bytes written, 0 when the
  * stream does not fit (the caller then falls back exactly as it did for the run coder). *coder becomes the coder
- * that was used (C_AUTO -> C_MIX or C_STRONG, read back from the PJM stream's first byte). *err is set on an
+ * that was used (C_AUTO -> C_MIX or C_STRONG [CLAUDE 2026-12-17 (lane I): or C_FAST, auto_coder()], read back from the PJM stream's first byte). *err is set on an
  * allocation failure of the model state, so that the pack fails as on any other allocation failure instead of
  * silently storing the block. ws: NULL, or a work area of pjm_state_bytes() bytes for the model state
  * (encode_column_j()). Integer arithmetic only on both paths (pjm.c, runs.h). */
 /* CLAUDE 2026-12-17 (lane F): `esc` added. C_RUNS codes in escape mode (runs_j_encode(), was runs_fast()) and
  * stores the number of escapes in *esc (0 for PJM: its own run lengths reach 2^32-1, model/pjm.c). col_enc() is
  * only used for P4J blocks; a stream without a run of 2^23-1 or more bytes has the same bytes as before. */
+/* CLAUDE 2026-12-17 (lane I): WHAT B4_PJM_AUTO (policy 12) PROMISES, and its rule. Lane E passed C_AUTO to PJM's own
+ * PJM_AUTO (strong; mix above 0.7 runs per byte), which came out at fast's size minus 0.1% for 5% more encode and
+ * 8% more decode cycles than preset fast (30-file panel, rows-p4j-f.tsv). Measured per block (lanes/I.md, 30 panel
+ * and 33 development files, every preset coded in full): the model's cost is almost a constant per RUN of the
+ * column for each preset, while strong's gain over fast shrinks as the column gets noisier: usually 0.4-2.7% below
+ * 0.5 runs per byte (kennedy-xls 7.8%; three of 45 blocks between -0.13% and +0.34%), 0.1-0.9% between 0.5 and 0.6,
+ * at most 0.25% above 0.75. So auto now picks, from the column's runs per
+ * byte r (one counting pass, integer arithmetic):
+ *     r < 0.55 strong;  0.55 <= r < 0.70 fast;  r >= 0.70 mix.
+ * Promise: about the size of preset fast (within 0.01% on the panel; smaller on text-like data, larger on noisy
+ * data such as model weights, where it saves cycles instead), at a model cost near fast's. Panel (bench
+ * rows-p4j-i.tsv, 30 files, blocks up to 64 MiB): fast's bytes +4 KB (+0.005%: devstral, one 40 MB block above 0.70
+ * runs per byte, takes mix at +0.6%), encode -5.9%, decode -0.2% cycles (with 32 MiB blocks: -8 KB, -0.2%, +2.2%);
+ * development set (in-process model time only): 0.36% smaller than fast at +7.7% model time. The owner's target
+ * (at most fast's bytes AND at most fast's cycles on the 30-file totals) is NOT met by this or any rule tried: even
+ * the per-file oracle over the four presets reaches fast's bytes at only -2.7% encode / -1.3% decode cycles
+ * (lanes/I.md, "auto"). The thresholds are fitted to the panel (few files lie between 0.55 and 0.75). The
+ * stream's first byte and entry byte 7 record the preset used, as before; the decoder is unchanged. */
+static unsigned auto_coder(const uint8_t *col,unsigned m) {
+    uint64_t runs=m?1:0;
+    for(unsigned i=1;i<m;i++) runs+=col[i]!=col[i-1];
+    if(runs*100<(uint64_t)m*55) return C_STRONG;
+    if(runs*100<(uint64_t)m*70) return C_FAST;
+    return C_MIX;
+}
 static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,unsigned *coder,void *ws,int *err,
                         unsigned *esc) {
     *esc=0;
     if(*coder==C_RUNS) return (unsigned)runs_j_encode(col,m,dst,cap,esc);
+    if(*coder==C_AUTO) *coder=auto_coder(col,m); /* CLAUDE 2026-12-17 (lane I): was resolved by PJM's PJM_AUTO */
     int e=0;
     size_t z=pjm_enc_ws(col,m,dst,cap,(int)*coder-1,ws,&e); /* C_LITE..C_AUTO = PJM_LITE..PJM_AUTO plus 1 */
     if(e) { *err=1; return 0; }
@@ -112,7 +158,11 @@ static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,
  * version 3 or 4 (wide = 1), in plain mode otherwise (P4B1, P4J versions 1 and 2: the old decoder); *esc gets
  * the number of escapes read (stays as it is for PJM). */
 static int col_dec(unsigned coder,const uint8_t *in,unsigned z,uint8_t *col,unsigned m,int wide,unsigned *esc) {
-    if(coder==C_RUNS) return wide?!runs_j_decode(col,m,in,z,esc):!runs_fast(NULL,col,m,NULL,in,z);
+    /* CLAUDE 2026-12-17 (lane I): wide is now 0 (P4B1: Codex's plain decoder), 1 (P4J versions 3 and 4: escape
+     * mode) or 2 (P4J versions 1 and 2: plain mode that refuses a run of exactly 2^23-1 bytes, runs.h
+     * runs_j_plain_decode(); closes lanes/F-verify.md finding 1). Was: wide ? escape : plain. */
+    if(coder==C_RUNS) return wide==1?!runs_j_decode(col,m,in,z,esc):wide==2?!runs_j_plain_decode(col,m,in,z):
+                             !runs_fast(NULL,col,m,NULL,in,z);
     if(!z || (in[0]&3u)!=coder-1) return -1;
     return pjm_dec(in,z,col,m);
 }
@@ -121,12 +171,29 @@ static unsigned j_rows(unsigned m) {
     return m<J_ROWS8?1u:m<J_ROWS16?8u:16u;
 }
 /* number of blocks and block size of an n-byte input */
+/* CLAUDE 2026-12-17 (lane I): j_count(n) is now the LARGEST number of blocks a frame of n bytes may have
+ * (ceil(n / J_BIG), as before: at most 4); it sizes b4_bound() and the decoder's limit. The encoder's own count is
+ * j_enc_count(n) (one block up to J_ONE = 64 MiB, else two), its block size j_block(n). j_valid_block() is the decoder's test. */
 static unsigned j_count(size_t n) {
     return (unsigned)((n+J_BIG-1)/J_BIG);
 }
+static unsigned j_enc_count(size_t n) {
+    return (unsigned)((n+J_ONE-1)/J_ONE);
+}
 static unsigned j_block(size_t n) {
-    unsigned count=j_count(n);
+    unsigned count=j_enc_count(n); /* CLAUDE 2026-12-17 (lane I): was j_count(n) */
     return count?(unsigned)((n+count-1)/count):0;
+}
+/* CLAUDE 2026-12-17 (lane I): is `block` a valid block size for an n-byte frame? n = 0: block 0. Otherwise the
+ * frame holds count = ceil(n / block) blocks, which must be at most j_count(n), and block must be the equal split
+ * ceil(n / count) (the last block is up to count - 1 bytes shorter). Every frame of lanes C to F (count =
+ * j_count(n)) and every frame of this encoder (count = j_enc_count(n), 1 or 2) passes. Returns the count, or 0 when invalid. */
+static unsigned j_valid_block(size_t n,uint32_t block) {
+    if(!n) return 0;
+    if(!block || block>n) return 0;
+    size_t count=(n+block-1)/block;
+    if(count>j_count(n) || (n+count-1)/count!=block) return 0;
+    return (unsigned)count;
 }
 
 /* Sample adjacent pairs and a small dyadic lag grid. Compare the number
@@ -388,7 +455,12 @@ static void exact_trial(Block *b) {
     } while(0)
     if(best.method==COPIED || best.method==COPIED_COLUMN) P4J_TRY(COLUMN,0,0);
     if(st.ed[st.best_lag]<st.eraw) P4J_TRY(DIFFERENCE,1u<<st.best_lag,0);
-    P4J_TRY(DIRECT_RUN,0,0);
+    /* CLAUDE 2026-12-17 (lane I): DIRECT_RUN is tried only when at least half of the block's bytes equal their
+     * predecessor (the sampled trial's test, try_run in trial(); was: always). On every block of at most 128 KiB
+     * in the panel and the development corpus (impact/corpus/dev, dev-small) where it was tried, DIRECT_RUN lost
+     * by 1.6x to 14x against the best mode below that share (lanes/I.md); its full run coding of the raw bytes was
+     * about a quarter of the encode work of a 16 KB file. */
+    if((uint64_t)st.same*2>=n) P4J_TRY(DIRECT_RUN,0,0);
     if((uint64_t)st.o0*16<=(uint64_t)best.z*17) P4J_TRY(st.o0mode,0,0);
 #undef P4J_TRY
     b->method=best.method; b->lag=best.lag; b->primary=best.primary; b->z=best.z;
@@ -497,11 +569,31 @@ static void encode_column_j(Block *b) {
         if(!dict) { free(big); b->failed=1; return; }
         /* as Codex's path: the frame's acceptance cap (C7) and, under the trial, lane B's prefix stop (B3) */
         unsigned check=b->trial && n>=(1u<<18)?n/8:UINT32_MAX;
-        unsigned z=reduce_until(b->in,n,b->out,dict,n*7/8-4,check);
+        /* CLAUDE 2026-12-17 (lane I): B2 BEFORE THE REST OF THE PREFILTER. Was: the whole prefilter
+         * (reduce_until()), then, if its output passed the 7/8 test, lane B's B2 trial (copy_pays_j()), and the copy
+         * was taken when both said yes. Now, when B2 applies and B3's prefix test exists (trial blocks of 256 KiB
+         * to 1 MiB), the prefilter pauses right after B3 has passed at n/8 (copy.h, reduce_step()), B2 runs, and
+         * the prefilter resumes only when B2 says yes. Same decision (a conjunction, evaluated in another order),
+         * same bytes; when B2 says no, 7/8 of the prefilter is not run (loghub-1m, silesia-xml-1m: about a quarter
+         * of their encode time, lanes/I.md). While B2 runs, the paused prefilter's dictionary stays allocated
+         * (encode_task() counts it). Elsewhere the order is lane B's (B3 absent below 256 KiB; B2 only up to
+         * COPY_TRIAL_MAX). */
+        int b2=b->trial && n<=COPY_TRIAL_MAX;
+        ReduceAt at={.check=check};
+        int step=reduce_step(&at,b->in,n,b->out,dict,n*7/8-4,b2 && check<n?check:UINT32_MAX);
+        int pays=1,b2done=0;
+        if(step==0) { /* paused: B3 has passed; B2 decides whether the rest of the prefilter is worth running */
+            pays=copy_pays_j(b->in,n,big);
+            b2done=1;
+            if(pays<0) { free(dict); free(big); b->failed=1; return; }
+            if(pays) step=reduce_step(&at,b->in,n,b->out,dict,n*7/8-4,UINT32_MAX);
+        }
         free(dict);
-        int take=z && z+4<=n*7/8;
-        if(take && b->trial && n<=COPY_TRIAL_MAX) { /* lane B's B2 */
-            int pays=copy_pays_j(b->in,n,big); /* CLAUDE 2026-12-17 (lane E): big added */
+        unsigned z=step==1?at.used:0;
+        int take=pays && z && z+4<=n*7/8;
+        /* lane B's B2 where it did not run above (no B3 below 256 KiB, or a copy that ended the block before n/8) */
+        if(take && b2 && !b2done) {
+            pays=copy_pays_j(b->in,n,big); /* CLAUDE 2026-12-17 (lane E): big added */
             if(pays<0) { free(big); b->failed=1; return; }
             take=pays;
         }
@@ -798,6 +890,13 @@ static size_t encode_task(const Block *b) {
         if(state && n>=1024 && orderb+dict>column) column=orderb+dict;
         if(n>TRIAL_EXACT && n<=COPY_TRIAL_MAX) {
             size_t P=COPY_TRIAL,ps=sorter_heap(P),copyp=7*P+4+(ps>dict?ps:dict);
+            /* CLAUDE 2026-12-17 (lane I): from 256 KiB (B3) B2 can run while the paused prefilter holds its
+             * dictionary (encode_column_j()): one dictionary more, on the run coder's path (own scratch) and on
+             * the PJM path (scratch inside the order buffer) */
+            if(n>=(1u<<18)) {
+                copyp+=dict;
+                if(state && orderb+dict+(ps>dict?ps:dict)>column) column=orderb+dict+(ps>dict?ps:dict);
+            }
             if(copyp>column) column=copyp;
         }
         size_t krans=kolmo_krans_bound(n)+16*(n/8+2);
@@ -858,11 +957,12 @@ static size_t plan_encode(const uint8_t *src,size_t n,int policy,int threads,Blo
     unsigned block=policy==B4_SMALL?SMALL:LARGE;
     size_t largest[16]={0};
     if(policy>=B4_P4J) { /* CLAUDE 2026-12-17 (lane E): was policy==B4_P4J; the PJM policies take this path */
+        /* CLAUDE 2026-12-17 (lane I): now j_enc_count(n) blocks: one block up to J_ONE = 64 MiB, two above */
         /* CLAUDE 2026-12-17 (lane C): P4J1 blocks: j_count(n) equal blocks of j_block(n) bytes (one block up to
          * 32 MiB); the mode is chosen by lane B's trial inside the job, with B4_TRIAL's settings (auto_mode 3).
          * No staging buffer (see encode_task()), so the total is only the jobs' own heap. */
         block=j_block(n);
-        if(j_count(n)>MAX_BLOCKS) return SIZE_MAX; /* only reachable in the -DP4J_TEST_SCALE build */
+        if(j_enc_count(n)>MAX_BLOCKS) return SIZE_MAX; /* only reachable in the -DP4J_TEST_SCALE build */
         for(unsigned i=0,at=0;at<n;i++,at+=block) {
             Block *b=jobs+i;
             /* CLAUDE 2026-12-17 (lane E): .coder = policy - B4_P4J: 0 run coder (B4_P4J), C_LITE .. C_AUTO */
@@ -908,7 +1008,7 @@ size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,in
  * is the column coder of a block with a BWT column, 0 for the other modes). */
 static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int threads,size_t budget,size_t need,
                      Block *jobs,int version) {
-    unsigned count=j_count(n),block=j_block(n);
+    unsigned count=j_enc_count(n),block=j_block(n); /* CLAUDE 2026-12-17 (lane I): j_enc_count() was j_count() */
     size_t tmax=HEADER+(size_t)count*J_ENTRY_MAX;
     uint8_t *tmp=NULL,*base;
     if(cap>=tmax && cap-tmax>=n) base=out+tmax;
@@ -1038,7 +1138,8 @@ static size_t decode_task_j(const Block *b) {
     return 0;
 }
 /* CLAUDE 2026-12-17 (lane C): validation of a P4J1 frame (FORMAT.md); the counterpart of prepare() below. Every
- * field is checked before it is used: magic, length, the block size (must be j_block(n)), each entry inside the
+ * field is checked before it is used: magic, length, the block size (must be j_block(n); CLAUDE 2026-12-17
+ * (lane I): now any equal split into at most j_count(n) blocks, j_valid_block()), each entry inside the
  * frame, the reserved byte, the row count (0 for modes without a column, j_rows(m) for the column modes, where m
  * is the column length: the block length, or COPIED_COLUMN's stored length, which must pass Codex's own test
  * 0 < m, m + 4 <= n*7/8), every row in 1..m, Codex's per-mode length and lag rules, and that the payloads fill
@@ -1049,9 +1150,13 @@ static int prepare_j(const uint8_t *src,size_t z,size_t n,int threads,Block *job
      * the layout (1 or 2) below; `wide` selects the run coder's escape mode for every block of the frame. */
     if(!src || n>B4_MAX || z<HEADER || z>b4_bound(n) || threads<1 || threads>16 ||
        !j_magic(src,z) || read32(src+4)!=n) return -1;
-    int version=src[3]>2?src[3]-2:src[3],wide=src[3]>2;
-    unsigned count=j_count(n),block=j_block(n);
-    if(count>MAX_BLOCKS || read32(src+8)!=block) return -1;
+    /* CLAUDE 2026-12-17 (lane I): wide = 1 for versions 3 and 4 (escape mode), 2 for versions 1 and 2 (plain mode
+     * that refuses a run of exactly 2^23-1 bytes; col_dec()). Was: wide = src[3] > 2 (0 for versions 1 and 2). */
+    int version=src[3]>2?src[3]-2:src[3],wide=src[3]>2?1:2;
+    /* CLAUDE 2026-12-17 (lane I): the block size is now any equal split into at most j_count(n) blocks
+     * (j_valid_block(); was: exactly j_block(n), the split into j_count(n) blocks of at most 32 MiB) */
+    unsigned block=read32(src+8),count=n?j_valid_block(n,block):0;
+    if((n && !count) || (!n && block) || count>MAX_BLOCKS) return -1;
     size_t pos=HEADER;
     uint32_t rows[MAX_BLOCKS][J_MAX_ROWS];
     for(unsigned i=0;i<count;i++) {

@@ -41,6 +41,7 @@
 #undef ESCAPE
 #include "copy.h"
 #include "frame.h" /* CLAUDE 2026-12-17 (lane B): part 4 */
+#include "model/pjm.h" /* CLAUDE 2026-12-17 (lane I): pjm_dec() for the auto check of part 6 */
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -351,7 +352,8 @@ static void part4(unsigned cases) {
  *      sanitizer build checks that; the damaged frame is an exact-size copy).
  * The test-scale build (-DP4J_TEST_SCALE) shrinks the P4J1 sizes (32 MiB blocks -> 256 KiB, 16 rows from
  * 64 KiB, 8 rows from 1 KiB) so that these inputs (up to 1.3 MB) take the multi-block and 16-row paths; the
- * normal build adds three real-size inputs (5d): 32 MiB + 1 byte of text-like bytes (two 16 MiB blocks with 16
+ * normal build adds three real-size inputs (5d): 32 MiB + 1 byte of text-like bytes (two 16 MiB blocks with 16 [CLAUDE
+ * 2026-12-17 (lane I): now ONE block of 32 MiB + 1 with 16 rows: the encoder writes one block up to 64 MiB]
  * rows each), 20 MiB of zeros (runs above the run coder's 2^23-1 cap) and 24 MiB of bytes that are 0 with
  * probability 3/4 (a COLUMN block with 16 rows in which 0 occurs more than 2^24 times: the inverse's `wide` mode,
  * in place, with 16 chains; also damaged). */
@@ -359,9 +361,11 @@ static void part4(unsigned cases) {
  * (the copy prefilter), which is why this test missed lanes/E-verify.md finding 1. Long runs through every mode
  * are tested by longrun_test.c (build.sh longrun). Every equiv build now has -DP4J_SELFCHECK. */
 #ifdef P4J_TEST_SCALE
-enum { T_BIG=1<<18, T_ROWS8=1<<10, T_ROWS16=1<<16 };
+/* CLAUDE 2026-12-17 (lane I): T_ONE, the largest block the encoder writes (frame.c J_ONE): 64 MiB, so every
+ * normal-scale frame of this test has one block; the test scale keeps the old split (T_ONE = T_BIG) */
+enum { T_BIG=1<<18, T_ROWS8=1<<10, T_ROWS16=1<<16, T_ONE=T_BIG };
 #else
-enum { T_BIG=1<<25, T_ROWS8=1<<16, T_ROWS16=1<<24 };
+enum { T_BIG=1<<25, T_ROWS8=1<<16, T_ROWS16=1<<24, T_ONE=1<<26 };
 #endif
 static unsigned t_rows(unsigned m) { return m<T_ROWS8?1u:m<T_ROWS16?8u:16u; }
 static uint32_t rd32(const uint8_t *p) { return p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24; }
@@ -416,7 +420,8 @@ static void framer5(const uint8_t *x,unsigned n,int hurt) {
     if(b4_decode_heap(f1,z1,n,1)==SIZE_MAX) fail("P4J1 decode heap",n);
     /* structure (FORMAT.md) */
     if(memcmp(f1,"P4J\1",4) || rd32(f1+4)!=n) fail("P4J1 header",n);
-    unsigned count=(unsigned)(((size_t)n+T_BIG-1)/T_BIG),block=count?(unsigned)(((size_t)n+count-1)/count):0;
+    /* CLAUDE 2026-12-17 (lane I): T_ONE, was T_BIG */
+    unsigned count=(unsigned)(((size_t)n+T_ONE-1)/T_ONE),block=count?(unsigned)(((size_t)n+count-1)/count):0;
     if(rd32(f1+8)!=block) fail("P4J1 block size",n);
     size_t p=16,pay=16;
     for(unsigned i=0;i<count;i++) pay+=8+4*(size_t)f1[pay+6];
@@ -506,6 +511,7 @@ static void part5(unsigned cases) {
  * `wide` mode). */
 uint32_t kolmo_crc32c(uint32_t crc,const void *buf,size_t len); /* frame.c (src/arch/crc32c.c) */
 static unsigned long pframes,pin,pout,pblocks,pcoded[6],pflips,pcuts,pcoder,ppolicy[5];
+static unsigned long pauto[3]; /* CLAUDE 2026-12-17 (lane I): auto blocks coded mix/fast/strong */
 static uint32_t p6_crc(const uint8_t *f,size_t z,const uint8_t *x,unsigned n) { /* FORMAT.md: as P4B1 */
     return kolmo_crc32c(kolmo_crc32c(kolmo_crc32c(0,f,12),f+16,z-16),x,n);
 }
@@ -524,7 +530,8 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
     if(n && !b4_unpack(f1,z1,back,n-1,1)) fail("P4J2 frame accepted with length n-1",n);
     if(b4_decode_heap(f1,z1,n,1)==SIZE_MAX) fail("P4J2 decode heap",n);
     if(memcmp(f1,"P4J\2",4) || rd32(f1+4)!=n) fail("P4J2 header",n);
-    unsigned count=(unsigned)(((size_t)n+T_BIG-1)/T_BIG),block=count?(unsigned)(((size_t)n+count-1)/count):0;
+    /* CLAUDE 2026-12-17 (lane I): T_ONE, was T_BIG */
+    unsigned count=(unsigned)(((size_t)n+T_ONE-1)/T_ONE),block=count?(unsigned)(((size_t)n+count-1)/count):0;
     if(rd32(f1+8)!=block) fail("P4J2 block size",n);
     size_t p=16,pay=16;
     for(unsigned i=0;i<count;i++) pay+=8+4*(size_t)f1[pay+6];
@@ -537,8 +544,21 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
         if(column) {
             unsigned want=policy==B4_PJM_AUTO?0:(unsigned)(policy-B4_P4J);
             const uint8_t *st=f1+pay+(mode==COPIED_COLUMN?4:0);
-            if(want?coder!=want:(coder!=2 && coder!=4)) fail("P4J2 coder byte is not the policy's preset",n);
+            /* CLAUDE 2026-12-17 (lane I): auto may now also write fast (3); the preset must be the one frame.c
+             * auto_coder() gives for the block's column (runs per byte: < 0.55 strong, < 0.70 fast, else mix),
+             * checked on the column decoded here from the PJM stream. Was: coder 2 or 4. */
+            if(want?coder!=want:(coder<2 || coder>4)) fail("P4J2 coder byte is not the policy's preset",n);
             if((st[0]&0xF8)!=0x40 || (st[0]&3u)+1!=coder) fail("P4J2 stream preset differs from the coder byte",n);
+            if(!want) {
+                uint8_t *colb=xmalloc((size_t)m+1);
+                if(pjm_dec(st,len-(mode==COPIED_COLUMN?4:0),colb,m)) fail("P4J2 auto column does not decode",n);
+                uint64_t runs=m?1:0;
+                for(unsigned k=1;k<m;k++) runs+=colb[k]!=colb[k-1];
+                unsigned rule=runs*100<(uint64_t)m*55?4u:runs*100<(uint64_t)m*70?3u:2u;
+                if(coder!=rule) fail("P4J2 auto preset is not auto_coder()'s choice",n);
+                pauto[coder-2]++;
+                free(colb);
+            }
         } else if(coder) fail("P4J2 coder byte on a block without a column",n);
         pcoded[column?coder:5]++; pblocks++;
         if(i<16) { entry[i]=p; payload[i]=column?1:0; }
@@ -683,13 +703,14 @@ int main(int argc,char **argv) {
     printf("equiv_test part 6 (P4J2 frames%s): %lu frames (policies lite/mix/fast/strong/auto %lu/%lu/%lu/%lu/%lu), "
            "%lu -> %lu bytes, equal at 1 and 3 threads, decoded at 1, 2 and 4 threads, within b4_encode_heap, staging "
            "path equal; %lu blocks: column coded by runs/lite/mix/fast/strong %lu/%lu/%lu/%lu/%lu, no column %lu; "
-           "damaged frames refused: %lu bit flips, %lu cuts, %lu other coder bytes (CRC recomputed)\n",
+           "damaged frames refused: %lu bit flips, %lu cuts, %lu other coder bytes (CRC recomputed); "
+           "auto (lane I rule, checked) mix/fast/strong %lu/%lu/%lu\n",
 #ifdef P4J_TEST_SCALE
            ", test scale",
 #else
            "",
 #endif
            pframes,ppolicy[0],ppolicy[1],ppolicy[2],ppolicy[3],ppolicy[4],pin,pout,pblocks,pcoded[0],pcoded[1],
-           pcoded[2],pcoded[3],pcoded[4],pcoded[5],pflips,pcuts,pcoder);
+           pcoded[2],pcoded[3],pcoded[4],pcoded[5],pflips,pcuts,pcoder,pauto[0],pauto[1],pauto[2]);
     return 0;
 }
