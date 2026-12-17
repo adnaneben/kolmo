@@ -47,6 +47,15 @@ symbol, then alternately the run length of the current symbol and the next run h
 Integer arithmetic only. The bytes depend on the input and the preset, never on the CPU or on threads. There is no
 SIMD path.
 
+**CLAUDE 2026-12-17 (lane G): stream version 2 replaces version 1.** The block is cut into K = min(8, max(1,
+n / 4 MiB)) segments of equal length (the last takes the remainder), each coded by its own model and coder, so that
+the decoder can run them on separate threads (`pjm_dec_t`, `pjm_enc_t`; same bytes at every thread count). Byte 0 is
+`0x80 | (K-1)<<4 | shaped0<<2 | preset` (bit 3 zero). When K > 1, byte 1 holds the `shaped` flags of segments 1..K-1
+and K-1 little-endian u32 lengths of segments 0..K-2 follow (each at least 4; the last segment, the rest, at least 4).
+A block under 8 MiB has K = 1 and a 1-byte header, so its stream is lane F's byte for byte apart from byte 0. The
+empty block is the one byte `0x80 | preset`. Version 1 streams are refused. The pjm.c header comment is the
+reference; `CHANGES-G.md` has the measurements.
+
 ## 2. The model
 
 ### 2.1 Events: run length, then the next run head
@@ -189,7 +198,9 @@ call makes one allocation of 2,504,772 bytes that holds the whole model and its 
 
 A leaf-depth table that is not a complete alphabetic code of at most 256 leaves; a first symbol with no leaf; a head
 equal to the symbol before it; a length exponent above 31; a run longer than the room left; a stream that is not
-consumed exactly or does not land on the coder's flush bytes; a first byte outside `0x40..0x47`. Reads past the
+consumed exactly or does not land on the coder's flush bytes; a first byte outside `0x40..0x47` (lane G, version
+2: a first byte with bit 7 clear or bit 3 set; a K other than `pjm_segments(n)`; shaped bits above K-1 in byte 1;
+a segment length under 4 or past the stream; a segment that does not end exactly on its own flush). Reads past the
 stream return zero bits and the final length check then fails. It is **not** a checksum: of 9,900 damaged streams,
 one decoded to wrong bytes without being refused (section 8). The frame must keep its own integrity check.
 

@@ -11,6 +11,11 @@
  *       counters (PJ_STATS), the default of pjm_enc and the notes, and changed nothing in the model itself. The
  *       design and the constants are therefore the first run's; DESIGN.md says which of its claims the second
  *       run re-measured and which it did not.
+ *       CLAUDE 2026-12-17 (lane G): stream version 2 (segments), a decoder that computes the next tree level's
+ *       predictions before the current decision is known, state initialised by use, threads. The model itself
+ *       (contexts, counters, constants, the arithmetic of every prediction and update) is unchanged: a segment of
+ *       a version 2 stream holds exactly the bytes a version 1 stream of the same bytes held after its first byte.
+ *       Section "LANE G" below says what changed and why; CHANGES-G.md has the numbers.
  * SOURCES (ideas, not code):
  *   - Run heads and run lengths as separate events: Fenwick, "Block sorting text compression", ACSC 1996;
  *     Abel, "Post BWT stages of the Burrows-Wheeler compression algorithm", SPE 40(9), 2010 (lengths as
@@ -24,32 +29,83 @@
  *     Explained", 2010, sections 4.3 and 5.5.
  *   - Carry-less binary arithmetic coder over a 32-bit interval: same reference, section 3.2; Codex's
  *     phase4b/runs.h uses the same family with 12-bit probabilities.
+ *   - CLAUDE 2026-12-17 (lane G): independent coder segments decoded interleaved in one thread and on several
+ *     threads: Giesen, "Interleaved entropy coders", arXiv 1402.3392 (the principle; here each segment also has
+ *     its own model, as understand/LITERATURE-PERF.md section 6.3 proposes). Computing the predictions of both
+ *     children of a tree node before the decision at the node is known is the textbook way of taking a
+ *     dependent load off a serial chain (speculative precomputation of both outcomes of a binary choice); it is
+ *     not taken from any compressor.
  * What is specific to this file (not taken from any library): the choice to code each run head directly as a
  * symbol on a per-block alphabetic tree instead of a recency rank, the "recency state" contexts (where the
  * current symbol and the last three other symbols sit relative to the tree node), every context set, table size
  * and constant. DESIGN.md says why each was chosen and what it measured.
  *
- * STREAM (version 1):
- *   byte 0        0x40 | shaped<<2 | preset            (preset 0 lite, 1 mix, 2 fast, 3 strong)
- *   byte 1..      one arithmetic-coded stream, ended by the coder's 4-byte flush:
+ * STREAM (version 2; CLAUDE 2026-12-17 (lane G): replaces version 1, whose decoder this file no longer has)
+ *   byte 0        0x80 | (K-1)<<4 | S0<<2 | preset   K = number of segments, 1..8, and K must equal
+ *                                                pjm_segments(n); S0 = 1 when segment 0 sends its own symbol
+ *                                                tree; bit 3 is zero; preset 0 lite, 1 mix, 2 fast, 3 strong;
+ *                                                bit 7 set marks version 2 (version 1 had 0x40..0x47: bit 7 clear)
+ *   K > 1 only:
+ *   byte 1        bit k-1 set when segment k (1..K-1) sends its own symbol tree; bits K-1..7 are zero
+ *   bytes 2..     K-1 little-endian 32-bit numbers: the coded length of segments 0 .. K-2 (each at least 4)
+ *   then          the K segment streams, back to back; the last one takes the rest of the stream (at least 4)
+ *   (So a block of one segment, every block under 8 MiB, has a 1-byte header as in version 1.)
+ *   Segment k codes the bytes bwt[n*k/K .. n*(k+1)/K) on its own: its own model state, its own tree and its own
+ *   arithmetic coder, which ends with its 4-byte flush. Its content is version 1's after the first byte:
  *                 [shaped only] 256 leaf depths (5 bits each, 0 = symbol absent)
  *                 first symbol (8 bits at probability 1/2)
- *                 then, until n bytes are covered:  run length of the current symbol ; next run head
+ *                 then, until the segment is covered:  run length of the current symbol ; next run head
+ *   An empty block (n = 0) is the single byte 0x80 | preset.
+ *   A version 1 stream (first byte 0x40..0x47) is refused, as is anything else this decoder cannot read.
  *
- * NOTE FOR READERS: one function (pjm_code) is both the encoder and the decoder; `dec` and `preset` are
- * compile-time constants at each call site, so the compiler emits specialised copies. That keeps the two
- * directions in step by construction: there is no second copy of the model to drift.
+ * NOTE FOR READERS: one set of functions (seg_begin, seg_run) is both the encoder and the decoder; `dec` and
+ * `preset` are compile-time constants at each call site, so the compiler emits specialised copies. That keeps
+ * the two directions in step by construction: there is no second copy of the model to drift.
  * Signed right shifts of negative values are used and must be arithmetic (true of every compiler Kolmo supports).
+ *
+ * LANE G (CLAUDE 2026-12-17), what changed and why, in short (lanes/G.md has the measurements):
+ *   1. The decoder was one serial chain: decision -> child node -> load its counters -> stretch -> mix ->
+ *      squash -> coder -> decision, about 42 cycles per binary decision at 1.6 to 1.9 instructions per cycle.
+ *      Measured before changing anything (lane F's model, four block-sorted strings): with all per-symbol tables
+ *      folded into one row (cache-resident) decode cycles moved by -2% to +1% (fast -4%), so cache misses are not
+ *      the cost; with no model updates at all decode fell to the encoder's level. The decoder now computes the
+ *      complete coded probability of BOTH children of the current node while the current decision is still being
+ *      decoded (head_pred() twice, then a branch-free select), so the chain per tree level is only the coder's
+ *      multiply and compare. Same arithmetic, same bytes. The decoder then runs at 4 to 5.7 instructions per
+ *      cycle: it is limited by its instruction count, not by a chain. The encoder knows its bits and keeps the
+ *      plain walk (it would only pay for the extra work).
+ *   2. The skip rule's test (`|err| >= SKIP_ERR`) was a branch on the decoded bit; lite and mix decode apply the
+ *      same updates through a mask instead (PJM_DEC_MASK). Same bytes.
+ *   3. Segments: K independent segments (version 2 above), each with its own model, tree and coder. With
+ *      threads > 1 the segments go to separate threads (pjm_enc_t, pjm_dec_t). The bytes depend on n and the
+ *      preset only, never on the thread count. Decoding several segments in turn inside one loop (PJM_LOCKSTEP,
+ *      Giesen's interleaving with one model per stream) was implemented and measured 0 to 7% SLOWER than one
+ *      segment at a time, once item 1 had removed the chain it was meant to hide; the default is 1.
+ *   4. State initialised by use: the per-symbol rows (t1, la, apl) are initialised when the symbol first heads a
+ *      run, the per-node tables only for the nodes of the tree, the recency-state table `ins` only for the
+ *      presets that read it, and the constant tables once per call for all segments. Small blocks and blocks
+ *      with few symbols touch less memory and do less set-up.
+ *   5. The prediction keeps pointers to the final-map row, the tr cell and the t2 slot it read, so that the
+ *      update does not find them again (fast and strong did that work twice per decision).
  */
 #include "pjm.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+/* CLAUDE 2026-12-17 (lane G): threads for the segments (Kolmo's fork-join helper, src/algo/par.c). Building
+ * with -DPJM_NO_THREADS leaves it out (every threads argument then means one thread). */
+#ifndef PJM_NO_THREADS
+#include "algo/par.h"
+#endif
 
 #if defined(__GNUC__) || defined(__clang__)
 #define PJM_INLINE static inline __attribute__((always_inline))
+#define PJM_NOINLINE __attribute__((noinline))
+#define PJM_UNLIKELY(x) __builtin_expect(!!(x), 0)
 #else
 #define PJM_INLINE static inline
+#define PJM_NOINLINE
+#define PJM_UNLIKELY(x) (x)
 #endif
 
 /* ------------------------------------------------------------------------------------------------------------
@@ -76,12 +132,38 @@ enum {
     SKIP_ERR = 1300,     /* a decision predicted right to within 1300/65536 updates only the final map */
     AUTO_RUNS_NUM = 7,   /* PJM_AUTO: a block with more than 7 runs per 10 bytes takes the mix preset */
     AUTO_RUNS_DEN = 10,
-    W_INIT = 22000       /* initial mixer weight, 65536 = 1.0 */
+    W_INIT = 22000,      /* initial mixer weight, 65536 = 1.0 */
+    SEG_MAX = 8          /* CLAUDE 2026-12-17 (lane G): most segments a stream may have (3 bits in byte 0) */
 };
 #define CTR_INIT 0x80000000u /* adaptive counter word: probability 1/2 (22 bits), count 0 (10 bits) */
 
+/* CLAUDE 2026-12-17 (lane G): segment size. pjm_segments(n) = min(SEG_MAX, max(1, n / PJM_SEG_BYTES)): one
+ * segment below 2*PJM_SEG_BYTES, eight from 8*PJM_SEG_BYTES up. The value is part of the format (the decoder
+ * requires K == pjm_segments(n)); test builds may lower it (-DPJM_SEG_BYTES=4096) to reach segments with small
+ * inputs, and their streams are then only readable by a build with the same value. Chosen on the panel
+ * (lanes/G.md): see the comment at pjm_segments(). */
+#ifndef PJM_SEG_BYTES
+#define PJM_SEG_BYTES (4u << 20)
+#endif
+/* CLAUDE 2026-12-17 (lane G): how many segments one thread decodes in turn (in lockstep). Not part of the
+ * format: any value decodes any stream to the same bytes. It sets the decoder's memory (one model state per
+ * segment in a group) and its speed; lanes/G.md has the measurements behind the default. */
+#ifndef PJM_LOCKSTEP
+#define PJM_LOCKSTEP 1
+#endif
+/* CLAUDE 2026-12-17 (lane G): how the decoder applies lane D's skip rule (update the counters and weights only
+ * when the mixer was off by SKIP_ERR or more): 1 through a mask (no branch on the decoded bit), 0 through a
+ * branch as the encoder does. Same values either way. Measured on four block-sorted strings (lanes/G.md): the
+ * mask is 3.7% faster for mix, the branch 2% faster for fast (whose update is larger, so skipping it pays);
+ * hence the mask for lite and mix only. Lite has no skip rule. */
+#define PJM_DEC_MASK(preset) ((preset) <= PJM_MIX)
+
 /* ------------------------------------------------------------------------------------------------------------
- * Model state: one allocation, fixed size.
+ * Model state.
+ * CLAUDE 2026-12-17 (lane G): split in two. `Tables` holds the constant tables (stretch, squash, reciprocals),
+ * computed once per call and shared read-only by every segment and thread. `Model` holds what one segment
+ * learns, plus its tree. The fields of Model are ordered so that what every preset touches comes first and the
+ * big, lazily or preset-dependently touched tables come last (lane E's reasoning, frame.c encode_column_j()).
  * ---------------------------------------------------------------------------------------------------------- */
 /* Everything a head decision needs that depends on the tree node alone sits in one 32-byte record, so that the
  * hot loop addresses it from one pointer. */
@@ -94,46 +176,61 @@ typedef struct {
 } Node;
 
 typedef struct {
-    uint32_t cw[256];         /* code word of each symbol, left-aligned in 32 bits */
-    uint8_t cl[256];          /* its length in bits = leaf depth; 0 = absent */
-    uint8_t ins[NODES][256];  /* where symbol c is relative to node v: 0 not below, 1 below-left, 2 below-right */
-} Tree;
-
-/* CLAUDE 2026-12-17 (lane E): fields reordered (no field changed, so the bytes do not change): every table that
- * all presets initialise comes first, then the fast/strong final maps (apl, apt), then strong's tr and t2 last.
- * Why: the initialisation touches exactly the tables a preset uses, and the frame puts the state behind the
- * column inside its sort-order buffer (phase4j/frame.c, encode_column_j()), where the first part of the state
- * overlaps memory the sort has already touched. With the tables a preset leaves untouched (t2's unused slots,
- * apt and apl for lite and mix) at the end, as much as possible of what is touched lies in that overlap. On
- * esc50 (441 KB) the strong preset's encoder peak went from 5.18 MB with lane D's order to the figure in
- * CHANGES.md. Lane D's order was: st, sq, rc, tree, nd, t1, t2, tr, apt, la, lb, wl, apl, lm, hd. */
-typedef struct {
-    /* O(1) tables, rebuilt per call by integer arithmetic (identical on every CPU) */
     int16_t st[4096];          /* stretch: ln(p/(1-p)) in 1/256 units, by 12-bit probability */
     uint16_t sq[2 * 2816 + 1]; /* squash: 16-bit probability by stretched value -2816..2816 */
     uint32_t rc[1024];         /* 65536/(n+1.5): the step of an adaptive counter that has seen n decisions */
-    Tree tree;
-    /* run-head model */
+} Tables;
+
+typedef struct {
+    /* tree (per segment: each segment sends its own) */
     Node nd[NODES];                 /* children, the by-node counter and the mixing weights */
-    uint32_t t1[256][NODES];        /* by current symbol and node: what follows this symbol */
-    /* run-length model */
-    uint32_t la[LK][256][8];        /* by step, symbol, class of that symbol's previous run length */
+    uint32_t cw[256];               /* code word of each symbol, left-aligned in 32 bits */
+    uint8_t cl[256];                /* its length in bits = leaf depth; 0 = absent */
+    unsigned nnodes;                /* CLAUDE 2026-12-17 (lane G): inner nodes of the tree (node ids 0..nnodes-1) */
+    unsigned t2bits;                /* log2 of the slots of t2 used for this segment (t2_bits(), lane E) */
+    uint8_t seen[256];              /* CLAUDE 2026-12-17 (lane G): 1 when the symbol's rows are initialised */
+    uint8_t lastlen[256];           /* class of the length of each symbol's previous run */
+    /* run-length model, small parts */
     uint32_t lb[LK][4][8];          /* by step, rank class of this head, class of the previous run's length */
     int32_t wl[LK][4][2];
     uint32_t lm[32][32][4];         /* mantissa bits: by exponent, bit index, the bits above (first two only) */
     uint32_t hd[2][32];             /* header: leaf depths */
-    /* CLAUDE 2026-12-17 (lane E): log2 of the slots of t2 actually used for this block (t2_bits()) */
-    unsigned t2bits;
+    uint16_t tr[81][8][4];          /* strong only: by recency state of 4 symbols, depth class, rank class */
+    /* per-symbol rows, initialised when the symbol first heads a run (sym_init()) */
+    uint32_t t1[256][NODES];        /* by current symbol and node: what follows this symbol */
+    /* CLAUDE 2026-12-17 (lane G): la and apl keep lane D's order [step][symbol]: the first step (e = 0, most
+     * runs end there) of every symbol then sits in 8 KiB of la and 23 KB of apl. A first version of this lane
+     * used [symbol][step] so that sym_init() could fill one block per symbol; that spread the e = 0 cells over
+     * 256 KiB and made the lite encoder 4% slower in cycles (lanes/G.md). */
+    uint32_t la[LK][256][8];        /* by step, symbol, class of that symbol's previous run length */
+    uint16_t apl[8][256][APM_KNOTS]; /* fast and strong: final map for the first 8 steps, by symbol */
     /* fast and strong only */
-    uint16_t apl[8][256][APM_KNOTS]; /* final map for the first 8 steps, by symbol */
+    uint8_t ins[NODES][256];        /* where symbol c is relative to node v: 0 not below, 1 below-left, 2 below-right */
     uint16_t apt[NODES * 27][APM_KNOTS]; /* final map by node and recency state of 3 symbols (run heads) */
     /* strong only */
-    uint16_t tr[81][8][4];          /* by recency state of 4 symbols, depth class, rank class of current head */
     uint32_t t2[1 << T2_BITS];      /* by hash(current symbol, previous symbol) + node */
+} Model;
+
+/* CLAUDE 2026-12-17 (lane G): the work area of one call: the constant tables and one model (pjm_enc_ws() keeps
+ * using the caller's area for exactly this; extra models for threads are allocated). */
+typedef struct {
+    Tables tb;
+    Model m;
 } State;
 
 size_t pjm_state_bytes(void) { return sizeof(State); }
 size_t pjm_bound(size_t n) { return n + n / 8 + 1024; }
+
+/* CLAUDE 2026-12-17 (lane G): number of segments of a block of n bytes (both directions; part of the format).
+ * One segment per PJM_SEG_BYTES (4 MiB) of block, at most SEG_MAX. Why this size: cutting a block costs almost
+ * nothing in bytes (each segment's own tree and fresh counters fit the local statistics; on the 26 block-sorting
+ * panel files, all presets, the total moved by less than 0.03% for 2, 4 or 8 pieces; lanes/G.md), and segments of
+ * at least 4 MiB keep the per-segment start-up (initialisation, tree header, 4 flush bytes) below 0.01% of the
+ * work. Eight 4 MiB segments of a 32 MiB block give eight threads something to do. */
+size_t pjm_segments(size_t n) {
+    size_t k = n / PJM_SEG_BYTES;
+    return k < 1 ? 1 : k > SEG_MAX ? SEG_MAX : k;
+}
 
 /* Logistic function at -2816, -2688, ... +2816 (in 1/256 units), as 16-bit probabilities. These 45 numbers are
  * round(65536/(1+exp(-x/256))) clamped to 1..65535: mathematics, not a library's table. They are also the
@@ -143,7 +240,7 @@ static const uint16_t SQ_KNOT[APM_KNOTS] = {
     1921,  3108,  4971,  7812,  11955, 17625, 24743, 32768, 40793, 47911, 53581, 57724, 60565, 62428, 63615,
     64357, 64816, 65097, 65269, 65374, 65438, 65476, 65500, 65514, 65523, 65528, 65531, 65533, 65534, 65535};
 
-static void tables_init(State *S) {
+static void tables_init(Tables *S) {
     for (int x = -2816; x <= 2816; x++) {
         int u = x + 2816, i = u >> 7, f = u & 127;
         int v = i >= 44 ? SQ_KNOT[44] : (SQ_KNOT[i] * (128 - f) + SQ_KNOT[i + 1] * f + 64) >> 7;
@@ -176,76 +273,93 @@ static void apm_fill(uint16_t (*rows)[APM_KNOTS], size_t count) {
  * table put the strong preset 0.1 to 1.7 MB above codec 18 (4.3 MB against 4.2 MB on the 16 KB files, 6.5 MB
  * against 4.8 MB on esc50). 2^16 slots is still at least one per 8 bytes of such a block (lane D's 2^18 is one
  * per 128 bytes of a 32 MiB block). The change in bytes is in CHANGES.md. Both directions compute the same value
- * from n. */
+ * from n. CLAUDE 2026-12-17 (lane G): n is now the segment's length. */
 static unsigned t2_bits(size_t n) {
     return n <= ((size_t)1 << 19) ? 16u : n <= ((size_t)1 << 20) ? 17u : (unsigned)T2_BITS;
 }
-static void model_init(State *S, int preset, size_t n) {
-    fill32(&S->t1[0][0], 256 * NODES, CTR_INIT);
-    S->t2bits = t2_bits(n); /* CLAUDE 2026-12-17 (lane E) */
+/* CLAUDE 2026-12-17 (lane G): model_init() now initialises only what does not depend on the tree; the per-node
+ * tables are initialised by nodes_init() once the tree is known, the per-symbol rows by sym_init() when the
+ * symbol first heads a run. Every field a preset reads still holds the value lane D's model_init() gave it at the
+ * moment it is first read, so the bytes are unchanged. (Lane D initialised t1 and la in full, 512 KiB, for every
+ * block; apt in full, 622 KB, for fast and strong.) */
+static void model_init(Model *M, int preset, size_t n) {
+    memset(M->seen, 0, sizeof M->seen);
+    memset(M->lastlen, 0, sizeof M->lastlen);
+    M->t2bits = t2_bits(n);
     if (preset == PJM_STRONG) {
-        fill32(S->t2, (size_t)1 << S->t2bits, CTR_INIT); /* CLAUDE 2026-12-17 (lane E): was 1 << T2_BITS */
-        fill16(&S->tr[0][0][0], 81 * 8 * 4, 32768);
+        fill32(M->t2, (size_t)1 << M->t2bits, CTR_INIT);
+        fill16(&M->tr[0][0][0], 81 * 8 * 4, 32768);
     }
-    fill32(&S->la[0][0][0], LK * 256 * 8, CTR_INIT);
-    fill32(&S->lb[0][0][0], LK * 4 * 8, CTR_INIT);
-    fill32(&S->lm[0][0][0], 32 * 32 * 4, CTR_INIT);
-    fill32(&S->hd[0][0], 2 * 32, CTR_INIT);
-    for (int v = 0; v < NODES; v++) {
-        S->nd[v].t0 = 32768;
-        for (int i = 0; i < 4; i++) S->nd[v].w[i] = W_INIT;
-    }
+    fill32(&M->lb[0][0][0], LK * 4 * 8, CTR_INIT);
+    fill32(&M->lm[0][0][0], 32 * 32 * 4, CTR_INIT);
+    fill32(&M->hd[0][0], 2 * 32, CTR_INIT);
     for (int k = 0; k < LK; k++)
-        for (int r = 0; r < 4; r++) S->wl[k][r][0] = S->wl[k][r][1] = W_INIT;
-    if (preset >= PJM_FAST) {
-        apm_fill(S->apt, NODES * 27);
-        apm_fill(&S->apl[0][0], 8 * 256);
+        for (int r = 0; r < 4; r++) M->wl[k][r][0] = M->wl[k][r][1] = W_INIT;
+}
+/* CLAUDE 2026-12-17 (lane G): the per-node part of lane D's model_init(), for the nodes of this tree only
+ * (tree_from_depths() has set nnodes). The weights and t0 of nodes past nnodes are never read. */
+static void nodes_init(Model *M, int preset) {
+    for (unsigned v = 0; v < M->nnodes; v++) {
+        M->nd[v].t0 = 32768;
+        for (int i = 0; i < 4; i++) M->nd[v].w[i] = W_INIT;
     }
+    if (preset >= PJM_FAST) apm_fill(M->apt, (size_t)M->nnodes * 27);
+}
+/* CLAUDE 2026-12-17 (lane G): the rows of symbol s, initialised when s first heads a run (seen[s] == 0). t1[s]
+ * is read only for the tree's nodes. */
+static PJM_NOINLINE void sym_init(Model *M, unsigned s, int preset) {
+    M->seen[s] = 1;
+    fill32(M->t1[s], M->nnodes, CTR_INIT);
+    for (int e = 0; e < LK; e++) fill32(M->la[e][s], 8, CTR_INIT);
+    if (preset >= PJM_FAST)
+        for (int e = 0; e < 8; e++) memcpy(M->apl[e][s], SQ_KNOT, sizeof SQ_KNOT);
 }
 
 /* ------------------------------------------------------------------------------------------------------------
  * Symbol tree. The stream carries only the leaf depths, in symbol order; an alphabetic prefix code is fully
  * determined by them. tree_from_depths is the single builder for both directions and also the validator.
+ * CLAUDE 2026-12-17 (lane G): `ins` (64 KiB) is cleared and filled only when the preset reads it (fast and
+ * strong); nnodes is recorded.
  * ---------------------------------------------------------------------------------------------------------- */
-static int tree_from_depths(State *S, const uint8_t *depth) {
-    Tree *T = &S->tree;
+static int tree_from_depths(Model *M, const uint8_t *depth, int with_ins) {
     for (int v = 0; v < NODES; v++) {
-        S->nd[v].child[0] = S->nd[v].child[1] = 0xFFFF;
-        S->nd[v].dcls = 0;
+        M->nd[v].child[0] = M->nd[v].child[1] = 0xFFFF;
+        M->nd[v].dcls = 0;
     }
-    memset(T->ins, 0, sizeof T->ins);
+    if (with_ins) memset(M->ins, 0, sizeof M->ins);
     uint64_t next = 0;  /* first code word not yet used, as a 32-bit binary fraction */
     unsigned nodes = 1; /* node 0 is the root */
     for (unsigned c = 0; c < 256; c++) {
         unsigned d = depth[c];
-        T->cl[c] = (uint8_t)d;
-        T->cw[c] = 0;
+        M->cl[c] = (uint8_t)d;
+        M->cw[c] = 0;
         if (!d) continue;
         if (d > MAX_DEPTH || (next >> 32) || (next & ((1ull << (32 - d)) - 1))) return -1;
         uint32_t cw = (uint32_t)next;
         unsigned v = 0;
         for (unsigned k = 0; k < d; k++) {
             unsigned bit = (cw >> (31 - k)) & 1;
-            T->ins[v][c] = (uint8_t)(1 + bit);
-            unsigned nx = S->nd[v].child[bit];
+            if (with_ins) M->ins[v][c] = (uint8_t)(1 + bit);
+            unsigned nx = M->nd[v].child[bit];
             if (k == d - 1) {
                 if (nx != 0xFFFF) return -1;
-                S->nd[v].child[bit] = (uint16_t)(256 + c);
+                M->nd[v].child[bit] = (uint16_t)(256 + c);
             } else {
                 if (nx == 0xFFFF) {
                     if (nodes == NODES) return -1;
                     nx = nodes++;
-                    S->nd[v].child[bit] = (uint16_t)nx;
-                    S->nd[nx].dcls = (uint16_t)(k + 1 < 7 ? k + 1 : 7);
+                    M->nd[v].child[bit] = (uint16_t)nx;
+                    M->nd[nx].dcls = (uint16_t)(k + 1 < 7 ? k + 1 : 7);
                 } else if (nx >= 256) {
                     return -1;
                 }
                 v = nx;
             }
         }
-        T->cw[c] = cw;
+        M->cw[c] = cw;
         next += 1ull << (32 - d);
     }
+    M->nnodes = nodes;
     return next == (1ull << 32) ? 0 : -1; /* the code must be complete: every inner node has two children */
 }
 
@@ -268,7 +382,8 @@ static void bisect(const uint64_t *w, const int *syms, int lo, int hi, unsigned 
     bisect(w, syms, cut, hi, d + 1, depth, deepest);
 }
 /* Encoder only: count run heads, choose the leaf depths. Returns 1 when a shaped tree is used. */
-static int choose_depths(const uint8_t *x, size_t n, uint8_t *depth, uint64_t *run_count) {
+/* CLAUDE 2026-12-17 (lane G): heads[c] is set to 1 when c heads a run (for the encoder's up-front sym_init()). */
+static int choose_depths(const uint8_t *x, size_t n, uint8_t *depth, uint64_t *run_count, uint8_t *heads) {
     memset(depth, 8, 256);
     uint64_t w[256] = {0}, runs = 0;
     unsigned prev = 256;
@@ -277,6 +392,7 @@ static int choose_depths(const uint8_t *x, size_t n, uint8_t *depth, uint64_t *r
         if (c != prev) { w[c]++; runs++; prev = c; }
     }
     *run_count = runs;
+    for (int c = 0; c < 256; c++) heads[c] = w[c] != 0;
     if (n < SHAPE_MIN) return 0;
     int syms[256], ns = 0;
     for (int c = 0; c < 256; c++)
@@ -303,7 +419,8 @@ typedef struct {
 /* Diagnostic build only (-DPJ_STATS, see build.sh: pjdrive-stats): the encoder adds up the ideal code length of
  * every decision by class (tree header, first length step, later length steps, mantissa bits, tree depth 0..11+)
  * and pjm_enc_preset prints the split on stderr. It uses floating point and static counters, so it is neither
- * thread-safe nor part of the codec; the coded bytes are the same with and without it. */
+ * thread-safe nor part of the codec; the coded bytes are the same with and without it.
+ * CLAUDE 2026-12-17 (lane G): the decoder's head walk does not set the class (it is never counted there). */
 #ifdef PJ_STATS
 #include <math.h>
 #include <stdio.h>
@@ -320,8 +437,18 @@ PJM_INLINE int coder_bit(Coder *c, uint32_t p1, int bit, const int dec) {
 #ifdef PJ_STATS
     if (!dec) { pj_bits[pj_cls] -= log2((bit ? p1 : 65536 - p1) / 65536.0); pj_cnt[pj_cls]++; }
 #endif
-    if (bit) c->hi = cut;
-    else c->lo = cut + 1;
+    /* CLAUDE 2026-12-17 (lane G): the decoder writes this as selects (the compiler emits conditional moves)
+     * rather than an if/else on the bit: there the bit is known late and a branch on it mispredicts. The encoder
+     * keeps lane D's if/else (fewer instructions; its bit is known early). Same values. */
+    if (dec) {
+        const uint32_t m = (uint32_t)0 - (uint32_t)bit;
+        c->hi = (cut & m) | (c->hi & ~m);
+        c->lo = ((cut + 1) & ~m) | (c->lo & m);
+    } else if (bit) {
+        c->hi = cut;
+    } else {
+        c->lo = cut + 1;
+    }
     while (((c->lo ^ c->hi) >> 24) == 0) {
         if (dec) {
             c->code = c->code << 8 | (c->pos < c->lim ? c->in[c->pos] : 0u);
@@ -341,7 +468,7 @@ PJM_INLINE int coder_bit(Coder *c, uint32_t p1, int bit, const int dec) {
  *             1/(count+1.5) of the distance, so a fresh context learns at once and an old one settles.
  *   fixed:    a 16-bit probability moved by distance >> shift; for small context sets visited all the time.
  * ---------------------------------------------------------------------------------------------------------- */
-PJM_INLINE uint32_t ctr_update(const State *S, uint32_t v, int bit, uint32_t limit) {
+PJM_INLINE uint32_t ctr_update(const Tables *S, uint32_t v, int bit, uint32_t limit) {
     uint32_t n = v & 1023;
     int32_t p = (int32_t)(v >> 10);
     int32_t target = bit ? 0x3FFFFF : 0;
@@ -354,7 +481,7 @@ PJM_INLINE uint16_t fix_update(uint16_t p, int bit, const int shift) {
     return (uint16_t)((int)p + ((target - (int)p) >> shift));
 }
 /* A decision predicted by one adaptive counter alone (header, mantissa bits). */
-PJM_INLINE int direct_bit(const State *S, Coder *c, uint32_t *ctr, uint32_t limit, int bit, const int dec) {
+PJM_INLINE int direct_bit(const Tables *S, Coder *c, uint32_t *ctr, uint32_t limit, int bit, const int dec) {
     uint32_t p1 = *ctr >> 16;
     if (p1 < 1) p1 = 1;
     bit = coder_bit(c, p1, bit, dec);
@@ -371,11 +498,154 @@ PJM_INLINE int clamp_x(int64_t dot) {
     if (x < -2815) x = -2815;
     return x;
 }
-/* The last two steps of every mixed decision. x is the mixed prediction in the stretched domain, clamped to
- * -2815..2815. The final map `apm` (APM_KNOTS knots, linear interpolation) refines it; the coded probability is
- * the mean of the mixed and the refined one; the two knots used then move towards the coded bit. Returns the bit
- * and, through *err, the mixer's own error in 1/65536 units. apm may be NULL (no refinement). */
-PJM_INLINE int refine_and_code(const State *S, Coder *c, int x, uint16_t *apm, int bit, int *err, const int dec) {
+/* Mixer weight step. Unsigned addition: a hostile stream must not be able to cause signed overflow. */
+PJM_INLINE int32_t w_step(int32_t w, int st, int err) {
+    return (int32_t)((uint32_t)w + (uint32_t)((st * err + (1 << (MIX_SHIFT - 1))) >> MIX_SHIFT));
+}
+/* CLAUDE 2026-12-17 (lane G): the skip rule as a mask: all ones when the decision must update its counters and
+ * weights (|err| >= SKIP_ERR), zero otherwise. The decoder applies updates through it instead of branching on a
+ * value that depends on the bit just decoded. */
+PJM_INLINE uint32_t upd_mask(int err) {
+    return (uint32_t)0 - (uint32_t)((uint32_t)(err + SKIP_ERR - 1) > 2u * (SKIP_ERR - 1));
+}
+PJM_INLINE uint32_t sel32(uint32_t m, uint32_t yes, uint32_t no) { return (yes & m) | (no & ~m); }
+
+/* CLAUDE 2026-12-17 (lane G): one head decision is now split into a prediction (head_pred: everything up to the
+ * probability given to the coder) and an update (head_update). The arithmetic is lane D's head_bit_lite,
+ * head_bit2 and head_bit4 with refine_and_code, unchanged; only the order in which the decoder evaluates it
+ * changed (pjm.c header, LANE G item 1). The pointers say which counters the update moves. */
+typedef struct {
+    int s0, s1, s2, s3; /* stretched inputs (s2, s3: strong only) */
+    int pm;             /* the mixer's probability (lite: the coded one) */
+    int p;              /* the probability given to the coder */
+    int u;              /* x + 2816: final-map position (fast, strong) */
+    /* CLAUDE 2026-12-17 (lane G): the cells the prediction read, kept for the update, which used to find them
+     * again (three to four recency-state loads and the index arithmetic, twice per decision) */
+    uint16_t *apm;      /* final-map row (fast, strong) */
+    uint16_t *trc;      /* tr cell (strong) */
+    uint32_t *t2p;      /* t2 slot (strong) */
+} HPred;
+typedef struct {
+    const Tables *tb;
+    Model *M;
+    uint32_t *t1row;    /* t1[s] for the symbol s of the run just ended */
+    unsigned s, c1, c2, c3, rcls, h2, t2mask;
+} HCtx;
+
+PJM_INLINE uint16_t *apt_row(const HCtx *h, unsigned v) {
+    const uint8_t *ins = h->M->ins[v];
+    const unsigned st3 = ((unsigned)ins[h->s] * 3 + ins[h->c1]) * 3 + ins[h->c2]; /* 0..26 */
+    return h->M->apt[v * 27 + st3];
+}
+PJM_INLINE uint16_t *tr_cell(const HCtx *h, unsigned v) {
+    const uint8_t *ins = h->M->ins[v];
+    const unsigned st3 = ((unsigned)ins[h->s] * 3 + ins[h->c1]) * 3 + ins[h->c2];
+    return &h->M->tr[st3 * 3 + ins[h->c3]][h->M->nd[v].dcls][h->rcls];
+}
+/* Prediction at node v. Contexts (lane D): nd[v].t0, the by-node counter; t1[s][v], what follows s;
+ * t2[hash(s, c1) + v] and tr[recency state][depth][rcls] (strong); final map by node and recency state (fast,
+ * strong). */
+PJM_INLINE void head_pred(const HCtx *h, unsigned v, HPred *o, const int preset) {
+    const Tables *S = h->tb;
+    const Node *nd = &h->M->nd[v];
+    const int s0 = S->st[nd->t0 >> 4], s1 = S->st[h->t1row[v] >> 20];
+    o->s0 = s0;
+    o->s1 = s1;
+    o->apm = NULL; /* set below for the presets that use them */
+    o->trc = NULL;
+    o->t2p = NULL;
+    if (preset == PJM_LITE) {
+        const int x = (s0 + s1) >> 1;
+        o->pm = o->p = S->sq[x + 2816];
+        o->s2 = o->s3 = o->u = 0;
+        return;
+    }
+    int x;
+    if (preset == PJM_STRONG) {
+        uint32_t *const t2p = &h->M->t2[(h->h2 + v) & h->t2mask];
+        uint16_t *const trc = tr_cell(h, v);
+        o->t2p = t2p;
+        o->trc = trc;
+        const int s2 = S->st[*t2p >> 20], s3 = S->st[*trc >> 4];
+        o->s2 = s2;
+        o->s3 = s3;
+        x = clamp_x((int64_t)nd->w[0] * s0 + (int64_t)nd->w[1] * s1 + (int64_t)nd->w[2] * s2 +
+                    (int64_t)nd->w[3] * s3);
+    } else {
+        o->s2 = o->s3 = 0;
+        x = clamp_x((int64_t)nd->w[0] * s0 + (int64_t)nd->w[1] * s1);
+    }
+    const int pm = S->sq[x + 2816];
+    o->pm = pm;
+    o->u = x + 2816;
+    if (preset == PJM_MIX) {
+        o->p = pm;
+    } else {
+        uint16_t *const apm = apt_row(h, v);
+        o->apm = apm;
+        const int idx = o->u >> 7, fr = o->u & 127;
+        const int a0 = apm[idx], a1 = apm[idx + 1];
+        const int pa = a0 + (((a1 - a0) * fr) >> 7);
+        o->p = (pm + pa + 1) >> 1; /* the mean of the mixed and the refined probability */
+    }
+}
+/* Update after the decision at node v. Lane D's rule: the final map always moves; the counters and weights only
+ * when the mixer was off by SKIP_ERR or more (lite has no such rule). `masked` (decoder): the skip rule through
+ * upd_mask() instead of a branch; same values. */
+PJM_INLINE void head_update(const HCtx *h, unsigned v, const HPred *o, int bit, const int preset, const int masked) {
+    const Tables *S = h->tb;
+    Node *nd = &h->M->nd[v];
+    uint32_t *p1 = &h->t1row[v];
+    if (preset == PJM_LITE) {
+        nd->t0 = fix_update(nd->t0, bit, T0_SHIFT);
+        *p1 = ctr_update(S, *p1, bit, LIM_T1);
+        return;
+    }
+    if (preset != PJM_MIX) {
+        uint16_t *const apm = o->apm;
+        const int idx = o->u >> 7;
+        const int target = bit ? 65535 : 0;
+        const int a0 = apm[idx], a1 = apm[idx + 1];
+        apm[idx] = (uint16_t)(a0 + ((target - a0) >> APM_RATE));
+        apm[idx + 1] = (uint16_t)(a1 + ((target - a1) >> APM_RATE));
+    }
+    const int err = (bit << 16) - o->pm;
+    if (masked) {
+        const uint32_t m = upd_mask(err);
+        nd->w[0] = (int32_t)sel32(m, (uint32_t)w_step(nd->w[0], o->s0, err), (uint32_t)nd->w[0]);
+        nd->w[1] = (int32_t)sel32(m, (uint32_t)w_step(nd->w[1], o->s1, err), (uint32_t)nd->w[1]);
+        nd->t0 = (uint16_t)sel32(m, fix_update(nd->t0, bit, T0_SHIFT), nd->t0);
+        *p1 = sel32(m, ctr_update(S, *p1, bit, LIM_T1), *p1);
+        if (preset == PJM_STRONG) {
+            uint32_t *p2 = o->t2p;
+            uint16_t *p3 = o->trc;
+            nd->w[2] = (int32_t)sel32(m, (uint32_t)w_step(nd->w[2], o->s2, err), (uint32_t)nd->w[2]);
+            nd->w[3] = (int32_t)sel32(m, (uint32_t)w_step(nd->w[3], o->s3, err), (uint32_t)nd->w[3]);
+            *p2 = sel32(m, ctr_update(S, *p2, bit, LIM_T2), *p2);
+            *p3 = (uint16_t)sel32(m, fix_update(*p3, bit, TR_SHIFT), *p3);
+        }
+    } else if (err >= SKIP_ERR || err <= -SKIP_ERR) {
+        nd->w[0] = w_step(nd->w[0], o->s0, err);
+        nd->w[1] = w_step(nd->w[1], o->s1, err);
+        nd->t0 = fix_update(nd->t0, bit, T0_SHIFT);
+        *p1 = ctr_update(S, *p1, bit, LIM_T1);
+        if (preset == PJM_STRONG) {
+            uint32_t *p2 = o->t2p;
+            uint16_t *p3 = o->trc;
+            nd->w[2] = w_step(nd->w[2], o->s2, err);
+            nd->w[3] = w_step(nd->w[3], o->s3, err);
+            *p2 = ctr_update(S, *p2, bit, LIM_T2);
+            *p3 = fix_update(*p3, bit, TR_SHIFT);
+        }
+    }
+}
+
+/* Run-length exponent decision: two predictions, plus the final map apl for the first 8 steps (fast, strong).
+ * Lane D's len_bit with refine_and_code; CLAUDE 2026-12-17 (lane G): the skip rule as a mask in the decoder. */
+PJM_INLINE int len_bit(const Tables *S, Coder *c, uint32_t *p0, uint32_t *p1, int32_t *w, uint16_t *apm, int bit,
+                       const int preset, const int dec) {
+    const int s0 = S->st[*p0 >> 20], s1 = S->st[*p1 >> 20];
+    const int x = clamp_x((int64_t)w[0] * s0 + (int64_t)w[1] * s1);
     const int pm = S->sq[x + 2816];
     if (apm) {
         const int u = x + 2816, idx = u >> 7, fr = u & 127;
@@ -388,64 +658,14 @@ PJM_INLINE int refine_and_code(const State *S, Coder *c, int x, uint16_t *apm, i
     } else {
         bit = coder_bit(c, (uint32_t)pm, bit, dec);
     }
-    *err = (bit << 16) - pm;
-    return bit;
-}
-/* Mixer weight step. Unsigned addition: a hostile stream must not be able to cause signed overflow. */
-PJM_INLINE int32_t w_step(int32_t w, int st, int err) {
-    return (int32_t)((uint32_t)w + (uint32_t)((st * err + (1 << (MIX_SHIFT - 1))) >> MIX_SHIFT));
-}
-/* Run-head decision, strong preset: four predictions (pjm_code says what each context is). */
-PJM_INLINE int head_bit4(State *S, Coder *c, uint16_t *p0, uint32_t *p1, uint32_t *p2, uint16_t *p3, int32_t *w,
-                         uint16_t *apm, int bit, const int dec) {
-    const int s0 = S->st[*p0 >> 4], s1 = S->st[*p1 >> 20], s2 = S->st[*p2 >> 20], s3 = S->st[*p3 >> 4];
-    const int x = clamp_x((int64_t)w[0] * s0 + (int64_t)w[1] * s1 + (int64_t)w[2] * s2 + (int64_t)w[3] * s3);
-    int err;
-    bit = refine_and_code(S, c, x, apm, bit, &err, dec);
-    if (err >= SKIP_ERR || err <= -SKIP_ERR) {
-        w[0] = w_step(w[0], s0, err);
-        w[1] = w_step(w[1], s1, err);
-        w[2] = w_step(w[2], s2, err);
-        w[3] = w_step(w[3], s3, err);
-        *p0 = fix_update(*p0, bit, T0_SHIFT);
-        *p1 = ctr_update(S, *p1, bit, LIM_T1);
-        *p2 = ctr_update(S, *p2, bit, LIM_T2);
-        *p3 = fix_update(*p3, bit, TR_SHIFT);
-    }
-    return bit;
-}
-/* Run-head decision, fast preset: two predictions. */
-PJM_INLINE int head_bit2(State *S, Coder *c, uint16_t *p0, uint32_t *p1, int32_t *w, uint16_t *apm, int bit,
-                         const int dec) {
-    const int s0 = S->st[*p0 >> 4], s1 = S->st[*p1 >> 20];
-    const int x = clamp_x((int64_t)w[0] * s0 + (int64_t)w[1] * s1);
-    int err;
-    bit = refine_and_code(S, c, x, apm, bit, &err, dec);
-    if (err >= SKIP_ERR || err <= -SKIP_ERR) {
-        w[0] = w_step(w[0], s0, err);
-        w[1] = w_step(w[1], s1, err);
-        *p0 = fix_update(*p0, bit, T0_SHIFT);
-        *p1 = ctr_update(S, *p1, bit, LIM_T1);
-    }
-    return bit;
-}
-/* Run-head decision, lite preset: the same two predictions with fixed weights 1/2 and 1/2, no final map and
- * nothing learned but the two counters. */
-PJM_INLINE int head_bit_lite(State *S, Coder *c, uint16_t *p0, uint32_t *p1, int bit, const int dec) {
-    const int x = (S->st[*p0 >> 4] + S->st[*p1 >> 20]) >> 1;
-    bit = coder_bit(c, S->sq[x + 2816], bit, dec);
-    *p0 = fix_update(*p0, bit, T0_SHIFT);
-    *p1 = ctr_update(S, *p1, bit, LIM_T1);
-    return bit;
-}
-/* Run-length exponent decision: two predictions. */
-PJM_INLINE int len_bit(State *S, Coder *c, uint32_t *p0, uint32_t *p1, int32_t *w, uint16_t *apm, int bit,
-                       const int dec) {
-    const int s0 = S->st[*p0 >> 20], s1 = S->st[*p1 >> 20];
-    const int x = clamp_x((int64_t)w[0] * s0 + (int64_t)w[1] * s1);
-    int err;
-    bit = refine_and_code(S, c, x, apm, bit, &err, dec);
-    if (err >= SKIP_ERR || err <= -SKIP_ERR) {
+    const int err = (bit << 16) - pm;
+    if (dec && PJM_DEC_MASK(preset)) {
+        const uint32_t m = upd_mask(err);
+        w[0] = (int32_t)sel32(m, (uint32_t)w_step(w[0], s0, err), (uint32_t)w[0]);
+        w[1] = (int32_t)sel32(m, (uint32_t)w_step(w[1], s1, err), (uint32_t)w[1]);
+        *p0 = sel32(m, ctr_update(S, *p0, bit, LIM_LA), *p0);
+        *p1 = sel32(m, ctr_update(S, *p1, bit, LIM_LB), *p1);
+    } else if (err >= SKIP_ERR || err <= -SKIP_ERR) {
         w[0] = w_step(w[0], s0, err);
         w[1] = w_step(w[1], s1, err);
         *p0 = ctr_update(S, *p0, bit, LIM_LA);
@@ -460,224 +680,430 @@ PJM_INLINE unsigned len_class(uint32_t L) {
 }
 
 /* ------------------------------------------------------------------------------------------------------------
- * The model, both directions. Returns 0 on success. enc: x is the input. dec: x is the output buffer.
+ * One segment, both directions.
+ * CLAUDE 2026-12-17 (lane G): lane D's pjm_code() loop, cut into seg_begin() (tree header and first symbol) and
+ * seg_run() (one run: its length, then the next run head), so that the decoder can advance several segments in
+ * turn. The loop variables live in `Seg`. The model is lane D's, decision for decision.
  * ---------------------------------------------------------------------------------------------------------- */
-PJM_INLINE int pjm_code(State *S, Coder *c, uint8_t *x, size_t n, const int preset, const int shaped, const int dec) {
-    Tree *T = &S->tree;
-    /* --- header: leaf depths --- */
-    if (shaped) {
+typedef struct {
+    Model *M;
+    Coder c;
+    uint8_t *x;       /* the segment's bytes: input (encoder) or output (decoder) */
+    size_t n, at;     /* its length, and how much is covered */
+    unsigned cur;     /* symbol of the current run */
+    unsigned c1, c2, c3, rcls, plc; /* recency list (lane D): see seg_run */
+    int shaped;
+} Seg;
+
+/* Tree header (when shaped) and first symbol. Returns 0, or -1 for a malformed stream. */
+PJM_INLINE int seg_begin(const Tables *S, Seg *g, const int preset, const int dec) {
+    Model *M = g->M;
+    Coder *c = &g->c;
+    if (g->shaped) {
         uint8_t depth[256];
         unsigned before = 0;
         for (unsigned s = 0; s < 256; s++) {
-            unsigned d = dec ? 0 : T->cl[s], node = 1;
+            unsigned d = dec ? 0 : M->cl[s], node = 1;
             for (int j = 4; j >= 0; j--) {
                 PJ_CLS(0);
-                int bit = direct_bit(S, c, &S->hd[before][node], LIM_HD, (int)((d >> j) & 1), dec);
+                int bit = direct_bit(S, c, &M->hd[before][node], LIM_HD, (int)((d >> j) & 1), dec);
                 node = node * 2 + (unsigned)bit;
             }
             depth[s] = (uint8_t)(node - 32);
             before = depth[s] != 0;
         }
-        if (dec && tree_from_depths(S, depth)) return -1;
+        if (dec && tree_from_depths(M, depth, preset >= PJM_FAST)) return -1;
     }
-    /* --- first symbol --- */
-    unsigned cur = dec ? 0 : x[0];
+    if (dec) nodes_init(M, preset); /* the encoder initialised them when it built the tree */
+    unsigned cur = dec ? 0 : g->x[0];
     {
         unsigned v = 0;
         for (int j = 7; j >= 0; j--) v = v * 2 + (unsigned)coder_bit(c, 32768, (int)((cur >> j) & 1), dec);
         cur = v;
     }
-    if (T->cl[cur] == 0) return -1; /* the first symbol is a run head, so it has a leaf */
-
+    if (M->cl[cur] == 0) return -1; /* the first symbol is a run head, so it has a leaf */
     /* recency list: cur, then the three most recent other symbols c1, c2, c3;
      * rcls = which of them cur was when it was coded (0, 1, 2) or 3 for "none of them" */
-    unsigned c1 = cur, c2 = cur, c3 = cur, rcls = 0;
-    uint8_t lastlen[256]; /* class of the length of each symbol's previous run */
-    memset(lastlen, 0, sizeof lastlen);
-    unsigned prevlen_cls = 0;
-    size_t at = 0;
+    g->cur = g->c1 = g->c2 = g->c3 = cur;
+    g->rcls = 0;
+    g->plc = 0;
+    g->at = 0;
+    return 0;
+}
 
-    for (;;) {
-        /* ================= run length of `cur` =================
-         * exponent e = floor(log2 L) in unary (step k asks "is L >= 2^(k+1)?"), then e mantissa bits.
-         * Predictions for a step: (step, this symbol, class of its previous run length) and
-         * (step, rank class of this head, class of the previous run's length). */
-        uint32_t L = 1;
+/* One run. Returns 0 when the segment goes on, 1 when it is covered, -1 for a malformed stream. */
+PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec) {
+    /* CLAUDE 2026-12-17 (lane G): works on the caller's Seg directly. A copy here (lane G's first version) was
+     * loaded and stored back once per run, about 30 instructions per run, because the output bytes written
+     * through g->x may alias it; the callers now keep the Seg in a local variable instead (seg_encode(),
+     * seg_decode_group()), which the compiler keeps in registers. */
+    Seg *const g = gp;
+    Model *const M = g->M;
+    const unsigned cur = g->cur;
+    /* CLAUDE 2026-12-17 (lane G): the decoder initialises a symbol's rows when it first heads a run; the encoder
+     * has done it for every head before the first run (encode_segment()), which keeps this test out of its loop */
+    if (dec && PJM_UNLIKELY(!M->seen[cur])) sym_init(M, cur, preset);
+    /* ================= run length of `cur` =================
+     * exponent e = floor(log2 L) in unary (step k asks "is L >= 2^(k+1)?"), then e mantissa bits.
+     * Predictions for a step: (step, this symbol, class of its previous run length) and
+     * (step, rank class of this head, class of the previous run's length). */
+    uint32_t L = 1;
+    if (!dec) {
+        size_t room = g->n - g->at;
+        while (L < room && g->x[g->at + L] == cur) L++;
+    }
+    {
+        unsigned e = 0, e_true = 0;
+        if (!dec) while ((L >> (e_true + 1)) != 0) e_true++;
+        const unsigned ll = M->lastlen[cur];
+        for (;; e++) {
+            if (e > 31) return -1;
+            int bit;
+            PJ_CLS(e ? 2 : 1);
+            if (preset == PJM_LITE)
+                bit = direct_bit(S, &g->c, &M->la[e][cur][ll], LIM_LA, (int)(e < e_true), dec);
+            else
+                bit = len_bit(S, &g->c, &M->la[e][cur][ll], &M->lb[e][g->rcls][g->plc], M->wl[e][g->rcls],
+                              preset != PJM_MIX && e < 8 ? M->apl[e][cur] : NULL, (int)(e < e_true), preset, dec);
+            if (!bit) break;
+        }
+        uint32_t v = 1;
+        for (unsigned d = 0; d < e; d++) {
+            unsigned j = e - 1 - d;
+            PJ_CLS(3);
+            int bit = direct_bit(S, &g->c, &M->lm[e][d][d < 2 ? v & 3 : 0], LIM_LM, (int)((L >> j) & 1), dec);
+            v = v * 2 + (unsigned)bit;
+        }
+        if (dec) {
+            L = v;
+            if (L > g->n - g->at) return -1;
+            /* A constant-size 16-byte store for short runs was tried here and measured 1.5 instructions
+             * per byte WORSE in every preset on the development subset (DESIGN.md, "Rejected"). */
+            /* CLAUDE 2026-12-17 (lane G): two 8-byte stores for runs of at most 16 bytes instead of memset were
+             * measured again in cycles: within the noise (lite -2%, mix +2%, fast +1.5%); not kept. */
+            memset(g->x + g->at, (int)cur, L);
+        }
+    }
+    const unsigned lcls = len_class(L);
+    M->lastlen[cur] = (uint8_t)lcls;
+    g->at += L;
+    if (g->at == g->n) return 1;
+
+    /* ================= next run head =================
+     * Walk the alphabetic tree from the root, one mixed decision per level (head_pred, head_update).
+     * s itself cannot be the next head; c1, c2, c3 are the likeliest ones on text. */
+    unsigned sym;
+    {
+        /* CLAUDE 2026-12-17 (lane G): computing the root's prediction before the run length (so that a
+         * mispredicted branch of the length decode does not discard it) was measured: lite -1.6%, mix +0.5%,
+         * fast +4% decode cycles; not kept. */
+        HCtx h;
+        h.tb = S;
+        h.M = M;
+        h.s = cur;
+        h.c1 = g->c1;
+        h.c2 = g->c2;
+        h.c3 = g->c3;
+        h.rcls = g->rcls;
+        h.t1row = M->t1[cur];
+        h.h2 = (((cur << 8) | g->c1) * 0x9E3779B1u) >> (32 - M->t2bits);
+        h.t2mask = (1u << M->t2bits) - 1;
+        unsigned v = 0;
         if (!dec) {
-            size_t room = n - at;
-            while (L < room && x[at + L] == cur) L++;
-        }
-        unsigned e = 0;
-        {
-            unsigned e_true = 0;
-            if (!dec) while ((L >> (e_true + 1)) != 0) e_true++;
-            const unsigned ll = lastlen[cur];
-            for (;; e++) {
-                if (e > 31) return -1;
-                int bit;
-                PJ_CLS(e ? 2 : 1);
-                if (preset == PJM_LITE)
-                    bit = direct_bit(S, c, &S->la[e][cur][ll], LIM_LA, (int)(e < e_true), dec);
-                else
-                    bit = len_bit(S, c, &S->la[e][cur][ll], &S->lb[e][rcls][prevlen_cls], S->wl[e][rcls],
-                                  preset != PJM_MIX && e < 8 ? S->apl[e][cur] : NULL, (int)(e < e_true), dec);
-                if (!bit) break;
-            }
-            uint32_t v = 1;
-            for (unsigned d = 0; d < e; d++) {
-                unsigned j = e - 1 - d;
-                PJ_CLS(3);
-                int bit = direct_bit(S, c, &S->lm[e][d][d < 2 ? v & 3 : 0], LIM_LM, (int)((L >> j) & 1), dec);
-                v = v * 2 + (unsigned)bit;
-            }
-            if (dec) {
-                L = v;
-                if (L > n - at) return -1;
-                /* A constant-size 16-byte store for short runs was tried here and measured 1.5 instructions
-                 * per byte WORSE in every preset on the development subset (DESIGN.md, "Rejected"). */
-                memset(x + at, (int)cur, L);
-            }
-        }
-        const unsigned lcls = len_class(L);
-        lastlen[cur] = (uint8_t)lcls;
-        at += L;
-        if (at == n) break;
-
-        /* ================= next run head =================
-         * Walk the alphabetic tree from the root, one mixed decision per level. Predictions at node v:
-         *   nd[v].t0                   fast counter by node alone: which symbols were heads a moment ago
-         *   t1[s][v]                   by the symbol s of the run just ended: what follows s
-         *   t2[hash(s, c1) + v]        by s and the symbol before it                       (strong only)
-         *   tr[state][depth][rcls]     by the recency state of s, c1, c2, c3 at this node  (strong only)
-         * The final map is chosen by the node and the recency state of s, c1, c2.
-         * Recency state of a symbol at a node: not below it / below on the 0 side / below on the 1 side.
-         * s itself cannot be the next head; c1, c2, c3 are the likeliest ones on text. */
-        unsigned sym;
-        {
-            const unsigned s = cur;
-            const uint32_t cw = dec ? 0 : T->cw[x[at]];
-            uint32_t *const t1row = S->t1[s];
-            /* CLAUDE 2026-12-17 (lane E): S->t2bits was T2_BITS (t2_bits()) */
-            const unsigned tb = S->t2bits;
-            const uint32_t h2 = (((s << 8) | c1) * 0x9E3779B1u) >> (32 - tb);
-            unsigned v = 0, d = 0;
+            /* encoder: the plain walk (lane D's order) */
+            const uint32_t cw = M->cw[g->x[g->at]];
+            unsigned d = 0;
             for (;;) {
-                Node *nd = &S->nd[v];
-                int bit = (int)((cw >> (31 - d)) & 1);
+                HPred o;
                 PJ_CLS(4 + (d < 11 ? d : 11));
-                if (preset == PJM_LITE) {
-                    bit = head_bit_lite(S, c, &nd->t0, &t1row[v], bit, dec);
-                } else if (preset == PJM_MIX) {
-                    bit = head_bit2(S, c, &nd->t0, &t1row[v], nd->w, NULL, bit, dec);
-                } else {
-                    const uint8_t *ins = T->ins[v];
-                    const unsigned st3 = ((unsigned)ins[s] * 3 + ins[c1]) * 3 + ins[c2]; /* 0..26 */
-                    uint16_t *apm = S->apt[v * 27 + st3];
-                    if (preset == PJM_STRONG) {
-                        bit = head_bit4(S, c, &nd->t0, &t1row[v], &S->t2[(h2 + v) & ((1u << tb) - 1)],
-                                        &S->tr[st3 * 3 + ins[c3]][nd->dcls][rcls], nd->w, apm, bit, dec);
-                    } else {
-                        bit = head_bit2(S, c, &nd->t0, &t1row[v], nd->w, apm, bit, dec);
-                    }
-                }
-                unsigned nx = nd->child[bit];
+                head_pred(&h, v, &o, preset);
+                const int bit = coder_bit(&g->c, (uint32_t)o.p, (int)((cw >> (31 - d)) & 1), 0);
+                head_update(&h, v, &o, bit, preset, 0);
+                const unsigned nx = M->nd[v].child[bit];
                 d++;
                 if (nx >= 256) { sym = nx - 256; break; }
                 v = nx;
             }
-            if (sym == s) return -1; /* a run head never repeats the run before it */
-            /* move sym to the front of the recency list and remember which place it had */
-            if (sym == c1) { rcls = 0; c1 = s; }
-            else if (sym == c2) { rcls = 1; c2 = c1; c1 = s; }
-            else { rcls = sym == c3 ? 2 : 3; c3 = c2; c2 = c1; c1 = s; }
+        } else {
+            /* CLAUDE 2026-12-17 (lane G): decoder with one level of look-ahead. While the decision at v is being
+             * decoded, the predictions at both children of v are computed (a leaf child needs none). None of
+             * them reads what the update at v writes: the update moves v's own t0, weights, t1[s][v], final-map
+             * row and t2 slot, and every one of those is indexed by v. The one
+             * exception is strong's `tr` cell, shared by nodes with the same recency state and depth class: when
+             * the child's cell is v's cell and the update moved it, the child's prediction is computed again. */
+            HPred o;
+            head_pred(&h, 0, &o, preset);
+            for (;;) {
+                const Node *nd = &M->nd[v];
+                const unsigned k0 = nd->child[0], k1 = nd->child[1];
+                HPred o0, o1;
+                /* a leaf child needs no prediction: its fields are only blended away below (the walk ends
+                 * before they are used), so it gets a copy of o. Skipping the work behind a branch on the tree's
+                 * shape (a first version predicted at the root instead, unused) measured -2% (mix) to -4%
+                 * (lite, fast) decode cycles. */
+                if (k0 < 256) head_pred(&h, k0, &o0, preset);
+                else o0 = o;
+                if (k1 < 256) head_pred(&h, k1, &o1, preset);
+                else o1 = o;
+                const int bit = coder_bit(&g->c, (uint32_t)o.p, 0, 1);
+                head_update(&h, v, &o, bit, preset, PJM_DEC_MASK(preset));
+                const uint32_t m = (uint32_t)0 - (uint32_t)bit;
+                const unsigned nx = sel32(m, k1, k0);
+                if (nx >= 256) { sym = nx - 256; break; }
+                if (preset == PJM_STRONG && (bit ? o1.trc : o0.trc) == o.trc) {
+                    head_pred(&h, nx, &o, preset);
+                } else {
+                    o.s0 = (int)sel32(m, (uint32_t)o1.s0, (uint32_t)o0.s0);
+                    o.s1 = (int)sel32(m, (uint32_t)o1.s1, (uint32_t)o0.s1);
+                    if (preset == PJM_STRONG) {
+                        o.s2 = (int)sel32(m, (uint32_t)o1.s2, (uint32_t)o0.s2);
+                        o.s3 = (int)sel32(m, (uint32_t)o1.s3, (uint32_t)o0.s3);
+                    }
+                    o.pm = (int)sel32(m, (uint32_t)o1.pm, (uint32_t)o0.pm);
+                    o.p = (int)sel32(m, (uint32_t)o1.p, (uint32_t)o0.p);
+                    o.u = (int)sel32(m, (uint32_t)o1.u, (uint32_t)o0.u);
+                    if (preset != PJM_MIX) o.apm = bit ? o1.apm : o0.apm;
+                    if (preset == PJM_STRONG) {
+                        o.trc = bit ? o1.trc : o0.trc;
+                        o.t2p = bit ? o1.t2p : o0.t2p;
+                    }
+                }
+                v = nx;
+            }
         }
-        prevlen_cls = lcls;
-        cur = sym;
+        if (sym == cur) return -1; /* a run head never repeats the run before it */
+        /* move sym to the front of the recency list and remember which place it had */
+        /* CLAUDE 2026-12-17 (lane G): a branch-free form of this update (selects) was measured within the noise
+         * (lite -3%, mix +0.7%, fast -1% decode cycles; lanes/G.md) and not kept. */
+        if (sym == g->c1) { g->rcls = 0; g->c1 = cur; }
+        else if (sym == g->c2) { g->rcls = 1; g->c2 = g->c1; g->c1 = cur; }
+        else { g->rcls = sym == g->c3 ? 2 : 3; g->c3 = g->c2; g->c2 = g->c1; g->c1 = cur; }
+    }
+    g->plc = lcls;
+    g->cur = sym;
+    return 0;
+}
+
+/* Whole segment, encoder. The tree and the nodes are set up by the caller. Returns 0, or -1 (does not happen
+ * for a correct encoder; kept for symmetry). */
+PJM_INLINE int seg_encode(const Tables *S, Seg *gp, const int preset) {
+    Seg g = *gp; /* CLAUDE 2026-12-17 (lane G): a local copy for the loop (see seg_run) */
+    int r = seg_begin(S, &g, preset, 0);
+    while (!r) r = seg_run(S, &g, preset, 0);
+    *gp = g;
+    return r < 0 ? -1 : 0;
+}
+/* CLAUDE 2026-12-17 (lane G): `cnt` segments decoded in turn, one run of each per turn (cnt <= PJM_LOCKSTEP).
+ * The segments are independent, so the out-of-order core can work on one segment's chain while another's
+ * waits. Returns 0, or -1 when any segment is malformed. */
+PJM_INLINE int seg_decode_group(const Tables *S, Seg *g, int cnt, const int preset) {
+    int live[PJM_LOCKSTEP];
+    for (int k = 0; k < cnt; k++) {
+        if (seg_begin(S, &g[k], preset, 1)) return -1;
+        live[k] = 1;
+    }
+    if (cnt == 1) {
+        Seg one = g[0]; /* CLAUDE 2026-12-17 (lane G): a local copy for the loop (see seg_run) */
+        int r;
+        do r = seg_run(S, &one, preset, 1);
+        while (!r);
+        g[0] = one;
+        return r < 0 ? -1 : 0;
+    }
+    for (int left = cnt; left;) {
+        for (int k = 0; k < cnt; k++) {
+            if (!live[k]) continue;
+            const int r = seg_run(S, &g[k], preset, 1);
+            if (r < 0) return -1;
+            if (r) { live[k] = 0; left--; }
+        }
     }
     return 0;
 }
 
-/* One specialised, separately compiled copy per preset and direction. Each works on a local copy of the coder
- * state so that the compiler can keep it in registers (through a pointer it would have to assume that every
- * table store may change it). Measured against one function holding every copy: 2 to 4% fewer instructions. */
-#if defined(__GNUC__) || defined(__clang__)
-#define PJM_NOINLINE __attribute__((noinline))
-#else
-#define PJM_NOINLINE
-#endif
-#define PJM_SPECIALISE(name, preset, dec)                                              \
-    static PJM_NOINLINE int name(State *S, Coder *cp, uint8_t *x, size_t n, int shaped) { \
-        Coder c = *cp;                                                                 \
-        int rc = pjm_code(S, &c, x, n, preset, shaped, dec);                           \
-        *cp = c;                                                                       \
-        return rc;                                                                     \
-    }
-PJM_SPECIALISE(enc_lite, PJM_LITE, 0)
-PJM_SPECIALISE(enc_mix, PJM_MIX, 0)
-PJM_SPECIALISE(enc_fast, PJM_FAST, 0)
-PJM_SPECIALISE(enc_strong, PJM_STRONG, 0)
-PJM_SPECIALISE(dec_lite, PJM_LITE, 1)
-PJM_SPECIALISE(dec_mix, PJM_MIX, 1)
-PJM_SPECIALISE(dec_fast, PJM_FAST, 1)
-PJM_SPECIALISE(dec_strong, PJM_STRONG, 1)
+/* One specialised, separately compiled copy per preset and direction. */
+#define PJM_SPECIALISE(enc_name, dec_name, preset)                                                       \
+    static PJM_NOINLINE int enc_name(const Tables *S, Seg *g) { return seg_encode(S, g, preset); }     \
+    static PJM_NOINLINE int dec_name(const Tables *S, Seg *g, int cnt) { return seg_decode_group(S, g, cnt, preset); }
+PJM_SPECIALISE(enc_lite, dec_lite, PJM_LITE)
+PJM_SPECIALISE(enc_mix, dec_mix, PJM_MIX)
+PJM_SPECIALISE(enc_fast, dec_fast, PJM_FAST)
+PJM_SPECIALISE(enc_strong, dec_strong, PJM_STRONG)
 
 /* ------------------------------------------------------------------------------------------------------------
- * Public entry points.
+ * Segments, threads and the stream header.
  * ---------------------------------------------------------------------------------------------------------- */
-/* CLAUDE 2026-12-17 (lane E): pjm_enc_ws() is the old body of pjm_enc_preset() plus two parameters for the frame
- * (phase4j/frame.c):
- *  - err, so that the frame can tell "does not fit in cap" (0, *err = 0: the block is then stored) from "invalid
- *    arguments or no memory for the state" (0, *err = 1: the whole pack fails, as every other allocation failure
- *    of the frame does);
- *  - ws, an optional caller-owned work area of pjm_state_bytes() bytes, 4-byte aligned, used for the model state
- *    instead of a fresh allocation (NULL: allocate as before). The frame passes the unused tail of its sort-order
- *    buffer, so that the state takes no memory beyond the sort's own (encode_column_j()).
- * pjm_enc_preset() and pjm_enc_ex() are wrappers; the bytes written are unchanged. */
-size_t pjm_enc_ws(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws, int *err) {
+static size_t seg_lo(size_t n, size_t K, size_t k) { return (size_t)((uint64_t)n * k / K); }
+static uint32_t get32(const uint8_t *p) {
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+static void put32(uint8_t *p, uint32_t v) {
+    for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> (8 * i));
+}
+
+/* Encode segment piece x[0..n) into out[0..cap) with model M. Returns its length, or 0 when it does not fit.
+ * *shaped tells whether it sent its own tree. */
+static size_t encode_segment(const Tables *S, Model *M, const uint8_t *x, size_t n, uint8_t *out, size_t cap,
+                             int preset, int *shaped) {
+    uint8_t depth[256];
+    uint64_t runs;
+    uint8_t heads[256];
+    *shaped = choose_depths(x, n, depth, &runs, heads);
+    model_init(M, preset, n);
+    if (tree_from_depths(M, depth, preset >= PJM_FAST)) return 0; /* cannot happen: choose_depths is complete */
+    nodes_init(M, preset);
+    for (unsigned c = 0; c < 256; c++)
+        if (heads[c]) sym_init(M, c, preset); /* CLAUDE 2026-12-17 (lane G): see seg_run */
+    Seg g;
+    memset(&g, 0, sizeof g);
+    g.M = M;
+    g.c.lo = 0;
+    g.c.hi = 0xFFFFFFFFu;
+    g.c.out = out;
+    g.c.pos = 0;
+    g.c.lim = cap;
+    g.x = (uint8_t *)(uintptr_t)x; /* the encoder never writes through x */
+    g.n = n;
+    g.shaped = *shaped;
+    int rc = preset == PJM_STRONG ? enc_strong(S, &g)
+             : preset == PJM_FAST ? enc_fast(S, &g)
+             : preset == PJM_MIX  ? enc_mix(S, &g)
+                                  : enc_lite(S, &g);
+    if (rc || g.c.pos > cap || cap - g.c.pos < 4) return 0;
+    for (int i = 3; i >= 0; i--) out[g.c.pos++] = (uint8_t)(g.c.lo >> (8 * i));
+    return g.c.pos;
+}
+
+/* Parallel encode: segment k into its slice of the output (see pjm_enc_t). */
+typedef struct {
+    const Tables *S;
+    const uint8_t *x;
+    size_t n, K;
+    uint8_t *base;
+    size_t slice[SEG_MAX], off[SEG_MAX], len[SEG_MAX];
+    int shaped[SEG_MAX], preset, fail;
+} EncJob;
+static void enc_task(void *ctx, int task, int worker) {
+    (void)worker;
+    EncJob *J = ctx;
+    Model *M = malloc(sizeof *M);
+    if (!M) { J->fail = 2; return; }
+    const size_t lo = seg_lo(J->n, J->K, (size_t)task), hi = seg_lo(J->n, J->K, (size_t)task + 1);
+    J->len[task] = encode_segment(J->S, M, J->x + lo, hi - lo, J->base + J->off[task], J->slice[task], J->preset,
+                                  &J->shaped[task]);
+    free(M);
+}
+
+/* CLAUDE 2026-12-17 (lane G): the encoder of version 2. threads > 1 encodes the segments in parallel, each into
+ * its own slice of out (slices in proportion to the segment lengths, so no extra buffer); when a segment does
+ * not fit its slice the whole block is encoded again with one thread, which writes the segments back to back.
+ * The bytes are the same either way (each segment is coded alone). ws (one State) serves the one-thread path;
+ * the parallel path allocates one Model per running task. */
+size_t pjm_enc_t(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws, int *err,
+                 int threads) {
     *err = 1;
     if (!out || cap < 1 || n > 0x7FFFFFFFu || preset < PJM_LITE || preset > PJM_AUTO || (n && !bwt)) return 0;
     if (!n) {
-        out[0] = (uint8_t)(0x40 | (preset == PJM_AUTO ? PJM_STRONG : preset));
+        out[0] = (uint8_t)(0x80 | (preset == PJM_AUTO ? PJM_STRONG : preset));
         *err = 0;
         return 1;
     }
-    State *S = ws ? (State *)ws : malloc(sizeof *S);
-    if (!S) return 0;
-    *err = 0;
-    uint8_t depth[256];
-    uint64_t runs = 0;
-    int shaped = choose_depths(bwt, n, depth, &runs);
-    if (preset == PJM_AUTO)
+    if (preset == PJM_AUTO) { /* lane D's rule, on the whole block */
+        uint64_t runs = 0;
+        unsigned prev = 256;
+        for (size_t i = 0; i < n; i++)
+            if (bwt[i] != prev) { runs++; prev = bwt[i]; }
         preset = runs * AUTO_RUNS_DEN > (uint64_t)n * AUTO_RUNS_NUM ? PJM_MIX : PJM_STRONG;
-    tables_init(S);
-    model_init(S, preset, n); /* CLAUDE 2026-12-17 (lane E): n added (t2_bits()) */
-    size_t result = 0;
-    if (!tree_from_depths(S, depth)) {
-        out[0] = (uint8_t)(0x40 | shaped << 2 | preset);
-        Coder c = {.lo = 0, .hi = 0xFFFFFFFFu, .code = 0, .in = NULL, .out = out, .pos = 1, .lim = cap};
-        /* the encoder never writes through x; the cast only lets both directions share one function */
-        uint8_t *x = (uint8_t *)(uintptr_t)bwt;
-        int rc = preset == PJM_STRONG ? enc_strong(S, &c, x, n, shaped)
-                 : preset == PJM_FAST ? enc_fast(S, &c, x, n, shaped)
-                 : preset == PJM_MIX  ? enc_mix(S, &c, x, n, shaped)
-                                      : enc_lite(S, &c, x, n, shaped);
-        if (!rc && c.pos <= cap && cap - c.pos >= 4) {
-            for (int i = 3; i >= 0; i--) out[c.pos++] = (uint8_t)(c.lo >> (8 * i));
-            result = c.pos;
-        }
-#ifdef PJ_STATS
-        {
-            static const char *nm[16] = {"hdr", "len0", "lenE", "mant", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t11+"};
-            double hb = 0; unsigned long long hc = 0;
-            for (int i = 4; i < 16; i++) { hb += pj_bits[i]; hc += pj_cnt[i]; }
-            fprintf(stderr, "n %zu runs %llu out %zu | head %.0f B (%llu dec, %.2f/run) |", n, (unsigned long long)runs, result, hb / 8, hc, (double)hc / (double)runs);
-            for (int i = 0; i < 16; i++) { fprintf(stderr, " %s %.0f/%llu", nm[i], pj_bits[i] / 8, pj_cnt[i]); pj_bits[i] = 0; pj_cnt[i] = 0; }
-            fprintf(stderr, "\n");
-        }
-#endif
     }
-    if (!ws) free(S);
+    const size_t K = pjm_segments(n), hdr = K > 1 ? 2 + 4 * (K - 1) : 1;
+    State *St = ws ? (State *)ws : malloc(sizeof *St);
+    if (!St) return 0;
+    *err = 0;
+    tables_init(&St->tb);
+    size_t result = 0;
+    if (cap < hdr + 4 * K) goto done;
+    size_t len[SEG_MAX];
+    int shaped[SEG_MAX];
+    int parallel_done = 0;
+#ifndef PJM_NO_THREADS
+    if (threads > 1 && K > 1) {
+        EncJob J;
+        memset(&J, 0, sizeof J);
+        J.S = &St->tb;
+        J.x = bwt;
+        J.n = n;
+        J.K = K;
+        J.base = out;
+        J.preset = preset;
+        size_t room = cap - hdr, at = hdr;
+        for (size_t k = 0; k < K; k++) {
+            J.off[k] = at;
+            J.slice[k] = k + 1 < K ? (size_t)((uint64_t)room * (seg_lo(n, K, k + 1) - seg_lo(n, K, k)) / n) : cap - at;
+            at += J.slice[k];
+        }
+        kolmo_par_for(threads, (int)K, enc_task, &J);
+        if (J.fail) { *err = 1; goto done; }
+        int fits = 1;
+        for (size_t k = 0; k < K; k++) fits &= J.len[k] != 0;
+        if (fits) {
+            size_t pos = hdr;
+            for (size_t k = 0; k < K; k++) {
+                if (J.off[k] != pos) memmove(out + pos, out + J.off[k], J.len[k]);
+                pos += J.len[k];
+                len[k] = J.len[k];
+                shaped[k] = J.shaped[k];
+            }
+            parallel_done = 1;
+        }
+    }
+#else
+    (void)threads;
+#endif
+    if (!parallel_done) {
+        size_t pos = hdr;
+        for (size_t k = 0; k < K; k++) {
+            const size_t lo = seg_lo(n, K, k), hi = seg_lo(n, K, k + 1);
+            len[k] = encode_segment(&St->tb, &St->m, bwt + lo, hi - lo, out + pos, cap - pos, preset, &shaped[k]);
+            if (!len[k]) goto done;
+            pos += len[k];
+        }
+    }
+    {
+        size_t total = hdr;
+        unsigned mask = 0;
+        for (size_t k = 0; k < K; k++) {
+            total += len[k];
+            mask |= (unsigned)shaped[k] << k;
+            if (k + 1 < K) {
+                if (len[k] > 0xFFFFFFFFu) goto done;
+                put32(out + 2 + 4 * k, (uint32_t)len[k]);
+            }
+        }
+        out[0] = (uint8_t)(0x80 | (K - 1) << 4 | (mask & 1) << 2 | (unsigned)preset);
+        if (K > 1) out[1] = (uint8_t)(mask >> 1);
+        result = total;
+    }
+#ifdef PJ_STATS
+    {
+        static const char *nm[16] = {"hdr", "len0", "lenE", "mant", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t11+"};
+        double hb = 0; unsigned long long hc = 0;
+        for (int i = 4; i < 16; i++) { hb += pj_bits[i]; hc += pj_cnt[i]; }
+        fprintf(stderr, "n %zu out %zu | head %.0f B (%llu dec) |", n, result, hb / 8, hc);
+        for (int i = 0; i < 16; i++) { fprintf(stderr, " %s %.0f/%llu", nm[i], pj_bits[i] / 8, pj_cnt[i]); pj_bits[i] = 0; pj_cnt[i] = 0; }
+        fprintf(stderr, "\n");
+    }
+#endif
+done:
+    if (!ws) free(St);
     return result;
+}
+
+/* CLAUDE 2026-12-17 (lane E): pjm_enc_ws() is the old body of pjm_enc_preset() plus two parameters for the frame
+ * (phase4j/frame.c): err ("does not fit" against "invalid arguments or no memory") and ws (a caller-owned work
+ * area of pjm_state_bytes() bytes, used for the model state instead of an allocation). CLAUDE 2026-12-17
+ * (lane G): now pjm_enc_t() with one thread; the work area holds the constant tables and one segment's model. */
+size_t pjm_enc_ws(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws, int *err) {
+    return pjm_enc_t(bwt, n, out, cap, preset, ws, err, 1);
 }
 size_t pjm_enc_ex(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, int *err) {
     return pjm_enc_ws(bwt, n, out, cap, preset, NULL, err);
@@ -692,28 +1118,112 @@ size_t pjm_enc_preset(const unsigned char *bwt, size_t n, unsigned char *out, si
 size_t pjm_enc(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap) {
     return pjm_enc_preset(bwt, n, out, cap, PJM_MIX);
 }
-int pjm_dec(const unsigned char *in, size_t z, unsigned char *bwt, size_t n) {
-    if (!in || z < 1 || n > 0x7FFFFFFFu || (in[0] & 0xF8) != 0x40 || (n && !bwt)) return -1;
-    int preset = in[0] & 3, shaped = (in[0] >> 2) & 1;
-    if (!n) return z == 1 && !shaped ? 0 : -1;
-    if (z < 5) return -1;
-    State *S = malloc(sizeof *S);
+
+/* Decoder: one task = one group of up to PJM_LOCKSTEP consecutive segments, decoded in turn by one thread. */
+typedef struct {
+    const Tables *S;
+    const uint8_t *in;
+    uint8_t *bwt;
+    size_t n, K, per;
+    size_t start[SEG_MAX + 1]; /* stream offsets of the segments; start[K] = z */
+    unsigned mask;
+    int preset;
+    int rc[SEG_MAX];
+} DecJob;
+static void dec_task(void *ctx, int task, int worker) {
+    (void)worker;
+    DecJob *J = ctx;
+    const size_t k0 = (size_t)task * J->per, cnt = J->K - k0 < J->per ? J->K - k0 : J->per;
+    Model *M = malloc(cnt * sizeof *M);
+    if (!M) { J->rc[task] = -1; return; }
+    Seg g[PJM_LOCKSTEP];
+    memset(g, 0, sizeof g);
+    for (size_t j = 0; j < cnt; j++) {
+        const size_t k = k0 + j, lo = seg_lo(J->n, J->K, k), hi = seg_lo(J->n, J->K, k + 1);
+        Seg *s = &g[j];
+        s->M = &M[j];
+        s->x = J->bwt + lo;
+        s->n = hi - lo;
+        s->shaped = (int)((J->mask >> k) & 1);
+        model_init(s->M, J->preset, s->n);
+        uint8_t depth[256];
+        memset(depth, 8, sizeof depth);
+        if (!s->shaped && tree_from_depths(s->M, depth, J->preset >= PJM_FAST)) { free(M); J->rc[task] = -1; return; }
+        s->c.lo = 0;
+        s->c.hi = 0xFFFFFFFFu;
+        s->c.in = J->in + J->start[k];
+        s->c.lim = J->start[k + 1] - J->start[k];
+        s->c.pos = 0;
+        s->c.code = 0;
+        for (int i = 0; i < 4; i++) s->c.code = s->c.code << 8 | s->c.in[s->c.pos++];
+    }
+    int rc = J->preset == PJM_STRONG ? dec_strong(J->S, g, (int)cnt)
+             : J->preset == PJM_FAST ? dec_fast(J->S, g, (int)cnt)
+             : J->preset == PJM_MIX  ? dec_mix(J->S, g, (int)cnt)
+                                     : dec_lite(J->S, g, (int)cnt);
+    /* the encoder ends each segment with the four bytes of lo: a correct segment is consumed exactly and lands
+     * on them */
+    for (size_t j = 0; j < cnt && !rc; j++)
+        if (g[j].c.pos != g[j].c.lim || g[j].c.code != g[j].c.lo) rc = -1;
+    J->rc[task] = rc;
+    free(M);
+}
+
+/* CLAUDE 2026-12-17 (lane G): the decoder of version 2. Validates the header completely before decoding:
+ * version bits, reserved bits, K == pjm_segments(n), the shaped mask, every segment length >= 4 and the lengths
+ * adding up to the stream. threads > 1 gives the groups of segments to separate threads; the decoded bytes do
+ * not depend on it. Memory: one Model per segment of a running group (PJM_LOCKSTEP per thread at most). */
+int pjm_dec_t(const unsigned char *in, size_t z, unsigned char *bwt, size_t n, int threads) {
+    if (!in || z < 1 || n > 0x7FFFFFFFu || (in[0] & 0x88) != 0x80 || (n && !bwt)) return -1;
+    const int preset = in[0] & 3;
+    const size_t K = (size_t)((in[0] >> 4) & 7) + 1;
+    if (!n) return z == 1 && K == 1 && !(in[0] & 4) ? 0 : -1;
+    if (K != pjm_segments(n)) return -1;
+    const size_t hdr = K > 1 ? 2 + 4 * (K - 1) : 1;
+    if (z < hdr + 4 * K) return -1;
+    /* shaped flags: segment 0 in byte 0, segments 1..K-1 in byte 1 */
+    const unsigned mask = ((in[0] >> 2) & 1u) | (K > 1 ? (unsigned)in[1] << 1 : 0u);
+    if (mask >> K) return -1;
+    DecJob J;
+    memset(&J, 0, sizeof J);
+    J.in = in;
+    J.bwt = bwt;
+    J.n = n;
+    J.K = K;
+    J.mask = mask;
+    J.preset = preset;
+    size_t at = hdr;
+    for (size_t k = 0; k + 1 < K; k++) {
+        const size_t len = get32(in + 2 + 4 * k);
+        if (len < 4 || len > z - at - 4) return -1; /* every segment, the last included, holds at least 4 bytes */
+        J.start[k] = at;
+        at += len;
+    }
+    J.start[K - 1] = at;
+    J.start[K] = z;
+    if (z - at < 4) return -1;
+    if (threads < 1) threads = 1;
+    /* group size: PJM_LOCKSTEP segments per thread at one thread; with more threads, fewer per group so that
+     * every thread gets one */
+    size_t per = (K + (size_t)threads - 1) / (size_t)threads;
+    if (per > PJM_LOCKSTEP) per = PJM_LOCKSTEP;
+    if (per < 1) per = 1;
+    J.per = per;
+    const int groups = (int)((K + per - 1) / per);
+    Tables *S = malloc(sizeof *S);
     if (!S) return -1;
     tables_init(S);
-    model_init(S, preset, n); /* CLAUDE 2026-12-17 (lane E): n added (t2_bits()) */
-    int rc = -1;
-    uint8_t depth[256];
-    memset(depth, 8, sizeof depth);
-    if (shaped || !tree_from_depths(S, depth)) {
-        Coder c = {.lo = 0, .hi = 0xFFFFFFFFu, .code = 0, .in = in, .out = NULL, .pos = 1, .lim = z};
-        for (int i = 0; i < 4; i++) c.code = c.code << 8 | in[c.pos++];
-        rc = preset == PJM_STRONG ? dec_strong(S, &c, bwt, n, shaped)
-             : preset == PJM_FAST ? dec_fast(S, &c, bwt, n, shaped)
-             : preset == PJM_MIX  ? dec_mix(S, &c, bwt, n, shaped)
-                                  : dec_lite(S, &c, bwt, n, shaped);
-        /* the encoder ends with the four bytes of lo: a correct stream is consumed exactly and lands on them */
-        if (!rc && (c.pos != z || c.code != c.lo)) rc = -1;
-    }
+    J.S = S;
+#ifndef PJM_NO_THREADS
+    kolmo_par_for(threads, groups, dec_task, &J);
+#else
+    for (int t = 0; t < groups; t++) dec_task(&J, t, 0);
+#endif
     free(S);
-    return rc;
+    for (int t = 0; t < groups; t++)
+        if (J.rc[t]) return -1;
+    return 0;
+}
+int pjm_dec(const unsigned char *in, size_t z, unsigned char *bwt, size_t n) {
+    return pjm_dec_t(in, z, bwt, n, 1);
 }

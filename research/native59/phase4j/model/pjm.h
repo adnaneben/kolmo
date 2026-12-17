@@ -29,6 +29,19 @@
  *       for every n, so for strong on blocks of at most 1 MiB lane D's streams and lane E's (the P4J2 frame's)
  *       differ, and neither decoder decodes the other's correctly (by construction; not run); lite, mix and fast are
  *       unchanged. The stream's first byte does not mark this; FORMAT.md, "Version 2", records it for P4J2.
+ *  - CLAUDE 2026-12-17 (lane G): the stream is now VERSION 2 (pjm.c, "STREAM"): a block of n bytes is cut into
+ *    K = pjm_segments(n) independent segments (1 below 8 MiB, one per 4 MiB up to 8), each with its own model
+ *    state, symbol tree and coder; version 1 streams (first byte 0x40..0x47) are refused. A block of one segment
+ *    still has a 1-byte header, so blocks under 8 MiB code to the same length as before (bytes differ only in
+ *    the first byte). The state is split: pjm_state_bytes() is now the constant tables (about 27 KB) plus ONE
+ *    segment's model. Memory and initialisation:
+ *     - the encoder at one thread uses ws (or allocates one state) for all its segments in turn; with threads > 1
+ *       (pjm_enc_t) every running task allocates one model of its own (at most min(threads, K) at a time);
+ *     - the decoder allocates the tables once and one model per running task (one at one thread);
+ *     - initialisation is by use: t1, la and apl rows when their symbol first heads a run, the per-node tables
+ *       for the nodes of the tree only, `ins` only for fast and strong. Lite and mix touch about 60 KB plus
+ *       2.7 KB per distinct run head; fast and strong add 2.4 KB per tree node (apt) and 64 KB (ins); strong adds
+ *       t2 (256 KB to 1 MiB by segment length).
  *  - n may be 0 .. 2^31-1. The largest block tested is 45,621,044 bytes.
  *  - The decoder validates everything it reads: a malformed stream returns nonzero and never reads outside
  *    in[0..z) or writes outside bwt[0..n). It is not a checksum: a damaged stream that still parses decodes to
@@ -68,6 +81,18 @@ size_t pjm_enc_ws(const unsigned char *bwt, size_t n, unsigned char *out, size_t
  * z bytes long, does not describe n bytes, or the model state cannot be allocated. On failure bwt[0..n) holds
  * unspecified bytes. */
 int pjm_dec(const unsigned char *in, size_t z, unsigned char *bwt, size_t n);
+
+/* CLAUDE 2026-12-17 (lane G): the same with a thread count. The stream (version 2, pjm.c "STREAM") is cut into
+ * pjm_segments(n) independent segments; with threads > 1 they are encoded in parallel. The bytes written do not
+ * depend on threads. ws: as for pjm_enc_ws() (used by the one-thread path; the parallel path allocates one model
+ * state, pjm_state_bytes() at most, per running thread and frees it before returning). */
+size_t pjm_enc_t(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws, int *err,
+                 int threads);
+/* CLAUDE 2026-12-17 (lane G): pjm_dec() with a thread count: the segments are decoded by up to `threads` threads.
+ * The result does not depend on threads. pjm_dec(...) is pjm_dec_t(..., 1). */
+int pjm_dec_t(const unsigned char *in, size_t z, unsigned char *bwt, size_t n, int threads);
+/* CLAUDE 2026-12-17 (lane G): number of segments of a block of n bytes, 1..8 (part of the stream format). */
+size_t pjm_segments(size_t n);
 
 /* A capacity that always suffices for pjm_enc on n bytes. */
 size_t pjm_bound(size_t n);

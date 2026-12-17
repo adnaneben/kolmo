@@ -3,15 +3,17 @@
 #
 # test.sh: run every test of the PJM model probe and say what passed.
 #
-# WHAT: six steps, each one pjtest run (see pjtest.c for what a run checks):
+# WHAT: twelve steps, each one pjtest run (see pjtest.c for what a run checks):
 #         seeds          4000 generated inputs of 0..4096 bytes and 64 of 131072..400000 bytes, 5 presets
 #         roundtrip      every block-sorted string in BWTDIR, 5 presets, capacity checks up to 8 MiB
 #         corrupt        300 damaged streams per block-sorted string
 #         san-seeds, san-corrupt, san-roundtrip    the same under AddressSanitizer + UndefinedBehaviorSanitizer
+#         CLAUDE 2026-12-17 (lane G): seg-segments, seg-seeds, seg-corrupt and their san- twins: the same tests
+#         (and the segment-table tests) in the 4 KiB-segment build pjtest-seg, where every K = 1..8 occurs
 #       Each step writes LOGDIR/STEP.log; the last line of a log is PASS or FAIL.
 # WHO:  Claude, 2026-12-17, lane D. New file.
 #
-# Usage: sh test.sh BWTDIR LOGDIR [STEP...]     (default: all six steps, in the order above)
+# Usage: sh test.sh BWTDIR LOGDIR [STEP...]     (default: all twelve steps)
 #        BWTDIR is what mkbwt.sh wrote. Needs sh build.sh first.
 # The sanitizer round trip over the whole panel is the long one (tens of minutes); every step runs at nice 10.
 # Exit status: 0 when every requested step ended in PASS.
@@ -21,7 +23,8 @@ bin="$here/../../../../build/p4j-model"
 bwt=$1
 logs=$2
 shift 2
-[ $# -gt 0 ] || set -- seeds roundtrip corrupt san-seeds san-corrupt san-roundtrip
+[ $# -gt 0 ] || set -- seeds roundtrip corrupt seg-segments seg-seeds seg-corrupt san-seeds san-corrupt \
+                       san-seg-segments san-seg-seeds san-seg-corrupt san-roundtrip
 mkdir -p "$logs"
 status=0
 for step in "$@"; do
@@ -32,6 +35,13 @@ for step in "$@"; do
         san-seeds)     nice -n 10 "$bin/pjtest-san" seeds 4000 64 > "$logs/$step.log" 2>&1 ;;
         san-roundtrip) nice -n 10 "$bin/pjtest-san" roundtrip "$bwt"/*.b[0-9] > "$logs/$step.log" 2>&1 ;;
         san-corrupt)   nice -n 10 "$bin/pjtest-san" corrupt 300 "$bwt"/*.b[0-9] > "$logs/$step.log" 2>&1 ;;
+        # CLAUDE 2026-12-17 (lane G): segmented streams (4 KiB segments, every K = 1..8), natively and sanitized
+        seg-segments)  nice -n 10 "$bin/pjtest-seg" segments 600 > "$logs/$step.log" 2>&1 ;;
+        seg-seeds)     nice -n 10 "$bin/pjtest-seg" seeds 2000 64 > "$logs/$step.log" 2>&1 ;;
+        seg-corrupt)   nice -n 10 "$bin/pjtest-seg" corrupt 300 "$bwt"/*.b[0-9] > "$logs/$step.log" 2>&1 ;;
+        san-seg-segments) nice -n 10 "$bin/pjtest-seg-san" segments 200 > "$logs/$step.log" 2>&1 ;;
+        san-seg-seeds)    nice -n 10 "$bin/pjtest-seg-san" seeds 1000 32 > "$logs/$step.log" 2>&1 ;;
+        san-seg-corrupt)  nice -n 10 "$bin/pjtest-seg-san" corrupt 100 "$bwt"/*.b[0-9] > "$logs/$step.log" 2>&1 ;;
         *) echo "test.sh: unknown step $step"; exit 1 ;;
     esac
     rc=$?
