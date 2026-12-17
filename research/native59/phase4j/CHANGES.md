@@ -267,7 +267,9 @@ Encode peak: at or below codec 18 on **every one of the 30 files** (largest: dev
   >= 1 accepted (Codex: power of two or n). Inside the P4B1 frame there is one row per block, so P4B1 decoding is the
   single-chain walk as before.
 - `runs.h`: run lengths above 2^23-1 (only possible above 8 MiB) are coded as several runs of the same byte
-  (`RF_RUN_MAX`); the decoder is unchanged and P4B1 blocks never reach the cap.
+  (`RF_RUN_MAX`); the decoder is unchanged and P4B1 blocks never reach the cap. **(CLAUDE 2026-12-17, lane F:
+  wrong. The continuation runs had rank 0, which the number coder writes with the bits of rank 1, so every such
+  frame was refused by every decoder; see the lane F section below.)**
 - `cli.c`: default policy `B4_P4J` unless `-DP4J_CLI_POLICY=6`; KW_POLICY 0..7.
 - Tests: `equiv_test.c` part 5 (new; parts 1-4 unchanged), `damage_test.c` (new), `trial_heap.c` (B4_P4J encode and
   decode bounds), `panel_threads.sh` (new), `build.sh` (test-scale twins of the equiv builds, targets `damage`, cli
@@ -300,10 +302,19 @@ rows equal `p4j-c`'s 82,513,660 B on the 30 files; equiv_test parts 1-5 give lan
 | bzip3 | | 77,278,574 | | 524.4 | 393.5 | 99.7 | 100.2 |
 | bzip3 -b128 | | 76,646,467 | | 552.2 | 429.0 | 611.8 | 612.3 |
 
-On all three totals (bytes, encode and decode instructions): **fast beats codec 18 and bzip3; auto beats codec 18.**
-Nothing beats bsc (it always retires fewer instructions); fast loses to bsc -b128e2 on decode (384 vs 382); strong and
-auto lose to bsc -b128e2 on both instruction counts; mix and lite are larger than codec 18, bsc -b128e2 and bzip3;
-bzip3 -b128 stays smaller than every preset (strong +0.07%). Per-file counts and the full verdict table: lanes/E.md.
+On all three 30-file totals (bytes, encode and decode instructions): **fast beats codec 18 and bzip3; auto beats
+codec 18.** Nothing beats bsc (it always retires fewer instructions); fast loses to bsc -b128e2 on decode (384 vs
+382); strong and auto lose to bsc -b128e2 on both instruction counts; mix and lite are larger than codec 18, bsc
+-b128e2 and bzip3; bzip3 -b128 stays smaller than every preset (strong +0.07%). Per-file counts and the full verdict
+table: lanes/E.md.
+
+**Per panel (corrected by lane F, CLAUDE 2026-12-17; lanes/E-verify.md finding 2).** The sentence above holds for
+the 30-file totals and for the rest panel (12 larger files: fast 66,207,209 B, 476.8/371.0 i/B against codec 18
+66,524,689 B, 534.2/425.8 and bzip3 66,449,414 B, 511.7/382.5). **On the quick panel (18 files) fast retires
+slightly more instructions than codec 18 and bzip3**: 10,805,363 B, encode 612.2 i/B against 606.7 (codec 18) and
+611.5 (bzip3), decode 470.5 against 469.6 (bzip3; codec 18 501.8); it is smaller than both, but beats neither on
+all three there, and auto (611.2 encode) does not beat codec 18 there either. On the quick panel mix (10,898,550 B,
+487.9/352.7) is the preset that beats codec 18 and bsc -b128e2 on all three. Table: lanes/E.md, "Per panel".
 
 Encode peak: at or below codec 18 on every one of the 30 files for every preset. Decode peak is above codec 18 on
 2 (runs, lite), 3 (mix), 4 (fast) and 9 (strong, auto) files, by at most 9.4 MiB (feather 92.0 vs 82.6, the inverse's
@@ -330,8 +341,66 @@ links of one 32 MiB block, as in lane C) and 0.1-1.7 MiB on the others (esc50 5.
   either way, and cost up to 65 more encode i/B). Exact trials (blocks up to 128 KiB) code with the block's coder.
 - Encode peak before -> after the memory work (strong, bench footprint, MB): 16 KB files 4.3 -> 3.4-3.5 (c18 4.2),
   esc50 6.48 -> 4.36 (c18 4.81), hold_highway font 5.46 -> 4.00 (c18 4.39). Steps that did not help (freeing the
-  order buffer early, a separate state allocation) are listed in lanes/E.md.
+  order buffer early, a separate state allocation) are listed in lanes/E.md. (CLAUDE 2026-12-17, lane F: they were
+  not; lanes/E.md "Memory" now lists the two that the code comments record with numbers: a separate state
+  allocation, esc50 strong 6.5 MB against codec 18's 4.8; freeing the copy trial's scratch before the order buffer,
+  hold_highway strong still 0.4 MB above codec 18 because macOS kept the freed pages in the footprint. "Freeing the
+  order buffer early" has no recorded measurement.)
 - `frame.h`: policies 8-12. `cli.c`: KW_POLICY 0..12, binary `p4j-e` (default 9).
 - Tests: `equiv_test.c` part 6 (new; parts 1-5 unchanged), `damage_test.c -p` and every other coder byte,
   `trial_heap.c` and `heap_check.c` with the PJM policies, `panel_builds.sh` (new), `build.sh` (links the model,
   builds p4j-e in four variants, damage per policy). Results in lanes/E.md.
+
+## Lane F, 2026-12-17: long runs (frame versions 3 and 4), encoder self-check
+
+Code marked `CLAUDE 2026-12-17 (lane F):`. Report: `.../native-perf-20261217/lanes/F.md`. Binary `bench/bin/p4j-f`
+(default policy 9, mix), rows `bench/rows-p4j-f.tsv`, codec entries `bench/codecs.d/p4j-f.json`.
+
+- **The bug (lanes/E-verify.md, finding 1).** Lane C's `runs.h` coded a run longer than 2^23 - 1 bytes as several
+  runs of the same byte, the later ones with move-to-front rank 0. `rf_put_number()` writes 0 with the bits of 1, so
+  the decoder read rank 1 and went on with another byte. Every P4J1/P4J2 frame with a run-coded run of 2^23 bytes or
+  more was written with exit 0 and refused by every decoder: DIRECT_RUN blocks under every policy 7-12, COLUMN,
+  DIFFERENCE and COPIED_COLUMN columns under policy 7. Before -> after on the verifier's inputs: `dr-b` (22 MiB, a
+  9 MiB run, DIRECT_RUN), policies 7-12: frame written, undecodable -> 4,564,158 B (version 3 under policy 7, 4
+  under 8-12), exact at 1 and 4 threads; `motif-40M` (40 MiB, DIFFERENCE lag 1, a column run of 14,417,877 B),
+  policy 7: undecodable -> 244 B, version 3, exact; policies 8-12 (PJM, not affected): 241-242 B, unchanged.
+- **The fix.** `runs.h` has two modes. Plain mode (P4B1, P4J versions 1 and 2) is the old coder; it now refuses
+  (returns 0, "does not fit") a run longer than 2^23 - 1 instead of writing an undecodable stream; P4B1's blocks of
+  at most 4 MiB never reach that. Escape mode (P4J versions 3 and 4): a run of L >= 2^23 - 1 bytes codes the length
+  2^23 - 1 as before, then E = L - 2^23 + 2 (1 .. 2^32 - 1) with a number coder of its own (31 stop bits, up to 31
+  bits, 12-bit adaptive probabilities). `frame.c` codes every P4J run-coder stream in escape mode and writes version
+  3 (P4J1 layout) or 4 (P4J2 layout) exactly when a stream used the escape; otherwise version 1 or 2, byte for byte
+  as before. The decoder reads 1/2 plain and 3/4 with the escape, and refuses a 3/4 frame without an escape.
+  `FORMAT.md`, "Long runs: versions 3 and 4"; the false lane C paragraph of "Payloads" is corrected.
+- **Which frames change.** Only P4J frames whose run-coded streams hold a run of exactly 2^23 - 1 bytes: valid
+  before as version 1/2, now written as 3/4 with the E = 1 decision (the lane F decoder still reads the old ones).
+  Frames with longer runs were not decodable before. On the 30 panel files no frame changes: policies 0, 1, 4, 6
+  and 7-12 at one thread, `bench/bin/p4j-f` against `bench/bin/p4j-e`, 300 cases identical (`cmp`); policies 0, 1,
+  4 against `bench/bin/p4b1`, 90 cases identical; both decoders exact on every frame.
+- **Other length fields checked** at 32 MiB blocks (no other limit below 2^32 - 1): entry length, rows and m (u32,
+  sums in 64 bits), the copy prefilter's lengths (`copy.h`, up to 2^28 - 1, each checked against the bytes left),
+  PJM's run lengths (`model/pjm.c`, exponent up to 31, 32-bit mantissa), ranks (at most 255), KRANS (size_t), the
+  sampled row indices (u32 below n), the inverse's counts (wide mode above 2^24, lane C). `FORMAT.md` lists them.
+- **Self-check (`-DP4J_SELFCHECK`, debug only).** `b4_pack_limited()` decodes the frame it just wrote (same thread
+  count) and compares; on a mismatch it prints `P4J_SELFCHECK: ...` to stderr and aborts. Compiled into every
+  equiv, damage and longrun build and into `build/p4j/p4j-f-check`; not into `p4j-f` (no `P4J_SELFCHECK` string in
+  the binary). `-DP4J_TEST_HOOKS` (tests only) forces a block mode, lag and prefilter for `longrun_test.c`.
+- **Instructions and sizes, p4j-e -> p4j-f** (bench, one thread; sizes identical on every file and preset):
+  30-file totals, encode / decode i/B: runs 259.0/142.9 -> 258.9/142.8, lite 321.8/215.3 -> 321.8/215.3, mix
+  389.3/284.5 -> 389.6/284.7, fast 494.0/383.6 -> 494.1/383.6, strong 610.2/510.3 -> 610.4/510.5, auto 516.0/414.2
+  -> 516.0/414.3. All within 0.1%; per-file counts move by up to +-1.5% on files above 1 MiB, and repeated runs of
+  the same binary on one file move by about 1% (silesia-xml-1m, fast, decode: p4j-e 184.1-184.3 M, p4j-f
+  184.2-186.0 M), so these are run-to-run noise. Peak memory unchanged (MiB, rounded).
+- **Tests.** `longrun_test.c` (new; `build.sh longrun`, native and ASan+UBSan): the escape's number coder on 4019
+  values up to 2^32 - 1; the run coder alone on lengths 1, 16, 17, 2^23 - 3 .. 2^23 + 2, 2^24 - 1, 2^24, 2^24 + 5,
+  2^25 - 1, 2^25, 2^25 + 1 in five layouts (escapes counted, exact capacity, truncations and wrong n refused); three
+  hand-built streams from `FORMAT.md` equal to the encoder's and three overlong ones refused; 402 frames: runs of
+  2^23 - 1, 2^23, 2^23 + 1, 2^24 + 5 and 2^25 (32 MiB) bytes through the trial and forced RAW, DIRECT_RUN, COLUMN,
+  DIFFERENCE (lags 1 and 32), STATIC, DELTA, MEAN and the copy prefilter (COPIED, COPIED_COLUMN), policies 7-12,
+  packed at 1 and 4 threads (equal) and decoded at 1 and 4, every stream decoded on its own, relabelled versions
+  and cuts refused; and the verifier's two inputs (`longrun_inputs.py`). Native: 5083 checks, 0 failures.
+  `equiv_test.c`, `damage_test.c`: built with the self-check (equiv part 5's "20 MiB of zeros" never reached the run
+  coder: it is a COPIED block, which is why it missed the bug).
+- **Docs.** `model/pjm.h` and `model/DESIGN.md` brought in line with the code (lanes/E-verify.md finding 3); the
+  lane E verdict above corrected per panel and the memory-steps sentence (finding 2 and 4); lanes/E.md corrected
+  (per-panel verdict, memory steps that did not help, lane B table 4 bytes too large).

@@ -40,4 +40,14 @@ size_t b4_pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int p
 int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget);
 size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads);
 int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads);
+/* CLAUDE 2026-12-17 (lane F): P4J frames whose run-coded streams hold a run of 2^23-1 bytes or more are written
+ * as version 3 (P4J1 layout, policy B4_P4J) or 4 (P4J2 layout, policies 8-12) with the run coder's long-run
+ * escape (FORMAT.md, "Long runs"); every other frame keeps version 1 or 2 and its bytes. The decoder reads all
+ * four versions. Two switches for tests only: -DP4J_SELFCHECK (b4_pack_limited() decodes every frame it writes
+ * and aborts on a mismatch, frame.c) and -DP4J_TEST_HOOKS (the variable below forces the mode of every block of
+ * a P4J frame instead of the trial; longrun_test.c). Neither is used by the bench binaries. */
+#ifdef P4J_TEST_HOOKS
+typedef struct { int on; unsigned method,lag; int prefilter; } P4jTestForce;
+extern P4jTestForce p4j_test_force;
+#endif
 #endif

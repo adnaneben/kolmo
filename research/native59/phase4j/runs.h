@@ -52,6 +52,29 @@
 #define RF_INLINE static inline __attribute__((always_inline))
 /* CLAUDE 2026-12-17 (lane C): longest run one length event can carry (rf_put_number with top=22). */
 #define RF_RUN_MAX ((1u<<23)-1)
+/* CLAUDE 2026-12-17 (lane F): THE LONG-RUN ESCAPE. Lane C coded a run longer than RF_RUN_MAX as RF_RUN_MAX bytes
+ * followed by a "continuation" with move-to-front rank 0. That cannot work: rf_put_number() codes a positive
+ * integer, and x = 0 is written with the same bits as x = 1 (the first stop bit is 0, there is no tail), so the
+ * decoder read rank 1 and went on with a different byte. Every P4J1/P4J2 frame with such a run was written
+ * (exit 0) and refused by every decoder (lanes/E-verify.md, finding 1). Ranks 1..255 and lengths 1..RF_RUN_MAX
+ * use the whole code space, so a continuation needs a mark that the old streams do not have. Two modes:
+ *
+ *  - plain (runs_fast(), runs_fast_encode/decode: Codex's P4B1, and P4J frames of versions 1 and 2): exactly the
+ *    old coder. A length RF_RUN_MAX is just a run of RF_RUN_MAX bytes. The encoder now refuses a run longer than
+ *    RF_RUN_MAX (returns 0, "does not fit", so the caller falls back as for any stream that does not fit)
+ *    instead of writing a stream nobody can decode. P4B1 blocks (at most 4 MiB) never reach it, so their bytes
+ *    are unchanged.
+ *  - escape (runs_j_encode/decode: P4J frames of versions 3 and 4, FORMAT.md "Long runs"): a run of
+ *    L >= RF_RUN_MAX bytes is coded as the length RF_RUN_MAX in its usual context, then E = L - RF_RUN_MAX + 1
+ *    (1 <= E <= 2^32 - RF_RUN_MAX) with rf_put_wide() below: one stop bit per bit length up to 32 bits, then the
+ *    bits below the leading 1, in a model of its own (RfWide) that starts at p = 1/2 at the first escape of the
+ *    stream. The decoder reads L = RF_RUN_MAX - 1 + E (64-bit, checked against the bytes left). A run shorter
+ *    than RF_RUN_MAX is coded exactly as in plain mode, so a stream without such a run has the same bytes in both
+ *    modes. The contexts after the run (previous[], rankctx) use the full L, as for every run.
+ * The frame (frame.c) codes every P4J block in escape mode and writes version 3 (P4J1 layout) or 4 (P4J2 layout)
+ * when at least one stream of the frame used the escape, version 1 or 2 otherwise; the decoder reads versions 1
+ * and 2 in plain mode, so every frame that lanes C and E could write and decode keeps its bytes and meaning. */
+typedef struct { uint16_t stop[31],tail[31]; } RfWide;
 
 /* Same layout as runs.h (Positive, Models), renamed so that both headers can be included by a checker. */
 typedef struct { uint16_t stop[23],tail[6][22]; } RfPositive;
@@ -129,6 +152,35 @@ RF_INLINE unsigned rf_get_number(RfDec *a,RfPositive *model,unsigned top) {
     }
     return v;
 }
+/* CLAUDE 2026-12-17 (lane F): the escape's number, x in [1, 2^32-1]: stop bits stop[0..30] ("is x >= 2^(k+1)?",
+ * none after the 31st), then the k bits below the leading 1, most significant first, in tail[k-1..0]. The
+ * largest shift is x>>31 (k = 30), so nothing shifts by 32. */
+static inline void rf_wide_init(RfWide *w) {
+    for(int j=0;j<31;j++) w->stop[j]=w->tail[j]=2048;
+}
+static inline void rf_put_wide(RfEnc *a,RfWide *w,uint32_t x) {
+    unsigned k=0;
+    while(k<31) {
+        int more=(x>>(k+1))!=0;
+        rf_put(a,w->stop+k,more);
+        if(!more) break;
+        k++;
+    }
+    while(k) {
+        k--;
+        rf_put(a,w->tail+k,(int)((x>>k)&1));
+    }
+}
+static inline uint32_t rf_get_wide(RfDec *a,RfWide *w) {
+    unsigned k=0;
+    while(k<31 && rf_get(a,w->stop+k)) k++;
+    uint32_t v=1;
+    while(k) {
+        k--;
+        v=2*v+(uint32_t)rf_get(a,w->tail+k);
+    }
+    return v;
+}
 /* CLAUDE 2026-12-17 R3: rank of c in the queue. c is always present (q is a permutation of 0..255), so the
  * vector loops stop at or before the last 16-byte group and never read past q[255]. */
 RF_INLINE unsigned rf_find(const uint8_t *q,uint8_t c) {
@@ -199,8 +251,13 @@ RF_INLINE unsigned rf_first_byte(uint64_t w) {
 }
 /* Encoder: x holds n bytes, dst receives at most limit bytes. Returns the encoded length or 0. Same contract
  * as Codex's runs(x,NULL,n,dst,NULL,limit). */
-static int runs_fast_encode(const uint8_t *x,unsigned n,uint8_t *dst,unsigned limit) {
+/* CLAUDE 2026-12-17 (lane F): one body for both modes (see "THE LONG-RUN ESCAPE" above); `wide` is a constant in
+ * each caller below, so each mode is compiled on its own. *escapes (wide mode) receives the number of escapes
+ * written. Was: runs_fast_encode() with lane C's rank-0 split. */
+RF_INLINE int rf_encode(const uint8_t *x,unsigned n,uint8_t *dst,unsigned limit,int wide,unsigned *escapes) {
     if(!n || limit<5) return 0;
+    RfWide w;
+    unsigned esc=0;
     RfModels m;
     rf_init(&m);
     RfEnc a={.hi=UINT32_MAX,.at=1,.limit=limit,.dst=dst};
@@ -236,13 +293,22 @@ measured:
         /* CLAUDE 2026-12-17 (lane C): the run length is coded as a number with top=22, i.e. at most 2^23-1 =
          * 8,388,607. Codex's blocks were at most 4 MiB, so no run could be longer; lane C's P4J1 frame has
          * column blocks up to 32 MiB (and DIRECT_RUN blocks up to 32 MiB), where a run of one byte can be
-         * longer (a 32 MiB block of zeros). Without this cap the encoder would write the low 23 bits only and
-         * the decoder would restore a wrong length (the frame CRC would then refuse it). A longer run is
-         * coded as several runs of the same byte: after the first, the byte is at the front of the queue, so
-         * the next run has rank 0 and the decoder, unchanged, just continues it. Blocks of at most 4 MiB never
-         * reach the cap, so every P4B1 frame keeps its bytes. */
-        if(len>RF_RUN_MAX) len=RF_RUN_MAX;
-        rf_put_number(&a,m.run+ctx,len,22);
+         * longer (a 32 MiB block of zeros). */
+        /* CLAUDE 2026-12-17 (lane F): lane C capped len at RF_RUN_MAX here and coded the rest as a new run with
+         * rank 0, which the number coder cannot express (see "THE LONG-RUN ESCAPE" above). Now: plain mode
+         * refuses a longer run (0 = does not fit; unreachable in P4B1's 4 MiB blocks); escape mode writes
+         * RF_RUN_MAX, then E = len - RF_RUN_MAX + 1 in the escape's own model. len < RF_RUN_MAX: unchanged. */
+        if(len>=RF_RUN_MAX) {
+            if(!wide) {
+                if(len>RF_RUN_MAX) return 0;
+                rf_put_number(&a,m.run+ctx,len,22);
+            } else {
+                if(!esc) rf_wide_init(&w);
+                rf_put_number(&a,m.run+ctx,RF_RUN_MAX,22);
+                rf_put_wide(&a,&w,len-RF_RUN_MAX+1);
+                esc++;
+            }
+        } else rf_put_number(&a,m.run+ctx,len,22);
         if(a.failed) return 0;
         previous[c]=(uint8_t)rf_length_class(len);
         rankctx=4*cat+(len>1)+(len>3)+(len>15);
@@ -250,12 +316,27 @@ measured:
     }
     if(limit-a.at<4) return 0;
     for(int i=3;i>=0;i--) dst[a.at++]=(uint8_t)(a.lo>>(8*i));
+    if(escapes) *escapes=esc;
     return (int)a.at;
+}
+/* CLAUDE 2026-12-17 (lane F): the two encoders. runs_fast_encode() is the old entry point (plain mode); a run
+ * longer than RF_RUN_MAX now returns 0 instead of an undecodable stream. runs_j_encode() is the escape mode of
+ * the P4J frames; *escapes (may be NULL) receives the number of escapes, 0 when the stream does not fit. */
+static int runs_fast_encode(const uint8_t *x,unsigned n,uint8_t *dst,unsigned limit) {
+    return rf_encode(x,n,dst,limit,0,NULL);
+}
+static inline int runs_j_encode(const uint8_t *x,unsigned n,uint8_t *dst,unsigned limit,unsigned *escapes) {
+    if(escapes) *escapes=0;
+    return rf_encode(x,n,dst,limit,1,escapes);
 }
 /* Decoder: src holds exactly limit bytes, out receives n bytes. Returns n or 0. Same contract as Codex's
  * runs(NULL,out,n,NULL,src,limit). */
-static int runs_fast_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned limit) {
+/* CLAUDE 2026-12-17 (lane F): one body for both modes, as rf_encode(); *escapes (wide mode) receives the number
+ * of escapes read. */
+RF_INLINE int rf_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned limit,int wide,unsigned *escapes) {
     if(!n || limit<5) return 0;
+    RfWide w;
+    unsigned esc=0;
     RfModels m;
     rf_init(&m);
     RfDec a={.hi=UINT32_MAX,.at=1,.limit=limit,.src=src};
@@ -272,6 +353,15 @@ static int runs_fast_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned 
         unsigned cat=rf_category(r);
         unsigned ctx=cat*8+previous[c];
         unsigned len=rf_get_number(&a,m.run+ctx,22);
+        /* CLAUDE 2026-12-17 (lane F): in escape mode the length RF_RUN_MAX is followed by E >= 1, and the run is
+         * RF_RUN_MAX - 1 + E bytes (64-bit sum: E can be up to 2^32-1), checked against the bytes left. */
+        if(wide && len==RF_RUN_MAX) {
+            if(!esc) rf_wide_init(&w);
+            uint64_t full=(uint64_t)RF_RUN_MAX-1+rf_get_wide(&a,&w);
+            esc++;
+            if(full>n-at) return 0;
+            len=(unsigned)full;
+        }
         if(a.failed || len>n-at) return 0;
         /* CLAUDE 2026-12-17 R2: no library call for the common short runs. The wide store stays inside
          * out[0..n) because n-at >= 16, and later runs overwrite its tail. */
@@ -291,7 +381,17 @@ static int runs_fast_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned 
         rankctx=4*cat+(len>1)+(len>3)+(len>15);
         at+=len;
     }
+    if(escapes) *escapes=esc;
     return a.at==limit && a.code==a.lo?(int)n:0;
+}
+/* CLAUDE 2026-12-17 (lane F): the two decoders. runs_fast_decode(): plain mode, exactly the old decoder (P4B1 and
+ * P4J versions 1 and 2). runs_j_decode(): escape mode (P4J versions 3 and 4); *escapes may be NULL. */
+static int runs_fast_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned limit) {
+    return rf_decode(out,n,src,limit,0,NULL);
+}
+static inline int runs_j_decode(uint8_t *out,unsigned n,const uint8_t *src,unsigned limit,unsigned *escapes) {
+    if(escapes) *escapes=0;
+    return rf_decode(out,n,src,limit,1,escapes);
 }
 /* Drop-in for Codex's single entry point runs() of phase4b/runs.h, same arguments and results. */
 static inline int runs_fast(const uint8_t *x,uint8_t *out,unsigned n,uint8_t *dst,const uint8_t *src,unsigned limit) {

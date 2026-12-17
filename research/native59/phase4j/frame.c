@@ -16,6 +16,9 @@
 #include "arch/aarch64/crc32c_arm.c"
 #include "arch/crc32c.c"
 
+#ifdef P4J_TEST_HOOKS
+P4jTestForce p4j_test_force; /* CLAUDE 2026-12-17 (lane F): test builds only (frame.h) */
+#endif
 static uint32_t read32(const uint8_t *p) {
     return p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
 }
@@ -43,6 +46,13 @@ typedef struct {
      * its P4J2 entry); while encoding it may be C_AUTO, which the PJM encoder resolves to C_MIX or C_STRONG.
      * 0 (Codex's run coder) for every P4B1 block, every P4J1 block and every block without a BWT column. */
     unsigned coder;
+    /* CLAUDE 2026-12-17 (lane F): the run coder's long-run escape (runs.h, "THE LONG-RUN ESCAPE"; FORMAT.md,
+     * "Long runs"). `esc`: encoder, the number of escapes in this block's final payload (every P4J block is run
+     * coded in escape mode); decoder, the number read. `wide`: decoder, 1 when the frame is version 3 or 4 (escape
+     * mode), 0 for versions 1 and 2 and for P4B1 (plain mode, the old coder). Neither field is written as such: a
+     * P4J frame whose blocks hold at least one escape is written as version 3 (P4J1 layout) or 4 (P4J2 layout). */
+    unsigned esc;
+    int wide;
 } Block;
 enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
 /* CLAUDE 2026-12-17 (lane C): P4J1 frame constants (FORMAT.md).
@@ -66,6 +76,11 @@ static const uint8_t J_MAGIC[4]={'P','4','J',1};
 /* CLAUDE 2026-12-17 (lane E): version 2 of the frame (FORMAT.md, "P4J2"): byte 7 of each entry names the column
  * coder. Written by policies B4_PJM_LITE .. B4_PJM_AUTO; B4_P4J keeps writing version 1. */
 static const uint8_t J_MAGIC2[4]={'P','4','J',2};
+/* CLAUDE 2026-12-17 (lane F): versions 3 and 4 are versions 1 and 2 whose run-coded streams use the long-run
+ * escape (FORMAT.md, "Long runs"). Any P4J version 1..4: */
+static int j_magic(const uint8_t *src,size_t z) {
+    return src && z>=4 && src[0]=='P' && src[1]=='4' && src[2]=='J' && src[3]>=1 && src[3]<=4;
+}
 /* CLAUDE 2026-12-17 (lane E): column coders. The value is what a P4J2 entry stores (C_AUTO never is stored). A
  * PJM stream also names its preset in its first byte (model/pjm.c, "STREAM"); the decoder requires the two to
  * agree. */
@@ -79,8 +94,13 @@ static int has_column(unsigned mode) {
  * allocation failure of the model state, so that the pack fails as on any other allocation failure instead of
  * silently storing the block. ws: NULL, or a work area of pjm_state_bytes() bytes for the model state
  * (encode_column_j()). Integer arithmetic only on both paths (pjm.c, runs.h). */
-static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,unsigned *coder,void *ws,int *err) {
-    if(*coder==C_RUNS) return (unsigned)runs_fast(col,NULL,m,dst,NULL,cap);
+/* CLAUDE 2026-12-17 (lane F): `esc` added. C_RUNS codes in escape mode (runs_j_encode(), was runs_fast()) and
+ * stores the number of escapes in *esc (0 for PJM: its own run lengths reach 2^32-1, model/pjm.c). col_enc() is
+ * only used for P4J blocks; a stream without a run of 2^23-1 or more bytes has the same bytes as before. */
+static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,unsigned *coder,void *ws,int *err,
+                        unsigned *esc) {
+    *esc=0;
+    if(*coder==C_RUNS) return (unsigned)runs_j_encode(col,m,dst,cap,esc);
     int e=0;
     size_t z=pjm_enc_ws(col,m,dst,cap,(int)*coder-1,ws,&e); /* C_LITE..C_AUTO = PJM_LITE..PJM_AUTO plus 1 */
     if(e) { *err=1; return 0; }
@@ -88,8 +108,11 @@ static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,
     return (unsigned)z;
 }
 /* Decode the column of m bytes from in[0..z) with the entry's coder; 0 on success. */
-static int col_dec(unsigned coder,const uint8_t *in,unsigned z,uint8_t *col,unsigned m) {
-    if(coder==C_RUNS) return !runs_fast(NULL,col,m,NULL,in,z);
+/* CLAUDE 2026-12-17 (lane F): `wide` and `esc` added: the run coder decodes in escape mode when the frame is
+ * version 3 or 4 (wide = 1), in plain mode otherwise (P4B1, P4J versions 1 and 2: the old decoder); *esc gets
+ * the number of escapes read (stays as it is for PJM). */
+static int col_dec(unsigned coder,const uint8_t *in,unsigned z,uint8_t *col,unsigned m,int wide,unsigned *esc) {
+    if(coder==C_RUNS) return wide?!runs_j_decode(col,m,in,z,esc):!runs_fast(NULL,col,m,NULL,in,z);
     if(!z || (in[0]&3u)!=coder-1) return -1;
     return pjm_dec(in,z,col,m);
 }
@@ -373,6 +396,7 @@ static void exact_trial(Block *b) {
      * its entry); P4B1 blocks have none, so their choice is unchanged. The winner's rows go with it. */
     b->nrows=best.nrows; memcpy(b->rows,best.rows,sizeof b->rows);
     b->coder=best.coder; /* CLAUDE 2026-12-17 (lane E): the coder the winner used (C_AUTO resolved) */
+    b->esc=best.esc; /* CLAUDE 2026-12-17 (lane F): and its escapes (always 0 here: n <= TRIAL_EXACT) */
     memcpy(b->out,cur,best.z);
     free(buf);
     return;
@@ -512,9 +536,11 @@ static void encode_column_j(Block *b) {
     /* CLAUDE 2026-12-17 (lane E): the column is coded by col_enc() with the block's coder (was runs_fast()); the
      * buffers, caps and fallbacks are unchanged; ws is the state's place in the order buffer (above). */
     int err=0;
+    /* CLAUDE 2026-12-17 (lane F): esc = escapes of the run-coded column; kept only with the payload that holds it */
+    unsigned esc=0;
     if(copied) {
         uint8_t *coded_col=col+m;
-        unsigned coded=col_enc(col,m,coded_col,m,&b->coder,ws,&err);
+        unsigned coded=col_enc(col,m,coded_col,m,&b->coder,ws,&err,&esc);
         if(err) { free(order); b->failed=1; return; }
         if(coded && coded+4<m) {
             b->method=COPIED_COLUMN;
@@ -522,11 +548,13 @@ static void encode_column_j(Block *b) {
             memcpy(b->out+4,coded_col,coded);
             b->z=coded+4;
             b->nrows=R;
+            b->esc=esc;
         } else {
             b->method=COPIED; b->z=m;
         }
     } else {
-        b->z=col_enc(col,m,b->out,m,&b->coder,ws,&err);
+        b->z=col_enc(col,m,b->out,m,&b->coder,ws,&err,&esc);
+        b->esc=esc;
         if(err) { free(order); b->failed=1; return; }
         b->nrows=R;
     }
@@ -539,6 +567,17 @@ static void encode(void *ctx,int id,int worker) {
     (void)worker;
     Block *b=(Block *)ctx+id;
     unsigned n=b->n;
+#ifdef P4J_TEST_HOOKS
+    /* CLAUDE 2026-12-17 (lane F): test builds only (longrun_test.c): force the mode of every P4J block instead of
+     * running the trial, so that a test can push a long run through each mode. prefilter = 0 also switches off
+     * the copy prefilter (auto_mode 0), so a forced COLUMN block really sorts its bytes. The normal builds have
+     * no such code. */
+    if(b->trial && b->j && p4j_test_force.on) {
+        b->trial=0; b->flat=0;
+        b->method=p4j_test_force.method; b->lag=p4j_test_force.lag;
+        b->auto_mode=p4j_test_force.prefilter?3:0;
+    }
+#endif
     if(b->trial) { /* CLAUDE 2026-12-17 (lane B): policy B4_TRIAL picks the mode here, in the worker */
         if(n<=TRIAL_EXACT) { exact_trial(b); return; } /* B4: small blocks are coded and chosen exactly */
         trial(b);
@@ -562,7 +601,10 @@ static void encode(void *ctx,int id,int worker) {
         if(wrote<n) { memcpy(b->out,scratch,wrote); b->z=(unsigned)wrote; }
         free(scratch);
     } else if(b->method==DIRECT_RUN) {
-        b->z=(unsigned)runs_fast(b->in,NULL,n,b->out,NULL,n); /* CLAUDE 2026-12-17: was runs() */
+        /* CLAUDE 2026-12-17: was runs(). CLAUDE 2026-12-17 (lane F): a P4J block codes in escape mode (runs.h),
+         * a P4B1 block (at most 4 MiB, no run reaches 2^23-1) in plain mode as before. */
+        if(b->j) b->z=(unsigned)runs_j_encode(b->in,n,b->out,n,&b->esc);
+        else b->z=(unsigned)runs_fast(b->in,NULL,n,b->out,NULL,n);
     } else if(b->method!=RAW) {
         /* CLAUDE 2026-12-17 (lane C): a P4J1 block takes the lower-memory column path with sampled rows */
         if(b->j) { encode_column_j(b); goto raw; }
@@ -642,6 +684,7 @@ raw: /* CLAUDE 2026-12-17 (lane B): label for B1 above; the fallback itself is C
      * have nrows = 0, so their test is Codex's b->z>=n. */
     if(!b->z || (uint64_t)b->z+4*b->nrows>=n) {
         b->method=RAW; b->lag=b->primary=0; b->nrows=0;
+        b->esc=0; /* CLAUDE 2026-12-17 (lane F): a stored block has no run-coded stream */
         memcpy(b->out,b->in,n);
         b->z=n;
     }
@@ -679,7 +722,7 @@ static void decode(void *ctx,int id,int worker) {
             t=malloc(m); /* CLAUDE 2026-12-17: runs_fast() below was runs() */
             int32_t *a=NULL;
             /* CLAUDE 2026-12-17 (lane C): invert() was b4_inverse(t,t,a,(int)m,LARGE,&row,1) */
-            if(!t || col_dec(b->coder,z+4,b->z-4,t,m) || !(a=malloc(4*((size_t)m+1))) ||
+            if(!t || col_dec(b->coder,z+4,b->z-4,t,m,b->wide,&b->esc) || !(a=malloc(4*((size_t)m+1))) ||
                invert(b,t,t,a,m)) b->failed=1;
             free(a);
             z=t;
@@ -691,7 +734,8 @@ static void decode(void *ctx,int id,int worker) {
     }
     /* CLAUDE 2026-12-17: was runs(). CLAUDE 2026-12-17 (lane E): col_dec() with the entry's coder (DIRECT_RUN
      * and every P4B1/P4J1 block have coder 0, the run coder, as before). */
-    if(col_dec(b->coder,b->in,b->z,b->out,n)) { b->failed=1; return; }
+    /* CLAUDE 2026-12-17 (lane F): b->wide and &b->esc added to both col_dec() calls (escape mode in versions 3, 4) */
+    if(col_dec(b->coder,b->in,b->z,b->out,n,b->wide,&b->esc)) { b->failed=1; return; }
     if(b->method==DIRECT_RUN) return;
     int32_t *a=malloc(4*((size_t)n+1));
     uint8_t *t=b->lag?malloc(n):b->out;
@@ -889,6 +933,10 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
     }
     free(tmp);
     memcpy(out,version==2?J_MAGIC2:J_MAGIC,4);
+    /* CLAUDE 2026-12-17 (lane F): a frame with at least one long-run escape in its run-coded streams is version
+     * 3 (P4J1 layout) or 4 (P4J2 layout); without one it stays version 1 or 2 with the same bytes as before.
+     * The entries below still use `version` 1 or 2 for the layout. */
+    for(unsigned i=0;i<count;i++) if(jobs[i].esc) { out[3]=(uint8_t)(version+2); break; }
     write32(out+4,(unsigned)n);
     write32(out+8,block);
     uint8_t *p=out+HEADER;
@@ -903,7 +951,9 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
     write32(out+12,kolmo_crc32c(check(out,z),src,n));
     return z;
 }
-size_t b4_pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads,size_t budget) {
+/* CLAUDE 2026-12-17 (lane F): the body of b4_pack_limited() (unchanged) is now pack_limited(); b4_pack_limited()
+ * below adds the debug self-check. */
+static size_t pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads,size_t budget) {
     Block jobs[MAX_BLOCKS];
     size_t need=plan_encode(src,n,policy,threads,jobs);
     if(!src || !out || cap<HEADER || need==SIZE_MAX || need>budget) return 0;
@@ -932,6 +982,33 @@ size_t b4_pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int p
     }
     free(tmp);
     write32(out+12,kolmo_crc32c(check(out,z),src,n));
+    return z;
+}
+/* CLAUDE 2026-12-17 (lane F): ENCODER SELF-CHECK, a debug option. Built with -DP4J_SELFCHECK, every frame that
+ * b4_pack_limited() (and so b4_pack()) returns is decoded at once with b4_unpack() at the same thread count and
+ * compared with the input; on a refusal or a difference the process prints the policy, n and the frame size to
+ * stderr and aborts, so an undecodable frame (lanes/E-verify.md, finding 1) can never be returned silently. The
+ * test programs that link the frame (equiv_test, damage_test, longrun_test) are built with it (build.sh). Without
+ * the switch b4_pack_limited() is exactly pack_limited(): no code, no allocation, no instruction is added, which
+ * is how the bench binaries are built. The check's own heap (n bytes plus the decoder's) is outside
+ * b4_encode_heap(); it is a debugging aid, not part of the codec. */
+#ifdef P4J_SELFCHECK
+#include <stdio.h>
+#endif
+size_t b4_pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads,size_t budget) {
+    size_t z=pack_limited(src,n,out,cap,policy,threads,budget);
+#ifdef P4J_SELFCHECK
+    if(z) {
+        uint8_t *back=malloc(n?n:1);
+        int bad=!back || b4_unpack(out,z,back,n,threads) || (n && memcmp(back,src,n));
+        free(back);
+        if(bad) {
+            fprintf(stderr,"P4J_SELFCHECK: the frame just written does not decode to its input (policy %d, threads %d, "
+                    "n %zu, frame %zu bytes, magic %.3s version %u)\n",policy,threads,n,z,(const char *)out,out[3]);
+            abort();
+        }
+    }
+#endif
     return z;
 }
 /* CLAUDE 2026-12-17 (lane C): Codex's P4B1 bound, kept for prepare() so that P4B1 frames are refused exactly as
@@ -968,9 +1045,11 @@ static size_t decode_task_j(const Block *b) {
  * the frame exactly. The inverse then checks that every chain ends on its stored row, and the CRC covers it all. */
 static int prepare_j(const uint8_t *src,size_t z,size_t n,int threads,Block *jobs,size_t *need) {
     /* CLAUDE 2026-12-17 (lane E): version 1 or 2 (was: version 1 only) */
+    /* CLAUDE 2026-12-17 (lane F): or 3 and 4, versions 1 and 2 with the long-run escape (j_magic()). `version` is
+     * the layout (1 or 2) below; `wide` selects the run coder's escape mode for every block of the frame. */
     if(!src || n>B4_MAX || z<HEADER || z>b4_bound(n) || threads<1 || threads>16 ||
-       (memcmp(src,J_MAGIC,4) && memcmp(src,J_MAGIC2,4)) || read32(src+4)!=n) return -1;
-    int version=src[3];
+       !j_magic(src,z) || read32(src+4)!=n) return -1;
+    int version=src[3]>2?src[3]-2:src[3],wide=src[3]>2;
     unsigned count=j_count(n),block=j_block(n);
     if(count>MAX_BLOCKS || read32(src+8)!=block) return -1;
     size_t pos=HEADER;
@@ -984,7 +1063,8 @@ static int prepare_j(const uint8_t *src,size_t z,size_t n,int threads,Block *job
         if((version==1?p[7]!=0:p[7]>C_STRONG) || R>J_MAX_ROWS) return -1;
         pos+=J_ENTRY;
         if((z-pos)/4<R) return -1;
-        jobs[i]=(Block){.n=raw,.z=read32(p),.method=p[4],.lag=p[5],.nrows=R,.j=1,.coder=p[7]};
+        jobs[i]=(Block){.n=raw,.z=read32(p),.method=p[4],.lag=p[5],.nrows=R,.j=1,.coder=p[7],
+                        .wide=wide}; /* CLAUDE 2026-12-17 (lane F): .wide added */
         for(unsigned k=0;k<R;k++) rows[i][k]=read32(src+pos+4*k);
         pos+=4*(size_t)R;
     }
@@ -1066,8 +1146,8 @@ static int prepare(const uint8_t *src,size_t z,size_t n,int threads,Block *jobs,
 }
 /* CLAUDE 2026-12-17 (lane C): P4B1 or P4J1, by the magic */
 static int prepare_any(const uint8_t *src,size_t z,size_t n,int threads,Block *jobs,size_t *need) {
-    /* CLAUDE 2026-12-17 (lane E): and version 2 */
-    if(src && z>=4 && (!memcmp(src,J_MAGIC,4) || !memcmp(src,J_MAGIC2,4))) return prepare_j(src,z,n,threads,jobs,need);
+    /* CLAUDE 2026-12-17 (lane E): and version 2. CLAUDE 2026-12-17 (lane F): and 3, 4 (j_magic()) */
+    if(j_magic(src,z)) return prepare_j(src,z,n,threads,jobs,need);
     return prepare(src,z,n,threads,jobs,need);
 }
 size_t b4_decode_heap(const uint8_t *src,size_t z,size_t n,int threads) {
@@ -1090,5 +1170,13 @@ int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int thre
     for(int i=0;i<count;i++) { jobs[i].out=cursor; cursor+=jobs[i].n; jobs[i].inner=inner; }
     kolmo_par_for(threads,count,decode,jobs);
     for(int i=0;i<count;i++) if(jobs[i].failed) return -1;
+    /* CLAUDE 2026-12-17 (lane F): one representation per frame: version 3 or 4 is written only when a run-coded
+     * stream of the frame uses the long-run escape, so a version 3/4 frame without any escape is refused (else
+     * a version 1/2 frame relabelled 3/4, CRC recomputed, would also decode). */
+    if(j_magic(src,z) && src[3]>2) {
+        unsigned esc=0;
+        for(int i=0;i<count;i++) esc|=jobs[i].esc;
+        if(!esc) return -1;
+    }
     return read32(src+12)==kolmo_crc32c(check(src,z),out,n)?0:-1;
 }

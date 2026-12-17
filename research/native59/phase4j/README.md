@@ -103,3 +103,23 @@ Numbers: `CHANGES.md` (lane E); report `.../native-perf-20261217/lanes/E.md`.
 | `trial_heap.c`, `heap_check.c` | the five PJM policies; the model's allocation counted |
 | `panel_builds.sh` | new: frames at 1 and 4 threads and from the scalar and x86-64 builds compared on the panel |
 | `build.sh` | links `model/pjm.c`; builds `p4j-e` in four variants; `damage` per policy |
+
+## Lane F: long runs fixed (frame versions 3 and 4), encoder self-check, long-run tests
+
+CLAUDE 2026-12-17 (lane F). The lane E verifier (`.../native-perf-20261217/lanes/E-verify.md`, finding 1) showed
+that lane C's run coder could not code a run of 2^23 bytes or more: its "continuation with rank 0" is written with
+the bits of rank 1, so the encoder wrote frames (DIRECT_RUN under every policy 7-12, column blocks under policy 7)
+that no decoder accepts. Lane F adds a long-run escape to the run coder, used only in P4J frames of the new
+versions 3 (P4J1 layout) and 4 (P4J2 layout), written only when a stream holds such a run (`FORMAT.md`, "Long
+runs"); every other frame, P4B1 included, keeps its bytes. Report `.../native-perf-20261217/lanes/F.md`; numbers in
+`CHANGES.md` (lane F).
+
+| file | status |
+|---|---|
+| `runs.h` | the escape (`rf_put_wide`/`rf_get_wide`, `runs_j_encode`/`runs_j_decode`); plain mode refuses a run above 2^23-1 instead of writing an undecodable stream |
+| `frame.c`, `frame.h` | P4J blocks run-coded in escape mode; versions 3 and 4 written (`pack_j`) and read (`prepare_j`, `j_magic`); a version 3/4 frame without an escape is refused; `-DP4J_SELFCHECK` (pack decodes its own frame, abort on a mismatch); `-DP4J_TEST_HOOKS` (forced block modes, tests only) |
+| `FORMAT.md` | "Long runs" section; the false lane C paragraph corrected |
+| `model/pjm.h`, `model/DESIGN.md` | notes brought in line with the code (state allocation and initialisation, `t2` sized by the block, lane D vs lane E streams) |
+| `longrun_test.c`, `longrun_inputs.py` | new: unit tests of the run coder around 2^23, frames with long runs through every mode and policy 7-12 at 1 and 4 threads, the verifier's two inputs |
+| `equiv_test.c` | comment on part 5 (why it missed the bug); equiv and damage builds now have `-DP4J_SELFCHECK` (build.sh) |
+| `build.sh` | target `longrun` (native and ASan+UBSan); `cli` builds `p4j-f` (four variants) and `p4j-f-check` (self-check) |

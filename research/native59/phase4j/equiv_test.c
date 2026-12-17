@@ -355,6 +355,9 @@ static void part4(unsigned cases) {
  * rows each), 20 MiB of zeros (runs above the run coder's 2^23-1 cap) and 24 MiB of bytes that are 0 with
  * probability 3/4 (a COLUMN block with 16 rows in which 0 occurs more than 2^24 times: the inverse's `wide` mode,
  * in place, with 16 chains; also damaged). */
+/* CLAUDE 2026-12-17 (lane F): "20 MiB of zeros" never reached the run coder: the trial codes it as a COPIED block
+ * (the copy prefilter), which is why this test missed lanes/E-verify.md finding 1. Long runs through every mode
+ * are tested by longrun_test.c (build.sh longrun). Every equiv build now has -DP4J_SELFCHECK. */
 #ifdef P4J_TEST_SCALE
 enum { T_BIG=1<<18, T_ROWS8=1<<10, T_ROWS16=1<<16 };
 #else

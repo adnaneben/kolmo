@@ -12,9 +12,23 @@
  * Properties the frame can rely on:
  *  - Integer arithmetic only. The bytes depend on the input and the preset, never on the CPU or on threads.
  *  - Single forward pass over the model (the encoder adds one counting pass to shape the symbol tree).
- *  - One heap allocation per call of a fixed size (pjm_state_bytes(), 2,504,772 bytes) that holds the whole model
- *    and its O(1) tables; nothing grows with n. Every call initialises all of it: 0.3 to 0.5 million instructions
- *    before the first byte, which dominates on blocks of a few hundred bytes (DESIGN.md, "Not done").
+ *  - One state of a fixed size (pjm_state_bytes(), 2,504,772 bytes) that holds the whole model and its O(1)
+ *    tables; nothing grows with n. Lane D's note said "one heap allocation per call; every call initialises all of
+ *    it". CLAUDE 2026-12-17 (lane F): corrected to what the code does since lane E (lanes/E-verify.md, finding 3):
+ *     - allocation: pjm_dec() and pjm_enc_ws(..., ws = NULL, ...) (so pjm_enc() and pjm_enc_preset()) allocate the
+ *       state per call; pjm_enc_ws() with a work area ws uses it and allocates nothing (the P4J2 frame passes the
+ *       tail of its sort-order buffer, which holds bytes of the sort: the state is NOT zeroed);
+ *     - initialisation: model_init() writes every field the stream's preset reads, and only those: the tables of
+ *       all presets (t1, la, lb, lm, hd, the node weights and t0, wl), plus t2 and tr for strong, plus the final
+ *       maps apt and apl for fast and strong. The rest of the area keeps whatever it held and is never read (the
+ *       verifier ran the encoder on work areas pre-filled with 00, FF, A5 and random bytes: same streams). So
+ *       lite and mix touch about 0.65 MB, fast 1.4 MB, strong 1.7 to 2.4 MB. The cost is still 0.3 to 0.5 million
+ *       instructions before the first byte, which dominates on blocks of a few hundred bytes (DESIGN.md);
+ *     - strong's hashed table t2 is sized by the block length: 2^t2_bits(n) of its 2^18 slots are initialised and
+ *       used, 2^16 for n <= 512 KiB, 2^17 for n <= 1 MiB, 2^18 above (lane E). Lane D's stand-alone probe used 2^18
+ *       for every n, so for strong on blocks of at most 1 MiB lane D's streams and lane E's (the P4J2 frame's)
+ *       differ, and neither decoder decodes the other's correctly (by construction; not run); lite, mix and fast are
+ *       unchanged. The stream's first byte does not mark this; FORMAT.md, "Version 2", records it for P4J2.
  *  - n may be 0 .. 2^31-1. The largest block tested is 45,621,044 bytes.
  *  - The decoder validates everything it reads: a malformed stream returns nonzero and never reads outside
  *    in[0..z) or writes outside bwt[0..n). It is not a checksum: a damaged stream that still parses decodes to
@@ -58,7 +72,7 @@ int pjm_dec(const unsigned char *in, size_t z, unsigned char *bwt, size_t n);
 /* A capacity that always suffices for pjm_enc on n bytes. */
 size_t pjm_bound(size_t n);
 
-/* Size in bytes of the one allocation each call makes. */
+/* Size in bytes of the model state (the allocation a call makes when it has no work area; see above). */
 size_t pjm_state_bytes(void);
 
 #endif

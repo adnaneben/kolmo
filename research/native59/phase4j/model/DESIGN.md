@@ -97,7 +97,7 @@ and `c1`, `c2`, `c3` are the three most recent other symbols:
 |---|---|---|---|---|
 | `nd[v].t0` | the node alone | fixed rate 1/8 | which symbols were heads a moment ago: recency, held per node | all |
 | `t1[s][v]` | `s` and the node | adaptive, floor 1/61.5 | what follows `s`: order 1 in the head sequence | all |
-| `t2[hash(s,c1)+v]` | `s`, `c1` and the node, 2^18 slots | adaptive, floor 1/61.5 | order 2 | strong |
+| `t2[hash(s,c1)+v]` | `s`, `c1` and the node, 2^18 slots (since lane E: 2^16 for blocks up to 512 KiB, 2^17 up to 1 MiB; section 2.6) | adaptive, floor 1/61.5 | order 2 | strong |
 | `tr[state][depth][rcls]` | recency state of `s`, `c1`, `c2`, `c3` at this node (81 values), depth class, which recency slot `s` itself came from | fixed rate 1/64 | whether the walk is heading towards or away from the recent symbols | strong |
 
 The *recency state* of a symbol at a node is one of three values: not below this node, below on the 0 side, below
@@ -168,6 +168,22 @@ The 0.7 in auto was chosen on the 29 development blocks themselves. Treat it as 
 
 The encoder makes one counting pass (run heads per symbol) and one coding pass. The decoder makes one pass. Each
 call makes one allocation of 2,504,772 bytes that holds the whole model and its tables; nothing grows with `n`.
+
+> CLAUDE 2026-12-17 (lane F): what changed with lane E (lanes/E-verify.md, finding 3; `pjm.h` has the same note).
+> - **Allocation.** `pjm_enc_ws()` takes an optional work area; with one (the P4J2 frame passes the tail of its
+>   sort-order buffer) the encoder allocates nothing. `pjm_dec()`, `pjm_enc()` and `pjm_enc_preset()` still
+>   allocate the state per call.
+> - **Initialisation.** The state is not zeroed. `model_init()` writes every field the preset reads and nothing
+>   else: the shared tables for all presets, `t2` and `tr` for strong, the final maps for fast and strong. The
+>   rest keeps whatever bytes the area held and is never read (the lane E verifier filled the area with 00, FF, A5
+>   and random bytes before encoding: same streams). Lite and mix touch about 0.65 MB, fast 1.4 MB, strong 1.7 to
+>   2.4 MB.
+> - **`t2` sized by the block.** For strong, `t2_bits(n)` is 16 for n up to 512 KiB, 17 up to 1 MiB and 18 above;
+>   only those slots are initialised and used (both directions derive it from n). For blocks of at most 1 MiB the
+>   strong streams of lane E's code therefore differ from those of lane D's stand-alone probe (`claude/p4j-d`),
+>   and neither decoder decodes the other's correctly (by construction; not run): on the 13 panel blocks of at most 1 MiB strong grew 389,688 -> 390,056 B
+>   (+0.09%). Lite, mix and fast are byte-identical. The stream's first byte has no mark for this; only the P4J2
+>   frame (FORMAT.md, "Version 2") records which code wrote it.
 
 ## 3. What the decoder refuses
 
@@ -307,6 +323,9 @@ a 32 MiB block.
   - Every call initialises the whole state before the first byte: about 0.31 million instructions in lite and mix,
     0.39 in fast, 0.49 in strong (the 360-byte panel block costs 850 to 1,370 per byte). On a 16 KB block that is 19
     to 30 instructions per byte. Size the tables to the block, or initialise lazily.
+    (CLAUDE 2026-12-17, lane F: "the whole state" means every table the preset reads, section 2.6. Lane E sized
+    strong's `t2` by the block, which removes up to 0.75 MB of its initialisation on blocks up to 512 KiB; the
+    rest is still initialised eagerly, nothing lazily.)
   - Blocks under 131,072 bytes use the 8-level byte tree, eight decisions per head. loghub-16k decodes at 130
     (lite) to 314 (strong) instructions per byte; loghub-1m, with a similar run density, at 64 to 162. A shaped
     tree for small blocks would need a cheaper header than 256 five-bit depths.

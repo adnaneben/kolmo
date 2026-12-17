@@ -4,6 +4,12 @@
 > `B4_PJM_STRONG`, `B4_PJM_AUTO`) write **P4J2**: the P4J1 layout below with version byte 2 and one field more, the
 > column coder in entry byte 7 (section "Version 2" at the end). Policy 7 still writes version 1 with lane C's bytes.
 > The decoder reads P4B1, P4J1 and P4J2.
+>
+> **CLAUDE 2026-12-17 (lane F): versions 3 and 4.** A frame whose run-coded streams hold a run of 2^23 - 1 bytes
+> or more is written as version 3 (the P4J1 layout) or 4 (the P4J2 layout), with the run coder's long-run escape
+> (section "Long runs" at the end). Lane C's rank-0 continuation, described here until lane E, could not be
+> decoded (lanes/E-verify.md, finding 1). Every other frame keeps version 1 or 2 and its bytes. The decoder reads
+> versions 1 to 4.
 
 P4J1 is the frame written by policy `B4_P4J` (= 7) of `phase4j/frame.c`. It is P4B1 (Codex, `phase4b/frame.c`,
 commit `e998066d`) with larger blocks, 32-bit entry fields and sampled rows. The block modes, their payloads and the
@@ -52,9 +58,15 @@ Immediately after the table, in block order, each exactly `len` bytes, coded as 
 DIFFERENCE, DIRECT_RUN and inside COPIED_COLUMN after its u32 m; KRANS for STATIC, DELTA, MEAN; the long-copy
 stream for COPIED and COPIED_COLUMN; the raw bytes for RAW). The frame ends exactly at the last payload.
 
-One coding detail is new and needs no decoder change: the run coder codes a run length of at most 2^23 - 1; a
-longer run (possible only in blocks above 8 MiB) is coded as several runs of the same byte, the later ones with
-move-to-front rank 0 (`runs.h`, `RF_RUN_MAX`). P4B1 blocks (at most 4 MiB) never reach it.
+The run coder codes a run length of at most 2^23 - 1 in versions 1 and 2. A longer run is possible only in blocks
+above 8 MiB (P4B1 blocks, at most 4 MiB, never reach it); a frame whose run-coded streams contain one is version 3
+or 4 (section "Long runs").
+
+> CLAUDE 2026-12-17 (lane F): this paragraph said until lane E that "a longer run is coded as several runs of the
+> same byte, the later ones with move-to-front rank 0" and "needs no decoder change". That was false: the number
+> coder cannot express rank 0 (it writes 0 with the bits of 1), so the decoder continued with another byte and
+> the frame was refused by every decoder (lanes/E-verify.md, finding 1). No such frame can be decoded, so none
+> needs to be read.
 
 ## What the decoder checks (`frame.c` `prepare_j`, then `decode`)
 
@@ -112,7 +124,8 @@ Written by policies 8-12. Everything above holds, with these differences:
   (up to 512 KiB) or 2^17 slots (up to 1 MiB) instead of 2^18 (`pjm.c`, `t2_bits()`); lane D's stand-alone probe
   used 2^18 for every block. Both directions derive it from m.
 
-What the decoder checks in addition (`frame.c` `prepare_j`, `col_dec`): magic version 1 or 2; in version 1 byte 7
+What the decoder checks in addition (`frame.c` `prepare_j`, `col_dec`): magic version 1 or 2 (CLAUDE 2026-12-17,
+lane F: or 3 and 4, read as 1 and 2 with the escape, section "Long runs"); in version 1 byte 7
 is 0; in version 2 byte 7 is at most 4, is 0 for a mode without a column, and a PJM-coded payload has at least 5
 stream bytes; the stream's first byte names the same preset; then PJM's own checks (`pjm_dec`: valid tree, every
 run inside the block, the stream consumed exactly and ending on its flush), every chain ending on its row, the CRC.
@@ -128,3 +141,55 @@ state) for COPIED_COLUMN. Bound: `b4_decode_heap()`.
 
 **Threads.** Unchanged: each block's column is coded and decoded by one thread; the bytes do not depend on the
 thread count (PJM is integer-only, has no SIMD path and depends only on the column and the preset).
+
+## Long runs: versions 3 and 4 (lane F, Claude 2026-12-17)
+
+> CLAUDE 2026-12-17 (lane F): new section. Code: `runs.h` ("THE LONG-RUN ESCAPE", `runs_j_encode`,
+> `runs_j_decode`), `frame.c` (`pack_j`, `prepare_j`, `b4_unpack_limited`). Tests: `longrun_test.c`.
+
+**Versions.** Magic `P4J` and version byte 3 (`50 34 4A 03`) is version 1 with the escape; version byte 4
+(`50 34 4A 04`) is version 2 with the escape. Header, entries (byte 7 as in the version without the escape), rows,
+payloads and CRC are unchanged. The CRC covers the version byte as before.
+
+**The escape.** It applies to every stream coded by the run coder in a version 3 or 4 frame: COLUMN, DIFFERENCE
+and COPIED_COLUMN columns with column coder 0, and every DIRECT_RUN block. PJM streams are unchanged: PJM codes a
+run length as an exponent of up to 31 steps and a mantissa (`model/pjm.c`), so its lengths reach 2^32 - 1 in any
+version. In the run coder, a run length L is coded as before when L < 2^23 - 1. When L >= 2^23 - 1:
+
+1. the length 2^23 - 1 is coded exactly as before (same model, same context);
+2. then E = L - (2^23 - 1) + 1, 1 <= E <= 2^32 - 1, with a model of its own: 31 stop probabilities s[0..30] and 31
+   bit probabilities t[0..30], all 12-bit, set to 2048 when the stream's first escape is met and adapted as every
+   other probability of the coder (shift 5). With k = the bit length of E minus 1: for j = 0, 1, ... the decision
+   "E >= 2^(j+1)" is coded with s[j] while it is true and j < 31, the first false one included (none after s[30]);
+   then the k bits of E below its leading 1, from bit k-1 down to bit 0, bit i with t[i];
+3. the decoder takes L = 2^23 - 2 + E (in 64 bits) and refuses the stream when L exceeds the bytes left in the
+   block. The contexts that follow (the run byte's length class, the rank context) are computed from L as for any
+   run.
+
+The extra cost is one decision per bit length of E plus its k bits, about 2 log2(E) + 1 decisions per long run.
+
+**When the encoder writes 3 or 4.** `frame.c` codes every run-coder stream of a P4J frame with the escape and
+writes version 3 or 4 exactly when at least one stream of the frame holds a run of at least 2^23 - 1 bytes;
+otherwise it writes version 1 or 2, whose streams are then byte for byte those of the run coder without the escape.
+The decoder reads versions 1 and 2 without the escape (a length of 2^23 - 1 is a run of that length) and versions
+3 and 4 with it, and **refuses a version 3 or 4 frame in which no stream uses the escape**, so each frame the
+encoder writes has one version. One case can keep two readings: E = 1 is a single false decision, which leaves the
+coder's lower bound unchanged, so a stream whose only escaped run is its last run and has exactly 2^23 - 1 bytes
+has the same bytes with and without the escape unless that decision makes the coder emit a byte. Such a frame
+(version 3 or 4) then also decodes, to the same output, when relabelled 1 or 2 with the CRC recomputed (seen in
+`longrun_test.c`: two such streams in its unit part). The encoder never writes the relabelled form.
+
+**Which existing frames change.** None that a decoder could read before lane F, except one kind: a P4J1/P4J2 frame
+whose run-coded streams held a run of exactly 2^23 - 1 bytes was valid in versions 1 and 2 and is now written as
+version 3 or 4 (the run gains its E = 1, the header its version byte and CRC); the lane F decoder still reads the
+old version 1 or 2 frame. Frames with a longer run were written by lanes C and E but could not be decoded by any
+decoder. None of the 30 panel files has a run-coded run of 2^23 - 1 bytes or more under any policy, so all their
+frames keep their bytes (lanes/F.md).
+
+**Other length fields checked for the same limit at 32 MiB blocks** (lane F): the entry's u32 length, the u32 rows
+and COPIED_COLUMN's u32 m (all below 2^25 + 1, checked in 64 bits where they are added); the copy prefilter's
+lengths (`copy.h`: 7-bit groups, the decoder accepts up to four, 2^28 - 1, and every copy is checked against the
+block's bytes left); PJM's run lengths (`model/pjm.c`: exponent at most 31, 32-bit mantissa, checked against the
+bytes left); the run coder's ranks (at most 255 by construction); KRANS (`src/algo/krans.c`: size_t lengths,
+variable-length stream sizes); the inverse's rank counts (its `wide` mode above 2^24, lane C). None has a limit
+below 2^32 - 1 other than the ones listed.
