@@ -99,6 +99,14 @@ typedef struct {
     uint8_t ins[NODES][256];  /* where symbol c is relative to node v: 0 not below, 1 below-left, 2 below-right */
 } Tree;
 
+/* CLAUDE 2026-12-17 (lane E): fields reordered (no field changed, so the bytes do not change): every table that
+ * all presets initialise comes first, then the fast/strong final maps (apl, apt), then strong's tr and t2 last.
+ * Why: the initialisation touches exactly the tables a preset uses, and the frame puts the state behind the
+ * column inside its sort-order buffer (phase4j/frame.c, encode_column_j()), where the first part of the state
+ * overlaps memory the sort has already touched. With the tables a preset leaves untouched (t2's unused slots,
+ * apt and apl for lite and mix) at the end, as much as possible of what is touched lies in that overlap. On
+ * esc50 (441 KB) the strong preset's encoder peak went from 5.18 MB with lane D's order to the figure in
+ * CHANGES.md. Lane D's order was: st, sq, rc, tree, nd, t1, t2, tr, apt, la, lb, wl, apl, lm, hd. */
 typedef struct {
     /* O(1) tables, rebuilt per call by integer arithmetic (identical on every CPU) */
     int16_t st[4096];          /* stretch: ln(p/(1-p)) in 1/256 units, by 12-bit probability */
@@ -108,16 +116,20 @@ typedef struct {
     /* run-head model */
     Node nd[NODES];                 /* children, the by-node counter and the mixing weights */
     uint32_t t1[256][NODES];        /* by current symbol and node: what follows this symbol */
-    uint32_t t2[1 << T2_BITS];      /* by hash(current symbol, previous symbol) + node */
-    uint16_t tr[81][8][4];          /* by recency state of 4 symbols, depth class, rank class of current head */
-    uint16_t apt[NODES * 27][APM_KNOTS]; /* final map by node and recency state of 3 symbols */
     /* run-length model */
     uint32_t la[LK][256][8];        /* by step, symbol, class of that symbol's previous run length */
     uint32_t lb[LK][4][8];          /* by step, rank class of this head, class of the previous run's length */
     int32_t wl[LK][4][2];
-    uint16_t apl[8][256][APM_KNOTS]; /* final map for the first 8 steps, by symbol */
     uint32_t lm[32][32][4];         /* mantissa bits: by exponent, bit index, the bits above (first two only) */
     uint32_t hd[2][32];             /* header: leaf depths */
+    /* CLAUDE 2026-12-17 (lane E): log2 of the slots of t2 actually used for this block (t2_bits()) */
+    unsigned t2bits;
+    /* fast and strong only */
+    uint16_t apl[8][256][APM_KNOTS]; /* final map for the first 8 steps, by symbol */
+    uint16_t apt[NODES * 27][APM_KNOTS]; /* final map by node and recency state of 3 symbols (run heads) */
+    /* strong only */
+    uint16_t tr[81][8][4];          /* by recency state of 4 symbols, depth class, rank class of current head */
+    uint32_t t2[1 << T2_BITS];      /* by hash(current symbol, previous symbol) + node */
 } State;
 
 size_t pjm_state_bytes(void) { return sizeof(State); }
@@ -157,10 +169,22 @@ static void fill16(uint16_t *p, size_t count, uint16_t v) {
 static void apm_fill(uint16_t (*rows)[APM_KNOTS], size_t count) {
     for (size_t r = 0; r < count; r++) memcpy(rows[r], SQ_KNOT, sizeof SQ_KNOT);
 }
-static void model_init(State *S, int preset) {
+/* CLAUDE 2026-12-17 (lane E): the strong preset's hashed table t2 uses 2^t2_bits(n) of its 2^18 slots: 2^16
+ * (256 KiB) for blocks of at most 512 KiB, 2^17 up to 1 MiB, all 2^18 (lane D's model, same bytes) above. Reason:
+ * the frame (lane E) must keep the encoder's peak memory at or below codec 18's on every panel file. The model
+ * state is touched in full by its initialisation, and on the panel's files of 16 KB to 441 KB the whole 1 MiB
+ * table put the strong preset 0.1 to 1.7 MB above codec 18 (4.3 MB against 4.2 MB on the 16 KB files, 6.5 MB
+ * against 4.8 MB on esc50). 2^16 slots is still at least one per 8 bytes of such a block (lane D's 2^18 is one
+ * per 128 bytes of a 32 MiB block). The change in bytes is in CHANGES.md. Both directions compute the same value
+ * from n. */
+static unsigned t2_bits(size_t n) {
+    return n <= ((size_t)1 << 19) ? 16u : n <= ((size_t)1 << 20) ? 17u : (unsigned)T2_BITS;
+}
+static void model_init(State *S, int preset, size_t n) {
     fill32(&S->t1[0][0], 256 * NODES, CTR_INIT);
+    S->t2bits = t2_bits(n); /* CLAUDE 2026-12-17 (lane E) */
     if (preset == PJM_STRONG) {
-        fill32(S->t2, (size_t)1 << T2_BITS, CTR_INIT);
+        fill32(S->t2, (size_t)1 << S->t2bits, CTR_INIT); /* CLAUDE 2026-12-17 (lane E): was 1 << T2_BITS */
         fill16(&S->tr[0][0][0], 81 * 8 * 4, 32768);
     }
     fill32(&S->la[0][0][0], LK * 256 * 8, CTR_INIT);
@@ -533,7 +557,9 @@ PJM_INLINE int pjm_code(State *S, Coder *c, uint8_t *x, size_t n, const int pres
             const unsigned s = cur;
             const uint32_t cw = dec ? 0 : T->cw[x[at]];
             uint32_t *const t1row = S->t1[s];
-            const uint32_t h2 = (((s << 8) | c1) * 0x9E3779B1u) >> (32 - T2_BITS);
+            /* CLAUDE 2026-12-17 (lane E): S->t2bits was T2_BITS (t2_bits()) */
+            const unsigned tb = S->t2bits;
+            const uint32_t h2 = (((s << 8) | c1) * 0x9E3779B1u) >> (32 - tb);
             unsigned v = 0, d = 0;
             for (;;) {
                 Node *nd = &S->nd[v];
@@ -548,7 +574,7 @@ PJM_INLINE int pjm_code(State *S, Coder *c, uint8_t *x, size_t n, const int pres
                     const unsigned st3 = ((unsigned)ins[s] * 3 + ins[c1]) * 3 + ins[c2]; /* 0..26 */
                     uint16_t *apm = S->apt[v * 27 + st3];
                     if (preset == PJM_STRONG) {
-                        bit = head_bit4(S, c, &nd->t0, &t1row[v], &S->t2[(h2 + v) & ((1u << T2_BITS) - 1)],
+                        bit = head_bit4(S, c, &nd->t0, &t1row[v], &S->t2[(h2 + v) & ((1u << tb) - 1)],
                                         &S->tr[st3 * 3 + ins[c3]][nd->dcls][rcls], nd->w, apm, bit, dec);
                     } else {
                         bit = head_bit2(S, c, &nd->t0, &t1row[v], nd->w, apm, bit, dec);
@@ -598,21 +624,33 @@ PJM_SPECIALISE(dec_strong, PJM_STRONG, 1)
 /* ------------------------------------------------------------------------------------------------------------
  * Public entry points.
  * ---------------------------------------------------------------------------------------------------------- */
-size_t pjm_enc_preset(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset) {
+/* CLAUDE 2026-12-17 (lane E): pjm_enc_ws() is the old body of pjm_enc_preset() plus two parameters for the frame
+ * (phase4j/frame.c):
+ *  - err, so that the frame can tell "does not fit in cap" (0, *err = 0: the block is then stored) from "invalid
+ *    arguments or no memory for the state" (0, *err = 1: the whole pack fails, as every other allocation failure
+ *    of the frame does);
+ *  - ws, an optional caller-owned work area of pjm_state_bytes() bytes, 4-byte aligned, used for the model state
+ *    instead of a fresh allocation (NULL: allocate as before). The frame passes the unused tail of its sort-order
+ *    buffer, so that the state takes no memory beyond the sort's own (encode_column_j()).
+ * pjm_enc_preset() and pjm_enc_ex() are wrappers; the bytes written are unchanged. */
+size_t pjm_enc_ws(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws, int *err) {
+    *err = 1;
     if (!out || cap < 1 || n > 0x7FFFFFFFu || preset < PJM_LITE || preset > PJM_AUTO || (n && !bwt)) return 0;
     if (!n) {
         out[0] = (uint8_t)(0x40 | (preset == PJM_AUTO ? PJM_STRONG : preset));
+        *err = 0;
         return 1;
     }
-    State *S = malloc(sizeof *S);
+    State *S = ws ? (State *)ws : malloc(sizeof *S);
     if (!S) return 0;
+    *err = 0;
     uint8_t depth[256];
     uint64_t runs = 0;
     int shaped = choose_depths(bwt, n, depth, &runs);
     if (preset == PJM_AUTO)
         preset = runs * AUTO_RUNS_DEN > (uint64_t)n * AUTO_RUNS_NUM ? PJM_MIX : PJM_STRONG;
     tables_init(S);
-    model_init(S, preset);
+    model_init(S, preset, n); /* CLAUDE 2026-12-17 (lane E): n added (t2_bits()) */
     size_t result = 0;
     if (!tree_from_depths(S, depth)) {
         out[0] = (uint8_t)(0x40 | shaped << 2 | preset);
@@ -638,8 +676,15 @@ size_t pjm_enc_preset(const unsigned char *bwt, size_t n, unsigned char *out, si
         }
 #endif
     }
-    free(S);
+    if (!ws) free(S);
     return result;
+}
+size_t pjm_enc_ex(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, int *err) {
+    return pjm_enc_ws(bwt, n, out, cap, preset, NULL, err);
+}
+size_t pjm_enc_preset(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset) {
+    int err;
+    return pjm_enc_ws(bwt, n, out, cap, preset, NULL, &err);
 }
 /* The default is the mix preset: of the four it is the one nearest the lane's budget of 250 model instructions
  * per byte (measured 251 encode / 254 decode over the 26 target files, lanes/D.md). PJM_AUTO leans to size and
@@ -655,7 +700,7 @@ int pjm_dec(const unsigned char *in, size_t z, unsigned char *bwt, size_t n) {
     State *S = malloc(sizeof *S);
     if (!S) return -1;
     tables_init(S);
-    model_init(S, preset);
+    model_init(S, preset, n); /* CLAUDE 2026-12-17 (lane E): n added (t2_bits()) */
     int rc = -1;
     uint8_t depth[256];
     memset(depth, 8, sizeof depth);

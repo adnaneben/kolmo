@@ -19,7 +19,9 @@ static size_t kw_cap(size_t n) { return b4_bound(n); }
 #endif
 static size_t kw_enc(const uint8_t *x, size_t n, uint8_t *y, size_t cap, int threads) {
     int policy = kw_env_int("KW_POLICY", P4J_CLI_POLICY);
-    if (policy < B4_SMALL || policy > B4_P4J) policy = P4J_CLI_POLICY;
+    /* CLAUDE 2026-12-17 (lane E): KW_POLICY=8..12 selects the PJM column coder (B4_PJM_LITE .. B4_PJM_AUTO, P4J2
+     * frames); p4j-e is built with -DP4J_CLI_POLICY=B4_PJM_MIX. Was: policy > B4_P4J fell back to the default. */
+    if (policy < B4_SMALL || policy > B4_PJM_AUTO) policy = P4J_CLI_POLICY;
     return b4_pack(x, n, y, cap, policy, threads);
 }
 static int kw_dec(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads) {

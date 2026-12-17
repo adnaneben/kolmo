@@ -55,3 +55,5 @@ size_t end_probe(size_t bound) {
 #include "sort.c"
 #include "inverse.c"
 #include "frame.c"
+/* CLAUDE 2026-12-17 (lane E): lane D's model too, so that the PJM state of the P4J2 policies is counted */
+#include "model/pjm.c"

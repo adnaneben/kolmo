@@ -39,12 +39,13 @@ static void gen(uint8_t *x,size_t n,int kind) {
  * checked against b4_decode_heap() at 1, 2 and 4 threads (the inverse may get several threads and, in wide mode,
  * copies the column). */
 static int one(const char *name,const uint8_t *x,size_t n) {
-    static const int team[]={1,2,4},policies[]={B4_TRIAL,B4_P4J};
+    /* CLAUDE 2026-12-17 (lane E): and the five PJM policies (P4J2), encode and decode bounds as B4_P4J */
+    static const int team[]={1,2,4},policies[]={B4_TRIAL,B4_P4J,B4_PJM_LITE,B4_PJM_MIX,B4_PJM_FAST,B4_PJM_STRONG,B4_PJM_AUTO};
     size_t cap=b4_bound(n);
     uint8_t *f=malloc(cap?cap:1); /* counted, but allocated before begin_probe(), so not in the peak */
     uint8_t *back=malloc(n?n:1);
     int bad=0;
-    for(int q=0;q<2 && !bad;q++) {
+    for(int q=0;q<7 && !bad;q++) { /* CLAUDE 2026-12-17 (lane E): was q<2 */
         int policy=policies[q];
         for(int t=0;t<3;t++) {
             size_t bound=b4_encode_heap(x,n,policy,team[t]);
@@ -54,7 +55,7 @@ static int one(const char *name,const uint8_t *x,size_t n) {
             if(!z || live!=initial || used>bound) bad=1;
             if(bound && b4_pack_limited(x,n,f,cap,policy,team[t],bound-1)) bad=1;
             size_t dused=0,dbound=0;
-            if(!bad && policy==B4_P4J) {
+            if(!bad && policy>=B4_P4J) { /* CLAUDE 2026-12-17 (lane E): was policy==B4_P4J */
                 dbound=b4_decode_heap(f,z,n,team[t]);
                 begin_probe();
                 int rc=b4_unpack(f,z,back,n,team[t]);
@@ -94,7 +95,7 @@ int main(int argc,char **argv) {
         bad|=one(base?base+1:argv[a],y,(size_t)len);
         free(y);
     }
-    printf("trial_heap: %s\n",bad?"FAIL":"every B4_TRIAL and B4_P4J frame within b4_encode_heap (threads 1, 2, 4), "
-           "one byte less refused; every B4_P4J frame decoded within b4_decode_heap");
+    printf("trial_heap: %s\n",bad?"FAIL":"every B4_TRIAL, B4_P4J and PJM-policy frame within b4_encode_heap (threads 1, 2, "
+           "4), one byte less refused; every B4_P4J and PJM-policy frame decoded within b4_decode_heap");
     return bad;
 }

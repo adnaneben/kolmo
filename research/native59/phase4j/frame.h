@@ -15,7 +15,15 @@
  * (P4B1's were 24-bit); R = 1, 8 or 16 sampled rows per column block, decoded with R interleaved chains; the
  * block mode is chosen exactly as under B4_TRIAL (lane B's trial, unchanged). b4_unpack() reads both P4B1 and
  * P4J1 frames, telling them apart by the magic. Policies 0-6 still write P4B1 with the same bytes. */
-enum { B4_SMALL, B4_LARGE, B4_AUTO, B4_COPY, B4_PREDICT, B4_MEAN, B4_TRIAL, B4_P4J };
+/* CLAUDE 2026-12-17 (lane E): five new policies, 8 to 12, that write version 2 of the P4J frame ("P4J2",
+ * FORMAT.md): the same blocks, modes and rows as B4_P4J, but the BWT column of COLUMN, DIFFERENCE and
+ * COPIED_COLUMN blocks is coded by lane D's model PJM (model/pjm.c) with the preset the policy names, and the
+ * entry's former reserved byte records the column coder (0 run coder, 1 PJM lite, 2 mix, 3 fast, 4 strong).
+ * B4_PJM_AUTO picks the preset per block as lane D's PJM_AUTO does (strong; mix when the column has more than
+ * 0.7 runs per byte) and records the preset it used. Policies 0-7 are unchanged (B4_P4J still writes version 1,
+ * byte for byte as lane C); the decoder reads P4B1 and both P4J versions. */
+enum { B4_SMALL, B4_LARGE, B4_AUTO, B4_COPY, B4_PREDICT, B4_MEAN, B4_TRIAL, B4_P4J,
+       B4_PJM_LITE, B4_PJM_MIX, B4_PJM_FAST, B4_PJM_STRONG, B4_PJM_AUTO };
 enum { RAW, COLUMN, DIRECT_RUN, STATIC, DIFFERENCE, COPIED, COPIED_COLUMN, DELTA, MEAN };
 /* CLAUDE 2026-12-17 (lane C): b4_bound(n) is now the larger of the P4B1 and the P4J1 bounds (P4J1 entries
  * carry up to 16 rows). b4_encode_heap(..., B4_P4J, ...) assumes cap >= b4_bound(n): the blocks are then coded

@@ -42,6 +42,14 @@ size_t pjm_enc(const unsigned char *bwt, size_t n, unsigned char *out, size_t ca
 /* The same with an explicit preset. The stream records the preset actually used (lite, mix, fast or strong). */
 size_t pjm_enc_preset(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset);
 
+/* CLAUDE 2026-12-17 (lane E): pjm_enc_preset() with an error flag for the frame. Returns what pjm_enc_preset()
+ * returns and sets *err to 1 when the result is 0 because of invalid arguments or a failed allocation, to 0
+ * otherwise (0 then means "does not fit in cap"). */
+size_t pjm_enc_ex(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, int *err);
+/* CLAUDE 2026-12-17 (lane E): pjm_enc_ex() with an optional work area ws of pjm_state_bytes() bytes, 4-byte
+ * aligned, owned by the caller and used for the model state instead of an allocation (NULL: allocate). */
+size_t pjm_enc_ws(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws, int *err);
+
 /* Decode exactly n bytes from in[0..z). Returns 0 on success, nonzero when the stream is malformed, is not exactly
  * z bytes long, does not describe n bytes, or the model state cannot be allocated. On failure bwt[0..n) holds
  * unspecified bytes. */

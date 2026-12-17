@@ -19,6 +19,8 @@
  * column of every input as a second run-coder input.
  *   4. (lane B) frames of policy B4_TRIAL decode exactly with Codex's phase4b decoder (part 4 below).
  *   5. (lane C) P4J1 frames (policy B4_P4J) and the transform with sampled rows (part 5 below).
+ *   6. (lane E) P4J2 frames (policies B4_PJM_LITE .. B4_PJM_AUTO: the column coded by lane D's PJM model) and
+ *      damaged ones, including every other value of the column-coder byte (part 6 below).
  *   equiv_test [CASES [SEED [FRAME_CASES [P4J_CASES]]]]  prints summary lines; exit 0 = equal, 1 = mismatch (first is printed). */
 #include "transform.h"
 #include "runs.h"
@@ -483,6 +485,139 @@ static void part5(unsigned cases) {
     }
 #endif
 }
+/* Part 6. CLAUDE 2026-12-17 (lane E): P4J2 frames, the PJM policies 8-12 (FORMAT.md, version 2). Case i uses
+ * policy 8 + i%5 (lite, mix, fast, strong, auto) on the same kinds and lengths as part 5. Checks:
+ *  6a. the bytes are the same at 1 and 3 threads; b4_unpack() restores the input at 1, 2 and 4 threads; lengths
+ *      n-1 and n+1 are refused; b4_pack_limited() at b4_encode_heap() gives the same frame and refuses one byte
+ *      less; the staging path (capacity = frame size) gives the same frame;
+ *  6b. structure: magic P4J2, the block size, the row rule of part 5, and the coder byte (entry byte 7): for a
+ *      block with a BWT column it is the policy's preset (auto: mix or strong) and the PJM stream's first byte
+ *      names the same preset; for every other mode it is 0;
+ *  6c. damage, on every 3rd frame: 24 bit flips (half in the header and table) and 24 cuts as part 5, and for
+ *      every block with a column each of the other 255 values of its coder byte, with the CRC recomputed so that
+ *      only the frame's own checks can refuse it: values 5..255 must be refused by the entry check, values 0..4
+ *      other than the right one by the stream check or the CRC of the decoded bytes. All must be refused, and
+ *      nothing may touch memory it does not own (sanitizer builds).
+ * The normal build adds one real-size input (6d, skipped with P4J_SKIP_BIG): 24 MiB of bytes that are 0 with
+ * probability 3/4 under the mix policy (a 16-row COLUMN block whose PJM-coded column the inverse walks in
+ * `wide` mode). */
+uint32_t kolmo_crc32c(uint32_t crc,const void *buf,size_t len); /* frame.c (src/arch/crc32c.c) */
+static unsigned long pframes,pin,pout,pblocks,pcoded[6],pflips,pcuts,pcoder,ppolicy[5];
+static uint32_t p6_crc(const uint8_t *f,size_t z,const uint8_t *x,unsigned n) { /* FORMAT.md: as P4B1 */
+    return kolmo_crc32c(kolmo_crc32c(kolmo_crc32c(0,f,12),f+16,z-16),x,n);
+}
+static void wr32(uint8_t *p,uint32_t v) { for(int i=0;i<4;i++) p[i]=(uint8_t)(v>>(8*i)); }
+static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
+    size_t cap=b4_bound(n);
+    uint8_t *f1=xmalloc(cap),*f3=xmalloc(cap),*back=xmalloc((size_t)n+1);
+    size_t z1=b4_pack(x,n,f1,cap,policy,1),z3=b4_pack(x,n,f3,cap,policy,3);
+    if(!z1) fail("P4J2 pack",n);
+    if(z1!=z3 || memcmp(f1,f3,z1)) fail("P4J2 frame depends on the thread count",n);
+    for(int t=1;t<=4;t*=2) {
+        if(n) memset(back,0,n);
+        if(b4_unpack(f1,z1,back,n,t) || memcmp(back,x,n)) fail("P4J2 decode",n);
+    }
+    if(!b4_unpack(f1,z1,back,n+1,1)) fail("P4J2 frame accepted with length n+1",n);
+    if(n && !b4_unpack(f1,z1,back,n-1,1)) fail("P4J2 frame accepted with length n-1",n);
+    if(b4_decode_heap(f1,z1,n,1)==SIZE_MAX) fail("P4J2 decode heap",n);
+    if(memcmp(f1,"P4J\2",4) || rd32(f1+4)!=n) fail("P4J2 header",n);
+    unsigned count=(unsigned)(((size_t)n+T_BIG-1)/T_BIG),block=count?(unsigned)(((size_t)n+count-1)/count):0;
+    if(rd32(f1+8)!=block) fail("P4J2 block size",n);
+    size_t p=16,pay=16;
+    for(unsigned i=0;i<count;i++) pay+=8+4*(size_t)f1[pay+6];
+    size_t entry[16],payload[16];
+    for(unsigned i=0;i<count;i++) {
+        unsigned len=rd32(f1+p),mode=f1[p+4],R=f1[p+6],coder=f1[p+7],raw=n-i*block<block?n-i*block:block;
+        unsigned m=mode==COPIED_COLUMN?rd32(f1+pay):raw;
+        int column=mode==COLUMN || mode==DIFFERENCE || mode==COPIED_COLUMN;
+        if(column?R!=t_rows(m):R!=0) fail("P4J2 row count",n);
+        if(column) {
+            unsigned want=policy==B4_PJM_AUTO?0:(unsigned)(policy-B4_P4J);
+            const uint8_t *st=f1+pay+(mode==COPIED_COLUMN?4:0);
+            if(want?coder!=want:(coder!=2 && coder!=4)) fail("P4J2 coder byte is not the policy's preset",n);
+            if((st[0]&0xF8)!=0x40 || (st[0]&3u)+1!=coder) fail("P4J2 stream preset differs from the coder byte",n);
+        } else if(coder) fail("P4J2 coder byte on a block without a column",n);
+        pcoded[column?coder:5]++; pblocks++;
+        if(i<16) { entry[i]=p; payload[i]=column?1:0; }
+        p+=8+4*(size_t)R; pay+=len;
+    }
+    if(pay!=z1) fail("P4J2 table and payload lengths",n);
+    size_t need=b4_encode_heap(x,n,policy,1);
+    if(need==SIZE_MAX || b4_pack_limited(x,n,f3,cap,policy,1,need)!=z1 || memcmp(f1,f3,z1))
+        fail("P4J2 pack within b4_encode_heap",n);
+    if(need && b4_pack_limited(x,n,f3,cap,policy,1,need-1)) fail("P4J2 pack one byte under b4_encode_heap",n);
+    memset(f3,0,cap);
+    if(b4_pack(x,n,f3,z1,policy,1)!=z1 || memcmp(f1,f3,z1)) fail("P4J2 pack with cap = frame size (staging path)",n);
+    if(getenv("P4J_FRAME_LOG")) {
+        uint64_t h=UINT64_C(14695981039346656037);
+        for(size_t i=0;i<z1;i++) h=(h^f1[i])*UINT64_C(1099511628211);
+        printf("pframe %lu %s policy=%d n=%u z=%zu fnv=%016llx\n",pframes,kind_name,policy,n,z1,(unsigned long long)h);
+    }
+    if(hurt) {
+        uint8_t *g=xmalloc(z1);
+        memcpy(g,f1,z1);
+        for(int k=0;k<48;k++) { /* as part 5's damage(), counted here */
+            size_t len=z1;
+            uint8_t *h;
+            if(k<24) {
+                h=xmalloc(z1); memcpy(h,g,z1);
+                size_t at=k&1?below((unsigned)(z1<16+72*4?z1:16+72*4)):below((unsigned)z1);
+                h[at]^=(uint8_t)(1u<<below(8));
+                pflips++;
+            } else {
+                len=below((unsigned)z1);
+                h=xmalloc(len); memcpy(h,g,len);
+                pcuts++;
+            }
+            if(!b4_unpack(h,len,back,n,1+(k&3))) fail("damaged P4J2 frame accepted",n);
+            free(h);
+        }
+        for(unsigned i=0;i<count && i<16;i++) if(payload[i]) {
+            unsigned right=g[entry[i]+7];
+            for(unsigned v=0;v<256;v++) if(v!=right) {
+                uint8_t *h=xmalloc(z1);
+                memcpy(h,g,z1);
+                h[entry[i]+7]=(uint8_t)v;
+                wr32(h+12,p6_crc(h,z1,x,n)); /* only the frame's own checks may refuse it */
+                if(!b4_unpack(h,z1,back,n,1+(v&3))) fail("P4J2 frame with another coder byte accepted",n);
+                free(h);
+                pcoder++;
+            }
+        }
+        free(g);
+    }
+    pframes++; pin+=n; pout+=z1; ppolicy[policy-B4_PJM_LITE]++;
+    free(f1); free(f3); free(back);
+}
+static void part6(unsigned cases) {
+    uint8_t *x=xmalloc(1400000);
+    for(unsigned i=0;i<cases;i++) {
+        int kind=(int)(i%(KINDS+3));
+        unsigned n;
+        switch(i%16) {
+            case 0: case 1: n=262144+below(1048576); break;   /* test scale: 2 to 5 blocks */
+            case 2: n=65536+below(196609); break;             /* test scale: one block, 16 rows */
+            default: n=below(4)?below(70001):below(4096);     /* 1 or 8 rows; exact trial */
+        }
+        kind_name=kind<KINDS?kinds[kind]:kinds4[kind-KINDS];
+        generate4(x,n,kind);
+        uint8_t *in=xmalloc(n);
+        memcpy(in,x,n);
+        framer6(in,n,B4_PJM_LITE+(int)(i%5),i%3==0);
+        free(in);
+    }
+    free(x);
+#ifndef P4J_TEST_SCALE
+    if(!getenv("P4J_SKIP_BIG")) { /* 6d */
+        unsigned n=24u<<20;
+        uint8_t *in=xmalloc(n);
+        kind_name="sparse24M";
+        for(unsigned j=0;j<n;j++) in[j]=rnd()%4?0:(uint8_t)(1+rnd()%255);
+        framer6(in,n,B4_PJM_MIX,1);
+        free(in);
+    }
+#endif
+}
 int main(int argc,char **argv) {
     unsigned cases=argc>1?(unsigned)strtoul(argv[1],NULL,10):6600;
     state=argc>2?strtoull(argv[2],NULL,10):UINT64_C(20261217);
@@ -517,6 +652,10 @@ int main(int argc,char **argv) {
     unsigned jcases=argc>4?(unsigned)strtoul(argv[4],NULL,10):400;
     state=UINT64_C(20261217)^UINT64_C(0xC5C5C5C5);
     part5(jcases);
+    /* CLAUDE 2026-12-17 (lane E): part 6, P4J2 frames (PJM policies), own seed (parts 1-5 are unchanged) */
+    unsigned pcases=argc>5?(unsigned)strtoul(argv[5],NULL,10):250;
+    state=UINT64_C(20261217)^UINT64_C(0xE6E6E6E6);
+    part6(pcases);
     printf("equiv_test: %u cases, %lu input bytes; sorter %lu equal, columns+rows+inverse %lu equal; "
            "run coder %lu streams equal, %lu damaged streams with equal verdicts (%lu accepted by both); "
            "prefilter %lu inputs equal, %lu damaged streams with equal verdicts (%lu accepted by both)\n",
@@ -538,5 +677,16 @@ int main(int argc,char **argv) {
 #endif
            jframes,jin,jout,jblocks,jmulti,jrows[1],jrows[8],jrows[16],jmodes[0],jmodes[1],jmodes[2],jmodes[3],
            jmodes[4],jmodes[5],jmodes[6],jmodes[7],jmodes[8],jflips,jcuts,jtransforms,jchains);
+    printf("equiv_test part 6 (P4J2 frames%s): %lu frames (policies lite/mix/fast/strong/auto %lu/%lu/%lu/%lu/%lu), "
+           "%lu -> %lu bytes, equal at 1 and 3 threads, decoded at 1, 2 and 4 threads, within b4_encode_heap, staging "
+           "path equal; %lu blocks: column coded by runs/lite/mix/fast/strong %lu/%lu/%lu/%lu/%lu, no column %lu; "
+           "damaged frames refused: %lu bit flips, %lu cuts, %lu other coder bytes (CRC recomputed)\n",
+#ifdef P4J_TEST_SCALE
+           ", test scale",
+#else
+           "",
+#endif
+           pframes,ppolicy[0],ppolicy[1],ppolicy[2],ppolicy[3],ppolicy[4],pin,pout,pblocks,pcoded[0],pcoded[1],
+           pcoded[2],pcoded[3],pcoded[4],pcoded[5],pflips,pcuts,pcoder);
     return 0;
 }
