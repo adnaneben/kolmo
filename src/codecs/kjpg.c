@@ -31,8 +31,16 @@
  * Memory: 132 bytes per 8x8 block of the picture (the coefficients, 128, and per-block state), whatever the size of
  * the file, and the model's tables. The large arrays are given back to the system when freed (kj_big).
  * A container route (PDF DCTDecode streams) calls the same three on the stored stream bytes.
- * Original code; nothing copied from Lepton, packJPG, brunsli, libjxl or paq8px. The scan emitter follows the
- * documented behaviour of the IJG encoder so that its output is reproduced.
+ * Nothing copied from Lepton, packJPG, brunsli, libjxl or paq8px. The scan emitter reproduces the IJG encoder's
+ * output, and its progressive half follows libjpeg's jcphuff.c step for step: the writing branches of kj_block for the
+ * first AC pass and the AC refinement are encode_mcu_AC_first and encode_mcu_AC_refine (the pre-pass for the absolute
+ * values and the last newly non-zero position, zero-run codes folded into the end-of-band run, the run flushed at
+ * 0x7FFF bands or once the buffered correction bits pass MAX_CORR_BITS - DCTSIZE2 + 1 = 937), and kj_emit_eobrun is
+ * emit_eobrun, with shortened forms of its names (eobrun, be, br, bb, av for EOBRUN, BE, BR, BR_buffer, absvalues).
+ * Those parts are an altered version of the Independent JPEG Group's code (jcphuff.c, Copyright (C) 1995-1997,
+ * Thomas G. Lane), not the original software: this software is based in part on the work of the Independent JPEG
+ * Group. The IJG's terms (the legal section of libjpeg's README) are reproduced in NOTICE. The changes and the rest
+ * of this file: Copyright 2026 Adnane Aqartit and contributors, Apache-2.0.
  * Part of the single translation unit built from src/kolmo.c; it uses nothing from the other parts. */
 #include <stddef.h>
 #include <stdint.h>

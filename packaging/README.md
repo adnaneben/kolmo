@@ -46,8 +46,9 @@ is expected by Debian reviewers.
 2. **The Makefile ignores `LDFLAGS` and `CPPFLAGS`.** The recipes pass the distribution's linker flags (hardening,
    relro) through `LIBS` and `CPPFLAGS` through `CFLAGS`.
 3. **The 0.0.2 PyPI sdist has no `LICENSE` or `NOTICE`.** conda-forge requires the licence in the package, so the
-   `kolmoc` recipe builds from the GitHub tarball. `bindings/python/MANIFEST.in` should `include LICENSE NOTICE`
-   (copied next to `setup.py` by `sync-native.sh`).
+   `kolmoc` recipe builds from the GitHub tarball. Fixed for the next release: `sync-native.sh` copies `LICENSE`,
+   `NOTICE` and libsais's licence (`LICENSE-libsais`) next to `setup.py` and `Cargo.toml`, `MANIFEST.in` includes
+   them, and the sdist, the wheel's `.dist-info` and the crate carry them (CI checks the copies).
 4. **The 0.0.2 wheels ship the build's object files.** `setup.py` compiles into `build_lib/_kolmo_build/`, which then
    lands in the wheel and in `site-packages/_kolmo_build/` (about 1.4 MB of `.o` files in the macOS arm64 wheel on
    PyPI). The `kolmoc` recipe deletes it. `setup.py` should build in a temporary directory.

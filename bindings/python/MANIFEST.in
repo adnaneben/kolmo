@@ -1,6 +1,8 @@
 # Ship the native core in the sdist so `pip install kolmo` can build it anywhere.
 graft native/src
 include README.md
+# licence files (copied next to setup.py by sync-native.sh); setuptools also puts them in the wheel's .dist-info
+include LICENSE NOTICE LICENSE-libsais
 include sync-native.sh
 global-exclude *.o *.a *.so *.dylib
 prune native/**/build

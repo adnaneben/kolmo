@@ -30,8 +30,9 @@ Before the 0.0.3 release candidate is frozen (details: `docs/ACCEPTANCE.md` sect
       #57.
 - [ ] The derived code is removed and **verified absent** from the source, `bindings/python/native/src`,
       `bindings/rust/native/src` and the distribution artifacts; provenance reviewed; only then are the third-party
-      notices (`NOTICE`, `src/algo/sais/LICENSE` and its copies under `bindings/{python,rust}/native/src/algo/sais/LICENSE`)
-      changed, with the package-contents check (sdist, wheel, crate file lists) added or updated in that PR.
+      notices (`NOTICE`, `src/algo/sais/LICENSE` and its copies under `bindings/{python,rust}/native/src/algo/sais/LICENSE`
+      and `bindings/{python,rust}/LICENSE-libsais`) changed, with the package-contents check (sdist, wheel, crate file
+      lists) added or updated in that PR.
 - [ ] Format changes: every changed byte has a new format version or codec id claimed in `FORMAT.md`; historical
       formats are rejected safely and explicitly; historical source, binaries, fixtures and benchmarks are preserved.
 - [ ] One integrated performance and compatibility assessment, on the exact RC SHA.
@@ -59,8 +60,8 @@ the level table of `docs/LEVELS.md` and the one `kolmo -h` prints disagree.
 
 and read `bindings/python/README.md` and `bindings/rust/README.md` in full: they are the package pages.
 
-If the native core (`src/`) changed, refresh the copies bundled in both packages and
-commit them:
+If the native core (`src/`), `LICENSE` or `NOTICE` changed, refresh the copies bundled in both packages (the sources
+and the licence files) and commit them:
 
 ```sh
 (cd bindings/rust && ./sync-native.sh)

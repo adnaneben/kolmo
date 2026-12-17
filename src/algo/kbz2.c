@@ -1,14 +1,66 @@
 /* bzip2 streams: a decoder, and an encoder that writes what libbzip2 1.0.x writes (kbz2.h).
  *
- * The encoder follows the choices of libbzip2 (Julian Seward; bzlib.c, compress.c, huffman.c): blocks of
+ * The encoder follows the design of libbzip2 1.0.x (Julian Seward; bzlib.c, compress.c, huffman.c): blocks of
  * 100 000 x level - 19 bytes after the first run-length stage, runs of 4-255 equal bytes as four bytes and a count, a
  * pending run carried into the next block when a block fills, the move-to-front stage with RUNA/RUNB zero runs, 2-6
  * coding tables chosen by the number of symbols, four refinement passes over groups of 50 symbols, code lengths of at
  * most 17 bits (20 before 1.0.3) by halving the counts, canonical codes in symbol order, and the bit layout of the
- * format. It is written from the format and from the behaviour of that encoder, not copied from it. The block sort is
- * any exact sort of the block's rotations; it is done here by the suffix sort of the block written twice (libsais
- * BWT, then the suffix array recovered by walking the LF mapping). Rotations that are equal sort in an order libbzip2
- * does not share, so for blocks that repeat a period the original pointer is carried as a parameter. */
+ * format. It uses libbzip2's internal names (nblock, nblockMAX, mtfv, mtfFreq, nMTF, inUse, nInUse, seqToUnseq,
+ * unseqToSeq, yy, wr, zPend, nGroups, nSelectors, selMtf, nPart, remF, tFreq, aFreq, minLen, maxLen, blockCRC,
+ * combinedCRC, BZ_G_SIZE, BZ_N_GROUPS, BZ_N_ITERS, BZ_MAX_SELECTORS, ...), and its functions correspond to libbzip2's:
+ * bz_add_char and bz_add_pair to ADD_CHAR_TO_BLOCK and add_pair_to_block (bzlib.c); bz_compress_block to
+ * BZ2_compressBlock, and bz_send_block to the block header it writes, generateMTFValues and sendMTFValues
+ * (compress.c); bz_make_lengths and bz_assign_codes to BZ2_hbMakeCodeLengths and BZ2_hbAssignCodes (huffman.c). The
+ * decoder (bz_decode) uses the names of decompress.c and of huffman.c's decode tables (tt, cftab, tPos, origPtr, perm,
+ * limit, base). The parts that follow libbzip2 are altered versions of it, not the original software, and keep its
+ * licence: its notice follows, unaltered. The changes are Kolmo's contributors' (2026); Kolmo's own parts are
+ * Apache-2.0. See also NOTICE.
+ *
+ * The block sort is any exact sort of the block's rotations; it is done here by the suffix sort of the block written
+ * twice (libsais BWT, then the suffix array recovered by walking the LF mapping). Rotations that are equal sort in an
+ * order libbzip2 does not share, so for blocks that repeat a period the original pointer is carried as a parameter.
+ *
+ * libbzip2, from the LICENSE file of bzip2 1.0.8 (the release Python's bz2 module links, the oracle of the tests; the
+ * terms are those of every 1.0.x release):
+ *
+ *  This program, "bzip2", the associated library "libbzip2", and all
+ *  documentation, are copyright (C) 1996-2019 Julian R Seward.  All
+ *  rights reserved.
+ *
+ *  Redistribution and use in source and binary forms, with or without
+ *  modification, are permitted provided that the following conditions
+ *  are met:
+ *
+ *  1. Redistributions of source code must retain the above copyright
+ *     notice, this list of conditions and the following disclaimer.
+ *
+ *  2. The origin of this software must not be misrepresented; you must
+ *     not claim that you wrote the original software.  If you use this
+ *     software in a product, an acknowledgment in the product
+ *     documentation would be appreciated but is not required.
+ *
+ *  3. Altered source versions must be plainly marked as such, and must
+ *     not be misrepresented as being the original software.
+ *
+ *  4. The name of the author may not be used to endorse or promote
+ *     products derived from this software without specific prior written
+ *     permission.
+ *
+ *  THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS
+ *  OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ *  WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ *  ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY
+ *  DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ *  DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
+ *  GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ *  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ *  WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+ *  NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ *  SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ *  Julian Seward, jseward@acm.org
+ *  bzip2/libbzip2 version 1.0.8 of 13 July 2019
+ */
 #include "algo/kbz2.h"
 #include "algo/sais/sais.h"
 #include <stdlib.h>

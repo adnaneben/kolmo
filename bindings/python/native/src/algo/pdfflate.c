@@ -1,12 +1,72 @@
 /* PDF FlateDecode streams: exact re-creation of zlib-compressed streams. See pdfflate.h.
  *
- * The deflate side is a transcription of zlib 1.2.12's deflate.c (deflate_fast, deflate_slow, deflate_rle,
- * deflate_huff, longest_match, fill_window, the hash) and trees.c (build_tree, gen_bitlen, scan_tree, send_tree,
- * _tr_flush_block), with the same window handling, so the output is the byte stream zlib writes for the same level,
- * memLevel, windowBits and strategy. Streams of stored blocks (zlib level 0) are described by their block size
- * instead. The check is exact: a candidate setting is accepted only when its output equals the stream byte for byte,
- * and the rebuild in kolmo_pdfd_inverse runs the same code. No zlib is linked. Output is single-threaded and independent of
- * any thread count. Python's zlib (1.2.12 and 1.3) was the oracle for the transcription (tests/test_pdfflate.c).
+ * ALTERED SOURCE VERSION. Parts of this file are altered versions of zlib code, not the original software:
+ *   - The deflate side (the constants and tables after the includes, through deflate_run) is a transcription of
+ *     zlib 1.2.12's deflate.c (deflate_fast, deflate_slow, deflate_rle, deflate_huff, longest_match, fill_window, the
+ *     hash) and trees.c (build_tree, gen_bitlen, scan_tree, send_tree, _tr_flush_block), with the same window
+ *     handling, so the output is the byte stream zlib writes for the same level, memLevel, windowBits and strategy.
+ *   - The inflate side (getbits through pd_inflate_zlib) follows Mark Adler's puff.c (zlib 1.2.12 contrib/puff,
+ *     version 2.3): huff_build is puff's construct(), huff_decode its decode(), inflate_codes its codes(), and the
+ *     length and distance tables are puff's (RFC 1951's values).
+ * The changes, by Kolmo's contributors (2026): rewritten into this file's own C (state in the pd_* structures, names
+ * shortened or prefixed); one deflate() call over the whole input with Z_FINISH, no streaming interface; a trial mode
+ * that compares the output with a reference stream instead of storing it, and output buffers with a hard bound; the
+ * encoder's memory allocated once for the largest setting, its hash heads cleared after each run; the inflater records
+ * what the blocks say about the encoder (pd_shape) and bounds its output. stored_run and everything from the recipe
+ * and container section on (records, Type 1 fonts, the PDF scan, the forward and inverse transforms) are Kolmo's own.
+ * Streams of stored blocks (zlib level 0) are described by their block size instead. The check is exact: a candidate
+ * setting is accepted only when its output equals the stream byte for byte, and the rebuild in kolmo_pdfd_inverse runs
+ * the same code. No zlib is linked. Output is single-threaded and independent of any thread count. Python's zlib
+ * (1.2.12 and 1.3) was the oracle for the transcription (tests/test_pdfflate.c).
+ *
+ * The zlib parts keep zlib's licence, whose notices follow unaltered. Kolmo's own parts and changes: Copyright 2026
+ * Adnane Aqartit and contributors, Apache-2.0. See also NOTICE.
+ *
+ * zlib (deflate.c, trees.c), from zlib.h of zlib 1.2.12:
+ *
+ *  Copyright (C) 1995-2022 Jean-loup Gailly and Mark Adler
+ *
+ *  This software is provided 'as-is', without any express or implied
+ *  warranty.  In no event will the authors be held liable for any damages
+ *  arising from the use of this software.
+ *
+ *  Permission is granted to anyone to use this software for any purpose,
+ *  including commercial applications, and to alter it and redistribute it
+ *  freely, subject to the following restrictions:
+ *
+ *  1. The origin of this software must not be misrepresented; you must not
+ *     claim that you wrote the original software. If you use this software
+ *     in a product, an acknowledgment in the product documentation would be
+ *     appreciated but is not required.
+ *  2. Altered source versions must be plainly marked as such, and must not be
+ *     misrepresented as being the original software.
+ *  3. This notice may not be removed or altered from any source distribution.
+ *
+ *  Jean-loup Gailly        Mark Adler
+ *  jloup@gzip.org          madler@alumni.caltech.edu
+ *
+ * puff (contrib/puff/puff.c), from puff.h of zlib 1.2.12:
+ *
+ *  Copyright (C) 2002-2013 Mark Adler, all rights reserved
+ *  version 2.3, 21 Jan 2013
+ *
+ *  This software is provided 'as-is', without any express or implied
+ *  warranty.  In no event will the author be held liable for any damages
+ *  arising from the use of this software.
+ *
+ *  Permission is granted to anyone to use this software for any purpose,
+ *  including commercial applications, and to alter it and redistribute it
+ *  freely, subject to the following restrictions:
+ *
+ *  1. The origin of this software must not be misrepresented; you must not
+ *     claim that you wrote the original software. If you use this software
+ *     in a product, an acknowledgment in the product documentation would be
+ *     appreciated but is not required.
+ *  2. Altered source versions must be plainly marked as such, and must not be
+ *     misrepresented as being the original software.
+ *  3. This notice may not be removed or altered from any source distribution.
+ *
+ *  Mark Adler    madler@alumni.caltech.edu
  */
 #include "pdfflate.h"
 #include "kreflate.h"

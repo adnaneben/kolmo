@@ -38,11 +38,15 @@ jobs:
         run: make -j4 ARCH= check-frontier-dna check-cm-compact check-tar-files
       - name: shared library + Python binding round trip
         run: make -j4 ARCH= lib && python3 bindings/python/test_kolmo.py && python3 tests/test_concurrent.py
-      - name: bindings' native copies match src (the wheel and the crate build from them)
+      - name: bindings' native copies and licence files match src (the wheel and the crate build from them)
         run: |
           for b in python rust; do
             diff -r -x experimental src bindings/$b/native/src
             for f in src/experimental/frontier_*; do cmp "$f" "bindings/$b/native/$f"; done
+            cmp LICENSE bindings/$b/LICENSE
+            cmp NOTICE bindings/$b/NOTICE
+            if [ -f src/algo/sais/LICENSE ]; then cmp src/algo/sais/LICENSE bindings/$b/LICENSE-libsais
+            else test ! -e bindings/$b/LICENSE-libsais; fi
           done
       - name: Rust binding round trip
         run: cargo test --manifest-path bindings/rust/Cargo.toml
