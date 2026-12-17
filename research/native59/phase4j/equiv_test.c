@@ -18,7 +18,8 @@
  * bytes and random bytes with long copies of earlier stretches (so that the prefilter finds copies); lengths 0 to 70000 (every length 0..300 at least once, plus 65535..65537 and 70000), and the BWT
  * column of every input as a second run-coder input.
  *   4. (lane B) frames of policy B4_TRIAL decode exactly with Codex's phase4b decoder (part 4 below).
- *   equiv_test [CASES [SEED [FRAME_CASES]]]  prints summary lines; exit 0 = equal, 1 = mismatch (first is printed). */
+ *   5. (lane C) P4J1 frames (policy B4_P4J) and the transform with sampled rows (part 5 below).
+ *   equiv_test [CASES [SEED [FRAME_CASES [P4J_CASES]]]]  prints summary lines; exit 0 = equal, 1 = mismatch (first is printed). */
 #include "transform.h"
 #include "runs.h"
 #include "../phase4b/runs.h"
@@ -334,6 +335,154 @@ static void part4(unsigned cases) {
     }
     free(x);
 }
+/* Part 5. CLAUDE 2026-12-17 (lane C): the P4J1 frame (policy B4_P4J) and the transform with sampled rows.
+ *  5a. transform: for random inputs and random steps (any step >= 1, not only powers of two), b4_forward_col()
+ *      leaves the same column and rows as b4_forward(), and b4_inverse() restores the input at 1 and 4 threads,
+ *      with 1 to many interleaved chains (MAX_LANES groups, the round-based walk of unequal chains);
+ *  5b. frames: the bytes are the same at 1 and 3 threads; b4_unpack() restores the input at 1, 2 and 4 threads;
+ *      the frame structure is what FORMAT.md says (magic, block size, j_rows(m) rows for every column mode,
+ *      0 otherwise); b4_pack_limited() at b4_encode_heap() gives the same frame and refuses one byte less; with a
+ *      capacity of exactly the frame size (the staging-buffer path) the frame is the same again; the wrong
+ *      length (n-1, n+1) is refused;
+ *  5c. damage: on every 4th frame, 24 single-bit flips (half of them in the header and table) and 24 cuts; each
+ *      must be refused (b4_unpack returns nonzero), and nothing may crash or touch memory it does not own (the
+ *      sanitizer build checks that; the damaged frame is an exact-size copy).
+ * The test-scale build (-DP4J_TEST_SCALE) shrinks the P4J1 sizes (32 MiB blocks -> 256 KiB, 16 rows from
+ * 64 KiB, 8 rows from 1 KiB) so that these inputs (up to 1.3 MB) take the multi-block and 16-row paths; the
+ * normal build adds three real-size inputs (5d): 32 MiB + 1 byte of text-like bytes (two 16 MiB blocks with 16
+ * rows each), 20 MiB of zeros (runs above the run coder's 2^23-1 cap) and 24 MiB of bytes that are 0 with
+ * probability 3/4 (a COLUMN block with 16 rows in which 0 occurs more than 2^24 times: the inverse's `wide` mode,
+ * in place, with 16 chains; also damaged). */
+#ifdef P4J_TEST_SCALE
+enum { T_BIG=1<<18, T_ROWS8=1<<10, T_ROWS16=1<<16 };
+#else
+enum { T_BIG=1<<25, T_ROWS8=1<<16, T_ROWS16=1<<24 };
+#endif
+static unsigned t_rows(unsigned m) { return m<T_ROWS8?1u:m<T_ROWS16?8u:16u; }
+static uint32_t rd32(const uint8_t *p) { return p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24; }
+static unsigned long jframes,jin,jout,jblocks,jmulti,jrows[17],jmodes[9],jflips,jcuts,jtransforms,jchains;
+static void transform5(const uint8_t *x,unsigned n,unsigned step) {
+    int32_t *a=xmalloc(4*((size_t)n+1)),*b=xmalloc(4*((size_t)n+1));
+    unsigned count=n?1+(n-1)/step:1;
+    int32_t *ra=xmalloc(4*(size_t)count),*rb=xmalloc(4*(size_t)count);
+    uint8_t *col=xmalloc(n),*back=xmalloc(n);
+    if(b4_forward(x,col,a,(int)n,(int)step,ra,1)) fail("b4_forward",n);
+    if(b4_forward_col(x,b,(int)n,(int)step,rb,1)) fail("b4_forward_col",n);
+    if(memcmp(col,b,n) || memcmp(ra,rb,4*(size_t)count)) fail("b4_forward_col differs from b4_forward",n);
+    if(n) for(int t=1;t<=4;t+=3) {
+        memset(back,0,n);
+        if(b4_inverse(col,back,a,(int)n,(int)step,ra,t) || memcmp(back,x,n)) fail("inverse with sampled rows",n);
+    }
+    jtransforms++; jchains+=count;
+    free(a); free(b); free(ra); free(rb); free(col); free(back);
+}
+static void damage(const uint8_t *f,size_t z,unsigned n) {
+    uint8_t *back=xmalloc(n);
+    for(int k=0;k<48;k++) {
+        size_t len=z;
+        uint8_t *g;
+        if(k<24) {
+            g=xmalloc(z); memcpy(g,f,z);
+            size_t at=k&1?below((unsigned)(z<16+72*4?z:16+72*4)):below((unsigned)z); /* header and table, or anywhere */
+            g[at]^=(uint8_t)(1u<<below(8));
+            jflips++;
+        } else {
+            len=below((unsigned)z); /* 0 .. z-1 bytes */
+            g=xmalloc(len); memcpy(g,f,len);
+            jcuts++;
+        }
+        if(!b4_unpack(g,len,back,n,1+(k&3))) fail("damaged P4J1 frame accepted",n);
+        free(g);
+    }
+    free(back);
+}
+static void framer5(const uint8_t *x,unsigned n,int hurt) {
+    size_t cap=b4_bound(n);
+    uint8_t *f1=xmalloc(cap),*f3=xmalloc(cap),*back=xmalloc((size_t)n+1);
+    size_t z1=b4_pack(x,n,f1,cap,B4_P4J,1),z3=b4_pack(x,n,f3,cap,B4_P4J,3);
+    if(!z1) fail("P4J1 pack",n);
+    if(z1!=z3 || memcmp(f1,f3,z1)) fail("P4J1 frame depends on the thread count",n);
+    for(int t=1;t<=4;t*=2) {
+        if(n) memset(back,0,n);
+        if(b4_unpack(f1,z1,back,n,t) || memcmp(back,x,n)) fail("P4J1 decode",n);
+    }
+    if(!b4_unpack(f1,z1,back,n+1,1)) fail("P4J1 frame accepted with length n+1",n);
+    if(n && !b4_unpack(f1,z1,back,n-1,1)) fail("P4J1 frame accepted with length n-1",n);
+    if(b4_decode_heap(f1,z1,n,1)==SIZE_MAX) fail("P4J1 decode heap",n);
+    /* structure (FORMAT.md) */
+    if(memcmp(f1,"P4J\1",4) || rd32(f1+4)!=n) fail("P4J1 header",n);
+    unsigned count=(unsigned)(((size_t)n+T_BIG-1)/T_BIG),block=count?(unsigned)(((size_t)n+count-1)/count):0;
+    if(rd32(f1+8)!=block) fail("P4J1 block size",n);
+    size_t p=16,pay=16;
+    for(unsigned i=0;i<count;i++) pay+=8+4*(size_t)f1[pay+6];
+    for(unsigned i=0;i<count;i++) {
+        unsigned len=rd32(f1+p),mode=f1[p+4],R=f1[p+6],raw=n-i*block<block?n-i*block:block;
+        unsigned m=mode==COPIED_COLUMN?rd32(f1+pay):raw;
+        int column=mode==COLUMN || mode==DIFFERENCE || mode==COPIED_COLUMN;
+        if(column?R!=t_rows(m):R!=0) fail("P4J1 row count",n);
+        jrows[R]++; jmodes[mode%9]++; jblocks++;
+        p+=8+4*(size_t)R; pay+=len;
+    }
+    if(pay!=z1) fail("P4J1 table and payload lengths",n);
+    jmulti+=count>1;
+    size_t need=b4_encode_heap(x,n,B4_P4J,1);
+    if(need==SIZE_MAX || b4_pack_limited(x,n,f3,cap,B4_P4J,1,need)!=z1 || memcmp(f1,f3,z1))
+        fail("P4J1 pack within b4_encode_heap",n);
+    if(need && b4_pack_limited(x,n,f3,cap,B4_P4J,1,need-1)) fail("P4J1 pack one byte under b4_encode_heap",n);
+    memset(f3,0,cap);
+    if(b4_pack(x,n,f3,z1,B4_P4J,1)!=z1 || memcmp(f1,f3,z1)) fail("P4J1 pack with cap = frame size (staging path)",n);
+    if(getenv("P4J_FRAME_LOG")) {
+        uint64_t h=UINT64_C(14695981039346656037);
+        for(size_t i=0;i<z1;i++) h=(h^f1[i])*UINT64_C(1099511628211);
+        printf("jframe %lu %s n=%u z=%zu fnv=%016llx\n",jframes,kind_name,n,z1,(unsigned long long)h);
+    }
+    if(hurt) {
+        uint8_t *g=xmalloc(z1);
+        memcpy(g,f1,z1);
+        damage(g,z1,n);
+        free(g);
+    }
+    jframes++; jin+=n; jout+=z1;
+    free(f1); free(f3); free(back);
+}
+static void part5(unsigned cases) {
+    uint8_t *x=xmalloc(1400000);
+    for(unsigned i=0;i<cases;i++) {
+        int kind=(int)(i%(KINDS+3));
+        unsigned n;
+        switch(i%16) {
+            case 0: case 1: n=262144+below(1048576); break;   /* test scale: 2 to 5 blocks */
+            case 2: n=65536+below(196609); break;             /* test scale: one block, 16 rows */
+            default: n=below(4)?below(70001):below(4096);     /* 1 or 8 rows; exact trial */
+        }
+        kind_name=kind<KINDS?kinds[kind]:kinds4[kind-KINDS];
+        generate4(x,n,kind);
+        uint8_t *in=xmalloc(n);
+        memcpy(in,x,n);
+        if(i%4==1) { /* transform with a random step (often not a power of two) */
+            unsigned m=n<200000?n:200000,step=1+below(rnd()&1?(m?m:1):64);
+            transform5(in,m,step);
+        }
+        framer5(in,n,i%4==0);
+        free(in);
+    }
+    free(x);
+#ifndef P4J_TEST_SCALE
+    if(!getenv("P4J_SKIP_BIG")) { /* 5d: real-size inputs */
+        unsigned big[3]={(1u<<25)+1,20u<<20,24u<<20};
+        for(int k=0;k<3;k++) {
+            unsigned n=big[k];
+            uint8_t *in=xmalloc(n);
+            if(k==0) { kind_name="text32M+1"; generate(in,n,9); }
+            else if(k==1) { kind_name="zeros20M"; memset(in,0,n); }
+            else { kind_name="sparse24M"; for(unsigned j=0;j<n;j++) in[j]=rnd()%4?0:(uint8_t)(1+rnd()%255); }
+            framer5(in,n,k==2);
+            if(k==2) transform5(in,n,(n+15)/16); /* 16 chains in wide mode */
+            free(in);
+        }
+    }
+#endif
+}
 int main(int argc,char **argv) {
     unsigned cases=argc>1?(unsigned)strtoul(argv[1],NULL,10):6600;
     state=argc>2?strtoull(argv[2],NULL,10):UINT64_C(20261217);
@@ -364,6 +513,10 @@ int main(int argc,char **argv) {
     unsigned fcases=argc>3?(unsigned)strtoul(argv[3],NULL,10):640;
     state=UINT64_C(20261217)^UINT64_C(0xB4B4B4B4);
     part4(fcases);
+    /* CLAUDE 2026-12-17 (lane C): part 5, P4J1 frames and sampled rows, own seed (parts 1-4 are unchanged) */
+    unsigned jcases=argc>4?(unsigned)strtoul(argv[4],NULL,10):400;
+    state=UINT64_C(20261217)^UINT64_C(0xC5C5C5C5);
+    part5(jcases);
     printf("equiv_test: %u cases, %lu input bytes; sorter %lu equal, columns+rows+inverse %lu equal; "
            "run coder %lu streams equal, %lu damaged streams with equal verdicts (%lu accepted by both); "
            "prefilter %lu inputs equal, %lu damaged streams with equal verdicts (%lu accepted by both)\n",
@@ -373,5 +526,17 @@ int main(int argc,char **argv) {
            "block modes RAW %lu COLUMN %lu DIRECT_RUN %lu STATIC %lu DIFFERENCE %lu COPIED %lu COPIED_COLUMN %lu "
            "DELTA %lu MEAN %lu\n",frames,frame_in,frame_out,frame_le_column,frame_modes[0],frame_modes[1],
            frame_modes[2],frame_modes[3],frame_modes[4],frame_modes[5],frame_modes[6],frame_modes[7],frame_modes[8]);
+    printf("equiv_test part 5 (P4J1 frames%s): %lu frames, %lu -> %lu bytes, equal at 1 and 3 threads, decoded at 1, 2 "
+           "and 4 threads, within b4_encode_heap, staging path equal; %lu blocks (%lu frames with several), rows "
+           "1/8/16: %lu/%lu/%lu, modes RAW %lu COLUMN %lu DIRECT_RUN %lu STATIC %lu DIFFERENCE %lu COPIED %lu "
+           "COPIED_COLUMN %lu DELTA %lu MEAN %lu; damaged frames refused: %lu bit flips, %lu cuts; transforms with "
+           "sampled rows %lu (%lu chains)\n",
+#ifdef P4J_TEST_SCALE
+           ", test scale",
+#else
+           "",
+#endif
+           jframes,jin,jout,jblocks,jmulti,jrows[1],jrows[8],jrows[16],jmodes[0],jmodes[1],jmodes[2],jmodes[3],
+           jmodes[4],jmodes[5],jmodes[6],jmodes[7],jmodes[8],jflips,jcuts,jtransforms,jchains);
     return 0;
 }

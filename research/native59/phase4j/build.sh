@@ -11,6 +11,9 @@
 #               (SSE2 and scalar; run under Rosetta on an arm64 Mac) when the compiler can target it.
 #               CLAUDE 2026-12-17 (lane B): equiv_test part 4 also links Codex's phase4b/frame.c and inverse.c
 #               (entry points renamed ref_b4_*) and decodes phase4j's B4_TRIAL frames with them
+#               CLAUDE 2026-12-17 (lane C): part 5 (P4J1 frames, sampled rows, damaged frames) runs in every
+#               build, and again in a twin of every build with -DP4J_TEST_SCALE (multi-block and 16-row frames
+#               from small inputs)
 #     suite     Codex's phase4b/frame_test.c linked against phase4j: frame rows compared with Codex's committed
 #               evidence (phase4b/evidence/final-threads.csv), native and -DP4J_SCALAR
 #     ttest     Codex's phase4b/transform_test.c (exhaustive binary strings 0..15 bytes) against phase4j's sorter
@@ -21,6 +24,7 @@
 #               native, scalar, x86-64 SSE2 and x86-64 scalar variants, plus the reference p4b1 from phase4b
 #               with the same flags, all into build/p4j/ (the bench copy is a separate, explicit cp);
 #               CLAUDE 2026-12-17 (lane B): and p4j-b (cli.c: default policy B4_TRIAL) in the same four variants
+#     damage    (lane C) damage_test.c under ASan+UBSan on the files in $DAMAGE_FILES (not part of the default)
 #   default: all of them, in that order. Each run target stops at the first failure (set -e).
 set -eu
 cd "$(dirname "$0")"
@@ -57,25 +61,35 @@ refsort() { # FLAGS... -> $d/ref_sort$suffix.o, and (CLAUDE 2026-12-17, lane B) 
 equiv() {
     suffix=""; refsort $OPT
     run $CC $STD $OPT $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort.o" "$d/ref_frame.o" "$d/ref_inverse.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv"
+    run $CC $STD -DP4J_TEST_SCALE $OPT $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort.o" "$d/ref_frame.o" "$d/ref_inverse.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_ts"
     suffix="_scalar"; refsort $OPT
     run $CC $STD $OPT -DP4J_SCALAR $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_scalar.o" "$d/ref_frame_scalar.o" "$d/ref_inverse_scalar.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_scalar"
+    run $CC $STD -DP4J_TEST_SCALE $OPT -DP4J_SCALAR $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_scalar.o" "$d/ref_frame_scalar.o" "$d/ref_inverse_scalar.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_scalar_ts"
     SAN="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all"
     suffix="_san"; refsort $SAN
     run $CC $STD $SAN $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_san.o" "$d/ref_frame_san.o" "$d/ref_inverse_san.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_san"
+    run $CC $STD -DP4J_TEST_SCALE $SAN $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_san.o" "$d/ref_frame_san.o" "$d/ref_inverse_san.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_san_ts"
     suffix="_san_scalar"; refsort $SAN
     run $CC $STD $SAN -DP4J_SCALAR $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_san_scalar.o" "$d/ref_frame_san_scalar.o" "$d/ref_inverse_san_scalar.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_san_scalar"
-    run nice -n 10 "$d/equiv"
-    run nice -n 10 "$d/equiv_scalar"
-    run nice -n 10 "$d/equiv_san"
-    run nice -n 10 "$d/equiv_san_scalar"
+    run $CC $STD -DP4J_TEST_SCALE $SAN -DP4J_SCALAR $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_san_scalar.o" "$d/ref_frame_san_scalar.o" "$d/ref_inverse_san_scalar.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_san_scalar_ts"
+    # CLAUDE 2026-12-17 (lane C): each equiv binary has a twin *_ts built with -DP4J_TEST_SCALE (P4J1 sizes
+    # shrunk, see equiv_test.c part 5); the twin runs part 5 only (0 cases for parts 1-4).
+    for e in equiv equiv_scalar equiv_san equiv_san_scalar; do
+        run nice -n 10 "$d/$e"
+        run nice -n 10 "$d/${e}_ts" 0 20261217 0 400
+    done
     if [ -n "$X86" ]; then
         # x86-64 baseline (SSE2, no -march=native: this host is arm64)
         XOPT="-O3 -ffp-contract=off $X86"
         suffix="_x86"; refsort $XOPT
         run $CC $STD $XOPT $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_x86.o" "$d/ref_frame_x86.o" "$d/ref_inverse_x86.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_x86"
+        run $CC $STD -DP4J_TEST_SCALE $XOPT $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_x86.o" "$d/ref_frame_x86.o" "$d/ref_inverse_x86.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_x86_ts"
         run $CC $STD $XOPT -DP4J_SCALAR $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_x86.o" "$d/ref_frame_x86.o" "$d/ref_inverse_x86.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_x86_scalar"
-        run nice -n 10 "$d/equiv_x86"
-        run nice -n 10 "$d/equiv_x86_scalar"
+        run $CC $STD -DP4J_TEST_SCALE $XOPT -DP4J_SCALAR $INC equiv_test.c sort.c inverse.c frame.c "$root/src/algo/krans.c" "$d/ref_sort_x86.o" "$d/ref_frame_x86.o" "$d/ref_inverse_x86.o" "$root/src/algo/par.c" -lpthread -o "$d/equiv_x86_scalar_ts"
+        for e in equiv_x86 equiv_x86_scalar; do
+            run nice -n 10 "$d/$e"
+            run nice -n 10 "$d/${e}_ts" 0 20261217 0 400
+        done
     fi
 }
 suite() {
@@ -116,12 +130,28 @@ cli() {
     fi
     # CLAUDE 2026-12-17 (lane B): p4j-b = phase4j with the command-line adapter cli.c (default policy B4_TRIAL,
     # KW_POLICY=0..6 selects another); still the coordinator's kwrap.h shell from $WRAP
-    run $CC $OPT -std=c11 -Wall -Wextra -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-b"
-    run $CC $OPT -std=c11 -Wall -Wextra -DP4J_SCALAR -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-b-scalar"
-    if [ -n "$X86" ]; then
-        run $CC $XOPT -std=c11 -Wall -Wextra -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-b-x86"
-        run $CC $XOPT -std=c11 -Wall -Wextra -DP4J_SCALAR -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-b-x86-scalar"
-    fi
+    # CLAUDE 2026-12-17 (lane C): cli.c's default is now B4_P4J; p4j-b keeps B4_TRIAL with -DP4J_CLI_POLICY=6,
+    # and p4j-c (default B4_P4J, the P4J1 frame) is built in the same four variants.
+    for v in b c; do
+        PV=""; [ $v = b ] && PV="-DP4J_CLI_POLICY=6"
+        run $CC $OPT -std=c11 -Wall -Wextra $PV -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v"
+        run $CC $OPT -std=c11 -Wall -Wextra $PV -DP4J_SCALAR -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v-scalar"
+        if [ -n "$X86" ]; then
+            run $CC $XOPT -std=c11 -Wall -Wextra $PV -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v-x86"
+            run $CC $XOPT -std=c11 -Wall -Wextra $PV -DP4J_SCALAR -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v-x86-scalar"
+        fi
+    done
+}
+# CLAUDE 2026-12-17 (lane C): damaged P4J1 frames of real files ($DAMAGE_FILES), under ASan+UBSan, in the normal
+# build and in the -DP4J_TEST_SCALE build (several blocks per file)
+damage() {
+    SAN="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all"
+    run $CC $STD $SAN $INC damage_test.c $J $LIBS -o "$d/damage_san"
+    run $CC $STD $SAN -DP4J_TEST_SCALE $INC damage_test.c $J $LIBS -o "$d/damage_san_ts"
+    # shellcheck disable=SC2086
+    run nice -n 10 "$d/damage_san" -n ${DAMAGE_FLIPS:-200} ${DAMAGE_FILES:?set DAMAGE_FILES}
+    # shellcheck disable=SC2086
+    run nice -n 10 "$d/damage_san_ts" -n ${DAMAGE_FLIPS:-200} ${DAMAGE_FILES}
 }
 [ $# -gt 0 ] || set -- equiv suite ttest heap cli
 for t in "$@"; do "$t"; done

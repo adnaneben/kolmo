@@ -198,3 +198,77 @@ scalar, ASan+UBSan and x86-64 builds of equiv_test part 4).
 - `trial_heap.c` (new, `build.sh heap`): measured codec heap of `B4_TRIAL` within `b4_encode_heap()` at threads 1, 2, 4
   for 80 generated inputs around every threshold and the 30 panel files.
 - Codex's `frame_test.c` (policies 0-5) rows still equal his committed evidence; `transform_test.c` passes.
+
+## Lane C, 2026-12-17: large blocks and a multi-lane inverse (policy `B4_P4J` = 7, frame P4J1)
+
+**Format: new.** Policy `B4_P4J` writes the P4J1 frame, documented in `FORMAT.md`: magic `P4J` + version 1; one block
+when the input is at most 32 MiB, otherwise equal blocks of at most 32 MiB; 32-bit entry fields (P4B1: 24-bit length
+and primary); per column block R = 1 (column < 64 KiB), 8 (< 16 MiB) or 16 sampled rows. Block modes, payloads and
+CRC are P4B1's; the mode is chosen by lane B's trial, unchanged. `b4_unpack()` reads both frames (by magic).
+Policies 0-6 still write P4B1 frames with the same bytes (equiv_test part 4 gives lane B's exact totals; panel_cmp
+against `bench/bin/p4b1` and lane B's `p4j-b`, see lanes/C.md). The bench binary `p4j-c` is `cli.c` with its new
+default `B4_P4J`; `p4j-b` is rebuilt from the same file with `-DP4J_CLI_POLICY=6`.
+
+### Summary (bench.py, one thread; p4j-b = lane B; rows `bench/rows-p4j-c.tsv`)
+
+| panel | p4j-b out | p4j-c out | change | enc i/B b -> c | dec i/B b -> c | enc peak MiB b -> c (c18) | dec peak MiB b -> c (c18) |
+|---|---:|---:|---:|---|---|---|---|
+| quick (18) | 11,686,510 | 11,681,820 | -0.04% | 335.8 -> 337.3 (+0.4%) | 186.9 -> 186.4 | 38 -> 32 (36) | 25 -> 25 (28) |
+| rest (12) | 72,557,724 | 70,831,840 | -2.38% | 242.6 -> 247.3 (+1.9%) | 136.7 -> 136.3 | 128 -> 203 (303) | 103 -> 142 (220) |
+| all 30 | 84,244,234 | **82,513,660** | **-2.05%** | 254.4 -> 258.7 (+1.7%) | 143.0 -> 142.7 (-0.2%) | 128 -> 203 (303) | 103 -> 142 (220) |
+
+Against the others (all 30 files): codec 18 77,450,761 B (p4j-c is 6.5% larger; lane B 8.8%), bsc 78,935,358 (4.5%;
+lane B 6.7%), bsc -b128e2 77,542,813 (6.4%), bzip3 77,278,574 (6.8%; lane B 9.0%). p4j-c still retires far fewer
+instructions: enc / dec i/B 258.7 / 142.7 against c18 543.4 / 435.4, bsc 362.6 / 203.6, bsc -b128e2 501.6 / 381.9,
+bzip3 524.4 / 393.5. Decode cycles (hint only, not timing): 88.1 -> 78.5 per byte over the 30 files (webster 79.3 ->
+66.1, devstral 164.7 -> 146.3) although the blocks are up to 8 times larger; encode cycles (hint) 112 -> 126.
+
+Per file (output): akiyo -10.1% (10,932,584 -> 9,832,804), webster -7.6% (7,796,486 -> 7,206,434), feather -6.7%,
+AppleGothic.ttf -2.6%, users_noindex_16k.db -0.8%, owid_co2.db -0.3%; larger: **devstral gguf +1.11%**
+(25,004,365 -> 25,282,282), loghub_all.log +0.74%, ooffice +0.19%, SRR835775.fastq +0.18%; files of 64 KiB to 16 MiB
+with one block in both lanes are +32 B (the 7 extra rows), files below 64 KiB +4 B (u32 entry fields). The losers
+are files where the adaptive run coder does better on smaller, more local blocks (lane B saw the same between 1 MiB
+and 4 MiB blocks on tar and loghub_all); the block size is fixed by the input length, as specified for this lane.
+
+Encode peak: at or below codec 18 on **every one of the 30 files** (largest: devstral 202.9 MiB vs 302.6; webster
+149.9 vs 292.8; AppleGothic 104.8 vs 109.0; feather 101.9 vs 111.1; the parquet file 23.1 vs 25.6, where lane B was
+31.4). Decode peak rises with the block size (4(n+1) for the inverse's links): above codec 18 on feather (89.9 vs
+82.6) and AppleGothic (78.3 vs 78.1), below it elsewhere.
+
+### What changed, where (each marked `CLAUDE 2026-12-17 (lane C)` / `C8` in the code)
+
+- `frame.h`: `B4_P4J` = 7; `b4_bound()` now the larger of the P4B1 and P4J1 bounds.
+- `frame.c`:
+  - P4J1 constants (`J_BIG` 32 MiB, `J_ROWS8` 64 KiB, `J_ROWS16` 16 MiB; `-DP4J_TEST_SCALE` shrinks them for tests),
+    `j_rows()`, `j_count()`, `j_block()`; `Block` gains `j`, `inner`, `nrows`, `rows[16]`.
+  - `encode_column_j()`: the column modes of a P4J1 block. Same decisions and coded bytes as Codex's column path
+    (prefilter with lane B's B2/B3, lane delta, sort, run coder, COPIED/COPIED_COLUMN/RAW fallbacks), with sampled rows
+    and less memory: prefilter output and the lane delta go into the block's own output area, the sort order is
+    allocated after the prefilter for m bytes, the column and the coded column live inside the sort order. Per block
+    4m + sorter instead of 5n + m + sorter, and no n-byte staging buffer (`pack_j()` codes the blocks in place in the
+    caller's output when cap >= `b4_bound(n)`, then moves the payloads down behind the real table).
+  - `exact_trial()` counts a P4J1 candidate's rows (4 B each) in the comparison; the RAW fallback too. P4B1 blocks
+    have no rows, so their choices are unchanged.
+  - `invert()`: P4J1 blocks pass R rows, step ceil(m/R) and their thread share to `b4_inverse()`; P4B1 blocks pass
+    Codex's single row as before.
+  - `encode_task()` (P4J1 bound), `pack_j()`, `prepare_j()` (validation, FORMAT.md), `decode_task_j()` (adds the
+    inverse's n-byte copy in `wide` mode, possible above 2^24 bytes), `prepare_any()`; `prepare()` keeps Codex's
+    bound as `p4b_bound()`. `b4_unpack_limited()` gives each P4J1 block's inverse threads/count threads.
+- `sort.c`: `column()` factored out of `b4_forward()`; rows for any step >= 1 (power of two: Codex's mask, same
+  instructions; else one division per suffix); new `b4_forward_col()` leaves the column in the sort order.
+  **C8**: on the integer recursion levels the bucket array is freed while the next level sorts and counted again
+  afterwards (exact: the level's text is not touched by deeper levels), so the sorter's peak is the largest level
+  instead of the sum of all levels. Measured codec heap of one P4J1 pack (heap_check.c): parquet 7.20n -> 5.60n,
+  ooffice 6.17n -> 5.18n, AppleGothic 5.50n -> 4.83n, hubble 5.85n -> 5.19n, same frames. Same suffix order
+  (equiv_test part 1 against Codex's sorter). It also lowers the heap of every P4B1 policy; `sorter_heap()` (the
+  bound, a sum over levels) is unchanged and still an upper bound.
+- `inverse.c`: `group()`/`LANES=4` replaced by `chains()`: up to 16 chains per task walked in lockstep (literal 16, 8
+  and 4-lane loops), unequal chains in rounds, at least one task per thread when there are enough chains. Any step
+  >= 1 accepted (Codex: power of two or n). Inside the P4B1 frame there is one row per block, so P4B1 decoding is the
+  single-chain walk as before.
+- `runs.h`: run lengths above 2^23-1 (only possible above 8 MiB) are coded as several runs of the same byte
+  (`RF_RUN_MAX`); the decoder is unchanged and P4B1 blocks never reach the cap.
+- `cli.c`: default policy `B4_P4J` unless `-DP4J_CLI_POLICY=6`; KW_POLICY 0..7.
+- Tests: `equiv_test.c` part 5 (new; parts 1-4 unchanged), `damage_test.c` (new), `trial_heap.c` (B4_P4J encode and
+  decode bounds), `panel_threads.sh` (new), `build.sh` (test-scale twins of the equiv builds, targets `damage`, cli
+  builds p4j-c). Results in lanes/C.md.

@@ -183,8 +183,25 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
                 int i=(int)(w<<6)+bit;
                 ids[--k]=order[m+i/2];
             }
+            /* CLAUDE 2026-12-17 C8 (lane C): on the integer levels the bucket array (count and cursor, 8 bytes per
+             * class) is freed while the next level sorts, and counted again afterwards. Before, every level's
+             * array stayed live during all deeper levels, so the sorter's peak was the sum of them; now it is the
+             * largest single level plus the bitmaps. Measured with heap_check.c on P4J1 blocks (one block per
+             * file), the sorter's part of the encoder heap was 1.5n to 3.2n (AppleGothic.ttf, the parquet file);
+             * lane C's 32 MiB blocks make it count. The recount is exact: this level's text (s.ids, at the top of
+             * the parent's order array, order[N-n..N)) is not written by the deeper levels, which only use
+             * order[0..m) with m <= n/2 <= N-n; so the buckets, and the suffix order, are the same as before
+             * (equiv_test part 1 compares the suffix array with Codex's sorter). Cost: one pass over this
+             * level's text (at most n/2 + n/4 + ... symbols in all). Byte level (alphabet 256): unchanged. */
+            if(wide) { free(s.count); s.count=NULL; s.cursor=NULL; }
             int rc=sort_ids((Level){.ids=ids,.n=m,.alphabet=classes},order);
             if(rc) { result=rc; goto done; }
+            if(wide) {
+                s.count=calloc((size_t)s.alphabet,2*sizeof(int32_t));
+                if(!s.count) { result=-2; goto done; }
+                s.cursor=s.count+s.alphabet;
+                for(int i=0;i<n;i++) s.count[symbol(&s,i,1)]++;
+            }
             /* CLAUDE 2026-12-17 C2: ascending bit walk (Codex: for(i=1;i<n;i++) if(boundary(i))). */
             for(size_t w=0;w<words;w++) for(uint64_t b=s.lms[w];b;b&=b-1)
                 ids[k++]=(int)(w<<6)+__builtin_ctzll(b);
@@ -216,20 +233,54 @@ int b4_sa(const uint8_t *src,int32_t *a,int n,int threads) {
     if(!a || !src || n<0 || n>B4_MAX) return -1;
     return sort_level((Level){.bytes=src,.n=n,.alphabet=256},a,0);
 }
+/* CLAUDE 2026-12-17 (lane C): the column loop of Codex's b4_forward(), factored out so that two entry points
+ * share it, and with sampled rows for any step >= 1. Codex's frame sampled one row per block (step = 4 MiB, a
+ * power of two, tested with a mask); lane C's P4J1 frame samples R = 8 or 16 rows per block at text positions
+ * k*step with step = ceil(n/R), which is not a power of two, so the chains of the inverse have equal lengths.
+ * A power-of-two step keeps Codex's mask test (same instructions, same rows as before); any other step uses one
+ * division per suffix. rows[p/step] = 1 + rank of the suffix at p, exactly as before. dest may be the byte view
+ * of a itself: byte j is written after a[0..j-1] have been read and j <= i+1 <= 4i for i >= 1 (byte 1 is
+ * written after a[0] was read), so no unread suffix is overwritten (Codex used the same trick for out==src). */
+static void column(const uint8_t *src,uint8_t *dest,const int32_t *a,int n,int step,int32_t *rows) {
+    uint8_t last=src[n-1];
+    int j=1;
+    if(!(step&(step-1))) {
+        for(int i=0;i<n;i++) {
+            int p=a[i];
+            if(!(p&(step-1))) rows[p/step]=i+1;
+            if(p) dest[j++]=src[p-1];
+        }
+    } else {
+        unsigned st=(unsigned)step;
+        for(int i=0;i<n;i++) {
+            int p=a[i];
+            if(!((unsigned)p%st)) rows[(unsigned)p/st]=i+1;
+            if(p) dest[j++]=src[p-1];
+        }
+    }
+    dest[0]=last;
+}
+/* CLAUDE 2026-12-17 (lane C): step may now be any value >= 1 (was: a power of two >= 2); see column(). */
 int b4_forward(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,int32_t *rows,int threads) {
-    if(!out || !rows || step<2 || (step&(step-1))) return -1;
+    if(!out || !rows || step<1) return -1;
     int rc=b4_sa(src,a,n,threads);
     if(rc) return rc;
     if(!n) { rows[0]=0; return 0; }
     uint8_t *dest=out==src?(uint8_t *)a:out;
-    uint8_t last=src[n-1];
-    int j=1;
-    for(int i=0;i<n;i++) {
-        int p=a[i];
-        if(!(p&(step-1))) rows[p/step]=i+1;
-        if(p) dest[j++]=src[p-1];
-    }
-    dest[0]=last;
+    column(src,dest,a,n,step,rows);
     if(out==src) memcpy(out,dest,(size_t)n);
+    return 0;
+}
+/* CLAUDE 2026-12-17 (lane C): new entry point for the P4J1 frame. Same sort, column and rows as b4_forward(),
+ * but the column is left in the first n bytes of a (the suffix array is consumed as the column is written),
+ * so the encoder needs no separate n-byte column buffer: a P4J1 block of n bytes costs 4n (a) instead of
+ * Codex's 5n (a and the column), which matters for 32 MiB blocks. The caller may use bytes n..4n-1 of a as
+ * scratch afterwards. */
+int b4_forward_col(const uint8_t *src,int32_t *a,int n,int step,int32_t *rows,int threads) {
+    if(!a || !rows || step<1) return -1;
+    int rc=b4_sa(src,a,n,threads);
+    if(rc) return rc;
+    if(!n) { rows[0]=0; return 0; }
+    column(src,(uint8_t *)a,a,n,step,rows);
     return 0;
 }

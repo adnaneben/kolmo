@@ -9,4 +9,8 @@ enum { B4_MAX=128<<20 };
 int b4_sa(const uint8_t *, int32_t *, int, int);
 int b4_forward(const uint8_t *, uint8_t *, int32_t *, int, int, int32_t *, int);
 int b4_inverse(const uint8_t *, uint8_t *, int32_t *, int, int, const int32_t *, int);
+/* CLAUDE 2026-12-17 (lane C): b4_forward() and b4_inverse() now accept any step >= 1 (was: a power of two;
+ * Codex's P4B1 frame keeps passing 4 MiB). New: b4_forward_col(src, a, n, step, rows, threads) leaves the
+ * column in the first n bytes of a instead of a separate buffer (sort.c). */
+int b4_forward_col(const uint8_t *, int32_t *, int, int, int32_t *, int);
 #endif

@@ -12,9 +12,14 @@
 #include "kwrap.h"
 
 static size_t kw_cap(size_t n) { return b4_bound(n); }
+/* CLAUDE 2026-12-17 (lane C): the default policy is now a build switch: B4_P4J (7, the P4J1 frame) unless the
+ * build passes -DP4J_CLI_POLICY=6 (lane B's p4j-b binary, B4_TRIAL); KW_POLICY=0..7 selects any policy. */
+#ifndef P4J_CLI_POLICY
+#define P4J_CLI_POLICY B4_P4J
+#endif
 static size_t kw_enc(const uint8_t *x, size_t n, uint8_t *y, size_t cap, int threads) {
-    int policy = kw_env_int("KW_POLICY", B4_TRIAL);
-    if (policy < B4_SMALL || policy > B4_TRIAL) policy = B4_TRIAL;
+    int policy = kw_env_int("KW_POLICY", P4J_CLI_POLICY);
+    if (policy < B4_SMALL || policy > B4_P4J) policy = P4J_CLI_POLICY;
     return b4_pack(x, n, y, cap, policy, threads);
 }
 static int kw_dec(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads) {

@@ -50,6 +50,8 @@
 #endif
 
 #define RF_INLINE static inline __attribute__((always_inline))
+/* CLAUDE 2026-12-17 (lane C): longest run one length event can carry (rf_put_number with top=22). */
+#define RF_RUN_MAX ((1u<<23)-1)
 
 /* Same layout as runs.h (Positive, Models), renamed so that both headers can be included by a checker. */
 typedef struct { uint16_t stop[23],tail[6][22]; } RfPositive;
@@ -231,6 +233,15 @@ static int runs_fast_encode(const uint8_t *x,unsigned n,uint8_t *dst,unsigned li
             while(len<room && x[at+len]==c) len++;
         }
 measured:
+        /* CLAUDE 2026-12-17 (lane C): the run length is coded as a number with top=22, i.e. at most 2^23-1 =
+         * 8,388,607. Codex's blocks were at most 4 MiB, so no run could be longer; lane C's P4J1 frame has
+         * column blocks up to 32 MiB (and DIRECT_RUN blocks up to 32 MiB), where a run of one byte can be
+         * longer (a 32 MiB block of zeros). Without this cap the encoder would write the low 23 bits only and
+         * the decoder would restore a wrong length (the frame CRC would then refuse it). A longer run is
+         * coded as several runs of the same byte: after the first, the byte is at the front of the queue, so
+         * the next run has rank 0 and the decoder, unchanged, just continues it. Blocks of at most 4 MiB never
+         * reach the cap, so every P4B1 frame keeps its bytes. */
+        if(len>RF_RUN_MAX) len=RF_RUN_MAX;
         rf_put_number(&a,m.run+ctx,len,22);
         if(a.failed) return 0;
         previous[c]=(uint8_t)rf_length_class(len);

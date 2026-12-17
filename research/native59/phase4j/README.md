@@ -59,3 +59,24 @@ column). Details and numbers: `CHANGES.md` (lane B); report `.../native-perf-202
 | `probes-b/` | research probes that informed the design (`mode_oracle`, `sample_probe`, `split_probe`, `prefix_probe`, `trial_probe`); not part of the codec |
 
 Nothing here links a libsais- or libbsc-derived file. Research code: not wired into Kolmo, no codec id.
+
+## Lane C: large blocks and a multi-lane inverse (policy `B4_P4J` = 7, frame P4J1)
+
+A new frame, `FORMAT.md`: one block up to 32 MiB (else equal blocks of at most 32 MiB), 32-bit entry fields, 1/8/16
+sampled rows per column block and an inverse that walks all of them interleaved (also with one thread). Mode choice is
+lane B's trial. Policies 0-6 are unchanged (P4B1 bytes). Over the 30 panel files against lane B: output -2.05%
+(84,244,234 -> 82,513,660 B), encode +1.7% and decode -0.2% instructions; encode peak at or below codec 18 on every
+file. Details: `CHANGES.md` (lane C); report `.../native-perf-20261217/lanes/C.md`.
+
+| file | status |
+|---|---|
+| `FORMAT.md` | new: the P4J1 layout, checks, overhead, memory, threads |
+| `frame.c` | P4J1 encoder (`encode_column_j`, `pack_j`), decoder (`prepare_j`, `invert`), bounds; P4B1 paths unchanged |
+| `sort.c` | `b4_forward_col()`, rows for any step, C8 (bucket array freed during recursion) |
+| `inverse.c` | `chains()`: up to 16 interleaved chains per task |
+| `runs.h` | run lengths capped at 2^23-1 (longer runs split; decoder unchanged) |
+| `cli.c` | default `B4_P4J` (binary `p4j-c`); `-DP4J_CLI_POLICY=6` gives `p4j-b` |
+| `equiv_test.c` | part 5: P4J1 frames, sampled rows, damaged frames, real-size inputs; test-scale twin builds |
+| `damage_test.c` | new: flipped and cut P4J1 frames of real files refused (ASan+UBSan) |
+| `trial_heap.c` | also `B4_P4J` encode and decode bounds |
+| `panel_threads.sh` | new: frames identical at several thread counts, decoded at each |

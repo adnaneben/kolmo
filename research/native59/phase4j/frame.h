@@ -10,9 +10,18 @@
  * chosen by coding a sample of the block in the candidate modes (frame.c, trial()), not by choose()'s guess.
  * It writes ordinary P4B1 frames (same header, entries and modes), so Codex's phase4b decoder reads them.
  * Policies 0-5 are unchanged and give the same bytes as phase4b. */
-enum { B4_SMALL, B4_LARGE, B4_AUTO, B4_COPY, B4_PREDICT, B4_MEAN, B4_TRIAL };
+/* CLAUDE 2026-12-17 (lane C): new policy B4_P4J = 7, the only one that writes the new P4J1 frame (FORMAT.md):
+ * one block when the input is at most 32 MiB, otherwise equal blocks of at most 32 MiB; 32-bit entry fields
+ * (P4B1's were 24-bit); R = 1, 8 or 16 sampled rows per column block, decoded with R interleaved chains; the
+ * block mode is chosen exactly as under B4_TRIAL (lane B's trial, unchanged). b4_unpack() reads both P4B1 and
+ * P4J1 frames, telling them apart by the magic. Policies 0-6 still write P4B1 with the same bytes. */
+enum { B4_SMALL, B4_LARGE, B4_AUTO, B4_COPY, B4_PREDICT, B4_MEAN, B4_TRIAL, B4_P4J };
 enum { RAW, COLUMN, DIRECT_RUN, STATIC, DIFFERENCE, COPIED, COPIED_COLUMN, DELTA, MEAN };
-/* Disjoint raw and encoded buffers. Caller supplies a trusted length.
+/* CLAUDE 2026-12-17 (lane C): b4_bound(n) is now the larger of the P4B1 and the P4J1 bounds (P4J1 entries
+ * carry up to 16 rows). b4_encode_heap(..., B4_P4J, ...) assumes cap >= b4_bound(n): the blocks are then coded
+ * in place in the caller's output buffer; with a smaller cap b4_pack_limited() needs n more bytes (an n-byte
+ * staging buffer, as every P4B1 policy uses) and checks the budget for that.
+ * Disjoint raw and encoded buffers. Caller supplies a trusted length.
  * Discard output on error. This is an isolated research format only. */
 size_t b4_bound(size_t n);
 /* Explicit live heap bytes excluding caller buffers, stack, thread runtime

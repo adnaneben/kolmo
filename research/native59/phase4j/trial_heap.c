@@ -7,7 +7,8 @@
  * and that b4_pack_limited() refuses one byte less. Inputs: generated kinds at sizes on both sides of every
  * threshold of the trial (64, 1024, TRIAL_EXACT = 128 KiB, the prefix stop at 256 KiB, COPY_TRIAL_MAX = 1 MiB,
  * the 4 MiB block), plus any files named on the command line (build.sh target "heap" passes the panel).
- *   trial_heap [FILE...]      prints one line per input: name n frame_bytes peak bound; exit 0 = all within */
+ *   trial_heap [FILE...]      prints one line per input: name n frame_bytes peak bound; exit 0 = all within
+ * CLAUDE 2026-12-17 (lane C): also policy B4_P4J (encode and decode bounds), see one(). */
 #include "heap_check.c"
 #include <stdio.h>
 
@@ -33,22 +34,39 @@ static void gen(uint8_t *x,size_t n,int kind) {
             } else x[i]=(uint8_t)(rnd()%(rnd()%2?256:16));
     }
 }
+/* CLAUDE 2026-12-17 (lane C): every input is checked under B4_TRIAL (lane B) and B4_P4J (the P4J1 frame, coded
+ * in place in the output buffer, so its bound has no staging buffer); for B4_P4J the decoder's peak is also
+ * checked against b4_decode_heap() at 1, 2 and 4 threads (the inverse may get several threads and, in wide mode,
+ * copies the column). */
 static int one(const char *name,const uint8_t *x,size_t n) {
-    static const int team[]={1,2,4};
+    static const int team[]={1,2,4},policies[]={B4_TRIAL,B4_P4J};
     size_t cap=b4_bound(n);
     uint8_t *f=malloc(cap?cap:1); /* counted, but allocated before begin_probe(), so not in the peak */
+    uint8_t *back=malloc(n?n:1);
     int bad=0;
-    for(int t=0;t<3;t++) {
-        size_t bound=b4_encode_heap(x,n,B4_TRIAL,team[t]);
-        begin_probe();
-        size_t z=b4_pack(x,n,f,cap,B4_TRIAL,team[t]);
-        size_t used=atomic_load(&peak)-initial;
-        if(!z || live!=initial || used>bound) bad=1;
-        if(bound && b4_pack_limited(x,n,f,cap,B4_TRIAL,team[t],bound-1)) bad=1;
-        if(t==0 || bad) printf("%s n=%zu threads=%d frame=%zu peak=%zu bound=%zu %s\n",name,n,team[t],z,used,bound,bad?"FAIL":"ok");
-        if(bad) break;
+    for(int q=0;q<2 && !bad;q++) {
+        int policy=policies[q];
+        for(int t=0;t<3;t++) {
+            size_t bound=b4_encode_heap(x,n,policy,team[t]);
+            begin_probe();
+            size_t z=b4_pack(x,n,f,cap,policy,team[t]);
+            size_t used=atomic_load(&peak)-initial;
+            if(!z || live!=initial || used>bound) bad=1;
+            if(bound && b4_pack_limited(x,n,f,cap,policy,team[t],bound-1)) bad=1;
+            size_t dused=0,dbound=0;
+            if(!bad && policy==B4_P4J) {
+                dbound=b4_decode_heap(f,z,n,team[t]);
+                begin_probe();
+                int rc=b4_unpack(f,z,back,n,team[t]);
+                dused=atomic_load(&peak)-initial;
+                if(rc || live!=initial || dused>dbound || memcmp(back,x,n)) bad=1;
+            }
+            if(t==0 || bad) printf("%s policy=%d n=%zu threads=%d frame=%zu peak=%zu bound=%zu dec_peak=%zu dec_bound=%zu %s\n",
+                                   name,policy,n,team[t],z,used,bound,dused,dbound,bad?"FAIL":"ok");
+            if(bad) break;
+        }
     }
-    free(f);
+    free(f); free(back);
     return bad;
 }
 int main(int argc,char **argv) {
@@ -76,6 +94,7 @@ int main(int argc,char **argv) {
         bad|=one(base?base+1:argv[a],y,(size_t)len);
         free(y);
     }
-    printf("trial_heap: %s\n",bad?"FAIL":"every B4_TRIAL frame within b4_encode_heap (threads 1, 2, 4), one byte less refused");
+    printf("trial_heap: %s\n",bad?"FAIL":"every B4_TRIAL and B4_P4J frame within b4_encode_heap (threads 1, 2, 4), "
+           "one byte less refused; every B4_P4J frame decoded within b4_decode_heap");
     return bad;
 }
