@@ -149,7 +149,7 @@ check-pdfflate: build/test-pdfflate build/test-pdfflate-asan build/test-pdfroute
 	./build/test-pdfflate-asan tests/pdfflate/zlib_settings.pdf tests/pdfflate/zlib_strategies.pdf tests/pdfflate/other_encoders.pdf
 .PHONY: check-pdfflate
 
-check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-rebuild-merge build/test-bigmem-race build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg build/test-sqlite-net build/test-font build/test-srb-threads build/test-weights check-pdfflate build/test-kreflate
+check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus build/mkarchive build/test-elastic build/test-rebuild-merge build/test-bigmem-race build/test-mp3 build/test-memlimit-roundtrip build/test-kjpg build/test-sqlite-net build/test-font build/test-srb-threads build/test-weights check-pdfflate build/test-kreflate build/test-stream-zero
 	./build/test-mp3
 	./build/test-levels
 	./build/test-kreflate
@@ -162,6 +162,7 @@ check: all build/test-decoder-hardening build/test-harden build/test-v12-corpus 
 	./build/test-rebuild-merge
 	TSAN_OPTIONS=halt_on_error=1 ./build/test-bigmem-race
 	./build/test-memlimit-roundtrip
+	./build/test-stream-zero
 	python3 tests/test_cli.py build/kolmo
 	python3 tests/test_rebuild_switch.py build/kolmo
 	python3 tests/test_kcol.py build/kolmo
@@ -234,6 +235,11 @@ build/test-rebuild-merge: tests/test_rebuild_merge.c src/kolmo.c src/kolmo.h $(K
 # A frame written under an explicit memory limit decodes under the same limit: non-step limits at ultra, 8 and 9
 build/test-memlimit-roundtrip: tests/test_memlimit_roundtrip.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
 	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_memlimit_roundtrip.c build/libkolmoarch.a -o $@ $(LIBS)
+# zero-length blocks: the stream decoder accepts and refuses the frames the buffer and file decoders do (review A1)
+build/test-stream-zero: tests/test_stream_zero.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch.a
+	$(CC) $(CFLAGS) $(FPFLAGS) $(DEFS) $(INC) tests/test_stream_zero.c build/libkolmoarch.a -o $@ $(LIBS)
+build/test-stream-zero-asan: tests/test_stream_zero.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a
+	$(CC) $(SANFLAGS) -fno-sanitize-recover=undefined $(FPFLAGS) $(DEFS) $(INC) tests/test_stream_zero.c build/libkolmoarch-asan.a -o $@ $(LIBS)
 # bigmem.h's once-per-process policy under concurrent first use, under ThreadSanitizer (a fresh process each run)
 build/test-bigmem-race: tests/test_bigmem_race.c src/algo/bigmem.h
 	$(CC) -O1 -g -fsanitize=thread -Isrc tests/test_bigmem_race.c -o $@ -lpthread
@@ -542,10 +548,11 @@ check-rc: check-kreflate check-decoder-hardening check-kjpg check-meta check-mem
 check-ledger: build/kolmo
 	python3 benchmark/ledger/ledger.py build/kolmo
 
-check-sanitizers: build/kolmoparallel-asan build/kolmoresource-asan build/test-levels-asan build/test-harden-asan build/test-v12-corpus-asan
+check-sanitizers: build/kolmoparallel-asan build/kolmoresource-asan build/test-levels-asan build/test-harden-asan build/test-v12-corpus-asan build/test-stream-zero-asan
 	./build/test-levels-asan
 	./build/test-v12-corpus-asan tests/v12
 	./build/test-harden-asan
+	./build/test-stream-zero-asan
 	./build/kolmoresource-asan
 	./build/kolmoparallel-asan
 build/test-harden-asan: tests/test_harden.c src/kolmo.c src/kolmo.h $(KOLMO_INCLUDES) build/libkolmoarch-asan.a

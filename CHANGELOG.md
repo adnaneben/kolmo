@@ -96,6 +96,18 @@
 
 ### Fixed
 
+- **The stream decoder now refuses every frame the one-shot decoder refuses: it checks zero-length blocks.** A block
+  whose index entry says raw 0 is decoded by `kolmo_decompress`, so its payload, codec and checksum must give no
+  bytes. `kolmo_stream_decompress` (and `-d` on a stream or a frame member) decoded a frame in windows of whole blocks
+  read as byte ranges, and the range reader skips a zero-length block at either end of its range. A frame with a
+  block forged to raw 0 (the original size lowered to match, the header CRC recomputed, so every index check still
+  passes) was then accepted when that block fell at a window's edge, and its output lacked the block's bytes, while
+  the one-shot and file-to-file decoders refused it. The windows are now blocks by index, every one decoded, and the
+  stream decoder also checks that it wrote exactly the header's original size. Valid frames decode as before on every
+  path, and no frame changes: the only zero-length blocks an encoder wrote are 0.0.2's empty inputs, one stored block
+  of raw 0 (`tests/v12/r0.0.2/empty.*`), which still decode to nothing. `kolmo_read_range` still decodes only the
+  blocks that overlap its range (FORMAT.md §3). Phase 4 review, lane A, finding A1; `tests/test_stream_zero.c` (in
+  `make check` and `make check-sanitizers`) builds such frames from encoder output and decodes them on every path.
 - **A frame written under `--memlimit X` now always decodes under `--memlimit X`.** 37 MB of text compressed with
   `-U -M 1100M` was refused by `-d -M 1100M` ("needs 1.1 GiB to decode (limit 1.1 GiB)"); 0.0.2 does the same. Cause:
   the header declares the decode figure rounded up to a step of about 9% (byte 11) and the decoder compares that
