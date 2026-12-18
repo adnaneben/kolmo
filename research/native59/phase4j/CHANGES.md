@@ -1375,3 +1375,422 @@ comments and documents only (crc.h, FORMAT.md, README.md, this file); the comman
 
 Binary check: `build.sh cli` (the same command and flags that built `bench/bin/p4j-r3`) rebuilt `build/p4j/p4j-r3`
 from this commit; its SHA-256 equals `bench/bin/p4j-r3`'s. `build.sh equiv` was run once as a smoke test.
+
+## Lane N, 2026-12-18 (round 4): the suffix sort by a different route (same bytes)
+
+(Folded in from `CHANGES-N.md` by lane R4; its title was "CHANGES, lane N (round 4): the suffix sort by a different route (Claude, 2026-12-18)"; subsections demoted one level.)
+
+Owned files: `sort.c` (every change carries a `CLAUDE 2026-12-18 (lane N)` comment, marked N1 to N6), new
+`probes-n/` (`ls_check.c`, `build.sh`). `transform.h` is unchanged. No frame, format or interface change: the
+suffix array of a text is unique (implicit smallest terminal), so every frame is byte-identical to p4j-r3's (checked,
+see "Proof"). Notes with all tables: `lanes/N.md` in the programme folder.
+
+Base: `claude/p4j` 7514f1ad (binary `bench/bin/p4j-r3`, sha256 d7126f78...). New binary: `bench/bin/p4j-n`
+(sha256 ba78b15c...; the first build, with N1's peak regression, is kept as `bench/bin/p4j-n-v1`), codecs `p4j-n-runs/lite/mix` (KW_POLICY 7/8/9) in `bench/codecs.d/p4j-n.json`.
+
+### What changed, per route
+
+The starting profile (lane H's stage table, `probes-k/build.sh stage_k`, 32 MiB blocks, one thread) showed four
+things lanes H and K had not attacked: (1) below the byte level SA-IS recurses through 4 to 7 integer levels whose
+reduced strings are nearly all distinct symbols (webster levels 3-5: 91%, 99.7%, 99.7% distinct; devstral level 2:
+94.6%), yet each level pays the whole pipeline again; (2) the final seeding of the byte level reads the text at
+random for every boundary although their buckets are already implied by their sorted order; (3) the classification
+is a serial per-byte dependency with one histogram; (4) the sort runs at about 3 instructions per cycle (measured with
+`/usr/bin/time -l` on the stage probe: about 215 instructions per input byte), so data-dependent branches and
+instruction counts matter more than memory latency in naming and compaction.
+
+- **N1, prefix doubling for nearly unique reduced strings** (`ls_sort()`, `try_ls()`). When a level's reduced
+  string R has at least 55% distinct symbols and a free region for its rank array exists (the slots [m, n-m) of an
+  ancestor's order array, unused while the deeper levels run), R's suffix array is computed by Larsson and Sadakane's
+  prefix doubling ("Faster suffix sorting", Theoretical Computer Science 387(3), 2007) instead of the SA-IS
+  recursion: one bucket sort by the first symbol, then only the groups of equal symbols are refined. The keys of a
+  group are read into a buffer before the group is split (the paper splits in place). A work budget (4 element
+  visits per symbol) bounds the worst case: past it the code gives up and runs SA-IS on the intact R. The bucket
+  array of the first symbol lives in the same free region (the first build allocated it: +8.8 MiB encoder peak on
+  devstral; fixed, now -7.0 MiB vs r3). Measured work
+  on the 12 larger files: 0.01 to 1.34 visits per symbol. Stage table: webster levels 3+ 0.77 -> 0.27 ns/B, devstral
+  levels 2+ 3.14 -> 0.68 ns/B (32 MiB prefixes; on the whole 40.7 MB devstral the sort went 22.5 -> 19.3 ns/B with N1-N4).
+  Threshold: at 0.36 distinct (devstral level 1) doubling made the whole sort 4.1 times slower, at 0.44 (webster
+  level 2) 9-20% slower; from 0.6 it was faster on every file; 0.45 and 0.60 measured alike.
+- **N2, final seeding of the byte level by block moves.** The sorted boundaries are grouped by first byte, so the
+  seeding (Codex's loop: put each boundary p at --cursor[T[p]], reading T[p] at random) is one memmove per bucket
+  plus clearing; the per-byte boundary counts come from the compaction. fseed 0.37-0.65 -> 0.05 ns/B.
+- **N3, word-parallel classification** (`classify_range()`, byte level, one thread and lane K's threaded chunks).
+  Masks lt and eq per 64 positions, the S/L recurrence solved as an adder's carry chain on the bit-reversed masks
+  (carry-lookahead identity; Baeza-Yates and Gonnet, CACM 35(10) 1992; Myers, JACM 46(3) 1999), four histograms.
+  classify 0.45-0.79 -> 0.31-0.35 ns/B. Integer levels unchanged.
+- **N4, naming test without data-dependent branches** for substrings that fit one 8-byte load (`newclass()`).
+  naming at the byte level -0.1 to -0.2 ns/B on fastq, akiyo, owid_co2.db, devstral; no change on webster.
+- **N5 (dropped)**: sweeps split at H_DIST from their end (no clamp of the look-ahead slot) and `p == 0` handled by
+  a branch in predflag(): the left-to-right sweeps gained a little, the emitting right-to-left sweep got slower
+  (akiyo find_S 2.30 -> 2.68-2.92 ns/B in every round). Reverted; lane H's induce() and predflag() are unchanged.
+- **N6, branch-free compaction** after the first induction (store always, advance by the test). compaction, all
+  levels: devstral 1.22 -> 0.55-0.61 ns/B, akiyo 0.80 -> 0.30-0.37.
+
+Routes of the brief NOT done: naming fused into the induced sort (designed, see lanes/N.md, estimated net
+0.2-0.6 ns/B, not built), deferred-write induction (Wassenberg and Sanders 2011; lane H's batching trial found no
+gain and N5 shows the sweeps are sensitive to code shape), two-byte bucket seeding, the improved two-stage sort.
+
+### Numbers (development cycles on a shared machine, not official timing)
+
+`bench/rows-p4j-n.tsv`, BENCH_REPS=3, one thread, r3 and N back to back per file, load 4.4. Output bytes equal.
+
+| codec | all 30 enc / dec cyc/B | 12 larger enc / dec | 18 small enc / dec |
+|---|---|---|---|
+| p4j-r3-runs | 110.1 / 77.3 | 107.3 / 75.5 | 129.7 / 89.9 |
+| p4j-n-runs | 102.6 / 77.2 | 100.1 / 75.6 | 119.4 / 88.0 |
+| p4j-n-runs-aa (A/A) | 103.1 / 78.1 | 100.6 / 76.6 | 120.3 / 88.7 |
+| p4j-r3-lite | 106.5 / 94.8 | 103.9 / 92.1 | 124.5 / 113.3 |
+| p4j-n-lite | 98.4 / 95.1 | 96.0 / 92.6 | 114.4 / 112.3 |
+| p4j-r3-mix | 120.8 / 113.4 | 117.6 / 110.5 | 142.5 / 133.3 |
+| p4j-n-mix | 111.6 / 113.0 | 108.3 / 109.8 | 134.5 / 134.8 |
+
+Encode (runs): -6.8% all 30, -6.7% the 12 larger (target -15%: **not met**), -7.9% the 18 small; A/A spread 0.5%
+(0.75% small). Mix -7.6% / -7.9% / -5.6%. Decode unchanged (no sort in the decoder). Encode instructions per byte
+(12 larger, runs) 301.9 -> 283.0. Encoder peak per file: -9.5 to +0.09 MiB. Sort alone (stage table, 32 MiB):
+webster 19.26 -> 17.49 ns/B, akiyo 13.30 -> 11.99, devstral 23.43 -> 18.56, fastq 16.80 -> 14.90. Threads: the
+4T/1T ratio of the sort is unchanged (N 1.06-1.35x, r3 1.12-1.30x at load 2; target 1.6x **not met**; the integer levels were not
+threaded). Tables and the per-route split: lanes/N.md.
+
+### Proof of same output (final sort.c, binary bench/bin/p4j-n)
+
+- Frames identical to p4j-r3: 30 files x policies 7 and 9 x threads 1, 2, 4, 8 (240 of 240, `panel_cmp.sh`), and
+  output bytes equal in all 210 bench rows.
+- 200 repeated encodes of ooffice, users_noindex_16k.db and owid feather at 4 and 8 threads: 1200, all identical.
+- `build.sh equiv` in its six builds (rc 0), `suite` (rows identical to phase4b's evidence), `ttest` and `ttest big`
+  (ramps to 128 MiB at up to 16 threads), `heap` (every frame within its bound).
+- `sa_par` at 1-16 threads (default, and with doubling forced on every level), lane K's tiny-window `sa_par_tiny`
+  at 2-16 threads; `probes-n/ls_check` in six builds (default, all levels, forced give-up, 2-element buffer,
+  allocated bucket array, tiny windows) at 1-8 threads; ThreadSanitizer (`sa_par_tsan_n`, 4 threads, no warnings);
+  AddressSanitizer + UBSan (`ls_check_asan`, no errors).
+- Encoder peak at 1T: every file -9.5 to +0.09 MiB against p4j-r3.
+
+### Provenance
+
+Sources read: phase4j's own files and lane notes, the verifier's scripts of round 3. Not opened: src/algo/sais,
+lzp, qlfc, rangecoder.h, src/codecs/bwt*.c, their bindings copies, or the source of bsc, libbsc, libsais, bzip3,
+bzip2, divsufsort, zstd. Notes for the integrator: prefix doubling (N1) is the algorithm of Larsson and Sadakane's
+qsufsort, and libdivsufsort's second stage is publicly described (Fischer and Kurpicz, "Dismantling DivSufSort",
+2017) as a tandem-repeat sort based on it; N1 was written from the TCS 2007 paper's description, with its own buffer
+and give-up rule. The carry-chain classification (N3) and the branch-free compaction (N6) are textbook bit and
+branch techniques; libsais may use similar ones, it was not read. Nothing here was written from memory of a
+library's code.
+
+## Lane P, 2026-12-18 (round 4): the frame - small files, four threads, encoder memory
+
+(Folded in from `CHANGES-P.md` by lane R4; its title was "Lane P (Claude 2026-12-18): the frame - small files, four threads, encoder memory"; subsections demoted one level.)
+
+CLAUDE 2026-12-18 (lane P): new file, not Codex code. Base: `claude/p4j` at 7514f1ad (round 3, `bench/bin/p4j-r3`).
+Report: `.../native-perf-20261217/lanes/P.md`. Bench rows: `bench/rows-p4j-p.tsv` (binary `bench/bin/p4j-p`, codecs
+`p4j-p-runs/lite/mix/fast/auto`, with `p4j-r3-lite`, `p4j-r3-mix` and `c18` in the same session).
+
+Encoder only. No frame version, no decoder change. On the 30 panel files every frame of policies 7-12, at 1, 2, 4
+and 8 threads, is byte-identical to `p4j-r3`'s (no verdict changed on the panel). One new encoder choice (P7) changes
+the frames of 32-64 MiB inputs whose halves are unrelated (none on the panel).
+
+### Changes
+
+| id | where | what | bytes |
+|---|---|---|---|
+| P1 | `copy.h` `reduce_step()`, `frame.c` `prefilter_args()` | strict prefix test for blocks >= 256 KiB under the trial: the prefilter stops when its output is above 7/8 of the input read at n/8 or at n/4 (was: above 31/32 at n/8 only). A block is taken only at <= 7n/8 - 4, so these runs were wasted (users_noindex: 7.9 c/B of prefilter that was thrown away) | same on the panel; a verdict can change on an input whose prefix copies badly and whose rest copies well |
+| P2 | `copy.h` | fast literal loop (no tag/valid branches per byte; stops at the next check, pause, cap or n - 64); tag = hash of the 64-byte window (was its first 8 bytes); rolling hash as `a*33 + (in - out*33^6)` (same value mod 2^32) | identical prefilter output (hash-checked on 8 prefilter-heavy files; whole panel frames identical) |
+| P3 | `frame.c` `trial_sample_capped()` | sampled trial reads at most 256 KiB (was n/64: up to 1 MiB). Only blocks above 16 MiB change; every panel verdict is kept (akiyo's DIFFERENCE/COLUMN ratio 1.057, threshold 0.95; feather 2.66) | same on the panel |
+| P5 | `frame.c` `PreRun`, `encode()` | block thread share > 1: the prefilter's first step (to the n/8 check) runs on a second thread during the trial; its dictionary and state are handed over when the trial picks a column mode | same (the step is the same function on the same input) |
+| P6 | `frame.c` `pack_j()`, `crc.h` | 3+ threads and n >= 1 MiB: the input's CRC on its own thread while the blocks are coded, combined with the header's CRC (`p4j_crc32c_cat()`, CRC-32C linearity; `p4j_multmodp`/`p4j_x8nmodp` were already in `crc.h` under the zlib notice) | same CRC value |
+| P7 | `frame.c` `j_enc_split()` | a 32-64 MiB input whose sampled chunks of the first half all differ from those of the second (order-0 histograms, L1 distance >= len/2 for every pair) is two blocks | panel unchanged; the four-file 64 MiB input of R3-verify: 16,437,750 -> 16,143,281 bytes (mix) |
+
+Tried and rejected (lanes/P.md): B2 copy trial at P = 32 or 64 KiB (flips ttf and loghub-1m verdicts); a branch-free
+candidate test in the prefilter (slower); B2 before the trial (helps ttf only); a cap on the flat-case sample (zip only,
+~0.1%); sequential blocks for a two-block input at 4 threads (four16: 285 instead of 428-442 MiB, but 15-35% more
+wall time, also on devstral).
+
+### Before / after
+
+Machine shared with other lanes throughout (load 2.5 to 8). Cycles by `probes-p/abcyc.py`: the binaries run
+interleaved, min of N runs per file; A/A pair r3mix/r3mix2 in the same run. bench.py medians from the same day are
+in `rows-p4j-p.tsv`, but were too noisy to compare (r3-lite and p-lite differ by 7% in opposite directions on two
+codecs that run the same sorter); instructions retired there are stable and agree with abcyc.
+
+**One thread, encode cycles per input byte** (abcyc, 3 runs, min; A/A r3mix vs r3mix2: 0.31% all, 0.36% small, 0.30% larger):
+
+| panel | c18 | r3 mix | p mix | change | r3 lite | p lite | change |
+|---|---|---|---|---|---|---|---|
+| all 30 | 127.87 | 121.35 / 121.73 | 120.16 | -1.1% | 105.12 | 103.35 | -1.7% |
+| 18 small | 134.40 | 139.46 / 139.96 | 137.60 | -1.5% | 119.24 | 118.28 | -0.8% |
+| 12 larger | 126.92 | 118.72 / 119.08 | 117.62 | -1.1% | 103.07 | 101.18 | -1.8% |
+
+Six files that looked slower in that run (kv_small_1k, loghub-16k, xml-1m, the parquet file, canterbury, the fastq)
+re-run with 9 interleaved runs: p at or below both r3 runs on each (e.g. xml-1m 101.5 vs 101.8 / 101.5).
+
+**Encode instructions per byte** (bench.py, rows-p4j-p.tsv; same bytes on every file):
+
+| panel | r3 mix | p mix | r3 lite | p lite |
+|---|---|---|---|---|
+| all 30 | 487.0 | 479.1 (-1.6%) | 381.2 | 374.2 (-1.8%) |
+| 18 small | 608.1 | 599.3 (-1.4%) | 477.0 | 468.4 (-1.8%) |
+| 12 larger | 469.4 | 461.6 (-1.7%) | 367.2 | 360.5 (-1.8%) |
+
+**Four threads, wall** (abcyc AB_THREADS=4 AB_METRIC=wall, 3 runs, mix; r3 vs a build with P1-P6, which writes the
+same frames and runs the same code as p4j-p on the panel at 4 threads): totals in MB/s, min of 3 (median):
+
+| panel | r3 | p | change in wall time |
+|---|---|---|---|
+| all 30 | 44.90 (42.76) | 47.01 (44.45) | -4.5% (-3.8%) |
+| 18 small | 28.52 (27.16) | 29.01 (28.29) | -1.7% (-4.0%) |
+| 12 larger | 48.99 (46.66) | 51.68 (48.49) | -5.2% (-3.8%) |
+
+Second session, final binary `bench/bin/p4j-p` against `bench/bin/p4j-r3` twice (A/A: 0.3% all, 0.9% small, 0.2% larger):
+
+| panel | r3 / r3 again | p | change in wall time |
+|---|---|---|---|
+| all 30 | 43.95 / 43.80 (41.32 / 41.07) | 46.61 (43.66) | -5.9% (-5.6%) |
+| 18 small | 30.84 / 30.56 (29.51 / 28.76) | 30.29 (29.25) | +1.4% (-0.4%): within the A/A spread |
+| 12 larger | 46.85 / 46.75 (43.87 / 43.79) | 50.57 (47.03) | -7.5% (-6.8%) |
+
+Where 4T wall goes (profiler build, ms, mix): webster sort 698 model 144 prefilter 8; akiyo sort 390 model 186
+prefilter 51 trial ~15; devstral (two blocks) sort and model; owid_co2.db sort 259 model 102 prefilter 29; fastq sort
+272 model 94 prefilter 31; feather sort 192 model 84 prefilter 21 trial ~12. The frame's own part is the prefilter,
+the trial and the CRC; P5 and P6 hide most of them, the rest is sort and model.
+
+**Encoder memory** (whole command line, `/usr/bin/time -l` peak footprint, MiB, mix):
+
+| input | threads | c18 enc | r3 enc | p enc | c18 dec | r3 dec | p dec |
+|---|---|---|---|---|---|---|---|
+| four16 (16 MiB each of webster, akiyo, devstral, feather) | 1 | 376.3 | 403.8 | **268.7** | 275.2 | 337.7 | 209.3 |
+| four16 | 4 | 397.2 | 422.8 | 428.3 | 285.6 | 339.4 | 211.1 |
+| wa64 (webster + akiyo, first 64 MiB; gen3.py big-67108864) | 1 | 422.7 | 394.2 | 390.3 | 302.7 | 333.1 | 333.1 |
+| wa64 | 4 | 441.4 | 407.1 | 405.6 | 313.2 | 334.8 | 334.8 |
+
+Panel encoder peaks (bench rows, mix, one thread): at or below codec 18's on all 30 files (largest: webster 241 MiB;
+codec 18's largest 303). Against r3: at or below on 19 files (AppleGothic 105.9 -> 96.6, users 32.0 -> 28.4, akiyo 204.1 ->
+197.9), within 0.05 MiB on 8, higher by more than 0.1 MiB on 3 (feather 101.9 -> 103.9, canterbury 18.2 -> 19.3,
+loghub-1m 7.6 -> 7.8).
+
+**Auto** (policy 12) against fast, 18 small files, encode cycles (abcyc 5 runs, min): fast 154.65 / 154.40 (A/A),
+auto 156.19 (+1.0%); 30 files bytes: -9,898 (all on the small files). The extra cycles are the strong model on the
+five small files auto gives to strong (kennedy-xls +20%, loghub_all +13%, audio +12%, xml-1m +11%, loghub-1m +8%);
+on the other files auto and fast run the same code (runs count: one pass over the column). Nothing in the frame makes
+strong cheaper; auto is not changed (see lanes/P.md: not worth keeping as a separate preset).
+
+## Lane M, 2026-12-18 (round 4): the inverse - less memory on large single blocks, real use of threads (same bytes)
+
+(Folded in from `CHANGES-M.md` by lane R4; its title was "CHANGES, lane M (Claude, 2026-12-18): the inverse transform: less memory on large single blocks, real use of threads"; subsections demoted one level.)
+
+Base: `claude/p4j` 7514f1ad (`bench/bin/p4j-r3`). Files: `inverse.c` (changed), `inverse.h` (new),
+`probes-m/` (new: `frame-m.patch`, `build.sh`, `inv_bench.c`, `len_test.c`, `panel_m.sh`, `memwall.sh`,
+`m_tables.py`). The encoder does not
+change: every frame is byte-identical to p4j-r3's. Every change in `inverse.c` carries a `CLAUDE 2026-12-18
+(lane M)` comment; the long ones (M1, M2, M3) explain the method, the literature and the proof of "same bytes".
+Report with all tables: `native-perf-20261217/lanes/M.md`. Nothing here is official timing.
+
+### M1: compact links for columns above 32 MiB (`inverse.c`, "Compact links"; `inverse.h`)
+
+- Was: one 32-bit link per row, 4(n+1) bytes beside the n-byte output (about 5n).
+- Now, for n > INV_COMPACT_MIN = 32 MiB: rows cut into blocks of 2^16; each row holds its byte and its rank among
+  the rows of its block with the same byte (24 bits, packed); a table `chk` holds per block and byte the next row of
+  the block's first such row. Next row = chk[row >> 16][c] + local. 3(n+2) + n/64 bytes (193 MiB instead of 256 for
+  64 MiB). Columns of at most 32 MiB keep the 32-bit links (unchanged path).
+- `b4_inverse_scratch(n)` (new, inverse.h) is the scratch in bytes; never more than 4(n+1), so callers that still
+  allocate 4(n+1) stay correct. Only the frame's decoder allocates less: `probes-m/frame-m.patch`.
+- Damaged frames: the primary row now holds entry 0 (was: a copy of row 0's link) and one extra row n+1 is added, so
+  every next row is at most n+1. A damaged chain that runs through the primary row may walk on differently than
+  with the old links; it fails either way (end check or CRC). The verdict of the new code does not depend on the
+  thread count (len_test).
+- Literature: a rank directory (Jacobson, "Space-efficient static trees and graphs", FOCS 1989; Ferragina and
+  Manzini, "Opportunistic data structures with applications", FOCS 2000), with the in-block rank stored, not scanned.
+- Tried and dropped (inv_bench, big64, one thread): blocks of 2^14 rows (22-bit entries, 4 MiB chk) +42% inverse,
+  2^12 rows +78%: chk misses the cache on the walk's critical path. 2^16 rows: +3% before M3. Not tried in code
+  (estimated): full 27-bit packed LF links (3.375n: 216 MiB of links beside 64 MiB of output and the input, about 298 MiB in all, above 275); Karkkainen-Puglisi style
+  medium-space inversion (scans per step, far beyond the 3% allowed).
+
+### M2: the walk on two or more threads by a ruling set (`inverse.c`, "The walk on several threads")
+
+- Was: 16 chains (the frame's 16 sampled rows) split over the threads: 0.455 s at one thread, 0.428 s at four.
+- Now, with threads >= 2 and n >= 1 MiB: list ranking with a ruling set (Reid-Miller, "List ranking and list scan on the Cray C-90",
+  SPAA 1994; Sibeyn, "Ultimate parallel list ranking?", HiPC 1999; JaJa, "An Introduction to Parallel Algorithms",
+  1992, chapter 3):
+  n/16384 extra start rows (4096 at 64 MiB; at least 4 per lane, at most 65536), each piece walked until the next start row, bytes parked in the output buffer in
+  16 KiB chunks, then moved to their positions through the dead links. Accepted only when the pieces form one path
+  that meets every sampled row at its position (exactly the chains' check); otherwise the chains run as before.
+- `b4_inverse_heap(n, threads)` (new, inverse.h): the heap this walk mallocs (pool, pieces, rulers; 1.30 MiB at 32
+  MiB, 1.58 MiB at 64 MiB, four threads; 0 at one thread); the frame patch adds it to the decoder bound.
+
+### M3: four tiles in lockstep in the counting passes (`inverse.c` histogram(), links(), hist_c(), fill_c())
+
+- Was: one counting loop per thread, h[c]++ per byte; in a BWT column's runs every increment waits for the last.
+- Now: four independent tiles (or four 64K-row blocks) per task, one byte of each per step. Same counts, same ranks.
+  Several tables against this dependency are folklore; zstd's histogram is publicly known to use four. This code
+  follows the idea, not any source. The compact fill writes four 24-bit entries as three 32-bit words.
+
+### Numbers (Apple M5, 10 cores, shared: load 8-29 during the runs; development measurements, not timing evidence)
+
+Decoder peak footprint (MiB, /usr/bin/time -l, largest of 3; frames written by p4j-r3, identical for p4j-m):
+
+| input | c18 1T | c18 4T | p4j-r3 1T | p4j-r3 4T | p4j-m 1T | p4j-m 4T |
+|---|---:|---:|---:|---:|---:|---:|
+| big64 (64 MiB, policy 7 / 9) | 303.2 | 314.0 | 333.4 / 333.1 | 333.4 / 334.8 | 270.4 / 270.1 | 271.5 / 273.0 |
+| mix4 (64 MiB, policy 7 / 9) | 275.3 | 286.4 | 338.2 / 337.7 | 338.3 / 339.4 | 275.3 / 274.7 | 276.4 / 277.5 |
+| 128 MiB (policy 7 / 9) | 607.3 | 618.1 | 427.2 / 425.2 | 427.2 / 426.9 | 364.2 / 362.2 | 366.0 / 365.8 |
+
+- big64: below codec 18 at both thread counts. mix4: equal to codec 18 at one thread (275.3 against 275.3; 274.7
+  with policy 9), below codec 18's four-thread 286.4 at four threads but 1.1-2.2 MiB above its one-thread 275.3.
+  Peak parts (mix4, policy 9, 1T): 1.6 process + 16.9 compressed input + 64 output + 193.0 links = 275.5.
+- Four threads against one: +0.4% to +1.1% peak (limit +5%): the ruling-set heap (1.6 MiB) and PJM thread state.
+
+Inverse alone (probes-m/inv_bench, median of 5, old = inverse.c of 7514f1ad, alternated; cycles of all threads):
+
+| input | 1T old -> new (cyc/B) | 4T new wall | 1T/4T new | 8T new wall |
+|---|---|---:|---:|---:|
+| big64 | 0.603 s -> 0.501 s (35.90 -> 29.59) | 0.211 s (old 0.494) | 2.37x | 0.152 s |
+| mix4 | 0.615 s -> 0.523 s (36.48 -> 31.69) | 0.227 s (old 0.492) | 2.30x | 0.155 s |
+| webster | 0.367 s -> 0.302 s (35.74 -> 29.48) | 0.144 s (old 0.282) | 2.10x | 0.095 s |
+| feather | 0.346 s -> 0.279 s (44.41 -> 34.75) | 0.101 s (old 0.217) | 2.76x | 0.075 s |
+| fastq | 0.173 s -> 0.136 s (31.06 -> 24.41) | 0.062 s (old 0.114) | 2.19x | 0.048 s |
+
+Whole decode at one thread on the 64 MiB inputs (cycles, median of 5, alternated): big64 p7 72.21 -> 65.54 c/B
+(-9.2%), p9 109.57 -> 104.94 (-4.2%); mix4 p7 88.74 -> 87.67 (-1.2%), p9 132.61 -> 133.26 (+0.5%, within the 3%
+allowed and within noise: minimum 131.76 -> 127.87).
+
+bench.py, BENCH_REPS=3, rows-p4j-m.tsv (run 1) and rows-p4j-m-rep.tsv (run 2, codecs in reverse order); same output
+bytes for every codec pair:
+
+| decode cyc/B | all 30 run 1 / run 2 | 18 small | 12 larger |
+|---|---|---|---|
+| p4j-r3-runs -> p4j-m-runs | 80.51 -> 78.47 / 82.94 -> 79.17 | 92.83 -> 87.86 / 93.31 -> 89.23 | 78.71 -> 77.11 / 81.43 -> 77.71 |
+| p4j-r3-mix -> p4j-m-mix | 119.63 -> 118.73 / 123.35 -> 124.82 | 141.63 -> 139.91 / 147.10 -> 148.50 | 116.43 -> 115.65 / 119.89 -> 121.38 |
+
+Noise: the encoder did not change, yet its 30-file cycles moved -2.9% to +2.8% between the binaries, and the same
+binary moved 3-5% between the two runs. So: runs (where the inverse is the larger share) is faster in both runs on
+every panel (-2.0% to -5.4%); mix is within noise on every panel (-0.8% / +1.2% on 30 files). The largest decoder
+peak on the panel: 205.7 -> 166.8 MiB (webster, one 41 MiB block, compact links).
+
+Multi-block frames: frame.c already gives each block threads/blocks threads (j_inner()), so a block with two or more
+gets the ruling-set walk with no frame change beyond the patch. 128 MiB (two 64 MiB blocks) at four threads, decode
+wall median of 3: policy 7 2.59 -> 2.24 s, policy 9 2.79 -> 2.40 s (codec 18: 1.96 s).
+
+### Proofs (all passed)
+
+- Panel: all 30 files, policies 7-12: frames of p4j-m (encoded at 1 and 4 threads) identical to p4j-r3's, decoded
+  exactly at 1, 2, 4 and 8 threads: 720 cases (probes-m/panel_m.sh).
+- 64 MiB and 128 MiB, each also -1 and +1 byte, policies 7-12: frames identical, decoded at 1, 2, 4, 8: 144 cases.
+- Lengths 0..65537 (probes-m/len_test.c, test scale so that compact links, threaded counting and the ruling walk all
+  run): 264,852 cases x 4 thread counts, native and scalar; ASan+UBSan on 0..20000 and 60000..65537; same bytes as
+  the old inverse; 37,835 damaged cases with the same verdict and bytes at every thread count (old differs: 0).
+- build.sh equiv ttest suite heap: rc 0 (native, scalar, test scale, ASan+UBSan, x86-64; every frame within its
+  heap bound, 143 probes). build.sh damage under ASan+UBSan (4 files, policies 7-12, normal and test scale): 40,119
+  damaged frames refused, none crashed.
+- TSan: the command line decoding a 64 MiB frame (policy 9) and a 128 MiB + 1 frame (policy 7) at 4 threads, exact,
+  no report; inv_bench under TSan at 2, 4 and 8 threads, no report.
+- Scalar, x86-64 (Rosetta) and x86-64 scalar builds: 384 decodes (32 files x 2 policies x 3 builds x 1 and 4
+  threads), all exact.
+
+### For the integrator
+
+- Apply `probes-m/frame-m.patch` to frame.c (lane P owns it): `#include "inverse.h"`; the lag offset and
+  j_scratch_size() use b4_inverse_scratch() (COPIED_COLUMN only when m <= n); j_decode_bound() adds the largest
+  b4_inverse_heap(len, inner) of the frame's blocks. Without the patch the decoder still works (scratch is never more
+  than 4(n+1)) but allocates the old 4(n+1) bytes and its bound misses the 1.3-2.1 MiB ruling heap.
+- Build lists are unchanged: inverse.h is header-only, inverse.c already linked.
+- Exploratory p4j-mc (threshold 1 MiB instead of 32 MiB): peaks of mid-size files drop 15-18% (owid_co2.db 86.6 ->
+  71.7, AppleGothic 78.3 -> 64.0, akiyo 154.4 -> 129.8 MiB); 30-file decode cycles runs 77.99 vs 78.47, mix 121.87
+  vs 118.73 (+2.6%, within this run's noise). Not adopted: the task allows no cost at 32 MiB or less; it needs a
+  quiet back-to-back measurement first.
+
+## Lane Q, 2026-12-18 (round 4): the model's decoder (same bytes)
+
+(Folded in from `CHANGES-Q.md` by lane R4; its title was "phase4j CHANGES, lane Q (Claude, 2026-12-18): the model's decoder, same bytes"; subsections demoted one level.)
+
+CLAUDE 2026-12-18 (lane Q). New file. Lane Q changed only `model/`: `pjm.c`, `pjm.h`, `DESIGN.md`, `build.sh`,
+`test.sh`, and two new files, `gentables.c` and the generated `pjm_tables.h`. The frame, `frame.c`, `build.sh` of
+phase4j and every other file are unchanged; no patch for them is needed (`build.sh cli` compiles `model/pjm.c`, which
+includes `pjm_tables.h` from its own folder). Every change in the code carries a `CLAUDE 2026-12-18 (lane Q):`
+comment. Notes with all measurements: `lanes/Q.md`.
+
+**Bytes: unchanged.** All 30 panel files, policies 8 to 12, 1 and 4 threads: frames byte-identical to
+`bench/bin/p4j-r3` (300 cases). Scalar, x86-64 and x86-64 scalar builds (Rosetta): byte-identical (150 cases).
+The PJM stream version stays 2. The allowed byte change (fast, strong, auto) was not used.
+
+### Numbers
+
+Whole codec, `bench.py`, BENCH_REPS=3, one thread, cycles per input byte; r3 and Q run back to back, twice (the
+second pass in reverse order, codecs `*-qaa`); rows `bench/rows-p4j-q.tsv`. Machine shared (load about 4), not
+official timing. Below 0.6% is noise.
+
+| Codec | decode r3 | decode Q | change | encode r3 | encode Q |
+|---|---:|---:|---:|---:|---:|
+| lite, all 30 | 93.7 / 94.8 | 83.8 / 84.3 | **-10.6% / -11.1%** | 102.1 / 103.0 | 102.4 / 103.1 |
+| lite, 18 small | 106.7 / 108.4 | 94.2 / 95.9 | -11.7% / -11.5% | 120.9 / 122.5 | 121.2 / 123.1 |
+| lite, 12 larger | 91.8 / 92.8 | 82.3 / 82.6 | -10.3% / -11.0% | 99.4 / 100.2 | 99.6 / 100.2 |
+| mix, all 30 | 111.4 / 111.4 | 105.0 / 105.7 | **-5.7% / -5.1%** | 118.0 / 118.7 | 118.4 / 118.7 |
+| mix, 18 small | 128.4 / 130.1 | 120.3 / 122.2 | -6.3% / -6.1% | 140.6 / 142.7 | 140.5 / 142.2 |
+| mix, 12 larger | 108.9 / 108.7 | 102.8 / 103.3 | -5.6% / -5.0% | 114.7 / 115.2 | 115.2 / 115.2 |
+| fast, all 30 | 144.5 / 144.8 | 134.9 / 135.4 | **-6.6% / -6.5%** | 132.4 / 132.7 | 132.4 / 132.8 |
+| fast, 18 small | 169.2 / 172.0 | 158.1 / 158.3 | -6.6% / -8.0% | 158.6 / 160.8 | 158.8 / 160.9 |
+| fast, 12 larger | 140.9 / 140.9 | 131.5 / 132.0 | -6.7% / -6.3% | 128.5 / 128.6 | 128.5 / 128.7 |
+| strong, all 30 | 188.3 | 188.6 / 188.9 | +0.2% / +0.3% (noise) | 161.3 | 160.1 / 160.6 |
+| auto, all 30 | 146.2 | 135.4 / 136.2 | -7.4% / -6.8% | 135.1 | 133.3 / 133.7 |
+
+Model alone (`pjcyc`, four block-sorted strings, 45.6 MB, base = round 3, back to back, quiet machine):
+
+| Preset | decode before -> after | change | encode before -> after |
+|---|---:|---:|---:|
+| lite | 60.4 -> 51.0 | -15.6% | 35.0 -> 35.1 |
+| mix | 75.8 -> 70.3 | -7.3% | 49.4 -> 49.4 |
+| fast | 107.6 -> 97.7 | -9.2% | 62.5 -> 62.3 |
+| strong | 148.3 -> 148.3 | 0% | 88.4 -> 88.6 |
+
+Fixed cost of one call (2-byte block, thousands of instructions, encode / decode): lite 241 / 231 -> 60 / 56, mix
+241 / 231 -> 60 / 57, fast 303 / 321 -> 124 / 134, strong 325 / 343 -> 146 / 167.
+
+Four threads (KW_THREADS=4, wall seconds for all 30 files, median of three interleaved runs, machine shared):
+decode lite 3.46 -> 3.14, mix 4.03 -> 3.84, fast 5.22 -> 5.19; encode unchanged within noise (fast was re-run five
+times alternated: 5.82 against 5.72).
+
+### Targets
+
+| Target | Result |
+|---|---|
+| Fast decode -15% (model alone), same bytes | **missed**: -9.2% (whole codec -6.5%) |
+| Lite decode 55.1 -> 47 or less (-15%) | **met** in the model (-15.6%); whole codec -11% |
+| Mix decode -8% | **missed narrowly**: -7.3% in the model (-8.0% in an earlier run of the same code); whole codec -5.4% |
+| Mix encode 46 -> 43 | **not reached**: unchanged |
+| Small blocks: remove fixed costs | constant tables moved to build time: -170 to -180 thousand instructions per call; what remains is listed below |
+
+### What changed (pjm.c)
+
+1. **THE LEAN DECODER WALK** (`lean_pred`, `lean_update`, `lean_walk`; lite, mix and fast decoders). Lane G's
+   one-level look-ahead kept; same arithmetic.
+   - Stretch caches `Node.s0c` (st[t0 >> 4]) and `Model.s1c[s][v]` (st[t1 >> 20]), refreshed after every update:
+     a prediction no longer waits for a counter load followed by a table load. The largest single gain.
+   - A prediction is two registers: R = p << 48 | pm, and for fast the knot address. The coder takes R directly
+     (lane J's high-half multiply proof).
+   - Fast: the recency state (which of s, c1, c2 lie below a node, and on which side) is carried down the walk
+     (`Tables.t90`, `Model.spread`) instead of read from `ins`; proof in the code. Trees deeper than 21 levels
+     (never produced on the panel, possible in a valid stream) take lane G's path; the decoder builds the 64 KiB
+     `ins` only for them.
+   - Fast: lane D's skip rule by mask (3% fewer cycles than the branch in this form).
+   - Fast: the two final-map knots as one 32-bit load and store (16-bit fallback for big-endian or other compilers).
+2. **Lite decoder:** skips the recency list (lite never reads it; its encoder has skipped it since lane J), and
+   writes runs with 8-byte stores instead of a call of memset() (never past the segment's end).
+3. **CONSTANT TABLES** at build time: `gentables.c` compiles `pjm.c` with `PJM_GEN_TABLES`, runs `tables_init()` and
+   prints `pjm_tables.h`, which every other build includes as the static `const Tables PJM_TB`. `test.sh` step
+   `tables` regenerates it and compares. `pjm_state_bytes()` is one Model: 2,511,436 -> 2,621,008 bytes on arm64
+   (+131,072 for `s1c`, +2,048 for `spread`, -23,552 tables). The encoder never touches `s1c` or `spread`.
+4. `Node.aptoff` (the node's first final-map row in bytes) is set in `seg_begin()` for the lean fast decoder only.
+   Setting it in `nodes_init()` for every preset (first version) made the strong decoder retire 5.6% more
+   instructions (register allocation; found by bisection).
+
+### Not done
+
+- Fast decode -15% and mix encode 43: see lanes/Q.md, "Not done", for every attempt and why the stream-changing
+  route cannot pay (removing fast's head final map altogether costs +1% bytes and saves only 21% of the decode).
+- Remaining fixed costs: the 620 KB of final maps that fast and strong initialise per segment (about 47 thousand
+  cycles), the plain tree of blocks under 131,072 bytes.
+
+### Provenance
+
+No file listed in the programme's provenance rule was opened; no source of bsc, libbsc, libsais, bzip3, bzip2,
+divsufsort or zstd was read. The stretch and squash functions and logistic mixing are lane D's (Mahoney's
+construction, cited in `pjm.c` and DESIGN.md). Keeping a stretched copy next to a counter is lane Q's engineering
+step, written from the arithmetic in `pjm.c`; lane Q cites no source for it and did not check whether any of the
+libraries named above does the same.

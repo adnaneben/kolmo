@@ -209,7 +209,7 @@ CLAUDE 2026-12-18 (round-3 verification; lanes/R3-verify.md, `CHANGES.md` sectio
 
 ## Lane P: the frame (small files, four threads, encoder memory)
 
-CLAUDE 2026-12-18 (lane P, round 4). Report `.../native-perf-20261217/lanes/P.md`; numbers in `CHANGES-P.md`.
+CLAUDE 2026-12-18 (lane P, round 4). Report `.../native-perf-20261217/lanes/P.md`; numbers in `CHANGES.md`, section "Lane P".
 Encoder only: no new frame version, the decoder is unchanged, and on the 30 panel files every frame (policies 7-12,
 1 to 8 threads) is byte-identical to round 3's. One new encoder choice changes frames elsewhere: a 32-64 MiB input
 with unrelated halves is coded as two blocks (`FORMAT.md`, section "Lane P").
@@ -225,4 +225,4 @@ with unrelated halves is coded as two blocks (`FORMAT.md`, section "Lane P").
 One thread (interleaved cycles, min of 3; A/A 0.3%): mix encode -1.1% on the 30 files, -1.5% on the 18 small files
 (still 2.4% slower than codec 18 there), lite -1.7%; same bytes. Four threads, mix wall: -4.5% and -5.9% on the 30
 files in two sessions. Encoder peak on the four-file 64 MiB input of lanes/R3-verify.md: 269 MiB at one thread (was
-404; codec 18 376), but 428 at four threads (codec 18 397). Details and the targets not met: `CHANGES-P.md`.
+404; codec 18 376), but 428 at four threads (codec 18 397). Details and the targets not met: `CHANGES.md`, section "Lane P".

@@ -160,7 +160,10 @@ cli() {
     # CLI_NAMES="b c e f i r2 l j k r3" builds the old names too (b: B4_TRIAL, c: B4_P4J, the rest B4_PJM_MIX).
     # CLAUDE 2026-12-18 (lane P): and p4j-p (lane P's frame on top of r3; default policy B4_PJM_MIX). Was: the
     # default list r3 alone; the r3 build is kept because bench/bin/p4j-r3 is the reference lane P compares with.
-    for v in ${CLI_NAMES:-r3 p}; do
+    # CLAUDE 2026-12-18 (lane R4): the default list is now r4 alone (lanes N, P, M with its frame patch, and Q
+    # merged; default policy B4_PJM_MIX). Was "r3 p": every name is built from the same merged sources, so r3 and p
+    # would only be copies of r4; CLI_NAMES="r3 p r4" still builds them under those names.
+    for v in ${CLI_NAMES:-r4}; do
         PV="-DP4J_CLI_POLICY=B4_PJM_MIX"; [ $v = b ] && PV="-DP4J_CLI_POLICY=6"; [ $v = c ] && PV=""
         run $CC $OPT -std=c11 -Wall -Wextra $PV -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v"
         run $CC $OPT -std=c11 -Wall -Wextra $PV -DP4J_SCALAR -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v-scalar"
