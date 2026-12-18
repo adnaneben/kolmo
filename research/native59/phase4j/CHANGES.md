@@ -1471,7 +1471,7 @@ Sources read: phase4j's own files and lane notes, the verifier's scripts of roun
 lzp, qlfc, rangecoder.h, src/codecs/bwt*.c, their bindings copies, or the source of bsc, libbsc, libsais, bzip3,
 bzip2, divsufsort, zstd. Notes for the integrator: prefix doubling (N1) is the algorithm of Larsson and Sadakane's
 qsufsort, and libdivsufsort's second stage is publicly described (Fischer and Kurpicz, "Dismantling DivSufSort",
-2017) as a tandem-repeat sort based on it; N1 was written from the TCS 2007 paper's description, with its own buffer
+2017; [lane R4F: Proceedings of the Prague Stringology Conference 2017]) as a tandem-repeat sort based on it; N1 was written from the TCS 2007 paper's description, with its own buffer
 and give-up rule. The carry-chain classification (N3) and the branch-free compaction (N6) are textbook bit and
 branch techniques; libsais may use similar ones, it was not read. Nothing here was written from memory of a
 library's code.
@@ -1492,11 +1492,11 @@ the frames of 32-64 MiB inputs whose halves are unrelated (none on the panel).
 
 | id | where | what | bytes |
 |---|---|---|---|
-| P1 | `copy.h` `reduce_step()`, `frame.c` `prefilter_args()` | strict prefix test for blocks >= 256 KiB under the trial: the prefilter stops when its output is above 7/8 of the input read at n/8 or at n/4 (was: above 31/32 at n/8 only). A block is taken only at <= 7n/8 - 4, so these runs were wasted (users_noindex: 7.9 c/B of prefilter that was thrown away) | same on the panel; a verdict can change on an input whose prefix copies badly and whose rest copies well |
+| P1 | `copy.h` `reduce_step()`, `frame.c` `prefilter_args()` | strict prefix test for blocks >= 256 KiB under the trial: the prefilter stops when its output is above 7/8 of the input read at n/8 or at n/4 (was: above 31/32 at n/8 only). A block is taken only at <= 7n/8 - 4, so these runs were wasted (users_noindex: 7.9 c/B of prefilter that was thrown away) | same on the panel; a verdict can change on an input whose prefix copies badly and whose rest copies well. **Removed by lane R4F** (see "Lane R4F" below) |
 | P2 | `copy.h` | fast literal loop (no tag/valid branches per byte; stops at the next check, pause, cap or n - 64); tag = hash of the 64-byte window (was its first 8 bytes); rolling hash as `a*33 + (in - out*33^6)` (same value mod 2^32) | identical prefilter output (hash-checked on 8 prefilter-heavy files; whole panel frames identical) |
 | P3 | `frame.c` `trial_sample_capped()` | sampled trial reads at most 256 KiB (was n/64: up to 1 MiB). Only blocks above 16 MiB change; every panel verdict is kept (akiyo's DIFFERENCE/COLUMN ratio 1.057, threshold 0.95; feather 2.66) | same on the panel |
 | P5 | `frame.c` `PreRun`, `encode()` | block thread share > 1: the prefilter's first step (to the n/8 check) runs on a second thread during the trial; its dictionary and state are handed over when the trial picks a column mode | same (the step is the same function on the same input) |
-| P6 | `frame.c` `pack_j()`, `crc.h` | 3+ threads and n >= 1 MiB: the input's CRC on its own thread while the blocks are coded, combined with the header's CRC (`p4j_crc32c_cat()`, CRC-32C linearity; `p4j_multmodp`/`p4j_x8nmodp` were already in `crc.h` under the zlib notice) | same CRC value |
+| P6 | `frame.c` `pack_j()`, `crc.h` | (lane R4F: now only when the blocks leave a thread free) 3+ threads and n >= 1 MiB: the input's CRC on its own thread while the blocks are coded, combined with the header's CRC (`p4j_crc32c_cat()`, CRC-32C linearity; `p4j_multmodp`/`p4j_x8nmodp` were already in `crc.h` under the zlib notice) | same CRC value |
 | P7 | `frame.c` `j_enc_split()` | a 32-64 MiB input whose sampled chunks of the first half all differ from those of the second (order-0 histograms, L1 distance >= len/2 for every pair) is two blocks | panel unchanged; the four-file 64 MiB input of R3-verify: 16,437,750 -> 16,143,281 bytes (mix) |
 
 Tried and rejected (lanes/P.md): B2 copy trial at P = 32 or 64 KiB (flips ttf and loghub-1m verdicts); a branch-free
@@ -1835,3 +1835,46 @@ thread and 398 / 273 at four (codec 18 423 / 303 and 441 / 313; round 3 396 / 33
 input: 265 / 210 at one thread (codec 18 376 / 276), but the encoder at four threads 422 against codec 18's 394 (open,
 lane P). Four threads (wall, three runs, median, all 30 files, not timing): mix 66.4 / 95.9 MB/s, codec 18 63.4 / 70.9,
 round 3's mix 58.9 / 75.5.
+
+## Lane R4F, 2026-12-18: repairs after the independent verification of round 4
+
+CLAUDE 2026-12-18 (lane R4F). Branch `claude/p4j-r4f` (local), from `claude/p4j-r4` (6163cf71). Input:
+`lanes/R4-verify.md`. Report: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/R4F.md`.
+Scripts and logs: `probes-r4f/`. Encoder only; no format change; decoder unchanged.
+
+| id | where | what | bytes |
+|---|---|---|---|
+| F1 | `copy.h` `ReduceAt`, `reduce_step()`; `frame.c` `prefilter_args()` | lane P's P1 removed: no `strict` field; the prefix test is lane B's B3 alone (31/32 at n/8), as in round 3. P1's 7/8 tests at n/8 and n/4 dropped copies that round 3 took when a block's first quarter repeats little and its later quarters repeat it (R4-verify section 3: frames 3.3-6.2% larger, 2.3-2.9x encode and 2.0-2.5x decode cycles). No sound earlier give-up exists: the rest of a block can always be one copy of 2-5 output bytes, so C7's `used > cap` is the earliest stop that never changes a round-3 decision | panel: same as p4j-r4; elsewhere: the copy decision and the frame are round 3's again |
+| F2 | `frame.c` `pack_j()` | lane P's input-CRC thread (P6) starts only when `min(threads, count) * j_inner(threads, count) < threads` (a thread the blocks leave free); otherwise the CRC is computed after the blocks, as before lane P. A frame never runs more than the thread count asked for | same CRC, same frames |
+| F3 | `crc.h`, `copy.h`, `sort.c`, this file | attributions, comments only: `p4j_crc32c_cat()` follows zlib's `crc32_combine()` (added to the zlib-derived list of crc.h; was "Kolmo's own"); `tag64()`'s constants are MurmurHash3's fmix64 multiplier (Austin Appleby, public domain) and floor(2^64 / golden ratio); lane N's four histograms are the folklore technique also known from zstd; Fischer-Kurpicz citation completed (Prague Stringology Conference 2017) | none |
+
+**P1 history.** Lane P added P1 to stop the prefilter early on users_noindex_16k.db and AppleGothic.ttf (about 90% of
+the prefilter wasted there) and found no panel decision changed; lane R4 saw one equiv part 5 frame grow 2.9% (part
+5 total 26,335,271 -> 26,341,626 bytes); the round-4 verifier built the failing shape (verify-r4/p1gen.py). Lane R4F
+removed P1. With F1 equiv part 5 is **26,335,271 bytes again** (round 3's figure); the pinned part 6 totals stay
+15,549,277 / 7,005,801.
+
+**Proofs** (final binary `bench/bin/p4j-r4f`): the verifier's P1 inputs (1/4/16 MiB x EVERY 6/8/10/16 x policies
+8/9/10): 36 of 36 frames identical to p4j-r3 (p4j-r4 differed on 18). Differential test (`probes-r4f/diffgen.py`,
+`difftest.py`; 330 generated inputs from 64 KiB to 32 MiB with varied repeat onset, density, distance, damaged copies,
+text/binary/noise mixtures and natural slices; policies 7-11): 1,650 of 1,650 frames identical to p4j-r3 and
+decoded exactly; p4j-r4 differed on 155 (31 inputs; 147 larger, median +9.2%, up to 5.5x where the block was then
+stored; 8 smaller). Panel (30 files x policies 7-12 x threads 1, 4): 360 of 360 frames identical to p4j-r4. CRC
+thread (webster and a two-block 34 MiB input, policies 7 and 9, threads 1, 2, 3, 4, 5, 8): 24 of 24 identical,
+decoded exactly.
+
+**Before / after** (one thread, bench.py BENCH_REPS=3, p4j-r4 and p4j-r4f back to back, codec 18 in the same
+session; development rows `bench/rows-p4j-r4f.tsv`, not timing). Encode cycles per byte, all 30 / 18 small / 12
+larger: lite 92.06 -> 92.65 (+0.64%) / 109.16 -> 109.85 / 89.57 -> 90.14; mix 107.84 -> 108.17 (+0.30%) / 128.92 ->
+129.41 / 104.77 -> 105.08; fast 121.82 -> 122.33 (+0.42%) / 146.40 -> 146.98 / 118.24 -> 118.74; codec 18 123.67 /
+136.89 / 121.75 (A/A +0.02%). The cost is on users_noindex_16k.db (+4.3-5.4%) and AppleGothic.ttf (+3.3-4.2%), which
+run the prefilter to the cap again; decode and bytes unchanged. F2 at four threads, encode wall of the 12 larger
+files (`probes-r4f/t4crc.py`, three runs, two passes, lite/mix/fast): +0.13% to +0.51% (A/A up to 0.30%), below the
+1% limit set for it.
+
+**Corrections to lane R4's report** (also in README and in the errata of lanes/R4.md): "mix beats codec 18 on all
+three on 10 of 30 files" - five of the ten rest on margins under 3%, inside the per-file noise; "every decoder peak
+below codec 18's" - not on the panel: AppleGothic.ttf (+0.2 to +2.3 MiB by preset over 78.1) and the 478-byte PDF
+(+0.75 to +1.7 MiB over 1.1), and with strong canterbury (+0.6) and ooffice (+0.1).
+
+**Tests** on the final tree (`probes-r4f/runtests.sh`, logs `probes-r4f/logs/tests/`): `build.sh equiv` (6 builds + test-scale twins) pass, part 5 26,335,271 bytes, part 6 15,549,277 / 7,005,801; `suite` (frame rows identical to Codex's evidence, native and scalar) pass; `ttest` pass; `heap` + `trial_heap` (30 files, threads 1, 2, 4) within bounds; `longrun` native and ASan+UBSan 5511 checks, 0 failures; `damage` (policies 7-12, ASan+UBSan, two scales) 37,878 damaged frames refused; `cli` rebuilds `bench/bin/p4j-r4f` bit for bit; `panel_builds.sh` (native, scalar, x86-64, x86-64 scalar; threads 1 and 4) ALL SAME, 180; `model/test.sh` 13 of 13 PASS.

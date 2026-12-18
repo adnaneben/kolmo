@@ -930,6 +930,10 @@ static int try_ls(const int32_t *ids,int m,int classes,int32_t *order,int n,int3
  * and Gonnet, "A new approach to text searching", CACM 35(10), 1992, and Myers, "A fast bit-vector algorithm for
  * approximate string matching based on dynamic programming", JACM 46(3), 1999. The counts use four histograms
  * (position mod 4) added at the end, so that a run of equal bytes no longer serialises the increments.
+ * CLAUDE 2026-12-18 (lane R4F): provenance of the four histograms (comment only; lanes/R4-verify.md section 8): the
+ * same folklore technique lane M names in inverse.c (several count tables against the store-to-load dependency of
+ * one counter); zstd's histogram code is publicly known to use four tables. zstd's source was not opened by lane N
+ * or by this lane; the code here is lane N's own.
  * Integer arithmetic only; the bit reversal is the compiler's builtin where it exists, else a portable swap
  * network with the same result. */
 INLINE uint64_t rev64(uint64_t x) {

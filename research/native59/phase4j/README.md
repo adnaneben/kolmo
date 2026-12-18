@@ -216,7 +216,7 @@ with unrelated halves is coded as two blocks (`FORMAT.md`, section "Lane P").
 
 | file | status |
 |---|---|
-| `copy.h` | `reduce_step()`: fast literal loop, tag of the 64-byte window, one-multiply rolling hash (same output); strict prefix test at n/8 and n/4 (above 7/8 stops the prefilter) |
+| `copy.h` | `reduce_step()`: fast literal loop, tag of the 64-byte window, one-multiply rolling hash (same output); strict prefix test at n/8 and n/4 (above 7/8 stops the prefilter; REMOVED by lane R4F, see below) |
 | `frame.c` | trial sample capped at 256 KiB; first prefilter step on a second thread during the trial; input CRC on its own thread (3+ threads); unrelated halves of a 32-64 MiB input are two blocks (`j_enc_split()`) |
 | `crc.h` | `p4j_crc_raw()`, `p4j_crc32c_cat()` (CRC of a concatenation from its parts); the combine helpers now in every build |
 | `build.sh` | `cli` builds `p4j-p` as well as `p4j-r3` (four variants each) |
@@ -245,6 +245,34 @@ is byte-identical to round 3's (policies 7-12, 1 to 8 threads).
 One thread, 30 panel files, cycles per input byte (development rows, not timing): mix 77,191,058 bytes, encode 108.0,
 decode 101.4 (round 3 117.3 / 111.6); codec 18 77,450,761, 123.4, 124.5 in the same session. Mix now beats codec 18
 on size, encode and decode on the 18 small files too (128.9 / 115.5 against 136.9 / 147.3) and at four threads
-(66.4 / 95.9 MB/s against 63.4 / 70.9, desktop wall). Every decoder peak measured is below codec 18's, including one
-64 MiB block (270 against 303 MiB); the encoder of a 64 MiB input with unrelated halves at four threads is not (422
+(66.4 / 95.9 MB/s against 63.4 / 70.9, desktop wall). Every decoder peak measured on the large inputs is below codec
+18's, including one 64 MiB block (270 against 303 MiB) [CLAUDE 2026-12-18 (lane R4F): corrected; was "Every decoder
+peak measured is below codec 18's". On the panel two files exceed it: AppleGothic.ttf (runs +0.2, lite +0.7, mix +0.6,
+fast and auto +1.4, strong +2.3 MiB over codec 18's 78.1) and the 478-byte PDF (mix +0.8, fast and auto +1.5, strong
++1.7 over 1.1), and with strong also canterbury (+0.6) and ooffice (+0.1)]; the encoder of a 64 MiB input with unrelated halves at four threads is not (422
 against 394 MiB). bsc default stays faster than every preset (lite: +19% / +14% cycles).
+
+## Lane R4F: repairs after the independent verification of round 4
+
+CLAUDE 2026-12-18 (lane R4F). Report `.../native-perf-20261217/lanes/R4F.md`; verification `lanes/R4-verify.md`;
+change record `CHANGES.md`, section "Lane R4F". Encoder only; no format change.
+
+| file | status |
+|---|---|
+| `copy.h`, `frame.c` | lane P's P1 (strict prefix tests at n/8 and n/4) removed: the copy prefilter is kept or dropped exactly as round 3 decided, on every input. P1 dropped copies round 3 took when the first quarter of a block repeats little and later quarters repeat it (frames up to 6% larger, 2-3x the cycles; on generated inputs up to 5.5x larger, where the block was then stored) |
+| `frame.c` | lane P's input-CRC thread (P6) now counts inside the thread budget: it is started only when the blocks leave a thread free (`busy = min(threads, count) * j_inner(threads, count) < threads`); otherwise the CRC is computed after the blocks, as before lane P |
+| `crc.h`, `copy.h`, `sort.c` | attributions (comments only): `p4j_crc32c_cat()` follows zlib's `crc32_combine()`; `tag64()`'s constants are MurmurHash3's fmix64 multiplier and the golden-ratio constant; lane N's four histograms named as the folklore technique (zstd) |
+| `probes-r4f/` | new: the P1 inputs check, the differential test against p4j-r3 (330 inputs x policies 7-11), the CRC-thread wall measurement, the bench session, the test runner, tables and logs |
+
+**Threads.** A frame uses at most the thread count asked for (`KW_THREADS`): the blocks' shares hold the sort's
+team, the PJM segments and lane P's prefilter thread (P5), and the CRC thread runs only on a thread the blocks leave
+free (for example 3 threads and 2 blocks). The decoder's waiting main thread exists but does not run.
+
+**Cost of the repair** (one thread, bench.py BENCH_REPS=3, p4j-r4 and p4j-r4f back to back; development rows, not
+timing): same bytes on the panel; encode cycles on the 30 files +0.64% lite, +0.30% mix, +0.42% fast (A/A 0.01-0.03%),
+all from users_noindex_16k.db (+4-5%) and AppleGothic.ttf (+3-4%), which run the prefilter to the 7/8 cap again as in
+round 3; decode unchanged. Mix still encodes 12.5% faster than codec 18 on the 30 files and 5.5% on the 18 small files.
+
+**Corrected claims of lane R4**: "mix beats codec 18 on all three on 10 of 30 files" is a point count; five of the ten
+rest on margins under 3% (kv_small_1k.db, akiyo, csv energy-130col, population-i64, genomics srr835775), inside the
+per-file noise (up to 6%), so the clear wins are 4 to 5 files. The decoder-peak sentence is corrected above.

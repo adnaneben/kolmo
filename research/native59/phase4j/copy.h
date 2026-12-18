@@ -96,19 +96,35 @@ static inline unsigned match_len(const uint8_t *p,const uint8_t *q,unsigned lim)
  * byte of its 118). 7/8 is the acceptance test itself (z+4 <= n*7/8): a block whose first quarter has not reached
  * it needs the rest to shrink more than the whole has to. On the panel this test changes no decision and no byte;
  * elsewhere it can drop a copy that only starts paying after the first quarter (the decoder reads either). */
-typedef struct { unsigned i,used,check; uint32_t a; int valid; unsigned strict; } ReduceAt;
+/* CLAUDE 2026-12-18 (lane R4F): P1 REMOVED; the `strict` field and its two 7/8 tests are gone, and the prefix test is
+ * again lane B's single B3 test (31/32 at `check`, once), exactly as in round 3. Why: the independent verification of
+ * round 4 (lanes/R4-verify.md, section 3) built inputs whose first quarter repeats little and whose later quarters
+ * repeat it (verify-r4/p1gen.py): round 3 took the copy there, P1 stopped at n/8 or n/4 and dropped it, and the frames
+ * came out 3.3-6.2% larger with 2.3-2.9x the encode and 2.0-2.5x the decode cycles. A test that looks only at the
+ * prefix cannot be sound: whatever has been written so far, the rest of the block can still be ONE copy (2 to 5
+ * output bytes for any length >= MIN_COPY), so the only give-up that never changes a round-3 decision is the one
+ * already in the loop, C7's `used > cap` (cap = n*7/8-4 is the acceptance test itself, z+4 <= n*7/8). Cost: the
+ * two panel files P1 was written for (users_noindex_16k.db, AppleGothic.ttf) run the prefilter to the cap again, as
+ * in round 3 (lanes/R4F.md has the measurement). Was:
+ *     typedef struct { unsigned i,used,check; uint32_t a; int valid; unsigned strict; } ReduceAt; */
+typedef struct { unsigned i,used,check; uint32_t a; int valid; } ReduceAt;
 /* CLAUDE 2026-12-18 (lane P): the tag of the 64 bytes x[i..i+63] that a copy needs, from their first and last 8 bytes
  * (lane L's tag8() used x[i..i+7] only). Equal 64-byte windows give equal tags, so no copy of MIN_COPY = 64 or more
  * bytes is ever rejected; a candidate whose tag differs differs within its first 64 bytes, so it could not have been
  * a copy. Why: on data with many repeats shorter than 64 bytes (sqlite pages, fastq headers, logs) lane L's tag
  * matched often, and each such candidate then read x[back+56..63] (often a cache miss) and took an unpredictable
  * branch; with the last 8 bytes in the tag most of those candidates are rejected from the slot alone. */
+/* CLAUDE 2026-12-18 (lane R4F): the two constants of tag64(), named (comment only; lanes/R4-verify.md section 8):
+ * 0xff51afd7ed558ccd is the first multiplier of the 64-bit finaliser fmix64 of MurmurHash3 (Austin Appleby, public
+ * domain); 0x9E3779B97F4A7C15 is 2^64 divided by the golden ratio (floor(2^64/phi), Fibonacci hashing as in Knuth,
+ * TAOCP vol. 3, section 6.4; lane L's tag8() above uses the same constant). Only the constants are taken: tag64()
+ * mixes the two 8-byte words with one xor and two multiplies and keeps the top 6 bits; it is not fmix64. */
 static inline uint32_t tag64(const uint8_t *p) {
     uint64_t v=(ld64(p)^ld64(p+MIN_COPY-8)*UINT64_C(0xff51afd7ed558ccd))*UINT64_C(0x9E3779B97F4A7C15);
     return (uint32_t)(v>>(64-(32-TAG_SHIFT)))<<TAG_SHIFT;
 }
 static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap,unsigned pause) {
-    unsigned i=r->i,used=r->used,check=r->check,strict=r->strict;
+    unsigned i=r->i,used=r->used,check=r->check; /* CLAUDE 2026-12-18 (lane R4F): strict removed (P1, see ReduceAt) */
     uint32_t a=r->a;
     int valid=r->valid;
     /* CLAUDE 2026-12-18 (lane L): tagged slots (L1 below) when every position fits below bit TAG_SHIFT */
@@ -122,14 +138,16 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
         if(n-used<6) return -1;
         if(used>cap) return -1; /* CLAUDE 2026-12-17 C7: the caller would reject this result */
         if(i>=check) { /* CLAUDE 2026-12-17 B3: the prefix test, once */
-            /* CLAUDE 2026-12-18 (lane P): P1, the strict tests (see ReduceAt): 7/8 at check and at 2*check. Was:
-             * the 31/32 test at check only (still so when strict = 0). */
-            if(strict?(uint64_t)used*8>(uint64_t)i*7:(uint64_t)used*32>(uint64_t)i*31) return -1;
-            if(strict) strict--;
-            check=strict?2*check:UINT32_MAX;
+            /* CLAUDE 2026-12-18 (lane R4F): lane B's test again, as in round 3 (P1's 7/8 tests at check and 2*check
+             * removed, see ReduceAt). Was (lane P):
+             *     if(strict?(uint64_t)used*8>(uint64_t)i*7:(uint64_t)used*32>(uint64_t)i*31) return -1;
+             *     if(strict) strict--;
+             *     check=strict?2*check:UINT32_MAX; */
+            if((uint64_t)used*32>(uint64_t)i*31) return -1;
+            check=UINT32_MAX;
         }
         if(i>=pause) { /* CLAUDE 2026-12-17 (lane I): pause here; a resumed call starts this iteration again */
-            r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid; r->strict=strict;
+            r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid; /* CLAUDE 2026-12-18 (lane R4F): strict removed */
             return 0;
         }
         if(i>=6) {
@@ -219,7 +237,7 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
         if(valid) a=roll6(a,x[i-6],x[i]); /* CLAUDE 2026-12-17 C6: now hash6(x+i-5), the next window */
         i++;
     }
-    r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid; r->strict=strict;
+    r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid; /* CLAUDE 2026-12-18 (lane R4F): strict removed */
     return 1;
 }
 /* CLAUDE 2026-12-17 (lane I): the uninterrupted run (lane B's reduce_until(), now a wrapper of reduce_step()) */

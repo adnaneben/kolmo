@@ -719,7 +719,10 @@ static void prefilter_args(const Block *b,unsigned *check,unsigned *cap,unsigned
     *check=b->trial && n>=(1u<<18)?n/8:UINT32_MAX;
     *cap=n*7/8-4;
     *pause=b->trial && n<=COPY_TRIAL_MAX && *check<n?*check:UINT32_MAX;
-    *at=(ReduceAt){.check=*check,.strict=*check<n?2u:0u};
+    /* CLAUDE 2026-12-18 (lane R4F): no `strict` any more (lane P's P1 removed, copy.h ReduceAt): the prefix test is
+     * lane B's B3 alone, as in round 3, so the copy prefilter is kept or dropped exactly as round 3 decided.
+     * Was: *at=(ReduceAt){.check=*check,.strict=*check<n?2u:0u}; */
+    *at=(ReduceAt){.check=*check};
 }
 typedef struct { pthread_t th; Block *b; uint32_t *dict; ReduceAt at; unsigned cap,pause; int step; } PreRun;
 static void *prerun_main(void *arg) {
@@ -770,7 +773,10 @@ static void encode_column_j(Block *b) {
         /* CLAUDE 2026-12-18 (lane P): P1, strict prefix tests (copy.h, ReduceAt): where B3 applies (check = n/8),
          * the test at n/8 compares with 7/8 instead of 31/32 and a second 7/8 test follows at n/4. Same decision
          * on every panel block; users_noindex_16k.db and AppleGothic.ttf now stop at n/8 and n/4 instead of near
-         * the end (lanes/P.md). Was: ReduceAt at={.check=check} (now set by prefilter_args()). */
+         * the end (lanes/P.md). Was: ReduceAt at={.check=check} (now set by prefilter_args()).
+         * CLAUDE 2026-12-18 (lane R4F): P1 is removed again (copy.h, ReduceAt): it dropped copies that round 3 took
+         * on inputs whose first quarter repeats little (lanes/R4-verify.md section 3). prefilter_args() now sets
+         * at = {.check = check}, round 3's state, and the decision below is round 3's on every input. */
         (void)check;
         int step;
         if(pre) { at=pre->at; step=pre->step; } /* CLAUDE 2026-12-18 (lane P): P5, the step ran during the trial */
@@ -1409,7 +1415,17 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
      * combined with the header's CRC (p4j_crc32c_cat()): the same value as p4j_crc32c(check(out,z),src,n), which one
      * thread still computes at the end. The thread only reads src. Was: the CRC after the blocks, always. */
     CrcRun crc={.src=src,.n=n};
-    int crc_par=threads>2 && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc);
+    /* CLAUDE 2026-12-18 (lane R4F): THE CRC THREAD COUNTS INSIDE THE THREAD BUDGET. The blocks use at most
+     * busy = min(threads, count) workers times their share j_inner(threads, count) (the share holds the sort's team,
+     * the PJM segments and P5's prefilter thread), so the CRC thread is started only when busy < threads, i.e. when
+     * it has a thread of its own inside the count asked for (for example 3 threads and 2 blocks: shares of 1, one
+     * thread free). Otherwise the CRC is computed after the blocks by the calling thread, as before lane P. Why: with
+     * lane P's rule (threads > 2) a frame could run threads + 1 threads for a few milliseconds
+     * (lanes/R4-verify.md section 8); measured cost of the rule on the 12 larger panel files at four threads in
+     * lanes/R4F.md. Same CRC value either way. Was:
+     *     int crc_par=threads>2 && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc); */
+    int busy=(threads<(int)count?threads:(int)count)*j_inner(threads,count);
+    int crc_par=threads>2 && busy<threads && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc);
     kolmo_par_for(threads,(int)count,encode,jobs);
     if(crc_par) pthread_join(crc.th,NULL);
     size_t table=HEADER,z;

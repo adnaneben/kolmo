@@ -11,9 +11,15 @@
  *     Adler; crc32.c by Mark Adler), renamed, with the CRC-32C (Castagnoli) polynomial 0x82f63b78 in place of
  *     zlib's CRC-32 polynomial;
  *   - p4j_x8nmodp(): follows x2nmodp() of the same file (square-and-multiply on x^(2^k)), renamed, CRC-32C
- *     polynomial, and the powers x^(2^k) computed directly by squaring instead of read from zlib's x2n_table.
+ *     polynomial, and the powers x^(2^k) computed directly by squaring instead of read from zlib's x2n_table;
+ *   - CLAUDE 2026-12-18 (lane R4F): p4j_crc32c_cat() (lane P, end of file): its combination step
+ *     ~(multmodp(x8nmodp(len), ~h) ^ raw) follows crc32_combine() of the same file (crc32_combine_op(crc1, crc2,
+ *     op) = multmodp(op, crc1) ^ crc2 with op = x2nmodp(len2, 3)), with the pre- and post-inversion of h written
+ *     out because the second part is passed as a raw register; lanes/R4-verify.md section 8 found it labelled
+ *     "Kolmo's own". Comment only.
  * The changes are Kolmo's contributors' (2026). Everything else in this file (the three-stream CRC, p4j_crc_step,
- * p4j_crc32c and the build switches) is Kolmo's own. The repository's NOTICE does not list this file because it
+ * p4j_crc32c, p4j_crc_raw and the build switches) is Kolmo's own (CLAUDE 2026-12-18 (lane R4F): p4j_crc_raw added
+ * to this list; p4j_crc32c_cat moved to the zlib list above). The repository's NOTICE does not list this file because it
  * is research code outside src/; it must be listed there (section "zlib licence") if the file moves into src/.
  *
  * Lane L's original description follows.
@@ -120,7 +126,11 @@ static uint32_t p4j_crc32c(uint32_t crc,const void *buf,size_t len) {
 #else
 static inline uint32_t p4j_crc32c(uint32_t crc,const void *buf,size_t len) { return kolmo_crc32c(crc,buf,len); }
 #endif
-/* CLAUDE 2026-12-18 (lane P): THE CRC OF A BUFFER COMPUTED BEFORE THE BYTES THAT PRECEDE IT (Kolmo's own; the same
+/* CLAUDE 2026-12-18 (lane R4F): ATTRIBUTION CORRECTED. p4j_crc32c_cat() is not Kolmo's own: its one line follows
+ * zlib's crc32_combine() (crc32.c, zlib 1.2.12, Mark Adler; zlib licence, see the file header; ALTERED: CRC-32C
+ * polynomial, the second CRC passed as a raw register, so the inversions of h are written out). p4j_crc_raw() is
+ * Kolmo's own. Comment only. Lane P's original text follows; "(Kolmo's own; ...)" in it is superseded by this note.
+ * CLAUDE 2026-12-18 (lane P): THE CRC OF A BUFFER COMPUTED BEFORE THE BYTES THAT PRECEDE IT (Kolmo's own; the same
  * linearity as the three-stream form above). The frame's check value is crc32c over the header and entries, then over
  * the input; the input is known from the start, the header only at the end. With r(c, S) the raw register update over
  * S (no inversions), crc32c(h, S) = ~r(~h, S) = ~(shift(~h, |S|) ^ r(0, S)), shift(v, L) = v * x^(8L) mod P. So:
