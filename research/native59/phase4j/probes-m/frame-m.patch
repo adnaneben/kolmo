@@ -1,5 +1,5 @@
 diff --git a/research/native59/phase4j/frame.c b/research/native59/phase4j/frame.c
-index 18b54a7c..e5146e93 100644
+index 18b54a7c..a2db3921 100644
 --- a/research/native59/phase4j/frame.c
 +++ b/research/native59/phase4j/frame.c
 @@ -3,6 +3,7 @@
@@ -20,7 +20,7 @@ index 18b54a7c..e5146e93 100644
      if(invert(b,b->out,t,a,n)) b->failed=1;
      if(!b->failed && b->lag) {
          unsigned k=0;
-@@ -1039,11 +1041,13 @@ static void decode_inv(Block *b,uint8_t *s) {
+@@ -1039,11 +1041,14 @@ static void decode_inv(Block *b,uint8_t *s) {
  /* The scratch decode_inv() needs for block b (0 for blocks without an inverse). */
  static size_t j_scratch_size(const Block *b) {
      size_t n=b->n,dict=DICT*sizeof(uint32_t);
@@ -32,11 +32,12 @@ index 18b54a7c..e5146e93 100644
          /* CLAUDE 2026-12-18 (lane R3): the links, then the stream and the dictionary in their place (decode_inv());
           * was j_al16(m) + max(links, dict) (lane L) */
 -        size_t m=read32(b->in),links=j_al16(4*(m+1)),after=j_al16(m)+dict;
-+        size_t m=read32(b->in),links=j_al16(b4_inverse_scratch((int)m)),after=j_al16(m)+dict;
++        /* CLAUDE 2026-12-18 (lane M): an m above n (a damaged entry, refused in phase 1) keeps the old size */
++        size_t m=read32(b->in),links=j_al16(m<=n?b4_inverse_scratch((int)m):4*(m+1)),after=j_al16(m)+dict;
          return links>after?links:after;
      }
      return 0;
-@@ -1467,7 +1471,7 @@ static size_t j_phase1_heap(const Block *b) {
+@@ -1467,7 +1472,7 @@ static size_t j_phase1_heap(const Block *b) {
   * lag) a column of more than 2^24 bytes in which a symbol occurs more than 2^24 times (inverse.c, `wide`)
   * CLAUDE 2026-12-18 (lane R3): that copy no longer exists (inverse.c K3); the bound is phase 1 plus the scratch. */
  static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
@@ -45,7 +46,7 @@ index 18b54a7c..e5146e93 100644
      for(unsigned i=0;i<count;i++) {
          jobs[i].inner=j_inner(threads,count); /* phase 1's share */
          reserve(largest,threads,j_phase1_heap(jobs+i));
-@@ -1475,9 +1479,13 @@ static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
+@@ -1475,9 +1480,13 @@ static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
           * n-byte copy when it inverts a wide column in place. Was w = n for COLUMN blocks above 2^24 bytes. */
          size_t c=j_scratch_size(jobs+i);
          if(c>scratch) scratch=c;

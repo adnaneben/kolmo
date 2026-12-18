@@ -89,15 +89,16 @@ static void links(void *ctx,int id,int worker) {
  * the same value the 32-bit links hold (v>>8 plus the high bits, or rank+1 in wide mode); the output bytes are the
  * same. An entry is local << 8 | c, INV_W = INV_K + 8 bits, packed back to back (entry i at bit INV_W*i, little-
  * endian); chk sits before the entries in the scratch. Size (b4_inverse_scratch()): 1 KiB per block plus
- * INV_W(n+2)/8 bytes: with INV_K = 14, 2.75n + n/16 = 2.81n instead of 4(n+1); for one 64 MiB block 184 MiB
- * instead of 256.
+ * INV_W(n+2)/8 bytes: with INV_K = 16 (INV_W = 24), 3n + n/64 = 3.02n instead of 4(n+1); for one 64 MiB block
+ * 193 MiB instead of 256. (INV_K = 14, 22-bit entries, would give 2.81n, but its 4 MiB chk misses the cache on the
+ * walk: +42% inverse time at one thread, INV_K = 12 +78%; lanes/M.md.)
  *
  * Literature: this is a rank directory, the textbook way to answer rank queries in small space: a sampled table of
  * absolute counts per block plus a short count inside the block (Jacobson, "Space-efficient static trees and graphs",
  * FOCS 1989; for the BWT, Ferragina and Manzini, "Opportunistic data structures with applications", FOCS 2000, whose
  * occurrence counts per bucket play the role of chk). Here the in-block count is not computed by a scan: it is
  * stored, precomputed, beside the byte, so a step of the walk costs one load of the entry and one load of chk
- * (1 KiB per 2^14 rows: 4 MiB for 64 MiB, which stays in the L2 cache), as the 32-bit links' narrow mode costs one
+ * (1 KiB per 2^16 rows: 1 MiB for 64 MiB, which stays in the L2 cache), as the 32-bit links' narrow mode costs one
  * load of the link and one of starts[]. The other routes are measured in lanes/M.md.
  *
  * The primary row (never visited by a valid chain) gets the entry 0 (byte 0, local 0), and one extra row n+1 the
@@ -330,7 +331,8 @@ static void walk(void *ctx,int id,int worker) {
  *
  * How: the inverse permutation is a linked list, and the walk is list ranking. A ruling set (Reid-Miller, "List
  * ranking and list scan on the Cray C-90", SPAA 1994; also Sibeyn, "Ultimate parallel list ranking?", HiPC 1999;
- * JaJa, "An Introduction to Parallel Algorithms", 1992, section 3.1) cuts the list at chosen nodes, the rulers; each
+ * JaJa, "An Introduction to Parallel Algorithms", Addison-Wesley 1992, chapter 3, list ranking) cuts the list at
+ * chosen nodes, the rulers; each
  * ruler walks its piece of the list until it reaches the next ruler, recording the length; a short sequential pass
  * then gives every ruler its rank (here: its text position), and every piece is moved to its place. Here the rulers
  * are the frame's sampled rows (positions known), row 0 (position n) and M more rows spread evenly over 1..n
@@ -354,9 +356,9 @@ static void walk(void *ctx,int id,int worker) {
  * whatever the thread count. The stop test of each step (is this row a ruler?) is a 1-bit filter in L1 (32 KiB for
  * 4096 rulers) and, on a hit, an open-addressing hash table; neither is on the chain's critical path. */
 #ifdef P4J_TEST_SCALE
-enum { RULE_C=256, RULE_MIN=1<<12 };
+enum { RULE_C=256, RULE_MIN=1<<12, INV_THREAD_MIN=1<<10 };
 #else
-enum { RULE_C=1<<14, RULE_MIN=1<<20 };
+enum { RULE_C=1<<14, RULE_MIN=1<<20, INV_THREAD_MIN=1<<16 };
 #endif
 enum { RULE_ROWS=64 }; /* the P4J frame stores at most 16 rows per block; P4B1 one */
 typedef struct { uint32_t start,end,len; } RSub;
@@ -596,7 +598,9 @@ int b4_inverse(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,const i
     int count=1+(n-1)/step;
     for(int i=0;i<count;i++) if(rows[i]<1 || rows[i]>n) return -1;
     threads=threads<1?1:threads>MAX_TEAM?MAX_TEAM:threads;
-    if(n<65536) threads=1;
+    /* CLAUDE 2026-12-18 (lane M): INV_THREAD_MIN (65536, as before; 1024 in P4J_TEST_SCALE builds, so that the tests
+     * reach the threaded counting and the ruling-set walk with small inputs); was the literal 65536 */
+    if(n<INV_THREAD_MIN) threads=1;
     Jobs j={.src=src,.out=out,.map=(uint32_t *)a,.rows=rows,.n=n,
             .step=step,.count=count,.tiles=SUB*threads}; /* CLAUDE 2026-12-18 (lane M) M3: was .tiles=threads */
     if(n>INV_COMPACT_MIN) {

@@ -8,6 +8,7 @@
 #     bench  inv_bench: the inverse of this tree against the inverse of commit 7514f1ad (old_b4_inverse), one column
 #     tsan   inv_bench under ThreadSanitizer (the ruling-set walk on 2-8 threads)
 #     san    inv_bench under ASan + UBSan
+#     clitsan  p4j-m-tsan: the command line under ThreadSanitizer (decode at 4 threads; the frame patch applied)
 #   default: cli bench
 set -eu
 cd "$(dirname "$0")/.."
@@ -50,5 +51,17 @@ san() {
     F="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all"
     suffix="_san"; old $F
     run $CC -std=c11 -Wall -Wextra $F -I"$here" -I"$root/src" "$here/probes-m/inv_bench.c" "$here/inverse.c" "$here/sort.c" "$root/src/algo/par.c" "$d/old_inverse_san.o" -lpthread -o "$d/inv_bench_san"
+}
+lentest() { # len_test at test scale: native, scalar, ASan+UBSan (FLAGS from $LT_FLAGS appended)
+    for v in native scalar san; do
+        case $v in native) F="-O2" ;; scalar) F="-O2 -DP4J_SCALAR" ;; san) F="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all" ;; esac
+        suffix="_lt_$v"; old $F -DP4J_TEST_SCALE
+        # shellcheck disable=SC2086
+        run $CC -std=c11 -Wall -Wextra -Werror $F -DP4J_TEST_SCALE -I"$here" -I"$root/src" "$here/probes-m/len_test.c" "$here/inverse.c" "$here/sort.c" "$root/src/algo/par.c" "$d/old_inverse_lt_$v.o" -lpthread -o "$d/len_test_$v"
+    done
+}
+clitsan() {
+    # shellcheck disable=SC2086
+    run $CC -O1 -g -fsanitize=thread -std=c11 -Wall -Wextra -DP4J_CLI_POLICY=B4_PJM_MIX -I"$WRAP" -I"$here" -I"$root/src" "$here/cli.c" $J $LIBS -o "$d/p4j-m-tsan"
 }
 for t in ${*:-cli bench}; do $t; done
