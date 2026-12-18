@@ -308,7 +308,10 @@ static void frame_case(const char *kind,const uint8_t *x,unsigned n,int policy,i
     unsigned big=inspect(f1,z1,n,policy,&modes,&longest);
     /* CLAUDE 2026-12-17 (lane R2): the PJM policies write versions 5 (plain) and 6 (escape); was 2 and 4. The
      * check names keep "1/2" and "3/4" for the plain and escape versions of either layout. */
-    unsigned version=f1[3],base=policy==B4_P4J?1:5,escv=policy==B4_P4J?3:6;
+    /* CLAUDE 2026-12-18 (lane L): a frame of policies 8-12 without any column block (forced DIRECT_RUN, COPIED, ...)
+     * is now written in the P4J1 layout, versions 1/3 (frame.c pack_j(), one representation per frame); was 5/6. */
+    int layout2=policy!=B4_P4J && (modes&(1u<<COLUMN|1u<<DIFFERENCE|1u<<COPIED_COLUMN));
+    unsigned version=f1[3],base=layout2?5:1,escv=layout2?6:3;
     check(version==(big?escv:base),"F version 3/4 exactly when a run-coded run >= 2^23-1",version,big);
     if(force && !prefilter) check(modes==1u<<method,"F forced mode is the block's mode",modes,method);
     fescaped+=big>0;
@@ -338,8 +341,15 @@ static void frame_case(const char *kind,const uint8_t *x,unsigned n,int policy,i
             check(b4_unpack(h,len,back,n,1)!=0,"F cut frame refused",len,z1);
             free(h);
         }
+        /* CLAUDE 2026-12-18 (lane L): relabelled to the other LAYOUT (1 <-> 5, 3 <-> 6), CRC recomputed: refused
+         * (lanes/R2-verify.md finding 5). A P4J1 frame with a column has coder 0 in it, which P4J2 refuses; one
+         * without a column is valid only as P4J1; a P4J2 frame has a coder byte that P4J1 requires to be 0. */
+        memcpy(g,f1,z1);
+        g[3]=(uint8_t)(version==1?5:version==3?6:version==5?1:3);
+        wr32(g+12,kolmo_crc32c(kolmo_crc32c(kolmo_crc32c(0,g,12),g+16,z1-16),x,n));
+        check(b4_unpack(g,z1,back,n,1)!=0,"F frame relabelled to the other layout (1<->5, 3<->6) refused",version,0);
         free(g);
-        fdamaged+=4;
+        fdamaged+=5; /* CLAUDE 2026-12-18 (lane L): was 4 (the layout relabelling above) */
     }
     char ml[96]=""; /* block modes */
     for(int m=0;m<9;m++) if(modes>>m&1) { strcat(ml,ml[0]?"+":""); strcat(ml,mode_name[m]); }

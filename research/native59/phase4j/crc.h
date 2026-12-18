@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * CLAUDE 2026-12-18 (lane L): new file, not Codex code. p4j_crc32c(crc, p, n): the same value as Kolmo's
+ * kolmo_crc32c(crc, p, n) (CRC-32C, Castagnoli, reflected; crc is the previous value, 0 to start), computed in three
+ * independent streams so that the CPU's CRC instruction is kept busy.
+ *
+ * Why: the encoder profile (lanes/L.md) charged 0.4-0.6 cycles per input byte to the frame's CRC on every file, and
+ * the decoder pays it again on the output. kolmo_crc32c() runs one dependent chain of the 8-byte CRC instruction
+ * (latency about 3 cycles: 0.375 cycles per byte at best); three chains over three thirds of the buffer reach about
+ * one 8-byte step per cycle.
+ *
+ * How (the method of Gopal et al., "Fast CRC computation for iSCSI polynomial using CRC32 instruction", Intel white
+ * paper, 2011; the combination step is textbook GF(2) arithmetic, as in zlib's crc32_combine): the buffer is cut into
+ * A, B, C of L bytes each (plus a tail). With r(c, D) the raw register update over D (no inversions),
+ *     r(c, A B C) = shift(shift(r(c, A), L) ^ r(0, B), L) ^ r(0, C),
+ * where shift(v, L) multiplies v by x^(8L) modulo the polynomial: the CRC is linear in the register and the data.
+ * shift() is computed by square-and-multiply on x^(2^k), bit by bit (multmodp(), x2nmodp(); about 40 us at most per
+ * call, so it is used only for buffers of at least P4J_CRC_MIN bytes). Integer arithmetic only: the value is the
+ * same on every CPU, and builds without the CRC instruction (or with -DP4J_SCALAR) call kolmo_crc32c() itself. */
+#ifndef KOLMO_P4J_CRC_H
+#define KOLMO_P4J_CRC_H
+#include <stdint.h>
+#include <string.h>
+uint32_t kolmo_crc32c(uint32_t crc,const void *buf,size_t len); /* src/arch/crc32c.c (frame.c includes it) */
+#if !defined(P4J_SCALAR) && defined(__aarch64__) && defined(__ARM_FEATURE_CRC32)
+#include <arm_acle.h>
+#define P4J_CRC_HW 1
+static inline uint32_t p4j_crc_step(uint32_t c,uint64_t v) { return __crc32cd(c,v); }
+#elif !defined(P4J_SCALAR) && defined(__x86_64__) && defined(__SSE4_2__)
+#include <nmmintrin.h>
+#define P4J_CRC_HW 1
+static inline uint32_t p4j_crc_step(uint32_t c,uint64_t v) { return (uint32_t)_mm_crc32_u64(c,v); }
+#endif
+#ifdef P4J_CRC_HW
+enum { P4J_CRC_MIN=1<<16 };
+#define P4J_CRC_POLY 0x82f63b78u
+/* a * b modulo the polynomial, reflected (bit 31 is x^0) */
+static uint32_t p4j_multmodp(uint32_t a,uint32_t b) {
+    uint32_t m=1u<<31,p=0;
+    for(;;) {
+        if(a&m) { p^=b; if(!(a&(m-1))) break; }
+        m>>=1;
+        b=b&1?(b>>1)^P4J_CRC_POLY:b>>1;
+    }
+    return p;
+}
+/* x^(8 * len) modulo the polynomial */
+static uint32_t p4j_x8nmodp(size_t len) {
+    uint32_t p=1u<<31,x=1u<<30; /* p = 1, x = x^1 */
+    size_t e=len*8;
+    while(e) { if(e&1) p=p4j_multmodp(x,p); x=p4j_multmodp(x,x); e>>=1; }
+    return p;
+}
+static uint32_t p4j_crc32c(uint32_t crc,const void *buf,size_t len) {
+    if(len<P4J_CRC_MIN) return kolmo_crc32c(crc,buf,len);
+    const uint8_t *p=buf;
+    size_t L=len/24*8; /* three streams of L bytes (a multiple of 8), then the tail */
+    uint32_t a=~crc,b=0,c=0;
+    const uint8_t *A=p,*B=p+L,*C=p+2*L;
+    for(size_t i=0;i<L;i+=8) {
+        uint64_t u,v,w;
+        memcpy(&u,A+i,8); memcpy(&v,B+i,8); memcpy(&w,C+i,8);
+        a=p4j_crc_step(a,u); b=p4j_crc_step(b,v); c=p4j_crc_step(c,w);
+    }
+    uint32_t s=p4j_x8nmodp(L);
+    a=p4j_multmodp(s,a)^b;
+    a=p4j_multmodp(s,a)^c;
+    return kolmo_crc32c(~a,p+3*L,len-3*L);
+}
+#else
+static inline uint32_t p4j_crc32c(uint32_t crc,const void *buf,size_t len) { return kolmo_crc32c(crc,buf,len); }
+#endif
+#endif

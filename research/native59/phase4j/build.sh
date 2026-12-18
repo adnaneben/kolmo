@@ -152,8 +152,11 @@ cli() {
     # CLAUDE 2026-12-17 (lane I): and p4j-i (lane I's frame decisions, default policy B4_PJM_MIX), same four variants
     # CLAUDE 2026-12-17 (lane R2): and p4j-r2 (lanes G, H and I merged; default policy B4_PJM_MIX). The older
     # names are kept for the build commands, but every variant is now built from the merged sources.
-    for v in b c e f i r2; do
-        PV=""; [ $v = b ] && PV="-DP4J_CLI_POLICY=6"; [ $v = e ] || [ $v = f ] || [ $v = i ] || [ $v = r2 ] && PV="-DP4J_CLI_POLICY=B4_PJM_MIX"
+    # CLAUDE 2026-12-18 (lane L): and p4j-l (lane L's frame; default policy B4_PJM_MIX), plus p4j-l-prof: the stage
+    # profiler build (-DP4J_PROF, prof.h; one PROF line per encoder stage on stderr; measurements only, native)
+    run $CC $OPT -std=c11 -Wall -Wextra -DP4J_CLI_POLICY=B4_PJM_MIX -DP4J_PROF -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-l-prof"
+    for v in b c e f i r2 l; do
+        PV=""; [ $v = b ] && PV="-DP4J_CLI_POLICY=6"; [ $v = e ] || [ $v = f ] || [ $v = i ] || [ $v = r2 ] || [ $v = l ] && PV="-DP4J_CLI_POLICY=B4_PJM_MIX"
         run $CC $OPT -std=c11 -Wall -Wextra $PV -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v"
         run $CC $OPT -std=c11 -Wall -Wextra $PV -DP4J_SCALAR -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v-scalar"
         if [ -n "$X86" ]; then

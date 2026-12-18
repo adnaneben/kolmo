@@ -153,6 +153,9 @@ Written by policies 8-12. Everything above holds, with these differences:
   100 runs < 55 m, 100 runs < 70 m) and writes strong (3+1 = 4) when r < 0.55, fast (3) when 0.55 <= r < 0.70, mix
   (2) when r >= 0.70 (`frame.c` `auto_coder()`; why and what it promises: the comment there and lanes/I.md). The
   decoder needs nothing new: the entry and the stream's first byte name the preset, as for every policy.
+  CLAUDE 2026-12-18 (lane L): the thresholds are now 0.45 and 0.80 (100 runs < 45 m: strong; 100 runs < 80 m: fast;
+  else mix), refitted to lane G's model costs (`frame.c` `auto_coder()`, lanes/L.md). An encoder choice only: frames
+  of either rule are valid and decode the same way.
 - **Payload of a column block coded by PJM**: COLUMN and DIFFERENCE: the PJM stream of the m-byte column (`pjm.c`,
   "STREAM": first byte `0x40 | shaped << 2 | preset`, then one arithmetic-coded stream ending in a 4-byte flush);
   COPIED_COLUMN: the u32 m, then that stream. The stream's preset must equal coder - 1, and the stream must be at
