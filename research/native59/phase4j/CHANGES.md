@@ -1926,3 +1926,20 @@ one thread 263-265 -> 382-383 MiB (codec 18 376: now 6-7 MiB above), at four thr
 and 211-216 -> 276-281 MiB at four (codec 18 286). The CSV+JSON inputs lose the 1.4-1.7% P7 had gained there. Panel,
 one thread, bench.py BENCH_REPS=3, mix, p4j-r4f and p4j-r4g back to back (rows `bench/rows-p4j-r4g.tsv`): same
 bytes; encode +0.06%, decode +0.35% on the 30 files (A/A +0.05% / +0.18%): noise.
+
+## Lane S, 2026-12-19 (round 5): fast decode at one thread (same bytes)
+
+CLAUDE 2026-12-19 (lane S). Goal: the fast preset (policy 10) decodes faster than codec 18 at one thread, frames
+byte-identical to p4j-r4g (df85f237); lite, mix and strong not slower. Report: `native-perf-20261217/lanes/S.md`.
+No frame, stream or encoder change: every step changes only how the decoder computes the same bytes.
+
+**S1, inverse.c: the multi-start walk on one thread (`mask_walk()`).** On one thread the inverse walked the frame's
+R = 8 or 16 chains in lockstep (at most 8 or 16 cache misses in flight); 32 or more independent walks are up to 30%
+faster on large columns. The frame stores no more rows, so the extra walks start at rows of unknown position: list
+ranking as in lane M's `rule_walk()` (which runs only on two or more threads), with rulers that need no table (the
+rows congruent to the primary row modulo 2^s; stop test `((r ^ primary) & (2^s - 1)) == 0`), 32 lanes, chunks of
+16 KiB + 128 bytes (lane M's 16 KiB chunks put every lane's writes in the same L1 sets), every sampled row checked by
+a short check walk, and the chains as the fallback for anything that does not check out (same bytes, same verdict;
+argument in the code). Used for one thread, columns of at least 2 MiB with 2..64 sampled rows. `b4_inverse_heap(n,
+1)` now returns the walk's pool and tables (was 0), so `j_decode_bound()` counts them. Proofs and numbers: lanes/S.md
+(step 1).
