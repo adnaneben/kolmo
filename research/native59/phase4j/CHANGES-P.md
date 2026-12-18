@@ -59,6 +59,14 @@ same frames and runs the same code as p4j-p on the panel at 4 threads): totals i
 | 18 small | 28.52 (27.16) | 29.01 (28.29) | -1.7% (-4.0%) |
 | 12 larger | 48.99 (46.66) | 51.68 (48.49) | -5.2% (-3.8%) |
 
+Second session, final binary `bench/bin/p4j-p` against `bench/bin/p4j-r3` twice (A/A: 0.3% all, 0.9% small, 0.2% larger):
+
+| panel | r3 / r3 again | p | change in wall time |
+|---|---|---|---|
+| all 30 | 43.95 / 43.80 (41.32 / 41.07) | 46.61 (43.66) | -5.9% (-5.6%) |
+| 18 small | 30.84 / 30.56 (29.51 / 28.76) | 30.29 (29.25) | +1.4% (-0.4%): within the A/A spread |
+| 12 larger | 46.85 / 46.75 (43.87 / 43.79) | 50.57 (47.03) | -7.5% (-6.8%) |
+
 Where 4T wall goes (profiler build, ms, mix): webster sort 698 model 144 prefilter 8; akiyo sort 390 model 186
 prefilter 51 trial ~15; devstral (two blocks) sort and model; owid_co2.db sort 259 model 102 prefilter 29; fastq sort
 272 model 94 prefilter 31; feather sort 192 model 84 prefilter 21 trial ~12. The frame's own part is the prefilter,
