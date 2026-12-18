@@ -160,7 +160,7 @@ faster, but still encodes 11% slower.
 
 ## Lane L: verifier findings, encoder overhead, auto refit, block count by content
 
-CLAUDE 2026-12-18 (lane L, round 3). Report `.../native-perf-20261217/lanes/L.md`; numbers in `CHANGES-L.md`.
+CLAUDE 2026-12-18 (lane L, round 3). Report `.../native-perf-20261217/lanes/L.md`; numbers in `CHANGES-L.md` (CLAUDE 2026-12-18, lane R3: now `CHANGES.md`, section "Lane L").
 No new frame version: every frame lane L writes decodes with the round-2 decoder. `FORMAT.md`, section "Lane L".
 
 | file | status |

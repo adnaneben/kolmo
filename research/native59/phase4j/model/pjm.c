@@ -20,7 +20,7 @@
  *       decision queue in front of the coder ("THE ENCODER'S DECISION QUEUE"), a per-symbol path table instead of a
  *       tree walk, branch-free length class, recency update and skip rule (mix, fast), the run length by an 8-byte
  *       scan. Decoder: grandchild ids loaded one level ahead (lite, mix). Every change is marked "CLAUDE
- *       2026-12-18 (lane J)"; ../CHANGES-J.md and DESIGN.md, "7.1 Encoder speed (lane J)", have the measurements and
+ *       2026-12-18 (lane J)"; ../CHANGES.md ("Lane J"; was CHANGES-J.md, folded by lane R3) and DESIGN.md, "7.1 Encoder speed (lane J)", have the measurements and
  *       what was tried and dropped (SIMD, a late final map in the decoder, a shorter final-map expression).
  * SOURCES (ideas, not code):
  *   - Run heads and run lengths as separate events: Fenwick, "Block sorting text compression", ACSC 1996;

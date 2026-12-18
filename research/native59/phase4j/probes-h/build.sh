@@ -28,9 +28,11 @@ for t in ${*:-stage_probe stage_ab sort_bench sa_cmp}; do
     # shellcheck disable=SC2086
     stage_probe) $CC $OPT $X -std=c11 -Wall -Wextra -DP4J_SORT_PROBE -I"$here" -I"$root/src" probes-h/stage_probe.c $J $LIBS -o "$d/stage_probe$S" ;;
     # shellcheck disable=SC2086
-    stage_ab) $CC $OPT $X -std=c11 -Wall -Wextra -DP4J_SORT_PROBE -I"$here" probes-h/stage_ab.c sort.c -o "$d/stage_ab$S" ;;
+    # CLAUDE 2026-12-18 (lane R3): stage_ab and sort_bench now link src/algo/par.c with -I src: sort.c needs it since
+    # lane K (threaded sort, K1); lane K reported that these two targets no longer linked.
+    stage_ab) $CC $OPT $X -std=c11 -Wall -Wextra -DP4J_SORT_PROBE -I"$here" -I"$root/src" probes-h/stage_ab.c sort.c "$root/src/algo/par.c" -lpthread -o "$d/stage_ab$S" ;;
     # shellcheck disable=SC2086
-    sort_bench) $CC $OPT $X -std=c11 -Wall -Wextra -I"$here" probes-h/sort_bench.c sort.c probes-h/sort_f_renamed.c -o "$d/sort_bench$S" ;;
+    sort_bench) $CC $OPT $X -std=c11 -Wall -Wextra -I"$here" -I"$root/src" probes-h/sort_bench.c sort.c probes-h/sort_f_renamed.c "$root/src/algo/par.c" -lpthread -o "$d/sort_bench$S" ;;
     # shellcheck disable=SC2086
     inv_bench) $CC $OPT $X -std=c11 -Wall -Wextra -I"$here" -I"$root/src" probes-h/inv_bench.c sort.c inverse.c "$root/src/algo/par.c" -lpthread -o "$d/inv_bench$S" ;;
     # shellcheck disable=SC2086
