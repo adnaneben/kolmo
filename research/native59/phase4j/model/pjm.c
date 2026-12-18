@@ -222,7 +222,7 @@ typedef struct {
     uint16_t dcls;     /* depth class of the node: min(depth, 7) */
     int32_t w[4];      /* mixing weights of this node */
     /* CLAUDE 2026-12-18 (lane Q): byte offset of this node's first final-map row in Model.apt (v * 27 * 90), set by
-     * nodes_init() for fast and strong; the lean decoder (THE LEAN DECODER WALK below) reads it from the record it already
+     * seg_begin() for the fast decoder only; the lean decoder (THE LEAN DECODER WALK below) reads it from the record it already
      * loads for t0 and w instead of multiplying the node id by two constants (one register and two multiplies
      * fewer per prediction). Was the first of two padding words; the record stays 32 bytes. */
     uint32_t aptoff;
@@ -252,10 +252,6 @@ typedef struct {
     uint8_t path[256][MAX_DEPTH];
     unsigned nnodes;                /* CLAUDE 2026-12-17 (lane G): inner nodes of the tree (node ids 0..nnodes-1) */
     unsigned maxd;                  /* CLAUDE 2026-12-18 (lane Q): deepest leaf of the tree (tree_from_depths()) */
-    /* CLAUDE 2026-12-18 (lane Q): decoder, fast preset only (THE LEAN DECODER WALK below): the first 21 code bits of each
-     * symbol spread three bit positions apart, spread[c] bit 3k = bit k (from the root) of c's code word. Written
-     * by sym_init() when c first heads a run; read only for symbols that have (the current one and c1, c2). */
-    uint64_t spread[256];
     unsigned t2bits;                /* log2 of the slots of t2 used for this segment (t2_bits(), lane E) */
     uint8_t seen[256];              /* CLAUDE 2026-12-17 (lane G): 1 when the symbol's rows are initialised */
     uint8_t lastlen[256];           /* class of the length of each symbol's previous run */
@@ -267,8 +263,6 @@ typedef struct {
     uint16_t tr[81][8][4];          /* strong only: by recency state of 4 symbols, depth class, rank class */
     /* per-symbol rows, initialised when the symbol first heads a run (sym_init()) */
     uint32_t t1[256][NODES];        /* by current symbol and node: what follows this symbol */
-    /* CLAUDE 2026-12-18 (lane Q): decoder (lite, mix, fast): st[t1[s][v] >> 20], kept up to date (SCACHE) */
-    int16_t s1c[256][NODES];
     /* CLAUDE 2026-12-17 (lane G): la and apl keep lane D's order [step][symbol]: the first step (e = 0, most
      * runs end there) of every symbol then sits in 8 KiB of la and 23 KB of apl. A first version of this lane
      * used [symbol][step] so that sym_init() could fill one block per symbol; that spread the e = 0 cells over
@@ -280,6 +274,16 @@ typedef struct {
     uint16_t apt[NODES * 27][APM_KNOTS]; /* final map by node and recency state of 3 symbols (run heads) */
     /* strong only */
     uint32_t t2[1 << T2_BITS];      /* by hash(current symbol, previous symbol) + node */
+    /* CLAUDE 2026-12-18 (lane Q): the decoder's two additions sit at the END of the record, so that every field
+     * before them keeps lane J's offset and the encoder, which never touches them, keeps its memory layout.
+     * (Placing them there was also tried as a cure for the strong decoder's 5.6% more instructions (lanes/Q.md):
+     * it is not the cause.) */
+    /* decoder (lite, mix, fast): st[t1[s][v] >> 20], kept up to date (SCACHE) */
+    int16_t s1c[256][NODES];
+    /* decoder, fast preset only (THE LEAN DECODER WALK below): the first 21 code bits of each symbol spread three
+     * bit positions apart, spread[c] bit 3k = bit k (from the root) of c's code word. Written by sym_init() when c
+     * first heads a run; read only for symbols that have (the current one and c1, c2). */
+    uint64_t spread[256];
 } Model;
 
 /* CLAUDE 2026-12-17 (lane G): the work area of one call: the constant tables and one model (pjm_enc_ws() keeps
@@ -398,7 +402,6 @@ static void nodes_init(Model *M, int preset) {
     for (unsigned v = 0; v < M->nnodes; v++) {
         M->nd[v].t0 = 32768;
         for (int i = 0; i < 4; i++) M->nd[v].w[i] = W_INIT;
-        M->nd[v].aptoff = v * 27u * (unsigned)sizeof M->apt[0]; /* CLAUDE 2026-12-18 (lane Q): see Node */
     }
     if (preset >= PJM_FAST) apm_fill(M->apt, (size_t)M->nnodes * 27);
 }
@@ -1195,6 +1198,11 @@ PJM_INLINE int seg_begin(const Tables *S, Seg *g, const int preset, const int de
     if (dec) nodes_init(M, preset); /* the encoder initialised them when it built the tree */
     if (dec && PJM_SCACHE(preset))
         for (unsigned v = 0; v < M->nnodes; v++) M->nd[v].s0c = S->st[M->nd[v].t0 >> 4];
+    /* CLAUDE 2026-12-18 (lane Q): Node.aptoff, for the lean fast decoder only. It was set in nodes_init() for
+     * every preset at first; that one store in nodes_init() (inlined into every decoder) changed the strong
+     * decoder's register allocation and cost it 5.6% more decode instructions (found by bisection, lanes/Q.md). */
+    if (dec && preset == PJM_FAST && PJM_DEC_LEAN(PJM_FAST))
+        for (unsigned v = 0; v < M->nnodes; v++) M->nd[v].aptoff = v * 27u * (unsigned)sizeof M->apt[0];
     unsigned cur = dec ? 0 : g->x[0];
     if (dec) {
         unsigned v = 0;
