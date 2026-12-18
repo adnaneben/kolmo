@@ -393,6 +393,55 @@ slower: met (every preset is slightly faster).
 A -15% fast decode needs a shorter decision-to-prediction chain: for example predicting two levels ahead (four
 grandchildren) or a cheaper final map, which changes the bytes. Not done.
 
+### 7.2 Decoder speed and fixed costs (lane Q, CLAUDE 2026-12-18)
+
+Cycles per input byte of the model stage alone (`pjcyc`, user+system cycles, median of three alternations of three
+repetitions, base and new run back to back), on four block-sorted strings (webster's second block, owid_co2.db,
+bf16 weights, akiyo; 45.6 MB), arm64, `-O3 -mcpu=native`, machine shared but quiet (load about 3). Base = lane J /
+round 3 (`7514f1ad`):
+
+| Preset | decode before | decode after | change | decode instr/B before -> after | encode before -> after |
+|---|---:|---:|---:|---:|---:|
+| lite | 60.4 | 51.0 | -15.6% | 235.3 -> 217.1 | 35.0 -> 35.1 |
+| mix | 75.8 | 70.3 | -7.3% | 386.9 -> 353.5 | 49.4 -> 49.4 |
+| fast | 107.6 | 97.7 | -9.2% | 495.9 -> 488.8 | 62.5 -> 62.3 |
+| strong | 148.3 | 148.3 | 0% | 786.1 -> 786.3 | 88.4 -> 88.6 |
+
+Same bytes in every preset (175 streams: 33 strings and two tiny inputs x 5 presets, encoder at 1 and 4 threads,
+work area pre-filled with 00, FF and A5; decoded at 1 and 4 threads).
+
+**Where the decode cycles go (before).** A regression of decode cycles on decision counts over the 33 strings
+(fast): about 37.5 cycles per tree level of a run head (79% of the decode), 43 per run, 48 per later length step;
+lite 20.9 and mix 26.1 per tree level. The final map of fast's head costs about 22 of its 107 c/B. Removing every
+head update made lite only 20% faster, decoding two or four segments in lock step made fast 5 to 6% slower, and a
+two-level look-ahead (four grandchildren predicted per level) cost +60% instructions and +22% cycles. So the decoder
+is bound by the latency of one tree level (decision -> chosen child -> its prediction), not by its instruction count
+or by memory.
+
+**What changed (same bytes; `pjm.c`, "THE LEAN DECODER WALK").** Stretch caches next to the counters (`Node.s0c`,
+`Model.s1c`), so a prediction no longer waits for a counter load and then a table load; a prediction carried in two
+registers; for fast the recency state carried down the walk (`t90`, `spread`) instead of read from `ins` (64 KiB no
+longer built); the skip rule by mask for fast too; the two final-map knots as one 32-bit word; lite's decoder skips
+the recency list (lite never reads it) and writes runs with 8-byte stores.
+
+**Fixed cost per call** (2-byte block, thousands of instructions, encode / decode): lite 241 / 231 -> 60 / 56; mix
+241 / 231 -> 60 / 57; fast 303 / 321 -> 124 / 134; strong 325 / 343 -> 146 / 167. The constant tables are now built
+at build time (`pjm_tables.h`, section 2.6). What remains is listed in section 9 ("Small blocks").
+
+**Targets of the lane.** Lite decode -15%: met (-15.6%). Mix decode -8%: missed narrowly (-7.3% here, -8.0% in an
+earlier run of the same code; the whole codec gains less, lanes/Q.md). Fast decode -15%: missed (-9.2%). Mix encode
+46 -> 43: not reached (no change). No stream change was made: the byte-changing route (allowed for fast, strong and
+auto within +0.05% for at least 20% fewer cycles) cannot pay; removing fast's head final map altogether, which
+costs +1% in bytes, saves only 21% of the decode cycles.
+
+**Tried and not kept** (each measured back to back): lock step of 2 and 4 segments (+5 to 6%); two-level
+look-ahead (+22%); the coder on an offset interval (r = hi - lo, d = code - lo; +2.5%); the walk as an out-of-line
+function; branch-free leaf handling (+2.5%); the clamp as an unlikely branch (+2%); a cached product w0 * s0 (+1%);
+8-byte run stores for mix and fast (within noise); stretch caches in the mix ENCODER (+10% instructions, no gain).
+One trap, found by bisection: setting `Node.aptoff` in `nodes_init()` for every preset (one store, inlined into
+every decoder) changed the strong decoder's register allocation and cost it 5.6% more instructions; it is now set
+for the lean fast decoder only.
+
 ## 8. Tests (`test.sh`, logs summarised in lanes/D.md)
 
 | Step | What | Normal build | AddressSanitizer + UBSan |
@@ -403,6 +452,9 @@ grandchildren) or a cheaper final map, which changes the bytes. Not done.
 
 The damaged-stream step uses the first 256 KiB of blocks larger than that, so it does not exercise damage deep inside
 a 32 MiB block.
+
+CLAUDE 2026-12-18 (lane Q): `test.sh` has a thirteenth step, `tables`: the committed `pjm_tables.h` must equal what
+`gentables` prints from `pjm.c`'s `tables_init()`. All thirteen steps pass with lane Q's code (lanes/Q.md).
 
 ## 9. Not done
 
