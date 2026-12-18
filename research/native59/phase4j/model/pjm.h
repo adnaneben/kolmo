@@ -12,7 +12,7 @@
  * Properties the frame can rely on:
  *  - Integer arithmetic only. The bytes depend on the input and the preset, never on the CPU or on threads.
  *  - Single forward pass over the model (the encoder adds one counting pass to shape the symbol tree).
- *  - One state of a fixed size (pjm_state_bytes(), 2,504,772 bytes) that holds the whole model and its O(1)
+ *  - One state of a fixed size (pjm_state_bytes(); lane D's figure was 2,504,772 bytes, see lane J's note below) that holds the whole model and its O(1)
  *    tables; nothing grows with n. Lane D's note said "one heap allocation per call; every call initialises all of
  *    it". CLAUDE 2026-12-17 (lane F): corrected to what the code does since lane E (lanes/E-verify.md, finding 3):
  *     - allocation: pjm_dec() and pjm_enc_ws(..., ws = NULL, ...) (so pjm_enc() and pjm_enc_preset()) allocate the
@@ -42,7 +42,14 @@
  *       for the nodes of the tree only, `ins` only for fast and strong. Lite and mix touch about 60 KB plus
  *       2.7 KB per distinct run head; fast and strong add 2.4 KB per tree node (apt) and 64 KB (ins); strong adds
  *       t2 (256 KB to 1 MiB by segment length).
- *  - n may be 0 .. 2^31-1. The largest block tested is 45,621,044 bytes.
+ *  - n may be 0 .. 2^31-1. CLAUDE 2026-12-18 (lane J): corrected (R2-verify's note): lane D's "largest block tested
+ *    is 45,621,044 bytes" is out of date. Blocks of 64 MiB (round 2) and 128 MiB (R2-verify) have been round-tripped
+ *    through the frame; lane J round-tripped all 33 block-sorted panel strings (up to 33,554,432 bytes) and one
+ *    67,108,864-byte string (two of them joined) with every preset at 1 and 4 threads (lanes/J.md).
+ *  - CLAUDE 2026-12-18 (lane J): the encoder is faster with the same bytes (pjm.c, "THE ENCODER'S DECISION QUEUE",
+ *    and DESIGN.md, "Encoder speed (lane J)"). For the frame: pjm_state_bytes() grows by 6,144 bytes (the
+ *    encoder's per-symbol path table, 256 x MAX_DEPTH bytes), from 2,505,292 to 2,511,436 bytes on arm64; the
+ *    encoder also uses 4 KB more stack per segment task (its decision queue). No interface or stream change.
  *  - The decoder validates everything it reads: a malformed stream returns nonzero and never reads outside
  *    in[0..z) or writes outside bwt[0..n). It is not a checksum: a damaged stream that still parses decodes to
  *    wrong bytes, so the frame keeps its own integrity check.
