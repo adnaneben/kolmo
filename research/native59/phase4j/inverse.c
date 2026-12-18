@@ -20,6 +20,9 @@ typedef struct {
     int n,step,count,tiles,wide,tasks; /* CLAUDE 2026-12-17 (lane C): tasks = number of chain groups */
     uint32_t starts[256],bins[MAX_TEAM][256];
     int bad[MAX_TEAM];
+    /* CLAUDE 2026-12-18 (lane K) K3: wide mode only: tbl[k] = the byte whose LF range holds row k<<sh (see visit()) */
+    int sh;
+    uint8_t tbl[(1<<12)+2];
 } Jobs;
 
 static void histogram(void *ctx,int id,int worker) {
@@ -44,7 +47,17 @@ static void links(void *ctx,int id,int worker) {
 static inline uint32_t visit(const Jobs *j,uint32_t row,uint8_t *out,int mode) {
     uint32_t v=j->map[row],c=(uint8_t)v;
     if(mode==2) {
-        *out=j->src[row-(row>=(uint32_t)j->rows[0])];
+        /* CLAUDE 2026-12-18 (lane K) K3: the byte of this row is the one whose range of LF values holds v-1 = LF(row)
+         * (links() gives every row of byte c an LF value in [starts[c], starts[c]+count[c])): the largest c with
+         * starts[c] <= v-1, found from tbl and, when a 2^sh-row cell holds a range boundary, a binary search between
+         * the bytes at the cell's two ends. Was *out = src[row - (row >= rows[0])], a read of the column, which forced
+         * b4_inverse() to copy the column (n bytes) when it inverts in place (src == out). The chain itself (v) is
+         * unchanged, and the byte is off its critical path. The primary row (never visited by a valid chain; its
+         * map entry is a copy of row 0's) gives the byte of the row before it, as the old column read did. */
+        uint32_t r=(row==(uint32_t)j->rows[0]?j->map[row-1]:v)-1,k=r>>j->sh;
+        int lo=j->tbl[k],hi=j->tbl[k+1];
+        while(lo<hi) { int mid=(lo+hi+1)>>1; if(j->starts[mid]<=r) lo=mid; else hi=mid-1; }
+        *out=(uint8_t)lo;
         return v;
     }
     *out=(uint8_t)c;
@@ -144,11 +157,18 @@ int b4_inverse(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,const i
      * rank. Never read uninitialised scratch during the bounded walk. */
     kolmo_par_for(threads,j.tiles,links,&j);
     j.map[rows[0]]=j.map[0];
-    uint8_t *copy=NULL;
-    if(j.wide && src==out) {
-        copy=malloc((size_t)n);
-        if(!copy) return -2;
-        j.src=memcpy(copy,src,(size_t)n);
+    /* CLAUDE 2026-12-18 (lane K) K3: was: in wide mode with src == out, a copy of the column (malloc(n)), because
+     * visit() read the column during the walk; now visit() takes the byte from the LF value, using this table. */
+    if(j.wide) {
+        int bits=0;
+        while(bits<31 && ((uint32_t)n-1)>>bits) bits++;
+        j.sh=bits>12?bits-12:0;
+        int c=0;
+        for(uint32_t k=0;k<=(((uint32_t)n-1)>>j.sh)+1;k++) {
+            uint64_t r=(uint64_t)k<<j.sh;
+            while(c<255 && j.starts[c+1]<=r) c++;
+            j.tbl[k]=(uint8_t)c;
+        }
     }
     /* CLAUDE 2026-12-17 (lane C): one task per thread when there are enough chains, never more than MAX_LANES
      * chains in a task (Codex: one task per LANES=4 chains). With one thread and R <= 16 rows, one task walks
@@ -156,7 +176,6 @@ int b4_inverse(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,const i
     j.tasks=threads<count?threads:count;
     if(j.tasks<(count+MAX_LANES-1)/MAX_LANES) j.tasks=(count+MAX_LANES-1)/MAX_LANES;
     kolmo_par_for(threads,j.tasks,walk,&j);
-    free(copy);
     for(int i=0;i<threads;i++) if(j.bad[i]) return -1;
     return 0;
 }

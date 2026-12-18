@@ -13,4 +13,10 @@ int b4_inverse(const uint8_t *, uint8_t *, int32_t *, int, int, const int32_t *,
  * Codex's P4B1 frame keeps passing 4 MiB). New: b4_forward_col(src, a, n, step, rows, threads) leaves the
  * column in the first n bytes of a instead of a separate buffer (sort.c). */
 int b4_forward_col(const uint8_t *, int32_t *, int, int, int32_t *, int);
+/* CLAUDE 2026-12-18 (lane K): b4_sa(), b4_forward() and b4_forward_col() now sort one block on `threads` threads
+ * (sort.c K1; the suffix array, column and rows are the same at any thread count). b4_sort_par_heap(n, threads)
+ * is the heap the threaded sort uses beyond the one-thread sort's (0 when threads < 2 or n is too short to be
+ * threaded); a caller that bounds its memory (frame.c encode_task()) adds it when it passes threads >= 2. */
+#include <stddef.h>
+size_t b4_sort_par_heap(int, int);
 #endif
