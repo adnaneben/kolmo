@@ -37,4 +37,7 @@ cc $SAN -I. -I"$root/src" pjtest.c pjm.c $PAR -o "$d/pjtest-san"
 cc $W -DPJM_SEG_BYTES=4096 -I. -I"$root/src" pjtest.c pjm.c $PAR -o "$d/pjtest-seg"
 cc $SAN -DPJM_SEG_BYTES=4096 -I. -I"$root/src" pjtest.c pjm.c $PAR -o "$d/pjtest-seg-san"
 cc $W -I. -I"$root/src" pjcyc.c pjm.c $PAR -o "$d/pjcyc"
-echo "built: $d/pjbwt $d/pjdrive $d/pjdrive-stats $d/pjtest $d/pjtest-san $d/pjtest-seg $d/pjtest-seg-san $d/pjcyc"
+# CLAUDE 2026-12-18 (lane Q): gentables prints pjm_tables.h (the model's constant tables, from pjm.c's
+# tables_init()); test.sh step "tables" regenerates it and compares it with the committed file.
+cc $W -I. -I"$root/src" gentables.c $PAR -o "$d/gentables"
+echo "built: $d/pjbwt $d/pjdrive $d/pjdrive-stats $d/pjtest $d/pjtest-san $d/pjtest-seg $d/pjtest-seg-san $d/pjcyc $d/gentables"
