@@ -1,0 +1,7 @@
+fixture,bytes,threads,checks,result
+exhaustive_binary,0-15,all,65535,pass
+ramp2,16777215,2,2,pass
+ramp7,16777216,4,2,pass
+ramp3,16777217,8,2,pass
+ramp1,16777217,10,2,pass
+ramp256,134217728,16,2,pass
