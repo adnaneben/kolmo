@@ -48,7 +48,7 @@
  * (implicit smallest terminal), so any correct change gives the same order; every change below also keeps every
  * intermediate result of SA-IS (same seeds, same names, same reduced texts), so the work done is Codex's, only
  * cheaper per step. Measured per stage with probes-h/stage_ab.c (sort_probe.h) on 32 MiB blocks of four large
- * panel files; lanes/H.md has the tables, CHANGES-H.md the before/after numbers. The changes, marked H1-H7:
+ * panel files; lanes/H.md has the tables, CHANGES-H.md the before/after numbers (CLAUDE 2026-12-17, lane R2: now CHANGES.md "Lane H"). The changes, marked H1-H7:
  *
  *  H1  Fused column. The last right-to-left induction sweep of the byte level already reads, for every slot j,
  *      the byte before the suffix in it (x = T[SA[j]-1], to induce SA[j]-1); that byte IS the BWT column at j.

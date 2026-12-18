@@ -54,7 +54,7 @@ the decoder can run them on separate threads (`pjm_dec_t`, `pjm_enc_t`; same byt
 and K-1 little-endian u32 lengths of segments 0..K-2 follow (each at least 4; the last segment, the rest, at least 4).
 A block under 8 MiB has K = 1 and a 1-byte header, so its stream is lane F's byte for byte apart from byte 0. The
 empty block is the one byte `0x80 | preset`. Version 1 streams are refused. The pjm.c header comment is the
-reference; `CHANGES-G.md` has the measurements.
+reference; `CHANGES-G.md` has the measurements (CLAUDE 2026-12-17, lane R2: now `../CHANGES.md`, section "Lane G").
 
 ## 2. The model
 

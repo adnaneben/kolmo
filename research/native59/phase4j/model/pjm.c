@@ -15,7 +15,7 @@
  *       predictions before the current decision is known, state initialised by use, threads. The model itself
  *       (contexts, counters, constants, the arithmetic of every prediction and update) is unchanged: a segment of
  *       a version 2 stream holds exactly the bytes a version 1 stream of the same bytes held after its first byte.
- *       Section "LANE G" below says what changed and why; CHANGES-G.md has the numbers.
+ *       Section "LANE G" below says what changed and why; CHANGES-G.md has the numbers (CLAUDE 2026-12-17, lane R2: now ../CHANGES.md "Lane G").
  * SOURCES (ideas, not code):
  *   - Run heads and run lengths as separate events: Fenwick, "Block sorting text compression", ACSC 1996;
  *     Abel, "Post BWT stages of the Burrows-Wheeler compression algorithm", SPE 40(9), 2010 (lengths as

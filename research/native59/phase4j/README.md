@@ -127,7 +127,7 @@ runs"); every other frame, P4B1 included, keeps its bytes. Report `.../native-pe
 ## Lane I: frame decisions (blocks up to 64 MiB, cheaper small-input trial, auto preset rule, one encoding per frame)
 
 CLAUDE 2026-12-17 (lane I, round 2 of the programme, steered by cycles). Report
-`.../native-perf-20261217/lanes/I.md`; numbers in `CHANGES-I.md` (a file of its own, so that the three round-2 lanes
+`.../native-perf-20261217/lanes/I.md`; numbers in `CHANGES-I.md` (CLAUDE 2026-12-17, lane R2: now folded into `CHANGES.md`, section "Lane I") (a file of its own, so that the three round-2 lanes
 do not collide in `CHANGES.md`). The frame keeps versions 1 to 4; `FORMAT.md` lists the three changes at the top.
 
 | file | status |

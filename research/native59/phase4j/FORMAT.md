@@ -28,6 +28,12 @@
 > 3. **Policy 12 (`B4_PJM_AUTO`)** picks strong, fast or mix per block from the column's runs per byte (section
 >    "Version 2"). Same entries and streams; only the encoder's choice changed.
 
+> **CLAUDE 2026-12-17 (lane R2, integration of lanes G, H, I): versions 5 and 6 replace 2 and 4.** Lane G's PJM
+> writes stream version 2 (up to 8 independent segments per block) and refuses version 1 streams. Policies 8-12 now
+> write **version 5** (the P4J2 layout with PJM stream version 2 columns) or **6** (version 5 with the long-run
+> escape). Versions 2 and 4 are refused (this decoder has no PJM version 1 model); 1 and 3 are unchanged. The
+> decoder reads P4B1 and P4J versions 1, 3, 5 and 6. Section "Versions 5 and 6" at the end.
+
 P4J1 is the frame written by policy `B4_P4J` (= 7) of `phase4j/frame.c`. It is P4B1 (Codex, `phase4b/frame.c`,
 commit `e998066d`) with larger blocks, 32-bit entry fields and sampled rows. The block modes, their payloads and the
 CRC are P4B1's, unchanged. Policies 0-6 still write P4B1 frames with the same bytes as before; `b4_unpack()` reads
@@ -231,3 +237,38 @@ block's bytes left); PJM's run lengths (`model/pjm.c`: exponent at most 31, 32-b
 bytes left); the run coder's ranks (at most 255 by construction); KRANS (`src/algo/krans.c`: size_t lengths,
 variable-length stream sizes); the inverse's rank counts (its `wide` mode above 2^24, lane C). None has a limit
 below 2^32 - 1 other than the ones listed.
+
+## Versions 5 and 6: PJM stream version 2 (lane R2, Claude 2026-12-17)
+
+Lane G (`model/pjm.c`, "STREAM"; lanes/G.md) changed the PJM stream, and its decoder refuses the old one. The frame
+therefore has two new versions; nothing else in the layout changes.
+
+| version | layout | column coders | run coder | written by |
+|---:|---|---|---|---|
+| 1 | P4J1 (entry byte 7 = 0) | run coder only | plain | policy 7 |
+| 3 | P4J1 | run coder only | long-run escape | policy 7 |
+| 2 | P4J2 (entry byte 7 = coder) | PJM stream version 1 | plain | lanes E to I; **refused now** |
+| 4 | P4J2 | PJM stream version 1 | escape | lanes E to I; **refused now** |
+| 5 | P4J2 | PJM stream version 2 | plain | policies 8-12 |
+| 6 | P4J2 | PJM stream version 2 | escape | policies 8-12, when a run-coded stream needs the escape |
+
+- **Magic** `50 34 4A 05` or `50 34 4A 06`. Everything in "Version 2" and "Long runs" holds with 5 for 2 and 6 for 4:
+  the escape version is written exactly when a run-coded stream of the frame uses the escape, and a version 6 frame
+  without an escape is refused (one representation per frame).
+- **PJM stream version 2** (lane G): first byte `1 0 (K-1) S0 0 preset` (bit 7 set, bit 3 clear, so
+  `(b & 0x88) == 0x80`); a block of m bytes is cut into K = `pjm_segments(m)` = min(8, max(1, floor(m / 4 MiB)))
+  segments, segment k covering bytes floor(m k / K) .. floor(m (k+1) / K) - 1; for K > 1 byte 1 holds the shaped flags of segments
+  1..K-1 and then K-1 u32 segment lengths follow; each segment is coded alone (own model state, tree and coder
+  flush). The decoder refuses K != `pjm_segments(m)`, reserved bits, flags above K, a segment shorter than 4 bytes
+  and lengths that do not add up to the stream. Blocks under 8 MiB have K = 1 and the same stream length as
+  before (only the first byte differs).
+- **Size cost**: on the 30 panel files at most +0.047% per preset (lane G; blocks of 8 MiB or more). With lane I's
+  blocks up to 64 MiB a block has at most 8 segments of 4 to 8 MiB each.
+- **Threads**: both directions give each block threads / k of the threads (`frame.c` `j_inner()`; k = blocks), and
+  PJM uses them for the segments (`pjm_enc_t`, `pjm_dec_t`). The bytes do not depend on the thread count. At one
+  thread nothing changes.
+- **Memory**: one model state per running segment task: the bounds count min(inner, K) states
+  (`pjm_state_bytes()` each) for a PJM column, against one before; at one thread the bounds are unchanged. The
+  encoder's extra states live while the sort order buffer holds the column (the sorter's buffers are freed by
+  then).
+
