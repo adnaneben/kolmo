@@ -73,8 +73,9 @@ static inline uint32_t p4j_crc_step(uint32_t c,uint64_t v) { return __crc32cd(c,
 #define P4J_CRC_HW 1
 static inline uint32_t p4j_crc_step(uint32_t c,uint64_t v) { return (uint32_t)_mm_crc32_u64(c,v); }
 #endif
-#ifdef P4J_CRC_HW
-enum { P4J_CRC_MIN=1<<16 };
+/* CLAUDE 2026-12-18 (lane P): the polynomial arithmetic below (p4j_multmodp(), p4j_x8nmodp(), unchanged) is now
+ * compiled in every build, not only with the CRC instruction: p4j_crc32c_cat() (end of file) needs it in the scalar
+ * build too. Was: inside #ifdef P4J_CRC_HW. */
 #define P4J_CRC_POLY 0x82f63b78u
 /* a * b modulo the polynomial, reflected (bit 31 is x^0)
  * CLAUDE 2026-12-18 (round-3 verification): ALTERED VERSION of multmodp() in zlib's crc32.c (zlib 1.2.12, Mark
@@ -98,6 +99,8 @@ static uint32_t p4j_x8nmodp(size_t len) {
     while(e) { if(e&1) p=p4j_multmodp(x,p); x=p4j_multmodp(x,x); e>>=1; }
     return p;
 }
+#ifdef P4J_CRC_HW
+enum { P4J_CRC_MIN=1<<16 };
 static uint32_t p4j_crc32c(uint32_t crc,const void *buf,size_t len) {
     if(len<P4J_CRC_MIN) return kolmo_crc32c(crc,buf,len);
     const uint8_t *p=buf;
@@ -117,4 +120,16 @@ static uint32_t p4j_crc32c(uint32_t crc,const void *buf,size_t len) {
 #else
 static inline uint32_t p4j_crc32c(uint32_t crc,const void *buf,size_t len) { return kolmo_crc32c(crc,buf,len); }
 #endif
+/* CLAUDE 2026-12-18 (lane P): THE CRC OF A BUFFER COMPUTED BEFORE THE BYTES THAT PRECEDE IT (Kolmo's own; the same
+ * linearity as the three-stream form above). The frame's check value is crc32c over the header and entries, then over
+ * the input; the input is known from the start, the header only at the end. With r(c, S) the raw register update over
+ * S (no inversions), crc32c(h, S) = ~r(~h, S) = ~(shift(~h, |S|) ^ r(0, S)), shift(v, L) = v * x^(8L) mod P. So:
+ *   p4j_crc_raw(S)            = r(0, S) = ~p4j_crc32c(0xffffffff, S), which a second thread can compute at any time;
+ *   p4j_crc32c_cat(h, raw, L) = crc32c(h, S) from h and raw = r(0, S), L = |S|.
+ * Same value as p4j_crc32c(h, S) on every CPU and in the scalar build (integer arithmetic). frame.c pack_j() uses it to
+ * run the input's CRC beside the encoder when it has more than one thread. */
+static inline uint32_t p4j_crc_raw(const void *buf,size_t len) { return ~p4j_crc32c(0xffffffffu,buf,len); }
+static inline uint32_t p4j_crc32c_cat(uint32_t h,uint32_t raw,size_t len) {
+    return ~(p4j_multmodp(p4j_x8nmodp(len),~h)^raw);
+}
 #endif

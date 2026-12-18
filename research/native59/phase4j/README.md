@@ -206,3 +206,23 @@ CLAUDE 2026-12-18 (round-3 verification; lanes/R3-verify.md, `CHANGES.md` sectio
   slower in the verifier's run); it beats it on the 12 larger files.
 - **Per file**: mix beats codec 18 on size, encode and decode on 4 of the 30 files (not 5; csv-16k is within noise).
 - **Noise**: the A/A spread of 30-file totals was up to 0.55%; treat differences below about 0.6% as noise.
+
+## Lane P: the frame (small files, four threads, encoder memory)
+
+CLAUDE 2026-12-18 (lane P, round 4). Report `.../native-perf-20261217/lanes/P.md`; numbers in `CHANGES-P.md`.
+Encoder only: no new frame version, the decoder is unchanged, and on the 30 panel files every frame (policies 7-12,
+1 to 8 threads) is byte-identical to round 3's. One new encoder choice changes frames elsewhere: a 32-64 MiB input
+with unrelated halves is coded as two blocks (`FORMAT.md`, section "Lane P").
+
+| file | status |
+|---|---|
+| `copy.h` | `reduce_step()`: fast literal loop, tag of the 64-byte window, one-multiply rolling hash (same output); strict prefix test at n/8 and n/4 (above 7/8 stops the prefilter) |
+| `frame.c` | trial sample capped at 256 KiB; first prefilter step on a second thread during the trial; input CRC on its own thread (3+ threads); unrelated halves of a 32-64 MiB input are two blocks (`j_enc_split()`) |
+| `crc.h` | `p4j_crc_raw()`, `p4j_crc32c_cat()` (CRC of a concatenation from its parts); the combine helpers now in every build |
+| `build.sh` | `cli` builds `p4j-p` as well as `p4j-r3` (four variants each) |
+| `probes-p/` | new: lane P's measurement scripts (interleaved cycle A/B, prefilter bench and trajectory, trial cap, B2 probe, sorter cost per call, half relatedness, 64 MiB inputs, proof run) |
+
+One thread (interleaved cycles, min of 3; A/A 0.3%): mix encode -1.1% on the 30 files, -1.5% on the 18 small files
+(still 2.4% slower than codec 18 there), lite -1.7%; same bytes. Four threads, mix wall: -4.5% and -5.9% on the 30
+files in two sessions. Encoder peak on the four-file 64 MiB input of lanes/R3-verify.md: 269 MiB at one thread (was
+404; codec 18 376), but 428 at four threads (codec 18 397). Details and the targets not met: `CHANGES-P.md`.

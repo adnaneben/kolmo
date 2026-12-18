@@ -47,7 +47,7 @@ All integers are little-endian.
 |---:|---:|---|
 | 0 | 4 | magic `P4J` and version byte 1: `50 34 4A 01` (P4B1's magic is `P4B1`) |
 | 4 | 4 | n, original length (at most `B4_MAX` = 128 MiB; the caller passes the same n to the decoder) |
-| 8 | 4 | block size B. CLAUDE 2026-12-18 (lane L): and B <= 64 MiB (section "Lane L"). CLAUDE 2026-12-17 (lane I): n > 0: B = ceil(n / k) for a block count k with 1 <= k <= ceil(n / 32 MiB); the frame then holds ceil(n / B) blocks of B bytes, the last up to k-1 bytes shorter. The decoder computes k = ceil(n / B) from B and refuses B unless 1 <= B <= n, k <= ceil(n / 32 MiB) and B = ceil(n / k) (`frame.c` `j_valid_block()`). The encoder writes k = 1 (B = n) when n <= 64 MiB, k = 2 above. 0 when n = 0. (Lanes C to F: B = ceil(n / k) with k = ceil(n / 32 MiB) exactly, still accepted.) |
+| 8 | 4 | block size B. CLAUDE 2026-12-18 (lane L): and B <= 64 MiB (section "Lane L"). CLAUDE 2026-12-17 (lane I): n > 0: B = ceil(n / k) for a block count k with 1 <= k <= ceil(n / 32 MiB); the frame then holds ceil(n / B) blocks of B bytes, the last up to k-1 bytes shorter. The decoder computes k = ceil(n / B) from B and refuses B unless 1 <= B <= n, k <= ceil(n / 32 MiB) and B = ceil(n / k) (`frame.c` `j_valid_block()`). The encoder writes k = 1 (B = n) when n <= 64 MiB, k = 2 above. CLAUDE 2026-12-18 (lane P): no longer exact since lane L: the encoder's k is `j_enc_split()`, which also writes k = 2 for some inputs of 32 to 64 MiB (sections "Lane L" and "Lane P"). 0 when n = 0. (Lanes C to F: B = ceil(n / k) with k = ceil(n / 32 MiB) exactly, still accepted.) |
 | 12 | 4 | CRC-32C, as P4B1: `crc32c(crc32c(crc32c(0, bytes 0..11), bytes 16..z-1), original bytes)` |
 
 ## Entry table (immediately after the header)
@@ -319,6 +319,8 @@ compatibility note under the table of "Versions 5 and 6").
   integer arithmetic) is at least 5.5 bits per byte. On the panel this splits only devstral (5.83 bits; -0.43% bytes
   with mix); webster (4.95) and akiyo (3.57) stay one block, and so do mixed inputs made of them. The decoder is not
   involved: two equal blocks are a split every decoder since lane C accepts.
+  CLAUDE 2026-12-18 (lane P): and also when the input's two halves are unrelated (section "Lane P"): no sampled
+  chunk of the first half has an order-0 byte histogram within L1 distance len/2 of any sampled chunk of the second.
 - **Auto** (policy 12): thresholds 0.24 and 0.98 runs per byte (see "Version 2"). Encoder choice only.
 
 ### Decoder memory, worst case
@@ -355,3 +357,37 @@ an akiyo prefix: 333 against 303 at one thread, 335 against 314 at four; 16 MiB 
 the feather file: 338 against 275), and on the mixed input it also **encodes in up to 404 MiB against 376**. So
 single-block inputs of 32 to 64 MiB use more memory than codec 18 (the links alone are 4(n+1) bytes beside the
 n-byte output). **Open** (round 4).
+CLAUDE 2026-12-18 (lane P): the ENCODER half is closed at one thread for both inputs, the four-file input by coding
+it as two blocks (section "Lane P"): encoder 269 MiB against codec 18's 376 (was 404), webster plus akiyo 390 against
+423 (was 394). Still open: the four-file input at four threads (the two blocks are coded at once: 428 against codec
+18's 397; was 423), and the DECODER of a 64 MiB one-block frame (webster plus akiyo: 333 against 303, unchanged; the
+four-file input now decodes in 209 MiB against 275).
+
+## Lane P (Claude 2026-12-18): encoder only, no format change
+
+No new version and no new rule: every frame the lane P encoder writes is a frame the round-3 decoder
+(`claude/p4j-r3`) reads, and the decoder is unchanged. On the 30 panel files, under every policy 7-12 and at 1, 2, 4
+and 8 threads, the frames are byte-identical to round 3's (lanes/P.md, "Checks"). What changed is how the encoder
+reaches the same choices, plus one new choice:
+
+- **Copy prefilter** (`copy.h` `reduce_step()`): the same output whenever it completes. Faster literal loop; the
+  6-bit slot tag is now a hash of the whole 64-byte window a copy must match (was: of its first 8 bytes; equal
+  windows still have equal tags, so no copy is lost, and fewer false candidates reach the byte check); the rolling hash is written as one multiply-add (same values mod 2^32). For a block of
+  at least 256 KiB the prefix test (was: output above 31/32 of the input at n/8 stops it) is now strict: above 7/8 at
+  n/8 or at n/4 stops it, since a prefiltered block is only taken at or below 7n/8 - 4 bytes. This can change a
+  verdict on an input whose prefix copies badly and whose rest copies well (none on the panel); such a block is then
+  coded without the prefilter, which is valid in every version.
+- **Trial sample** (`frame.c` `trial_sample_capped()`): the sampled trial of a block reads at most 256 KiB (was
+  n/64, up to 1 MiB for a 64 MiB block). An encoder choice; the panel's verdicts and frames are unchanged.
+- **Threads** (encoder only; the bytes do not depend on them): with a block's thread share above 1, the first step of
+  the copy prefilter runs on a second thread during the trial; with at least three threads and n >= 1 MiB the input's
+  CRC runs on a thread of its own while the blocks are coded, and is combined with the header's CRC by CRC-32C's
+  linearity (`crc.h` `p4j_crc32c_cat()`). The CRC field holds the same value as before.
+- **Encoder block count** (`frame.c` `j_enc_split()`), new choice: an input of more than 32 MiB and at most 64 MiB is
+  also cut into TWO equal blocks when its halves are unrelated: over the trial's 16 chunks of n/1024 bytes (chunks
+  0-7 in the first half, 8-15 in the second), with h the order-0 histogram of a chunk of len bytes, split when
+  sum_c |h_a[c] - h_b[c]| >= len/2 for every a in the first half and b in the second (integer arithmetic). Two equal
+  blocks are a split every decoder since lane C accepts (`j_valid_block()`). On the panel no file changes (webster,
+  akiyo and devstral have related halves); the four-file 64 MiB input of lanes/R3-verify.md is now two blocks
+  (16,143,281 bytes with mix, was 16,437,750), its encoder peak 269 MiB at one thread (was 404; codec 18 376).
+- **Auto** (policy 12): unchanged (lanes/P.md, "Auto").

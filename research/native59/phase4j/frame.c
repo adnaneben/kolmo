@@ -63,6 +63,9 @@ typedef struct {
     int wide;
     /* CLAUDE 2026-12-18 (lane L): decoder of a P4J frame only: the frame's shared Chain (decode_chain()). */
     void *chain;
+    /* CLAUDE 2026-12-18 (lane P): encoder of a P4J block with more than one thread only: the copy prefilter's first
+     * step, already run on a second thread while trial() ran (PreRun, encode(); P5). NULL otherwise. */
+    void *pre;
 } Block;
 enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
 /* CLAUDE 2026-12-17 (lane C): P4J1 frame constants (FORMAT.md).
@@ -404,6 +407,20 @@ static unsigned trial_sample(unsigned n) {
     unsigned s=n/64<TRIAL_MIN?TRIAL_MIN:n/64;
     return s/TRIAL_CHUNKS*TRIAL_CHUNKS;
 }
+/* CLAUDE 2026-12-18 (lane P): P3, THE SAMPLED TRIAL'S SAMPLE IS AT MOST TRIAL_CAP = 256 KiB (16 chunks of 16 KiB). Was
+ * trial_sample(n) = n/64, sized for lane B's 4 MiB blocks (64 KiB); with lane I's blocks of up to 64 MiB it reached
+ * 1 MiB, and the trial sorted and run-coded that sample two or three times: about 3.7 cycles per input byte on akiyo
+ * (sample 712 KB) and 3.3 on the feather file (509 KB), 1-2% of their encode. Measured with probes-p/trialcap.c
+ * (lanes/P.md): with the cap every panel block keeps its mode; the closest is akiyo, where DIFFERENCE's sample costs
+ * 1.068x COLUMN's with the full sample, 1.057x at 256 KiB, 1.053x at 128 KiB (DIFFERENCE needs < 0.95x), so its
+ * margin is unchanged in practice; feather 2.74x -> 2.66x. Blocks of at most 16 MiB (n/64 <= 256 KiB, every P4B1
+ * block and 26 of the 30 panel files) are unchanged. trial_sample() itself is unchanged: j_enc_split() (lane L's
+ * content rule for 32-64 MiB inputs) still measures n/64 bytes, so the block count does not change. */
+enum { TRIAL_CAP=1<<18 };
+static unsigned trial_sample_capped(unsigned n) {
+    unsigned s=trial_sample(n);
+    return s>TRIAL_CAP?TRIAL_CAP:s;
+}
 /* CLAUDE 2026-12-18 (lane L): BLOCK SIZE BY CONTENT (the open item of lane I and R2 section 3.4). The encoder's block
  * count: j_enc_count(n) (one block up to J_ONE = 64 MiB, two above), except that an input of more than J_BIG = 32 MiB
  * and at most 64 MiB is cut into TWO equal blocks when it looks like noise to an order-0 coder. Measure: for each of
@@ -430,7 +447,38 @@ static unsigned j_enc_split(const uint8_t *x,size_t n) {
         stats(x+(size_t)((uint64_t)(2*c+1)*n/(2*k))-len/2,1,len,&st);
         e+=st.ed[st.best_lag]<st.eraw?st.ed[st.best_lag]:st.eraw;
     }
-    return e*16>=(uint64_t)s*11?2:1; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
+    if(e*16>=(uint64_t)s*11) return 2; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
+    /* CLAUDE 2026-12-18 (lane P): P7, UNRELATED HALVES ARE TWO BLOCKS. Was: return e*16 >= s*11 ? 2 : 1 (lane L's
+     * rule alone). A 32-64 MiB input is also cut into two equal blocks when no sampled chunk of its first half has a
+     * byte distribution like any sampled chunk of its second half: the same 16 chunks (chunks 0-7 lie in the first
+     * half, 8-15 in the second), their order-0 histograms h, and for every pair (a, b), a in the first half and b in
+     * the second, the L1 distance sum_c |h_a[c] - h_b[c]| (0 for the same distribution, 2*len for disjoint ones);
+     * split when every pair is at least len/2 apart. Why: one block of n bytes needs about 4n for the suffix order
+     * plus the sorter's own buffers; lanes/R3-verify.md (finding 1) measured 404 MiB for the encoder on 16 MiB each of
+     * webster, akiyo, devstral and the feather file coded as ONE block, against codec 18's 376 MiB. Halves with
+     * unrelated content share almost no contexts, so one block gains next to nothing from them; two blocks need half
+     * the suffix order at one thread, sort faster (smaller sorts) and can run on two threads. Measured
+     * (probes-p/halves.py, distances in 1/1000 of len, so the threshold is 500): related halves - webster, akiyo,
+     * devstral, webster + akiyo cut at 40, 48, 56 and 64 MiB (the verifier's other 64 MiB input) - all have some pair
+     * at most 184 apart (the cut prefixes through their webster chunks); the four-file input's closest pair is 955.
+     * No panel file changes: the rule only looks at inputs of 32-64 MiB (akiyo, webster and devstral; devstral is
+     * already two blocks by lane L's rule), and their halves are related. Integer arithmetic on the input's bytes
+     * only, so the block count, like every other choice, is the same at every thread count. Every decoder since lane
+     * C accepts two equal blocks of a 32-64 MiB input (j_valid_block()); the format does not change. Cost: one pass
+     * over the n/64 sampled bytes. */
+    unsigned hh[TRIAL_CHUNKS][256]={{0}}; /* 16 KiB on the caller's stack */
+    for(unsigned c=0;c<k;c++) {
+        const uint8_t *p=x+(size_t)((uint64_t)(2*c+1)*n/(2*k))-len/2;
+        for(unsigned i=0;i<len;i++) hh[c][p[i]]++;
+    }
+    uint64_t closest=UINT64_MAX;
+    for(unsigned a=0;a<k/2;a++)
+        for(unsigned b=k/2;b<k;b++) {
+            uint64_t d=0;
+            for(unsigned c=0;c<256;c++) d+=hh[a][c]>hh[b][c]?hh[a][c]-hh[b][c]:hh[b][c]-hh[a][c];
+            if(d<closest) closest=d;
+        }
+    return closest*2>=len?2:1;
 }
 /* suffix sort + run coder bytes of x[0..m) (m when the coder does not shrink it); 0 on allocation failure */
 /* CLAUDE 2026-12-17 (lane E): unchanged: the sampled trial and copy_pays() judge the column modes by the run
@@ -462,7 +510,7 @@ static void trial_body(Block *b) {
     const uint8_t *x=b->in;
     unsigned n=b->n;
     b->method=COLUMN; b->lag=0; b->flat=0;
-    unsigned s=trial_sample(n),k=TRIAL_CHUNKS,len=s/k;
+    unsigned s=trial_sample_capped(n),k=TRIAL_CHUNKS,len=s/k; /* CLAUDE 2026-12-18 (lane P): P3; was trial_sample(n) */
     uint8_t *buf=malloc(4*(size_t)s);
     int32_t *order=malloc(4*(size_t)s+4);
     if(!buf || !order) { free(buf); free(order); b->failed=1; return; }
@@ -524,6 +572,7 @@ fail:
  * (sample column and difference, copy_pays()'s two columns, the final column); now two or three times. Each
  * attempt is a complete P4B1 block encoding, so any winner decodes with Codex's decoder unchanged. */
 static void encode(void *ctx,int id,int worker);
+static void encode_after_trial(Block *b); /* CLAUDE 2026-12-18 (lane P): P5 */
 static Block attempt(const Block *b,unsigned method,unsigned lag,int copy,uint8_t *out) {
     /* CLAUDE 2026-12-17 (lane C): .j carries the frame kind into the attempt (P4J1 column path and rows) */
     /* CLAUDE 2026-12-17 (lane E): and .coder the column coder, so each attempt is coded as the frame will be */
@@ -650,6 +699,33 @@ static int copy_pays_j_body(const uint8_t *x,unsigned n,uint8_t *big) {
     free(order); free(col);
     return verdict;
 }
+/* CLAUDE 2026-12-18 (lane P): P5, THE PREFILTER'S FIRST STEP OVERLAPS THE SAMPLED TRIAL (more than one thread only).
+ * At one thread a P4J block of more than TRIAL_EXACT bytes runs trial() (the mode), then, when the mode is COLUMN with
+ * lag 0, the copy prefilter (encode_column_j()). The prefilter's first step - reduce_step() up to lane I's pause at
+ * n/8 or to the end - reads only the block's input and writes only the block's output region b->out and its own
+ * dictionary; the trial reads the input and works in buffers of its own. So with a thread share b->inner > 1 the
+ * job starts that first step on a second thread (pthread), runs the trial, and joins: encode_column_j() then takes
+ * the finished step (dictionary, ReduceAt state, result) instead of running it, with exactly the same arguments
+ * (prefilter_args() below, used by both paths). When the trial picks another mode (a lag, KRANS, DIRECT_RUN) the
+ * step's work is dropped: b->out is rewritten by that mode and the dictionary freed. Same bytes at every thread
+ * count (the step is a pure function of the block's bytes); wall time max(trial, step) instead of the sum: the
+ * trial costs 1-4 cycles per byte on akiyo, feather, hubble, the zip and the two DIFFERENCE files, the step 1-6.
+ * The second thread is counted inside the block's share (the sort and the model start after the join). Heap: the
+ * dictionary (512 KiB) now coexists with the trial's buffers (encode_task()). If the thread cannot be created the
+ * block runs as at one thread. */
+static void prefilter_args(const Block *b,unsigned *check,unsigned *cap,unsigned *pause,ReduceAt *at) {
+    unsigned n=b->n;
+    *check=b->trial && n>=(1u<<18)?n/8:UINT32_MAX;
+    *cap=n*7/8-4;
+    *pause=b->trial && n<=COPY_TRIAL_MAX && *check<n?*check:UINT32_MAX;
+    *at=(ReduceAt){.check=*check,.strict=*check<n?2u:0u};
+}
+typedef struct { pthread_t th; Block *b; uint32_t *dict; ReduceAt at; unsigned cap,pause; int step; } PreRun;
+static void *prerun_main(void *arg) {
+    PreRun *p=(PreRun *)arg;
+    p->step=reduce_step(&p->at,p->b->in,p->b->n,p->b->out,p->dict,p->cap,p->pause);
+    return NULL;
+}
 static void encode_column_j(Block *b) {
     unsigned n=b->n,m=n;
     const uint8_t *src=b->in;
@@ -669,10 +745,17 @@ static void encode_column_j(Block *b) {
         if(!big) { b->failed=1; return; }
     }
     if(b->auto_mode>=2 && !b->lag && n>=1024) {
-        uint32_t *dict=calloc(DICT,sizeof *dict);
+        /* CLAUDE 2026-12-18 (lane P): the first step may have run already, during the trial (P5, PreRun): then its
+         * dictionary and state are taken over here. Was: always calloc and run below. */
+        PreRun *pre=(PreRun *)b->pre;
+        b->pre=NULL;
+        uint32_t *dict=pre?pre->dict:calloc(DICT,sizeof *dict);
         if(!dict) { free(big); b->failed=1; return; }
         /* as Codex's path: the frame's acceptance cap (C7) and, under the trial, lane B's prefix stop (B3) */
-        unsigned check=b->trial && n>=(1u<<18)?n/8:UINT32_MAX;
+        /* CLAUDE 2026-12-18 (lane P): check, cap and pause now come from prefilter_args() (the same values) */
+        unsigned check,cap,pause;
+        ReduceAt at;
+        prefilter_args(b,&check,&cap,&pause,&at);
         /* CLAUDE 2026-12-17 (lane I): B2 BEFORE THE REST OF THE PREFILTER. Was: the whole prefilter
          * (reduce_until()), then, if its output passed the 7/8 test, lane B's B2 trial (copy_pays_j()), and the copy
          * was taken when both said yes. Now, when B2 applies and B3's prefix test exists (trial blocks of 256 KiB
@@ -683,17 +766,25 @@ static void encode_column_j(Block *b) {
          * (encode_task() counts it). Elsewhere the order is lane B's (B3 absent below 256 KiB; B2 only up to
          * COPY_TRIAL_MAX). */
         int b2=b->trial && n<=COPY_TRIAL_MAX;
-        ReduceAt at={.check=check};
-        P4J_PROF_IN(PS_PREFILTER);
-        int step=reduce_step(&at,b->in,n,b->out,dict,n*7/8-4,b2 && check<n?check:UINT32_MAX);
-        P4J_PROF_OUT();
+        /* CLAUDE 2026-12-18 (lane P): P1, strict prefix tests (copy.h, ReduceAt): where B3 applies (check = n/8),
+         * the test at n/8 compares with 7/8 instead of 31/32 and a second 7/8 test follows at n/4. Same decision
+         * on every panel block; users_noindex_16k.db and AppleGothic.ttf now stop at n/8 and n/4 instead of near
+         * the end (lanes/P.md). Was: ReduceAt at={.check=check} (now set by prefilter_args()). */
+        (void)check;
+        int step;
+        if(pre) { at=pre->at; step=pre->step; } /* CLAUDE 2026-12-18 (lane P): P5, the step ran during the trial */
+        else {
+            P4J_PROF_IN(PS_PREFILTER);
+            step=reduce_step(&at,b->in,n,b->out,dict,cap,pause); /* was: n*7/8-4 and b2 && check<n ? check : UINT32_MAX */
+            P4J_PROF_OUT();
+        }
         int pays=1,b2done=0;
         if(step==0) { /* paused: B3 has passed; B2 decides whether the rest of the prefilter is worth running */
             pays=copy_pays_j(b->in,n,big);
             b2done=1;
             if(pays<0) { free(dict); free(big); b->failed=1; return; }
             P4J_PROF_IN(PS_PREFILTER);
-            if(pays) step=reduce_step(&at,b->in,n,b->out,dict,n*7/8-4,UINT32_MAX);
+            if(pays) step=reduce_step(&at,b->in,n,b->out,dict,cap,UINT32_MAX); /* CLAUDE 2026-12-18 (lane P): cap = n*7/8-4 */
             P4J_PROF_OUT();
         }
         free(dict);
@@ -794,9 +885,35 @@ static void encode(void *ctx,int id,int worker) {
 #endif
     if(b->trial) { /* CLAUDE 2026-12-17 (lane B): policy B4_TRIAL picks the mode here, in the worker */
         if(n<=TRIAL_EXACT) { exact_trial(b); return; } /* B4: small blocks are coded and chosen exactly */
+        /* CLAUDE 2026-12-18 (lane P): P5 (see PreRun above encode_column_j()): with a thread share above 1, a P4J
+         * block's prefilter first step runs on a second thread during the trial. Was: trial(b) alone. */
+        PreRun pre={.b=b};
+        int started=0;
+        if(b->j && b->inner>1 && b->auto_mode>=2) {
+            unsigned check;
+            prefilter_args(b,&check,&pre.cap,&pre.pause,&pre.at);
+            pre.dict=calloc(DICT,sizeof *pre.dict);
+            started=pre.dict && !pthread_create(&pre.th,NULL,prerun_main,&pre);
+            if(!started) { free(pre.dict); pre.dict=NULL; }
+        }
         trial(b);
-        if(b->failed) return;
+        if(started) pthread_join(pre.th,NULL);
+        if(b->failed) { free(pre.dict); return; }
+        if(started && b->j && !b->lag && (b->method==COLUMN || b->method==DIFFERENCE || b->method==COPIED_COLUMN))
+            b->pre=&pre; /* taken over (and the dictionary freed) by encode_column_j() */
+        else if(started) { free(pre.dict); started=0; }
+        if(started) {
+            encode_after_trial(b);
+            if(b->pre) { free(pre.dict); b->pre=NULL; } /* not reached by encode_column_j() (a fallback path) */
+            return;
+        }
     }
+    encode_after_trial(b);
+}
+/* CLAUDE 2026-12-18 (lane P): the rest of Codex's encode(), unchanged, as a function of its own so that encode() can
+ * keep the PreRun of P5 on its stack while the block is coded. Was the body of encode() after the trial. */
+static void encode_after_trial(Block *b) {
+    unsigned n=b->n;
     if(b->method==STATIC || b->method==DELTA || b->method==MEAN) {
         P4J_PROF_IN(PS_KRANS);
         size_t bound=kolmo_krans_bound(n);
@@ -1144,7 +1261,11 @@ static size_t encode_task(const Block *b) {
         size_t krans=kolmo_krans_bound(n)+16*(n/8+2);
         size_t most=column>krans?column:krans;
         if(n<=TRIAL_EXACT) return 2*n+most;
-        size_t s=trial_sample((unsigned)n),sample=8*s+4+sorter_heap(s);
+        /* CLAUDE 2026-12-18 (lane P): the capped sample (P3); was trial_sample((unsigned)n) */
+        size_t s=trial_sample_capped((unsigned)n),sample=8*s+4+sorter_heap(s);
+        /* CLAUDE 2026-12-18 (lane P): P5: with a thread share above 1 the prefilter's dictionary is live during the
+         * trial (encode(), PreRun) */
+        if(b->inner>1) sample+=dict;
         return sample>most?sample:most;
     }
     if(b->trial) {
@@ -1253,6 +1374,15 @@ size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,in
  * With a smaller cap an n-byte staging buffer is used, as P4B1 always does, and the budget must cover it. */
 /* CLAUDE 2026-12-17 (lane E): `version` 1 (B4_P4J, byte 7 of each entry 0, as lane C) or 2 (PJM policies: byte 7
  * is the column coder of a block with a BWT column, 0 for the other modes). */
+/* CLAUDE 2026-12-18 (lane P): P6 helper: the raw CRC register of the input, on a thread of its own (pack_j()). Below
+ * CRC_PAR = 1 MiB the CRC takes less than 0.1 ms and a thread is not worth starting. */
+enum { CRC_PAR=1<<20 };
+typedef struct { pthread_t th; const uint8_t *src; size_t n; uint32_t raw; } CrcRun;
+static void *crc_main(void *arg) {
+    CrcRun *c=(CrcRun *)arg;
+    c->raw=p4j_crc_raw(c->src,c->n);
+    return NULL;
+}
 static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int threads,size_t budget,size_t need,
                      Block *jobs,int version) {
     /* CLAUDE 2026-12-18 (lane L): the blocks plan_encode() made (j_enc_split()): block = the first job's length, the
@@ -1268,7 +1398,15 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
         base=tmp;
     }
     for(unsigned i=0;i<count;i++) jobs[i].out=base+(size_t)i*block;
+    /* CLAUDE 2026-12-18 (lane P): P6, the input's CRC beside the encoder (at least three threads, n >= CRC_PAR bytes;
+     * with two, the block's job and P5's prefilter thread already use both):
+     * a second thread computes r(0, src) (crc.h p4j_crc_raw()) while the blocks are coded; the check value is then
+     * combined with the header's CRC (p4j_crc32c_cat()): the same value as p4j_crc32c(check(out,z),src,n), which one
+     * thread still computes at the end. The thread only reads src. Was: the CRC after the blocks, always. */
+    CrcRun crc={.src=src,.n=n};
+    int crc_par=threads>2 && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc);
     kolmo_par_for(threads,(int)count,encode,jobs);
+    if(crc_par) pthread_join(crc.th,NULL);
     size_t table=HEADER,z;
     for(unsigned i=0;i<count;i++) {
         if(jobs[i].failed) { free(tmp); return 0; }
@@ -1312,7 +1450,9 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
         for(unsigned k=0;k<b->nrows;k++,p+=4) write32(p,(uint32_t)b->rows[k]);
     }
     P4J_PROF_IN(PS_CRC);
-    write32(out+12,p4j_crc32c(check(out,z),src,n)); /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
+    /* CLAUDE 2026-12-18 (lane P): P6: with the CRC thread, only the combination is left here */
+    if(crc_par) write32(out+12,p4j_crc32c_cat(check(out,z),crc.raw,n));
+    else write32(out+12,p4j_crc32c(check(out,z),src,n)); /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
     P4J_PROF_OUT();
     return z;
 }
