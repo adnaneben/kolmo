@@ -261,6 +261,15 @@ therefore has two new versions; nothing else in the layout changes.
 | 5 | P4J2 | PJM stream version 2 | plain | policies 8-12 |
 | 6 | P4J2 | PJM stream version 2 | escape | policies 8-12, when a run-coded stream needs the escape |
 
+> **CLAUDE 2026-12-18 (round-3 verification): compatibility.** Since lane L (round 3) a version 5 or 6 frame must
+> hold a column block and name a coder (1..4) in every column entry (section "Lane L", "One layout per frame").
+> Column-free frames that round-2 builds (`claude/p4j-r2` and earlier P4J2 encoders) wrote as version 5 under
+> policies 8 to 12 (for example 4 MiB of one byte: `v5`, one COPIED block) are therefore **refused by this decoder,
+> with no version bump** (lanes/R3-verify.md, section 4: exit 3 for policies 8-12). The encoder now writes such
+> frames as version 1 or 3. The other direction holds: the round-2 decoder reads every frame of this encoder.
+> P4J frames are research frames and are **not stable between rounds**: a frame written by one round's build is not
+> guaranteed to decode with another round's.
+
 - **Magic** `50 34 4A 05` or `50 34 4A 06`. Everything in "Version 2" and "Long runs" holds with 5 for 2 and 6 for 4:
   the escape version is written exactly when a run-coded stream of the frame uses the escape, and a version 6 frame
   without an escape is refused (one representation per frame).
@@ -286,6 +295,9 @@ therefore has two new versions; nothing else in the layout changes.
 
 No new version: every frame the lane L encoder writes is a valid frame of the versions above and decodes with the
 round-2 decoder (`claude/p4j-r2`). Three rules are tightened in the decoder, and two encoder choices change.
+CLAUDE 2026-12-18 (round-3 verification): but not the reverse. The tightened layout rule below refuses the
+column-free version 5 frames that round-2 encoders wrote under policies 8-12, with no version bump (see the
+compatibility note under the table of "Versions 5 and 6").
 
 - **Block size at most 64 MiB** (`frame.c` `j_valid_block()`; lanes/R2-verify.md finding 2). The header's B must now
   also satisfy B <= 64 MiB (J_ONE). Was: any equal split into at most ceil(n / 32 MiB) blocks, so a 128 MiB input
@@ -335,3 +347,11 @@ Heap beyond the caller's input (z bytes) and output (n bytes), with B the block 
 The exact bound of a given frame is `b4_decode_heap()` (`j_decode_bound()`). Measured peak footprint (whole command
 line, `/usr/bin/time -l`, input and output included) of the 128 MiB auto frame of lanes/R2-verify.md: 430 MiB at
 one thread and 433 MiB at four (round 2: 479 and 690; codec 18: 607 and 617). lanes/L.md has the other sizes.
+
+CLAUDE 2026-12-18 (round-3 verification): the bound above is for any valid frame; against codec 18 the one-block
+case is the expensive one. Measured (lanes/R3-verify.md, section 5; whole command line, `/usr/bin/time -l`, mix): a
+64 MiB input coded as ONE column block decodes in **333 to 338 MiB against codec 18's 275 to 303 MiB** (webster plus
+an akiyo prefix: 333 against 303 at one thread, 335 against 314 at four; 16 MiB each of webster, akiyo, devstral and
+the feather file: 338 against 275), and on the mixed input it also **encodes in up to 404 MiB against 376**. So
+single-block inputs of 32 to 64 MiB use more memory than codec 18 (the links alone are 4(n+1) bytes beside the
+n-byte output). **Open** (round 4).

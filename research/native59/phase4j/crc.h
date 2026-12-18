@@ -1,4 +1,23 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: Apache-2.0 AND Zlib
+ * CLAUDE 2026-12-18 (round-3 verification): licence. This file is Copyright 2026 Adnane Aqartit and contributors,
+ * Apache-2.0, except the parts marked below as following zlib, which keep zlib's licence (notice at the end of this
+ * comment). lanes/R3-verify.md (section 7) found that p4j_multmodp() is, statement for statement, multmodp() of
+ * zlib's crc32.c, and that p4j_x8nmodp() follows zlib's x2nmodp(); lane L had credited only "the combination step,
+ * as in zlib's crc32_combine". Comments only: no code line changed, and the binary is bit-identical.
+ *
+ * ALTERED SOURCE VERSION. These parts follow zlib code and are marked as altered versions of it, not the original
+ * software:
+ *   - p4j_multmodp(): multmodp() of zlib's crc32.c (zlib 1.2.12, Copyright (C) 1995-2022 Jean-loup Gailly and Mark
+ *     Adler; crc32.c by Mark Adler), renamed, with the CRC-32C (Castagnoli) polynomial 0x82f63b78 in place of
+ *     zlib's CRC-32 polynomial;
+ *   - p4j_x8nmodp(): follows x2nmodp() of the same file (square-and-multiply on x^(2^k)), renamed, CRC-32C
+ *     polynomial, and the powers x^(2^k) computed directly by squaring instead of read from zlib's x2n_table.
+ * The changes are Kolmo's contributors' (2026). Everything else in this file (the three-stream CRC, p4j_crc_step,
+ * p4j_crc32c and the build switches) is Kolmo's own. The repository's NOTICE does not list this file because it
+ * is research code outside src/; it must be listed there (section "zlib licence") if the file moves into src/.
+ *
+ * Lane L's original description follows.
+ *
  * CLAUDE 2026-12-18 (lane L): new file, not Codex code. p4j_crc32c(crc, p, n): the same value as Kolmo's
  * kolmo_crc32c(crc, p, n) (CRC-32C, Castagnoli, reflected; crc is the previous value, 0 to start), computed in three
  * independent streams so that the CPU's CRC instruction is kept busy.
@@ -15,7 +34,31 @@
  * where shift(v, L) multiplies v by x^(8L) modulo the polynomial: the CRC is linear in the register and the data.
  * shift() is computed by square-and-multiply on x^(2^k), bit by bit (multmodp(), x2nmodp(); about 40 us at most per
  * call, so it is used only for buffers of at least P4J_CRC_MIN bytes). Integer arithmetic only: the value is the
- * same on every CPU, and builds without the CRC instruction (or with -DP4J_SCALAR) call kolmo_crc32c() itself. */
+ * same on every CPU, and builds without the CRC instruction (or with -DP4J_SCALAR) call kolmo_crc32c() itself.
+ *
+ * zlib (crc32.c), from zlib.h of zlib 1.2.12, reproduced unaltered as in the repository's NOTICE:
+ *
+ *  Copyright (C) 1995-2022 Jean-loup Gailly and Mark Adler
+ *
+ *  This software is provided 'as-is', without any express or implied
+ *  warranty.  In no event will the authors be held liable for any damages
+ *  arising from the use of this software.
+ *
+ *  Permission is granted to anyone to use this software for any purpose,
+ *  including commercial applications, and to alter it and redistribute it
+ *  freely, subject to the following restrictions:
+ *
+ *  1. The origin of this software must not be misrepresented; you must not
+ *     claim that you wrote the original software. If you use this software
+ *     in a product, an acknowledgment in the product documentation would be
+ *     appreciated but is not required.
+ *  2. Altered source versions must be plainly marked as such, and must not be
+ *     misrepresented as being the original software.
+ *  3. This notice may not be removed or altered from any source distribution.
+ *
+ *  Jean-loup Gailly        Mark Adler
+ *  jloup@gzip.org          madler@alumni.caltech.edu
+ */
 #ifndef KOLMO_P4J_CRC_H
 #define KOLMO_P4J_CRC_H
 #include <stdint.h>
@@ -33,7 +76,9 @@ static inline uint32_t p4j_crc_step(uint32_t c,uint64_t v) { return (uint32_t)_m
 #ifdef P4J_CRC_HW
 enum { P4J_CRC_MIN=1<<16 };
 #define P4J_CRC_POLY 0x82f63b78u
-/* a * b modulo the polynomial, reflected (bit 31 is x^0) */
+/* a * b modulo the polynomial, reflected (bit 31 is x^0)
+ * CLAUDE 2026-12-18 (round-3 verification): ALTERED VERSION of multmodp() in zlib's crc32.c (zlib 1.2.12, Mark
+ * Adler; zlib licence, see the file header): renamed, CRC-32C polynomial. */
 static uint32_t p4j_multmodp(uint32_t a,uint32_t b) {
     uint32_t m=1u<<31,p=0;
     for(;;) {
@@ -43,7 +88,10 @@ static uint32_t p4j_multmodp(uint32_t a,uint32_t b) {
     }
     return p;
 }
-/* x^(8 * len) modulo the polynomial */
+/* x^(8 * len) modulo the polynomial
+ * CLAUDE 2026-12-18 (round-3 verification): follows x2nmodp() in zlib's crc32.c (zlib 1.2.12, Mark Adler; zlib
+ * licence, see the file header), ALTERED: renamed, CRC-32C polynomial, exponent 8 * len taken directly and x^(2^k)
+ * squared on the way instead of read from zlib's table x2n_table. */
 static uint32_t p4j_x8nmodp(size_t len) {
     uint32_t p=1u<<31,x=1u<<30; /* p = 1, x = x^1 */
     size_t e=len*8;

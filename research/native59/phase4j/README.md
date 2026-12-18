@@ -59,6 +59,9 @@ column). Details and numbers: `CHANGES.md` (lane B); report `.../native-perf-202
 | `probes-b/` | research probes that informed the design (`mode_oracle`, `sample_probe`, `split_probe`, `prefix_probe`, `trial_probe`); not part of the codec |
 
 Nothing here links a libsais- or libbsc-derived file. Research code: not wired into Kolmo, no codec id.
+CLAUDE 2026-12-18 (round-3 verification): `crc.h` (lane L) carries zlib-derived code (`p4j_multmodp()` and
+`p4j_x8nmodp()` follow `multmodp()` and `x2nmodp()` of zlib 1.2.12's crc32.c) under zlib's licence, marked in its
+header with zlib's notice; the repository's `NOTICE` must list it if the file is ever moved into `src/`.
 
 ## Lane C: large blocks and a multi-lane inverse (policy `B4_P4J` = 7, frame P4J1)
 
@@ -162,6 +165,9 @@ faster, but still encodes 11% slower.
 
 CLAUDE 2026-12-18 (lane L, round 3). Report `.../native-perf-20261217/lanes/L.md`; numbers in `CHANGES-L.md` (CLAUDE 2026-12-18, lane R3: now `CHANGES.md`, section "Lane L").
 No new frame version: every frame lane L writes decodes with the round-2 decoder. `FORMAT.md`, section "Lane L".
+CLAUDE 2026-12-18 (round-3 verification): but not the reverse: lane L's decoder refuses the column-free version 5
+frames that round-2 encoders wrote under policies 8-12, with no version bump (`FORMAT.md`, compatibility note under
+"Versions 5 and 6"). P4J frames are research frames and are not stable between rounds.
 
 | file | status |
 |---|---|
@@ -176,7 +182,8 @@ No new frame version: every frame lane L writes decodes with the round-2 decoder
 ## Round 3 merged: lanes K (sort, inverse), L (frame), J (model) and the integration (lane R3)
 
 CLAUDE 2026-12-18 (lane R3). Report `.../native-perf-20261217/lanes/R3.md`; change record `CHANGES.md`, sections
-"Lane K", "Lane L", "Lane J", "Lane R3". No new frame or stream version.
+"Lane K", "Lane L", "Lane J", "Lane R3". No new frame or stream version number (CLAUDE 2026-12-18, round-3
+verification: but column-free version 5 frames of round-2 encoders are now refused; see "Lane L" above).
 
 | file | status |
 |---|---|
@@ -190,3 +197,12 @@ CLAUDE 2026-12-18 (lane R3). Report `.../native-perf-20261217/lanes/R3.md`; chan
 One thread, 30 panel files, cycles per input byte (development rows, not timing): mix 77,191,058 bytes, encode 117.3,
 decode 111.3; codec 18 77,450,761, 123.8, 124.3 in the same session. Mix is now smaller than codec 18 and faster in
 both directions over the 30 files (not on the 18 small files alone, where it encodes 2.8% slower).
+
+CLAUDE 2026-12-18 (round-3 verification; lanes/R3-verify.md, `CHANGES.md` section "Round 3 verification"). Corrections:
+- **Memory**: mix's encoder peak is at most codec 18's on every panel file, but a 64 MiB input coded as ONE column
+  block decodes in 333 to 338 MiB against codec 18's 275 to 303 MiB, and on mixed content encodes in up to 404 MiB
+  against 376. Single-block inputs of 32 to 64 MiB use more memory than codec 18. Open (round 4).
+- **bsc -e2**: over the 30 files mix ties bsc -e2 rather than beating it (smaller, decodes faster, encodes 0.3%
+  slower in the verifier's run); it beats it on the 12 larger files.
+- **Per file**: mix beats codec 18 on size, encode and decode on 4 of the 30 files (not 5; csv-16k is within noise).
+- **Noise**: the A/A spread of 30-file totals was up to 0.55%; treat differences below about 0.6% as noise.

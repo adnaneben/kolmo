@@ -913,6 +913,11 @@ construction", IEEE Trans. Computers 60 (2011) (SA-IS); Labeit, Shun and Blelloc
 lightweight wavelet tree, suffix array and FM-index construction", J. Discrete Algorithms 43 (2017)
 (parallel read/compute phase, writes at offsets from per-bucket prefix sums); Lao, Nong, Chan and Xie,
 "Parallel suffix sorting for large string analytics", PPAM 2017 (block-wise pipelined induction).
+CLAUDE 2026-12-18 (round-3 verification): the PPAM 2017 citation was **not checked** against the programme's
+survey (`understand/LITERATURE-PERF.md`), which lists Lao, Nong, Chan and Xie, "Fast in-place suffix sorting on a
+multicore computer", IEEE Transactions on Computers 67(12), 2018 (and Xie, Nong, Lao and Xu, IEEE TC 2020), not a
+PPAM 2017 paper; lanes/K.md does not name its source, and downloads are not allowed, so it is not known which one
+lane K used. Treat the PPAM entry as unverified.
 The window bounded by the bucket cursors is this lane's (the papers use fixed blocks and treat a
 block that feeds itself separately). Provenance note: parallel induced sorting is also publicly known
 as a feature of libsais; its source was not read, nor any other file BRIEF rule 3 forbids.
@@ -1295,6 +1300,8 @@ change of this lane is marked `CLAUDE 2026-12-18 (lane R3):` in the code. Report
 `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/R3.md`. No frame or stream version changes:
 K and J keep every byte, L's byte changes are its own (devstral as two blocks, auto 0.24/0.98, column-free frames of
 policies 8-12 written as version 1/3).
+CLAUDE 2026-12-18 (round-3 verification): "no frame or stream version changes" is wrong in one case: this decoder
+refuses the column-free version 5 frames that round-2 encoders wrote (section "Round 3 verification" below).
 
 ### What the integration changed
 
@@ -1341,3 +1348,30 @@ is now smaller than codec 18 and faster in both directions over the 30 files** (
 decode cycles; peak memory at most codec 18's on every file when encoding, above it by at most 0.6 MiB on 2 small files
 when decoding). On the 18 small files mix still encodes 2.8% slower than codec 18. Stacking (mix, 30 files): +K
 137.5 / 115.4 (no one-thread change, as lane K said), +L 131.0 / 114.6, +J 117.3 / 111.3.
+CLAUDE 2026-12-18 (round-3 verification): corrected in the next section: per file, mix beats codec 18 on all three
+on 4 of 30 files in the verifier's run, not 5; of the two files where mix's decoder peak is above codec 18's,
+AppleGothic (15 MB) is in the 12-larger panel; and single-block inputs of 32 to 64 MiB need more memory than codec 18.
+
+## Round 3 verification (2026-12-18)
+
+An independent verifier checked `claude/p4j-r3` (1a0df106): report
+`Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/R3-verify.md`, coordinator's errata at the
+end of `lanes/R3.md`. No correctness problem: the verifier's build is bit-identical to `bench/bin/p4j-r3` (sha256
+d7126f78...608f), the bytes are exact on all six presets and every rival, every 30-file cycle total is within 0.6% of
+R3's, frames are identical at 1-16 threads (180 + 150 cases, 1,200 repeated encodes), 210 round trips are exact,
+ThreadSanitizer, ASan and UBSan found nothing, and `build.sh equiv` passes in all six builds. This commit changes
+comments and documents only (crc.h, FORMAT.md, README.md, this file); the command-line binary is bit-identical.
+
+| finding | severity | what this commit does |
+|---|---|---|
+| Memory on 64 MiB single-block inputs: a 64 MiB input coded as ONE column block decodes in 333-338 MiB against codec 18's 275-303 MiB (+10% at 1T, +7% at 4T on webster + akiyo prefix; +23% on 16 MiB each of four panel files), and on the mixed input encodes in 404 against 376 MiB. R3's 64 MiB row (274 / 208 MiB) was not a one-block frame. "No more memory than codec 18" fails for single-block inputs of 32 to 64 MiB | major | documented: FORMAT.md ("Decoder memory, worst case"), README.md. **Still open** (round 4; `frame.c` `decode_inv()` / `j_scratch_size()`: 4(n+1) bytes of links plus the output; encoder: the SA plus the trial buffers) |
+| p4j-r3 refuses the column-free version 5 frames that p4j-r2 and earlier P4J2 encoders wrote under policies 8-12 (e.g. 4 MiB of one byte, `v5 COPIED`), with no version bump; R3 said "no frame or stream version change" | minor | documented: compatibility note in FORMAT.md ("Versions 5 and 6", "Lane L"), statements in README.md and in "Lane R3" above corrected. No code change: P4J frames are research frames and not stable between rounds |
+| "mix beats bsc -e2" (R3's all-30 table: YES) is a tie: mix encodes 0.3% slower in the verifier's run (117.8 against 117.4 cycles per byte); it holds on the 12 larger files (-0.8% encode, near noise) | minor | documented here and in README.md (R3's table is outside the repository; corrected in lanes/R3.md's errata) |
+| A/A spread up to 0.55% in 30-file totals (per file 0.935-1.040), not "at most 0.2%" | minor | documented here and in README.md: treat differences below about 0.6% of a total as noise |
+| crc.h: `p4j_multmodp()` is zlib's crc32.c `multmodp()` statement for statement and `p4j_x8nmodp()` follows `x2nmodp()`; not marked as zlib-derived | minor | **fixed**: crc.h's header now says Apache-2.0 except the parts following zlib, which keep zlib's licence; both functions are marked as altered versions (zlib 1.2.12, crc32.c by Mark Adler: renamed, CRC-32C polynomial, exponent computed directly instead of from zlib's table); zlib's notice is reproduced unaltered, as in the repository's NOTICE. README.md says NOTICE must list the file if it moves into src/ |
+| R3 said the decoder peak is above codec 18's "on 2 small files"; AppleGothic (15 MB) is in the 12-larger panel | nit | documented (note at the end of "Lane R3" above) |
+| Per file, mix beats codec 18 on all three on 4 of 30 files (R3: 5; csv-16k is within noise) | nit | documented (same note) |
+| Lane K's citation "Lao, Nong, Chan and Xie, PPAM 2017" is not in the programme's survey | nit | marked as not checked in lane K's literature list |
+
+Binary check: `build.sh cli` (the same command and flags that built `bench/bin/p4j-r3`) rebuilt `build/p4j/p4j-r3`
+from this commit; its SHA-256 equals `bench/bin/p4j-r3`'s. `build.sh equiv` was run once as a smoke test.
