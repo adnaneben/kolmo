@@ -16,6 +16,12 @@
  *       (contexts, counters, constants, the arithmetic of every prediction and update) is unchanged: a segment of
  *       a version 2 stream holds exactly the bytes a version 1 stream of the same bytes held after its first byte.
  *       Section "LANE G" below says what changed and why; CHANGES-G.md has the numbers (CLAUDE 2026-12-17, lane R2: now ../CHANGES.md "Lane G").
+ *       CLAUDE 2026-12-18 (lane J): a faster encoder and a slightly faster lite/mix decoder, same bytes. Encoder: a
+ *       decision queue in front of the coder ("THE ENCODER'S DECISION QUEUE"), a per-symbol path table instead of a
+ *       tree walk, branch-free length class, recency update and skip rule (mix, fast), the run length by an 8-byte
+ *       scan. Decoder: grandchild ids loaded one level ahead (lite, mix). Every change is marked "CLAUDE
+ *       2026-12-18 (lane J)"; ../CHANGES-J.md and DESIGN.md, "7.1 Encoder speed (lane J)", have the measurements and
+ *       what was tried and dropped (SIMD, a late final map in the decoder, a shorter final-map expression).
  * SOURCES (ideas, not code):
  *   - Run heads and run lengths as separate events: Fenwick, "Block sorting text compression", ACSC 1996;
  *     Abel, "Post BWT stages of the Burrows-Wheeler compression algorithm", SPE 40(9), 2010 (lengths as
@@ -35,6 +41,11 @@
  *     children of a tree node before the decision at the node is known is the textbook way of taking a
  *     dependent load off a serial chain (speculative precomputation of both outcomes of a binary choice); it is
  *     not taken from any compressor.
+ *   - CLAUDE 2026-12-18 (lane J): coding the encoder's decisions a fixed number of steps after the model produced
+ *     them is software pipelining (Lam, "Software pipelining: an effective scheduling technique for VLIW machines",
+ *     PLDI 1988; here the out-of-order core does the overlap once the dependency is cut). Computing (r * p) >> 16
+ *     as the high half of r * (p << 48) is plain arithmetic (proof at the queue). Neither is taken from any
+ *     compressor; lane J did not check whether a library on the BRIEF's list does the same.
  * What is specific to this file (not taken from any library): the choice to code each run head directly as a
  * symbol on a per-block alphabetic tree instead of a recency rank, the "recency state" contexts (where the
  * current symbol and the last three other symbols sit relative to the tree node), every context set, table size

@@ -160,6 +160,8 @@ Where the bytes go (mix preset, measured with `pjdrive-stats`):
 - **Skip rule**: a decision predicted right to within 1300/65536 updates only the final map.
 - **Coder**: carry-less binary arithmetic coder over a 32-bit interval with 16-bit probabilities (Mahoney 2010,
   section 3.2). `runs.h` uses the same family with 12-bit probabilities.
+  CLAUDE 2026-12-18 (lane J): the encoder now codes each decision 8 decisions after the model produced it, from a
+  queue (section 7.1); same arithmetic, same order, same bytes.
 
 ### 2.5 The presets
 
@@ -177,6 +179,10 @@ The 0.7 in auto was chosen on the 29 development blocks themselves. Treat it as 
 
 The encoder makes one counting pass (run heads per symbol) and one coding pass. The decoder makes one pass. Each
 call makes one allocation of 2,504,772 bytes that holds the whole model and its tables; nothing grows with `n`.
+
+> CLAUDE 2026-12-18 (lane J): the figure above is lane D's. Measured on arm64: 2,505,292 bytes after lane G
+> (round 2), 2,511,436 after lane J, which adds the encoder's per-symbol path table (256 x 24 = 6,144 bytes;
+> section 7.1). The encoder also keeps a 4 KB decision queue on the stack of each segment task.
 
 > CLAUDE 2026-12-17 (lane F): what changed with lane E (lanes/E-verify.md, finding 3; `pjm.h` has the same note).
 > - **Allocation.** `pjm_enc_ws()` takes an optional work area; with one (the P4J2 frame passes the tail of its
@@ -313,6 +319,73 @@ lite, 522/541 in mix. The other 24 blocks cost 136/134 in lite and 186/185 in mi
 seven binary decisions per byte; even the one-counter variant of 6.5 measured 300/309 on them. Bringing them well
 under 250 needs fewer steps per byte (section 9).
 
+### 7.1 Encoder speed (lane J, CLAUDE 2026-12-18)
+
+All numbers are cycles per input byte of the model stage alone (`pjcyc`, user+system cycles from the kernel, the
+median of three runs), on lane G's four block-sorted test strings (webster, owid_co2.db, bf16 weights, akiyo; 71 MB),
+arm64, `-O3 -mcpu=native`, on a shared machine (load 5 to 7; two runs of the same binary differ by up to 2%).
+Lane G's code (round 2) against lane J's, run back to back:
+
+| Preset | encode before | encode after | change | decode before | decode after | change |
+|---|---:|---:|---:|---:|---:|---:|
+| lite | 41.95 | 32.80 | -21.8% | 58.55 | 55.05 | -6.0% |
+| mix | 57.90 | 46.00 | -20.6% | 71.15 | 69.70 | -2.0% |
+| fast | 71.00 | 57.00 | -19.7% | 98.60 | 96.40 | -2.2% |
+| strong | 93.00 | 81.95 | -11.9% | 139.00 | 134.05 | -3.6% |
+
+Sizes are unchanged to the byte (every preset, all 33 panel strings, 1 and 4 threads).
+
+**Where the encoder's cycles went (lite, before).** Taking parts out one at a time: counting and initialisation 3.5
+c/B; the skeleton of the walk without predictions or coder 24.2; with the predictions and updates but no coder 29.1;
+the whole 41.9. The coder alone, replaying the recorded decisions in a tight loop, cost 22.5 c/B, about 9 cycles per
+decision: each decision's interval depends on the previous one (subtract, multiply, shift, add, select: about 7
+cycles of latency) plus the occasional mispredicted renormalisation. The encoder ran at about 5 instructions per
+cycle, so it was bound both by that chain and by instruction count; mispredicted loop exits (the run-length scan,
+the exponent loop, the length class and recency comparisons) added about 13%.
+
+**What changed (each step measured on its own, same bytes):**
+1. *Path table.* The encoder walked the symbol tree from the root comparing the symbol with each node's range. It
+   now reads the nodes of the path from a table built with the tree (`Model.path`, 256 x MAX_DEPTH bytes). Lite -6%,
+   mix -4%, fast -3%.
+2. *Decision queue.* The model appends (probability, bit) to a queue and the coder codes the decision appended 8
+   calls earlier, so the coder's chain no longer waits for the current prediction and the core overlaps the two.
+   Entries are `p << 48 | bit`; `(hi - lo) * p >> 16` is then the high half of a 64 x 64 multiply (proof in
+   `pjm.c`), one instruction fewer on the chain. Lags of 8, 16, 32 and 128 performed within the noise of each
+   other (4 was run once only); 8 is used. Lite -8%, mix -7%, fast -8%; the high-half multiply itself was within
+   the noise.
+3. *Branch-free small steps.* The run length by an 8-byte XOR and count-trailing-zeros scan (a byte loop is the
+   scalar twin, used with `P4J_SCALAR`, big-endian and non-GCC builds), its exponent by count-leading-zeros, the
+   length class from a 33-entry table, the recency update with selects (lite skips it: lite never reads it). -4 to
+   -5%.
+4. *Skip rule by mask in the encoder* (`PJM_ENC_MASK`): mix -8%, fast -4%; strong within the noise, so strong keeps
+   the branch.
+5. *Header and first symbol* of a segment are queued and coded in bulk (no change measured; needed by step 2).
+
+**Tried and dropped.**
+- *SIMD.* Every prediction is a chain of table gathers (stretch of two or four counters, squash, the counters'
+  reciprocal step, the final map); NEON has no gather, and the decisions of one walk depend on each other through
+  the tree. No vector form was found that does not cost more than it saves. Nothing vectorised, so no scalar twin is
+  needed beyond the run-length scan.
+- *Lock-step of the K segments in one encoder thread.* Not built: the encoder is now bound by instruction count
+  more than by latency (about 5 IPC), and a mispredicted branch in either stream stalls both.
+- *A (low, range) coder* instead of (low, high), and plain multiply-and-shift instead of the high-half multiply:
+  no shorter chain, no measurable difference.
+- *Branch-free renormalisation:* estimated break-even (renormalisation is rare and well predicted).
+- *Two passes per run* (predict all, then code all): the sum of the passes cost more than the fused loop.
+
+**Targets of the lane.** Lite <= 32 c/B: missed (32.8). Mix <= 43: missed (46.0). Fast -15%: met (-19.7%). Decode no
+slower: met (every preset is slightly faster).
+
+**Decode of fast (target -15%, missed: -2%).** Three attempts, all same bytes:
+- *Final map on the chosen child only* (`PJM_DEC_LATE_APM`): 14% fewer decode instructions, 10% MORE cycles. The
+  fast decoder is bound by the latency from a decision to the next prediction, not by instruction count.
+- *A shorter final-map expression* (one rounding step instead of two; proven equal): no change in cycles,
+  instructions slightly up. Removed.
+- *Grandchild ids loaded one level ahead* (`PJM_DEC_GRAND`): lite -4%, mix -2.7%, fast 0%, strong +2%. Kept for lite
+  and mix only.
+A -15% fast decode needs a shorter decision-to-prediction chain: for example predicting two levels ahead (four
+grandchildren) or a cheaper final map, which changes the bytes. Not done.
+
 ## 8. Tests (`test.sh`, logs summarised in lanes/D.md)
 
 | Step | What | Normal build | AddressSanitizer + UBSan |
@@ -345,6 +418,8 @@ a 32 MiB block.
 - **Held-out data.** Every constant and every number here comes from the development panel.
 - **Frame integration, primary row, threads, timings.** Other lanes; instruction counts are proxies, not timings.
 - No SIMD path and no interleaved or segmented coding (survey, section 6.3) was tried.
+  (CLAUDE 2026-12-18, lane J: segmented coding came with lane G; SIMD was examined in lane J and rejected,
+  section 7.1.)
 
 ## 10. Provenance
 
