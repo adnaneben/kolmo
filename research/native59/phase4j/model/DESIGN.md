@@ -184,6 +184,13 @@ call makes one allocation of 2,504,772 bytes that holds the whole model and its 
 > (round 2), 2,511,436 after lane J, which adds the encoder's per-symbol path table (256 x 24 = 6,144 bytes;
 > section 7.1). The encoder also keeps a 4 KB decision queue on the stack of each segment task.
 
+> CLAUDE 2026-12-18 (lane Q): the constant tables (stretch, squash, counter steps, `t90`) left the state: they are
+> static read-only data computed at build time (`pjm_tables.h`, printed by `gentables.c` from `pjm.c`'s own
+> `tables_init()`; `test.sh` step `tables` checks the committed file). The decoder gained a stretch cache
+> (`Model.s1c`, 256 x 256 int16) and a code-bit table (`Model.spread`, 2 KB); section 7.2. One state
+> (`pjm_state_bytes()`, now one `Model`) is 2,621,008 bytes on arm64 (+109,572). The encoder never touches `s1c` or
+> `spread`.
+
 > CLAUDE 2026-12-17 (lane F): what changed with lane E (lanes/E-verify.md, finding 3; `pjm.h` has the same note).
 > - **Allocation.** `pjm_enc_ws()` takes an optional work area; with one (the P4J2 frame passes the tail of its
 >   sort-order buffer) the encoder allocates nothing. `pjm_dec()`, `pjm_enc()` and `pjm_enc_preset()` still
@@ -410,6 +417,13 @@ a 32 MiB block.
     (CLAUDE 2026-12-17, lane F: "the whole state" means every table the preset reads, section 2.6. Lane E sized
     strong's `t2` by the block, which removes up to 0.75 MB of its initialisation on blocks up to 512 KiB; the
     rest is still initialised eagerly, nothing lazily.)
+    (CLAUDE 2026-12-18, lane Q: measured on a 2-byte block, the fixed cost per call is now 57 to 60 thousand
+    instructions in lite and mix (was 231 to 241 thousand), 124 to 134 thousand in fast (was 303 to 321) and 146 to
+    167 thousand in strong (was 325 to 343): the constant tables are built at build time (section 2.6). What
+    remains: the plain tree of a block under 131,072 bytes (255 nodes, about 20 thousand instructions), the
+    length tables, and for fast and strong the final maps of every node (255 x 27 rows of 90 bytes, 620 KB,
+    about 47 thousand cycles). Initialising those lazily needs a test per tree level in the decoder's hot loop;
+    not done. Section 7.2.)
   - Blocks under 131,072 bytes use the 8-level byte tree, eight decisions per head. loghub-16k decodes at 130
     (lite) to 314 (strong) instructions per byte; loghub-1m, with a similar run density, at 64 to 162. A shaped
     tree for small blocks would need a cheaper header than 256 five-bit depths.

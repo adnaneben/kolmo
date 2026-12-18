@@ -170,8 +170,12 @@ enum { LEAN_MAXD = 21 };
 #define PJM_LEAN_GRAND(preset) ((preset) <= PJM_MIX)
 #endif
 #define PJM_SCACHE(preset) PJM_DEC_LEAN(preset)
+/* CLAUDE 2026-12-18 (lane Q): 1 for a preset = the decoder writes each run with 8-byte stores instead of a call
+ * of memset() (seg_run()). Measured (model alone, four strings, three alternations of three repetitions; machine
+ * shared): lite decode -2% (52.0 against 53.2 c/B, median), mix +1.8%, fast -0.7% (noise); so lite only. Same
+ * bytes either way. */
 #ifndef PJM_DEC_FILL8
-#define PJM_DEC_FILL8 0
+#define PJM_DEC_FILL8(preset) ((preset) == PJM_LITE)
 #endif
 /* CLAUDE 2026-12-17 (lane G): how the decoder applies lane D's skip rule (update the counters and weights only
  * when the mixer was off by SKIP_ERR or more): 1 through a mask (no branch on the decoded bit), 0 through a
@@ -205,7 +209,8 @@ enum { LEAN_MAXD = 21 };
 /* ------------------------------------------------------------------------------------------------------------
  * Model state.
  * CLAUDE 2026-12-17 (lane G): split in two. `Tables` holds the constant tables (stretch, squash, reciprocals),
- * computed once per call and shared read-only by every segment and thread. `Model` holds what one segment
+ * computed once per call and shared read-only by every segment and thread (CLAUDE 2026-12-18 (lane Q): now
+ * computed once at build time, the static PJM_TB; see CONSTANT TABLES). `Model` holds what one segment
  * learns, plus its tree. The fields of Model are ordered so that what every preset touches comes first and the
  * big, lazily or preset-dependently touched tables come last (lane E's reasoning, frame.c encode_column_j()).
  * ---------------------------------------------------------------------------------------------------------- */
@@ -217,7 +222,7 @@ typedef struct {
     uint16_t dcls;     /* depth class of the node: min(depth, 7) */
     int32_t w[4];      /* mixing weights of this node */
     /* CLAUDE 2026-12-18 (lane Q): byte offset of this node's first final-map row in Model.apt (v * 27 * 90), set by
-     * nodes_init() for fast and strong; the lean decoder (LEAN_FAST below) reads it from the record it already
+     * nodes_init() for fast and strong; the lean decoder (THE LEAN DECODER WALK below) reads it from the record it already
      * loads for t0 and w instead of multiplying the node id by two constants (one register and two multiplies
      * fewer per prediction). Was the first of two padding words; the record stays 32 bytes. */
     uint32_t aptoff;
@@ -230,7 +235,7 @@ typedef struct {
     uint16_t sq[2 * 2816 + 1]; /* squash: 16-bit probability by stretched value -2816..2816 */
     uint32_t rc[1024];         /* 65536/(n+1.5): the step of an adaptive counter that has seen n decisions */
     /* CLAUDE 2026-12-18 (lane Q): 90 * (recency state of 3 symbols, 0..26) by (U << 3 | B), for the lean decoder
-     * (LEAN_FAST below): U says which of (s, c1, c2) lie below a node, B their next code bit. */
+     * (THE LEAN DECODER WALK below): U says which of (s, c1, c2) lie below a node, B their next code bit. */
     uint16_t t90[64];
 } Tables;
 
@@ -247,7 +252,7 @@ typedef struct {
     uint8_t path[256][MAX_DEPTH];
     unsigned nnodes;                /* CLAUDE 2026-12-17 (lane G): inner nodes of the tree (node ids 0..nnodes-1) */
     unsigned maxd;                  /* CLAUDE 2026-12-18 (lane Q): deepest leaf of the tree (tree_from_depths()) */
-    /* CLAUDE 2026-12-18 (lane Q): decoder, fast preset only (LEAN_FAST below): the first 21 code bits of each
+    /* CLAUDE 2026-12-18 (lane Q): decoder, fast preset only (THE LEAN DECODER WALK below): the first 21 code bits of each
      * symbol spread three bit positions apart, spread[c] bit 3k = bit k (from the root) of c's code word. Written
      * by sym_init() when c first heads a run; read only for symbols that have (the current one and c1, c2). */
     uint64_t spread[256];
@@ -857,23 +862,32 @@ PJM_INLINE void head_update(const HCtx *h, unsigned v, const HPred *o, int bit, 
 }
 
 /* ------------------------------------------------------------------------------------------------------------
- * CLAUDE 2026-12-18 (lane Q): LEAN_FAST, the fast preset's head walk in the DECODER with fewer live values.
- * Same model, same arithmetic, same bytes; only how the decoder holds and finds things changed.
- * Why: the compiled lane G/J decoder (arm64, -O3) kept about 37 values live in its head loop (coder, nodes, three
- * HPred records of six fields, the recency symbols, seven table bases) against 28 usable registers, so each tree
- * level spent about 25 of its about 165 instructions on stack spills and reloads and on rematerialised constants
- * (lanes/Q.md has the listing). Measured before this change (model alone): the head final map costs 22 of fast's
- * 107 decode cycles per byte and 165 of its 496 instructions per byte; decoding two segments in lock step was 5%
- * SLOWER, so the decoder is bound by its instruction count more than by its chain. Three changes:
- *  1. A prediction is three registers (LPred): R = p << 48 | pm, the knot pointer kp (final-map row plus knot
- *     index) and s01 = the two stretched inputs, 16 bits each. The coder takes R directly: (hi - lo) * p >> 16 is
- *     the high half of (hi - lo) * R, by lane J's proof at "THE ENCODER'S DECISION QUEUE" with pm < 2^16 in place
- *     of the bit (r * pm < 2^48, so the low half cannot carry). The update reads pm from R, s0 and s1 from s01 and
- *     the knots through kp; u, idx and the row pointer are not kept.
- *  2. The recency state of a node (which of s, c1, c2 lie below it and on which side; lane D's `ins` table, three
- *     byte loads and two multiply-adds per prediction) is carried down the walk instead: U = which of the three
- *     symbols lie below the current node, Zk = their code bits from the current depth on (Model.spread, 3 bits
- *     per depth). For child b of a node at depth k: U_b = U & (B_k if b else ~B_k), and the state is
+ * CLAUDE 2026-12-18 (lane Q): THE LEAN DECODER WALK (lean_walk(); lite, mix and fast, PJM_DEC_LEAN). Same model,
+ * same arithmetic, same bytes; only how the decoder holds and finds things changed. Lane G's walk (one level of
+ * look-ahead: both children are predicted while the current decision is decoded) is kept; strong keeps lane G's
+ * code unchanged.
+ * Why: lite decode is bound by the latency of one tree level (decision -> chosen child -> its prediction ready),
+ * not by its instruction count: removing every head update made lite only 20% faster, decoding two or four
+ * segments in lock step made fast 5-6% SLOWER, and a two-level look-ahead (four grandchildren predicted per level)
+ * cost +60% instructions and +22% cycles (lanes/Q.md). So the changes shorten what one level waits for and take
+ * live values out of the loop (the compiled lane G/J fast decoder kept about 37 values live in its head loop
+ * against 28 usable registers and spent about 25 of its about 165 instructions per level on spills, reloads and
+ * rematerialised constants).
+ *  1. STRETCH CACHES. A prediction needs st[t0 >> 4] and st[t1[s][v] >> 20]: a counter load, then a dependent
+ *     table load. The decoder now keeps both stretched values next to the counters: Node.s0c and Model.s1c[s][v]
+ *     (int16). lean_update() refreshes them after every update (s0c = st[t0 >> 4], s1c = st[t1 >> 20]), so they
+ *     always equal what lane D computes from the counters; seg_begin() and sym_init() set them where the counters
+ *     are initialised. One dependent load less on the path from a decision to the next prediction: the largest
+ *     single step of this lane (fast decode: from -3% to -9% against lane J, lanes/Q.md).
+ *  2. A prediction is two registers (LPred): R = p << 48 | pm (lite: p << 48) and, for fast, kp = the address of
+ *     the two final-map knots it interpolated. The coder takes R directly: (hi - lo) * p >> 16 is the high half of
+ *     (hi - lo) * R, by lane J's proof at "THE ENCODER'S DECISION QUEUE" with pm < 2^16 in place of the bit
+ *     (r * pm < 2^48, so the low half cannot carry). The update reads pm from R, s0 and s1 from the caches (v's
+ *     cells are unchanged between its prediction and its update) and the knots through kp.
+ *  3. For fast, the recency state of a node (which of s, c1, c2 lie below it and on which side; lane D's `ins`
+ *     table, three byte loads and two multiply-adds per prediction) is carried down the walk instead: U = which of
+ *     the three symbols lie below the current node, Zk = their code bits from the current depth on (Model.spread,
+ *     3 bits per depth). For child b of a node at depth k: U_b = U & (B_k if b else ~B_k), and the state is
  *     Tables.t90[U_b << 3 | B_{k+1}] (already times 90, the bytes of one final-map row). Proof that it equals
  *     ins: a symbol c is below an inner node at depth k exactly when the first k bits of its code word equal the
  *     node's path (a prefix code: if c's leaf were at depth <= k on that path the node could not be inner), and
@@ -882,8 +896,15 @@ PJM_INLINE void head_update(const HCtx *h, unsigned v, const HPred *o, int bit, 
  *     an inner node is then at depth <= 20 and needs B_k for k <= 20. Deeper trees (possible in a valid stream,
  *     up to MAX_DEPTH = 24; never produced by this encoder on the panel) take lane G's path, which reads `ins`;
  *     the decoder builds `ins` only for them. So the fast decoder no longer clears and fills the 64 KiB `ins`.
- *  3. The final map's two knots are read and written as one 32-bit word (knots_get/knots_put; two 16-bit
+ *  4. Mix and fast apply lane D's skip rule through upd_mask() (lane G did so for mix only; for fast in this
+ *     form the mask measured 3% fewer cycles than the branch).
+ *  5. The final map's two knots are read and written as one 32-bit word (knots_get/knots_put; two 16-bit
  *     accesses on a big-endian or non-GCC/Clang target, same values).
+ *  6. Lite and mix load the grandchildren ids one level ahead (lane J's PJM_DEC_GRAND, PJM_LEAN_GRAND here).
+ * Tried and not kept (lanes/Q.md): lock step of 2 and 4 segments (+5%), two-level look-ahead (+22%), the coder on
+ * an offset interval (r = hi - lo, d = code - lo; +2.5%), the walk as an out-of-line function, branch-free leaf
+ * handling (+2.5%), the clamp as an unlikely branch (+2%), a cached product w0 * s0 (+1%), stretch caches in the
+ * mix ENCODER (+10% instructions, no gain).
  * ---------------------------------------------------------------------------------------------------------- */
 #if (defined(__GNUC__) || defined(__clang__)) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 #define PJM_LE16X2 1
@@ -1245,7 +1266,7 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
              * per byte WORSE in every preset on the development subset (DESIGN.md, "Rejected"). */
             /* CLAUDE 2026-12-17 (lane G): two 8-byte stores for runs of at most 16 bytes instead of memset were
              * measured again in cycles: within the noise (lite -2%, mix +2%, fast +1.5%); not kept. */
-            if (PJM_DEC_FILL8) {
+            if (PJM_DEC_FILL8(preset)) {
                 /* CLAUDE 2026-12-18 (lane Q): the run is written by 8-byte stores of the repeated symbol, which may
                  * run past the run's end but never past the segment's (room): those bytes belong to later runs and
                  * are overwritten by them. The last few bytes of a segment are written one at a time. This replaces
@@ -1379,10 +1400,14 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
         /* move sym to the front of the recency list and remember which place it had */
         /* CLAUDE 2026-12-17 (lane G): a branch-free form of this update (selects) was measured within the noise
          * (lite -3%, mix +0.7%, fast -1% decode cycles; lanes/G.md) and not kept. */
+        /* CLAUDE 2026-12-18 (lane Q): lite's DECODER now skips it too, as lite's encoder has since lane J (see
+         * below: lite reads neither the list nor rcls). Measured: lite decode -2.6% (53.2 against 54.6 c/B). */
         if (dec) {
-            if (sym == g->c1) { g->rcls = 0; g->c1 = cur; }
-            else if (sym == g->c2) { g->rcls = 1; g->c2 = g->c1; g->c1 = cur; }
-            else { g->rcls = sym == g->c3 ? 2 : 3; g->c3 = g->c2; g->c2 = g->c1; g->c1 = cur; }
+            if (preset != PJM_LITE) {
+                if (sym == g->c1) { g->rcls = 0; g->c1 = cur; }
+                else if (sym == g->c2) { g->rcls = 1; g->c2 = g->c1; g->c1 = cur; }
+                else { g->rcls = sym == g->c3 ? 2 : 3; g->c3 = g->c2; g->c2 = g->c1; g->c1 = cur; }
+            }
         } else if (preset != PJM_LITE) {
             /* CLAUDE 2026-12-18 (lane J): the encoder does the same update without branches (the first match
              * wins, as in the chain above; c1..c3 may hold equal symbols at the start of a segment). Lite reads
@@ -1670,7 +1695,7 @@ static void dec_task(void *ctx, int task, int worker) {
         model_init(s->M, J->preset, s->n);
         uint8_t depth[256];
         memset(depth, 8, sizeof depth);
-        /* CLAUDE 2026-12-18 (lane Q): the plain tree (depth 8) needs `ins` only for strong, or fast without LEAN_FAST */
+        /* CLAUDE 2026-12-18 (lane Q): the plain tree (depth 8) needs `ins` only for strong, or fast off the lean walk */
         if (!s->shaped && tree_from_depths(s->M, depth, J->preset == PJM_STRONG || (J->preset == PJM_FAST && !PJM_DEC_LEAN(PJM_FAST)), 0)) { free(M); J->rc[task] = -1; return; }
         s->c.lo = 0;
         s->c.hi = 0xFFFFFFFFu;
