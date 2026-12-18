@@ -1956,3 +1956,9 @@ about 4% slower there). inv_bench, one thread, S1 against S2 (c/B of b4_inverse)
 lean walk did this for lite and mix only; for fast it shortens the wait from a decision to the next level's child
 ids too. bench.py (BENCH_REPS=3, 30 files, one thread, S2 against S2 + this, back to back): fast decode 125.4 ->
 124.0 c/B (-1.1%); lite and mix unchanged (they already did it), strong does not use the lean walk. Same bytes.
+
+Lane S result (bench.py BENCH_REPS=3, 30 files, one thread, p4j-r4g against p4j-s back to back, rows
+`bench/rows-p4j-s.tsv`): decode cycles per byte fast 131.2 -> 123.9 (codec 18: 124.5), runs 73.0 -> 67.1, lite 79.9 ->
+73.9, mix 101.0 -> 95.1, strong 183.2 -> 177.4, auto 131.7 -> 124.6; the same bytes, encode unchanged, decode memory
++1 MiB. Fast's lead over codec 18 (0.5%) is under the 0.6% noise limit. build.sh damage (ASan+UBSan): 37,878
+damaged frames refused, as in round 4.
