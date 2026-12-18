@@ -804,3 +804,49 @@ thread decodes its segments one after another.
 - Ideas come from published papers: speculative precomputation (Roth and Sohi 2001) and interleaved entropy coders
   (Giesen 2014), together with lane D's and lane F's code and my own measurements.
 - No file on the excluded list was opened. No library-specific technique is used.
+
+## Lane R2, 2026-12-17/18: integration of round 2 (lanes H, I, G merged, in that order)
+
+Branch `claude/p4j-r2` (local). Merge commits: H `47d32025` (sort.c, same bytes), I `fa81e995` (frame), G `3c4a5f8a`
+(model, plus the integration below). No textual conflict: the three lanes touched disjoint files. Each change below is
+marked `CLAUDE 2026-12-17 (lane R2):` in the code. Report with all tables:
+`Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/R2.md`.
+
+### What the integration changed
+
+- **Frame versions 5 and 6** (`frame.c` `j_magic()`, `j_layout()`, `j_escaped()`, `pack_j()`, `prepare_j()`,
+  `b4_unpack_limited()`; FORMAT.md "Versions 5 and 6"). Lane G's PJM writes stream version 2 and refuses version 1, so
+  PJM frames are now version 5 (6 with the long-run escape) and versions 2 and 4 are refused. 1 and 3 are unchanged.
+- **Segments on the block's threads** (`col_enc()`/`col_dec()` call `pjm_enc_t()`/`pjm_dec_t()` with `j_inner()` =
+  threads / blocks; `encode_task()` and `decode_task_j()` count min(inner, K) model states when inner > 1). Same
+  bytes at any thread count; nothing changes at one thread.
+- **Tests**: `equiv_test.c` part 6 expects `P4J\5`, the version 2 stream byte (`(b & 0x88) == 0x80`) and refuses a
+  frame relabelled 2 or 4; `damage_test.c` and `longrun_test.c` know versions 5 and 6; `build.sh` builds `p4j-r2`.
+- `CHANGES-G.md`, `CHANGES-H.md`, `CHANGES-I.md` folded in above (sections "Lane H", "Lane I", "Lane G").
+
+### Proofs after each merge (all pass)
+
+| merge | build.sh equiv suite ttest heap cli | damage (3 files x policies 7-12, two builds) | longrun (native, ASan+UBSan) | panel_builds.sh (30 files x policies 7-12, threads 1/4, 4 builds) | model/test.sh |
+|---|---|---|---|---|---|
+| +H | pass | pass | pass, 5083 checks | ALL SAME, 180 | (model unchanged) |
+| +H+I | pass | pass (37,878 refused) | pass, 5109 checks | ALL SAME, 180 | (model unchanged) |
+| +H+I+G | pass | pass (37,878 refused) | pass, 5109 checks | ALL SAME, 180 | 12 of 12 PASS |
+
+equiv_test part 6 totals: full 63,084,644 -> 15,550,455 (H+I: 15,540,651; +9,804 B from blocks of 8 MiB or more,
+the same delta lane G reported); test scale 37,918,820 -> 7,006,588 (unchanged by G: small blocks have K = 1).
+
+### Before and after (bench.py, BENCH_REPS=3, one thread, 30 files, one quiet session; A/A within 0.3% in total)
+
+| preset | bytes p4j-f -> p4j-r2 | enc cycles/B | dec cycles/B |
+|---|---|---|---|
+| mix (same session) | 77,658,809 -> 77,296,211 (-0.47%) | 148.8 -> 137.4 (-7.7%) | 160.8 -> 115.0 (-28.5%) |
+| fast (same session) | 77,012,572 -> 76,691,048 (-0.42%) | 165.2 -> 152.9 (-7.4%) | 197.1 -> 146.4 (-25.7%) |
+| runs (p4j-f from the reference figures, other session) | 82,513,660 -> 82,167,788 | 132 -> 113.7 | 80 -> 78.4 |
+| lite (idem) | 78,487,520 -> 78,142,212 | 143 -> 118.9 | 136 -> 99.8 |
+| strong (idem) | 76,701,371 -> 76,387,095 | 207 -> 180.1 | 250 -> 195.9 |
+| codec 18 (same session) | 77,450,761 | 123.7 | 124.5 |
+
+Stacking for mix (enc / dec cycles per byte, bytes): p4j-f 148.8 / 160.8, 77,658,809; +H 134.9 / 159.9, same bytes;
++I 139.6 / 162.2, 77,312,294; +G 137.4 / 115.0, 77,296,211. Lane I's 64 MiB blocks cost +4.7 encode cycles/B
+(webster, devstral) and raise the peak memory maxima to 282 / 219 MiB (codec 18: 303 / 220); with 32 MiB blocks mix
+would be 77,671,103 bytes, larger than codec 18, so the 64 MiB rule is kept.

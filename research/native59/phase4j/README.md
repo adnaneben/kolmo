@@ -138,3 +138,22 @@ do not collide in `CHANGES.md`). The frame keeps versions 1 to 4; `FORMAT.md` li
 | `FORMAT.md` | block-size rule, the closed edge, auto's rule |
 | `equiv_test.c`, `longrun_test.c` | block-size expectations, auto's choice checked against the decoded column, relabelled 3/4 -> 1/2 frames must now be refused |
 | `build.sh` | `cli` also builds `p4j-i` (four variants) |
+
+## Round 2 merged: lanes H (sort), I (frame), G (model) and the integration (lane R2)
+
+CLAUDE 2026-12-17 (lane R2). Reports `.../native-perf-20261217/lanes/G.md`, `H.md`, `I.md`, `R2.md`; numbers in
+`CHANGES.md` (sections "Lane H", "Lane I", "Lane G", "Lane R2").
+
+| file | status |
+|---|---|
+| `sort.c`, `sort_probe.h`, `probes-h/` | lane H: same suffix order and bytes, the BWT column written in the last induction sweep, type flags in the order slots, prefetch, faster naming |
+| `model/` | lane G: PJM stream version 2 (up to 8 segments per block), look-ahead decode, lazily initialised state, `pjm_enc_t`/`pjm_dec_t` |
+| `frame.c` | lane I's frame decisions; lane R2: frame versions 5 and 6 for PJM stream version 2 (2 and 4 refused), PJM segments on the block's threads, heap bounds per thread |
+| `FORMAT.md` | section "Versions 5 and 6" |
+| `equiv_test.c`, `damage_test.c`, `longrun_test.c` | versions 5 and 6, the version 2 stream byte, relabelled 2/4 frames refused |
+| `build.sh` | `cli` also builds `p4j-r2` (four variants) |
+| `r2_tables.py` | new: the tables of lanes/R2.md from the bench rows |
+
+One thread, 30 panel files, cycles per input byte (development rows, not timing): mix 77,296,211 bytes, encode 137.4,
+decode 115.0; codec 18 77,450,761, 123.7, 124.5 in the same session. Mix is now smaller than codec 18 and decodes
+faster, but still encodes 11% slower.
