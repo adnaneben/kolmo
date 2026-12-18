@@ -166,8 +166,11 @@ enum {
 #define PJM_DEC_LEAN(preset) ((preset) <= PJM_FAST)
 #endif
 enum { LEAN_MAXD = 21 };
+/* CLAUDE 2026-12-19 (lane S): fast too (was lite and mix only, (preset) <= PJM_MIX). Measured on the whole codec,
+ * bench.py BENCH_REPS=3, 30 files, one thread: fast decode 125.4 -> 124.0 cycles per byte (-1.1%); the walk's
+ * values and the bytes are the same (the grandchildren ids are the ones the next level loads otherwise). */
 #ifndef PJM_LEAN_GRAND
-#define PJM_LEAN_GRAND(preset) ((preset) <= PJM_MIX)
+#define PJM_LEAN_GRAND(preset) ((preset) <= PJM_FAST)
 #endif
 #define PJM_SCACHE(preset) PJM_DEC_LEAN(preset)
 /* CLAUDE 2026-12-18 (lane Q): 1 for a preset = the decoder writes each run with 8-byte stores instead of a call
@@ -904,6 +907,7 @@ PJM_INLINE void head_update(const HCtx *h, unsigned v, const HPred *o, int bit, 
  *  5. The final map's two knots are read and written as one 32-bit word (knots_get/knots_put; two 16-bit
  *     accesses on a big-endian or non-GCC/Clang target, same values).
  *  6. Lite and mix load the grandchildren ids one level ahead (lane J's PJM_DEC_GRAND, PJM_LEAN_GRAND here).
+ *     CLAUDE 2026-12-19 (lane S): fast too.
  * Tried and not kept (lanes/Q.md): lock step of 2 and 4 segments (+5%), two-level look-ahead (+22%), the coder on
  * an offset interval (r = hi - lo, d = code - lo; +2.5%), the walk as an out-of-line function, branch-free leaf
  * handling (+2.5%), the clamp as an unlikely branch (+2%), a cached product w0 * s0 (+1%), stretch caches in the

@@ -1951,3 +1951,8 @@ i writes at ptr[i] - 1 - t and ptr[] moves once after the rounds (was --ptr[i]: 
 stop flag is a select; the 32 lanes are unrolled for the 32-bit links and not for compact links (unrolled measured
 about 4% slower there). inv_bench, one thread, S1 against S2 (c/B of b4_inverse): 4 MB 8.2 -> 7.8, 12 MB (R = 8)
 19.4 -> 16.1, 21 MB 21.2 -> 20.5, 33 MB 23.0 -> 22.2, webster 41 MB (compact) 23.1 -> 21.4. Same bytes.
+
+**S3, model/pjm.c: fast loads the grandchildren ids one level ahead (`PJM_LEAN_GRAND`, was lite and mix).** Lane Q's
+lean walk did this for lite and mix only; for fast it shortens the wait from a decision to the next level's child
+ids too. bench.py (BENCH_REPS=3, 30 files, one thread, S2 against S2 + this, back to back): fast decode 125.4 ->
+124.0 c/B (-1.1%); lite and mix unchanged (they already did it), strong does not use the lean walk. Same bytes.
