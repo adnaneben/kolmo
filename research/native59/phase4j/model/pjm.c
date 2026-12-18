@@ -186,6 +186,12 @@ typedef struct {
     Node nd[NODES];                 /* children, the by-node counter and the mixing weights */
     uint32_t cw[256];               /* code word of each symbol, left-aligned in 32 bits */
     uint8_t cl[256];                /* its length in bits = leaf depth; 0 = absent */
+    /* CLAUDE 2026-12-18 (lane J): encoder only: the inner nodes on the path from the root to each symbol's leaf,
+     * path[c][k] = node at depth k (k < cl[c]); written by tree_from_depths() when the encoder builds its tree,
+     * never read by the decoder. The encoder walked the tree like the decoder, loading child[bit] at each level
+     * before the next level's counters could be loaded: a chain of dependent loads, about 5 cycles per level and
+     * 5-8 levels per run head. With the path known in advance every level's loads are independent. */
+    uint8_t path[256][MAX_DEPTH];
     unsigned nnodes;                /* CLAUDE 2026-12-17 (lane G): inner nodes of the tree (node ids 0..nnodes-1) */
     unsigned t2bits;                /* log2 of the slots of t2 used for this segment (t2_bits(), lane E) */
     uint8_t seen[256];              /* CLAUDE 2026-12-17 (lane G): 1 when the symbol's rows are initialised */
@@ -321,7 +327,8 @@ static PJM_NOINLINE void sym_init(Model *M, unsigned s, int preset) {
  * CLAUDE 2026-12-17 (lane G): `ins` (64 KiB) is cleared and filled only when the preset reads it (fast and
  * strong); nnodes is recorded.
  * ---------------------------------------------------------------------------------------------------------- */
-static int tree_from_depths(Model *M, const uint8_t *depth, int with_ins) {
+/* CLAUDE 2026-12-18 (lane J): with_path (encoder) also fills M->path (see Model). */
+static int tree_from_depths(Model *M, const uint8_t *depth, int with_ins, int with_path) {
     for (int v = 0; v < NODES; v++) {
         M->nd[v].child[0] = M->nd[v].child[1] = 0xFFFF;
         M->nd[v].dcls = 0;
@@ -340,6 +347,7 @@ static int tree_from_depths(Model *M, const uint8_t *depth, int with_ins) {
         for (unsigned k = 0; k < d; k++) {
             unsigned bit = (cw >> (31 - k)) & 1;
             if (with_ins) M->ins[v][c] = (uint8_t)(1 + bit);
+            if (with_path) M->path[c][k] = (uint8_t)v; /* CLAUDE 2026-12-18 (lane J): node ids are < NODES = 256 */
             unsigned nx = M->nd[v].child[bit];
             if (k == d - 1) {
                 if (nx != 0xFFFF) return -1;
@@ -414,6 +422,7 @@ typedef struct {
     const uint8_t *in;
     uint8_t *out;
     size_t pos, lim; /* pos may run past lim: the encoder then reports "does not fit", the decoder "malformed" */
+    uint64_t *q, *qbase;
 } Coder;
 
 /* Diagnostic build only (-DPJ_STATS, see build.sh: pjdrive-stats): the encoder adds up the ideal code length of
@@ -431,7 +440,46 @@ static int pj_cls;
 #else
 #define PJ_CLS(k) ((void)0)
 #endif
+#ifndef PJM_ENC_LAG
+#define PJM_ENC_LAG 16
+#endif
+#define PJM_QBUF 512
+#define PJM_NOOP (65536u | (uint64_t)1 << 63)
+PJM_INLINE void enc_code(Coder *c, uint64_t e) {
+    const uint32_t p1 = (uint32_t)e & 0x1FFFF;
+    uint32_t cut = c->lo + (uint32_t)(((uint64_t)(c->hi - c->lo) * p1) >> 16);
+    if (e >> 63) c->hi = cut;
+    else c->lo = cut + 1;
+    while (((c->lo ^ c->hi) >> 24) == 0) {
+        if (c->pos < c->lim) c->out[c->pos] = (uint8_t)(c->lo >> 24);
+        c->pos++;
+        c->lo <<= 8;
+        c->hi = c->hi << 8 | 255u;
+    }
+}
+PJM_INLINE void enc_room(Coder *c) {
+#if PJM_ENC_LAG
+    if (PJM_UNLIKELY(c->q > c->qbase + (PJM_QBUF - 128))) {
+        memmove(c->qbase, c->q - PJM_ENC_LAG, PJM_ENC_LAG * sizeof *c->q);
+        c->q = c->qbase + PJM_ENC_LAG;
+    }
+#else
+    (void)c;
+#endif
+}
 PJM_INLINE int coder_bit(Coder *c, uint32_t p1, int bit, const int dec) {
+#if PJM_ENC_LAG
+    if (!dec) {
+#ifdef PJ_STATS
+        pj_bits[pj_cls] -= log2((bit ? p1 : 65536 - p1) / 65536.0); pj_cnt[pj_cls]++;
+#endif
+        uint64_t *const q = c->q;
+        *q = p1 | (uint64_t)bit << 63;
+        enc_code(c, q[-PJM_ENC_LAG]);
+        c->q = q + 1;
+        return bit;
+    }
+#endif
     uint32_t cut = c->lo + (uint32_t)(((uint64_t)(c->hi - c->lo) * p1) >> 16);
     if (dec) bit = c->code <= cut;
 #ifdef PJ_STATS
@@ -675,8 +723,53 @@ PJM_INLINE int len_bit(const Tables *S, Coder *c, uint32_t *p0, uint32_t *p1, in
 }
 
 /* Run-length class used as context: 1, 2, 3-4, 5-8, 9-16, 17-32, 33-128, longer. */
+/* CLAUDE 2026-12-18 (lane J): the compiler turned lane D's chain of comparisons into a chain of branches, which
+ * the predictor misses about once per run. Same classes from a table indexed by the bit length of L-1 (0 for
+ * L = 1, 1 for L = 2, 2 for 3-4, 3 for 5-8, ... 7 for 65-128, 8 and up beyond): no branch. The comparison chain
+ * stays as the twin for compilers without __builtin_clzll; both give the same class for every L >= 1. */
+static const uint8_t LEN_CLASS_BY_BITS[33] = {0, 1, 2, 3, 4, 5, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+                                              7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7};
 PJM_INLINE unsigned len_class(uint32_t L) {
+#if defined(__GNUC__) || defined(__clang__)
+    /* bit length of L-1: 2(L-1)+1 >= 1 has bit length one more, so clzll never sees 0 */
+    return LEN_CLASS_BY_BITS[63 - __builtin_clzll(2 * (uint64_t)(L - 1) + 1)];
+#else
+    (void)LEN_CLASS_BY_BITS;
     return L <= 2 ? L - 1 : L <= 4 ? 2 : L <= 8 ? 3 : L <= 16 ? 4 : L <= 32 ? 5 : L <= 128 ? 6 : 7;
+#endif
+}
+
+/* CLAUDE 2026-12-18 (lane J): two encoder helpers that replace loops whose exit the branch predictor guesses
+ * wrong about once per run (the encoder's cycles were measured to go mostly to such control flow: lanes/J.md).
+ * run_len(): length of the run of c that starts at p[0] (p[0] == c), at most room bytes. Eight bytes at a time:
+ * XOR with c in every byte, the first nonzero byte ends the run (count trailing zero bits on a little-endian
+ * load). A run shorter than 9 bytes now costs one load and no loop. The byte loop is the scalar twin (built
+ * with -DP4J_SCALAR, or on a big-endian or non-GCC/Clang target); both return the same L. */
+PJM_INLINE uint32_t run_len(const uint8_t *p, size_t room, unsigned c) {
+    size_t L = 1;
+#if !defined(P4J_SCALAR) && (defined(__GNUC__) || defined(__clang__)) && defined(__BYTE_ORDER__) &&                \
+    __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    const uint64_t pat = (uint64_t)c * 0x0101010101010101ull;
+    while (L + 8 <= room) {
+        uint64_t w;
+        memcpy(&w, p + L, 8);
+        w ^= pat;
+        if (w) return (uint32_t)(L + ((unsigned)__builtin_ctzll(w) >> 3));
+        L += 8;
+    }
+#endif
+    while (L < room && p[L] == c) L++;
+    return (uint32_t)L;
+}
+/* floor(log2 x) for x >= 1 */
+PJM_INLINE unsigned ilog2_32(uint32_t x) {
+#if defined(__GNUC__) || defined(__clang__)
+    return 31u - (unsigned)__builtin_clz(x);
+#else
+    unsigned e = 0;
+    while (x >> (e + 1)) e++;
+    return e;
+#endif
 }
 
 /* ------------------------------------------------------------------------------------------------------------
@@ -704,6 +797,7 @@ PJM_INLINE int seg_begin(const Tables *S, Seg *g, const int preset, const int de
         unsigned before = 0;
         for (unsigned s = 0; s < 256; s++) {
             unsigned d = dec ? 0 : M->cl[s], node = 1;
+            if (!dec) enc_room(c);
             for (int j = 4; j >= 0; j--) {
                 PJ_CLS(0);
                 int bit = direct_bit(S, c, &M->hd[before][node], LIM_HD, (int)((d >> j) & 1), dec);
@@ -712,10 +806,11 @@ PJM_INLINE int seg_begin(const Tables *S, Seg *g, const int preset, const int de
             depth[s] = (uint8_t)(node - 32);
             before = depth[s] != 0;
         }
-        if (dec && tree_from_depths(M, depth, preset >= PJM_FAST)) return -1;
+        if (dec && tree_from_depths(M, depth, preset >= PJM_FAST, 0)) return -1;
     }
     if (dec) nodes_init(M, preset); /* the encoder initialised them when it built the tree */
     unsigned cur = dec ? 0 : g->x[0];
+    if (!dec) enc_room(c);
     {
         unsigned v = 0;
         for (int j = 7; j >= 0; j--) v = v * 2 + (unsigned)coder_bit(c, 32768, (int)((cur >> j) & 1), dec);
@@ -743,18 +838,17 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
     /* CLAUDE 2026-12-17 (lane G): the decoder initialises a symbol's rows when it first heads a run; the encoder
      * has done it for every head before the first run (encode_segment()), which keeps this test out of its loop */
     if (dec && PJM_UNLIKELY(!M->seen[cur])) sym_init(M, cur, preset);
+    if (!dec) enc_room(&g->c);
     /* ================= run length of `cur` =================
      * exponent e = floor(log2 L) in unary (step k asks "is L >= 2^(k+1)?"), then e mantissa bits.
      * Predictions for a step: (step, this symbol, class of its previous run length) and
      * (step, rank class of this head, class of the previous run's length). */
     uint32_t L = 1;
-    if (!dec) {
-        size_t room = g->n - g->at;
-        while (L < room && g->x[g->at + L] == cur) L++;
-    }
+    if (!dec) L = run_len(g->x + g->at, g->n - g->at, cur);
     {
         unsigned e = 0, e_true = 0;
-        if (!dec) while ((L >> (e_true + 1)) != 0) e_true++;
+        /* CLAUDE 2026-12-18 (lane J): e_true = floor(log2 L) from the leading-zero count (was a loop) */
+        if (!dec) e_true = ilog2_32(L);
         const unsigned ll = M->lastlen[cur];
         for (;; e++) {
             if (e > 31) return -1;
@@ -810,20 +904,24 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
         h.t2mask = (1u << M->t2bits) - 1;
         unsigned v = 0;
         if (!dec) {
-            /* encoder: the plain walk (lane D's order) */
-            const uint32_t cw = M->cw[g->x[g->at]];
-            unsigned d = 0;
-            for (;;) {
+            /* encoder: lane D's walk, same decisions in the same order.
+             * CLAUDE 2026-12-18 (lane J): the nodes come from M->path[sym] instead of from child[bit] of the node
+             * before (see Model.path): no chain of dependent loads; the loop runs cl[sym] times. */
+            const unsigned se = g->x[g->at];
+            const uint32_t cw = M->cw[se];
+            const unsigned depth = M->cl[se];
+            const uint8_t *const path = M->path[se];
+            (void)v;
+            for (unsigned d = 0; d < depth; d++) {
                 HPred o;
+                const unsigned vd = path[d];
                 PJ_CLS(4 + (d < 11 ? d : 11));
-                head_pred(&h, v, &o, preset);
-                const int bit = coder_bit(&g->c, (uint32_t)o.p, (int)((cw >> (31 - d)) & 1), 0);
-                head_update(&h, v, &o, bit, preset, 0);
-                const unsigned nx = M->nd[v].child[bit];
-                d++;
-                if (nx >= 256) { sym = nx - 256; break; }
-                v = nx;
+                head_pred(&h, vd, &o, preset);
+                const int bit = (int)((cw >> (31 - d)) & 1);
+                coder_bit(&g->c, (uint32_t)o.p, bit, 0);
+                head_update(&h, vd, &o, bit, preset, 0);
             }
+            sym = se;
         } else {
             /* CLAUDE 2026-12-17 (lane G): decoder with one level of look-ahead. While the decision at v is being
              * decoded, the predictions at both children of v are computed (a leaf child needs none). None of
@@ -875,9 +973,19 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
         /* move sym to the front of the recency list and remember which place it had */
         /* CLAUDE 2026-12-17 (lane G): a branch-free form of this update (selects) was measured within the noise
          * (lite -3%, mix +0.7%, fast -1% decode cycles; lanes/G.md) and not kept. */
-        if (sym == g->c1) { g->rcls = 0; g->c1 = cur; }
-        else if (sym == g->c2) { g->rcls = 1; g->c2 = g->c1; g->c1 = cur; }
-        else { g->rcls = sym == g->c3 ? 2 : 3; g->c3 = g->c2; g->c2 = g->c1; g->c1 = cur; }
+        if (dec) {
+            if (sym == g->c1) { g->rcls = 0; g->c1 = cur; }
+            else if (sym == g->c2) { g->rcls = 1; g->c2 = g->c1; g->c1 = cur; }
+            else { g->rcls = sym == g->c3 ? 2 : 3; g->c3 = g->c2; g->c2 = g->c1; g->c1 = cur; }
+        } else {
+            /* CLAUDE 2026-12-18 (lane J): the encoder does the same update without branches (the first match
+             * wins, as in the chain above; c1..c3 may hold equal symbols at the start of a segment) */
+            const unsigned e1 = sym == g->c1, e2 = sym == g->c2, e3 = sym == g->c3;
+            g->rcls = e1 ? 0u : e2 ? 1u : e3 ? 2u : 3u;
+            g->c3 = (e1 | e2) ? g->c3 : g->c2;
+            g->c2 = e1 ? g->c2 : g->c1;
+            g->c1 = cur;
+        }
     }
     g->plc = lcls;
     g->cur = sym;
@@ -950,7 +1058,7 @@ static size_t encode_segment(const Tables *S, Model *M, const uint8_t *x, size_t
     uint8_t heads[256];
     *shaped = choose_depths(x, n, depth, &runs, heads);
     model_init(M, preset, n);
-    if (tree_from_depths(M, depth, preset >= PJM_FAST)) return 0; /* cannot happen: choose_depths is complete */
+    if (tree_from_depths(M, depth, preset >= PJM_FAST, 1)) return 0; /* cannot happen: choose_depths is complete */
     nodes_init(M, preset);
     for (unsigned c = 0; c < 256; c++)
         if (heads[c]) sym_init(M, c, preset); /* CLAUDE 2026-12-17 (lane G): see seg_run */
@@ -965,10 +1073,17 @@ static size_t encode_segment(const Tables *S, Model *M, const uint8_t *x, size_t
     g.x = (uint8_t *)(uintptr_t)x; /* the encoder never writes through x */
     g.n = n;
     g.shaped = *shaped;
+    uint64_t qbuf[PJM_QBUF];
+    for (int i = 0; i < PJM_ENC_LAG; i++) qbuf[i] = PJM_NOOP;
+    g.c.qbase = qbuf;
+    g.c.q = qbuf + PJM_ENC_LAG;
     int rc = preset == PJM_STRONG ? enc_strong(S, &g)
              : preset == PJM_FAST ? enc_fast(S, &g)
              : preset == PJM_MIX  ? enc_mix(S, &g)
                                   : enc_lite(S, &g);
+#if PJM_ENC_LAG
+    for (const uint64_t *e = g.c.q - PJM_ENC_LAG; e < g.c.q; e++) enc_code(&g.c, *e);
+#endif
     if (rc || g.c.pos > cap || cap - g.c.pos < 4) return 0;
     for (int i = 3; i >= 0; i--) out[g.c.pos++] = (uint8_t)(g.c.lo >> (8 * i));
     return g.c.pos;
@@ -1148,7 +1263,7 @@ static void dec_task(void *ctx, int task, int worker) {
         model_init(s->M, J->preset, s->n);
         uint8_t depth[256];
         memset(depth, 8, sizeof depth);
-        if (!s->shaped && tree_from_depths(s->M, depth, J->preset >= PJM_FAST)) { free(M); J->rc[task] = -1; return; }
+        if (!s->shaped && tree_from_depths(s->M, depth, J->preset >= PJM_FAST, 0)) { free(M); J->rc[task] = -1; return; }
         s->c.lo = 0;
         s->c.hi = 0xFFFFFFFFu;
         s->c.in = J->in + J->start[k];
