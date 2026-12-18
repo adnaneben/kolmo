@@ -172,3 +172,21 @@ No new frame version: every frame lane L writes decodes with the round-2 decoder
 | `equiv_test.c`, `longrun_test.c` | column-free frames written as version 1, relabelled layouts refused, auto's new thresholds |
 | `build.sh` | `cli` also builds `p4j-l` (four variants) and `p4j-l-prof` |
 | `probes-l/` | new: lane L's measurement scripts (stage profile, auto fit, entropy sample, memory) |
+
+## Round 3 merged: lanes K (sort, inverse), L (frame), J (model) and the integration (lane R3)
+
+CLAUDE 2026-12-18 (lane R3). Report `.../native-perf-20261217/lanes/R3.md`; change record `CHANGES.md`, sections
+"Lane K", "Lane L", "Lane J", "Lane R3". No new frame or stream version.
+
+| file | status |
+|---|---|
+| `sort.c`, `transform.h` | lane K: one block sorted by a team of threads (same suffix array at any thread count) |
+| `inverse.c` | lane K: no n-byte copy of a wide column inverted in place |
+| `frame.c` | lane L (above) plus lane K's patch; R3: in-place COPIED_COLUMN inverse in lane L's phase 2 |
+| `model/pjm.c`, `model/pjm.h` | lane J: faster encoder (path table, decision queue, branch-free steps), same bytes |
+| `build.sh` | `cli` builds `p4j-r3` (old names with `CLI_NAMES`) |
+| `r3_tables.py` | new: the tables of lanes/R3.md from the bench rows |
+
+One thread, 30 panel files, cycles per input byte (development rows, not timing): mix 77,191,058 bytes, encode 117.3,
+decode 111.3; codec 18 77,450,761, 123.8, 124.3 in the same session. Mix is now smaller than codec 18 and faster in
+both directions over the 30 files (not on the 18 small files alone, where it encodes 2.8% slower).

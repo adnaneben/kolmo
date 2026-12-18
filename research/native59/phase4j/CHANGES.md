@@ -1285,3 +1285,59 @@ Ideas: software pipelining (Lam, PLDI 1988) for the queue; the high-half multipl
 are standard branch-free forms. No file of BRIEF rule 3 and no source of bsc, libbsc, libsais, bzip3, bzip2,
 divsufsort or zstd was opened. Lane J did not check whether any of those libraries uses a delayed coder or the
 same multiply; it is not claimed as new.
+
+## Lane R3, 2026-12-18: integration of round 3 (lanes K, L, J merged, in that order)
+
+Branch `claude/p4j-r3` (local). Start `claude/p4j-r2` (92cdd7e9). Commits: merge K `264c6a69` (sort.c, inverse.c,
+transform.h, probes-k/), K's `frame-k.patch` applied `23709152`, merge L `d32d69ca` (frame, with the conflict
+resolution below), merge J `968843f3` (model/), integration `a55a1eed` (build.sh, CHANGES folded, probes-h). Each
+change of this lane is marked `CLAUDE 2026-12-18 (lane R3):` in the code. Report with all tables:
+`Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/R3.md`. No frame or stream version changes:
+K and J keep every byte, L's byte changes are its own (devstral as two blocks, auto 0.24/0.98, column-free frames of
+policies 8-12 written as version 1/3).
+
+### What the integration changed
+
+- **Lane K's frame patch** (`probes-k/frame-k.patch`) applied to round 2's frame.c: the sort gets the block's thread
+  share (`b4_forward_col(..., b->inner)`, inner = `j_inner()` = threads / blocks, so a frame of k blocks at T threads
+  never runs more than T sort threads), `encode_task()` adds `b4_sort_par_heap(n, inner)`, `copied_heap()`.
+- **Conflicts in frame.c** (lane L rewrote the decoder in two phases): the sort call keeps lane L's profiling hooks and
+  lane K's thread share; `copied_heap()` (K) and the now unused `decode_task_j()` (L) are both kept.
+- **Lane K's decoder saving carried into lane L's phase 2.** K's patch decoded a COPIED_COLUMN block in place inside
+  `decode()`, but lane L's P4J decoder no longer calls `decode()` for column blocks. `decode_inv()` now inverts the
+  column in place in the block's output region (links at the start of the frame's scratch), moves the m-byte copy
+  stream into the links' place and puts the dictionary after it; `j_scratch_size()` is max(al16(4(m+1)), al16(m) +
+  512 KiB) instead of al16(m) + max(4(m+1), 512 KiB); `j_decode_bound()` drops the wide-copy term (inverse.c K3).
+  Decoder peak, one thread, mix: akiyo 179.8 (r2) / 179.3 (lane L alone) -> **154.1 MiB** (codec 18: 171.5); the
+  feather file 90.3 -> 78.9 (82.6); fastq 111.5 -> 94.4; owid_co2.db 102.6 -> 86.8. Same bytes; the heap tests pass.
+- `build.sh cli` builds `p4j-r3` (four variants); the old names (b c e f i r2 l) are built only with
+  `CLI_NAMES=...` (they were all built from the same merged sources: 28 compiles for one program).
+- `probes-h/build.sh`: stage_ab and sort_bench link `src/algo/par.c` (lane K's note: sort.c needs it now).
+- `CHANGES-K.md`, `CHANGES-L.md`, `CHANGES-J.md` folded in above; `r3_tables.py` (new) prints lanes/R3.md's tables.
+
+### Proofs after each merge (all pass; each from an exported copy of its commit)
+
+| merge | equiv (6 builds + test-scale twins) | suite, ttest | heap + trial_heap (30 files, threads 1, 2, 4) | damage (3 files x policies 7-12, ASan+UBSan, 2 scales) | longrun (native, ASan+UBSan) | panel_builds.sh (30 files x 7-12, threads 1/4, 4 builds) | model/test.sh |
+|---|---|---|---|---|---|---|---|
+| +K (`23709152`) | pass; part 6 15,550,455 / 7,006,588 | pass | within bounds | 37,878 refused | 5109 checks, 0 failures | ALL SAME, 180 | (model unchanged) |
+| +K+L (`d32d69ca`) | pass; part 6 15,549,277 / 7,005,801 (lane L's) | pass | within bounds | 37,878 refused | 5511 checks, 0 failures | ALL SAME, 180 | (model unchanged) |
+| +K+L+J (`a55a1eed`) | pass; part 6 15,549,277 / 7,005,801 | pass | within bounds | 37,878 refused | 5511 checks, 0 failures | ALL SAME, 180 | 12 of 12 PASS |
+
+Also on the final build: frames identical at 1, 2, 4 and 8 threads and decoded exactly at 1 and 8 (30 files x
+policies 7-12, 180 cases); p4j-r3 frames byte-identical to lane L's `p4j-lf` (`panel_cmp.sh`, 30 files x 7-12, 180
+cases, both decoders exact); 64 MiB (one block) and 128 MiB (two blocks) inputs, policies 7, 9, 10, 12: frames identical
+at 1, 2, 4, 8 threads.
+
+### Before and after (bench.py, BENCH_REPS=3, one thread, 30 files, one quiet session; cycles per input byte)
+
+| preset | p4j-r2 bytes / enc / dec | p4j-r3 bytes / enc / dec | codec 18 (same session) |
+|---|---|---|---|
+| lite | 78,142,212 / 118.8 / 99.5 | 78,043,555 / 101.4 / 94.5 | 77,450,761 / 123.8 / 124.3 |
+| mix | 77,296,211 / 136.9 / 114.6 | **77,191,058 / 117.3 / 111.3** | |
+| fast | 76,691,048 / 152.8 / 146.3 | 76,579,400 / 131.1 / 144.6 | |
+
+A/A in the same session: codec 18 123.8 / 123.9 and 124.3 / 124.4, p4j-r3 mix 117.3 / 117.5 and 111.3 / 111.4. **mix
+is now smaller than codec 18 and faster in both directions over the 30 files** (-0.34% bytes, -5.3% encode, -10.5%
+decode cycles; peak memory at most codec 18's on every file when encoding, above it by at most 0.6 MiB on 2 small files
+when decoding). On the 18 small files mix still encodes 2.8% slower than codec 18. Stacking (mix, 30 files): +K
+137.5 / 115.4 (no one-thread change, as lane K said), +L 131.0 / 114.6, +J 117.3 / 111.3.
