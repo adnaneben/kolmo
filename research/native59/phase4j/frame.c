@@ -164,23 +164,25 @@ static int has_column(unsigned mode) {
  * the per-file oracle over the four presets reaches fast's bytes at only -2.7% encode / -1.3% decode cycles
  * (lanes/I.md, "auto"). The thresholds are fitted to the panel (few files lie between 0.55 and 0.75). The
  * stream's first byte and entry byte 7 record the preset used, as before; the decoder is unchanged. */
-/* CLAUDE 2026-12-18 (lane L): REFIT TO LANE G'S MODEL COSTS (round 2): r < 0.45 strong; 0.45 <= r < 0.80 fast;
- * r >= 0.80 mix. Was 0.55 and 0.70 (lane I, fitted on lane F's model). Lane G cut decode cycles less for strong
- * (-22%) than for fast (-28%) and mix (-33%), so strong blocks now cost relatively more, and mix is worth its bytes
- * only on the noisiest columns. Fit (lanes/L.md, "Auto"; probes-l/autofit.py on the round-2 rows of every preset and
- * each file's column r): on the 30 panel files, against preset fast, the old rule gave -10,655 bytes at +1.62%
- * encode and +1.93% decode cycles; the new one -7,162 bytes at +0.81% and +0.35%. The owner's target (at most fast's
- * bytes AND cycles) is still NOT met: no rule of this form (strong / fast / mix / lite by three thresholds on r)
- * meets it on the panel, and the per-file oracle over the four presets meets it only narrowly (-1,143 bytes, -0.64%
- * encode, -2.16% decode cycles): what strong gains on a file is not predicted by r (webster at r = 0.29 gains 0.58%
- * for +17 cycles per byte, owid_co2.db at 0.30 gains 1.3% for +20). Thresholds placed in the middle of the gaps
- * between panel files (0.37 to 0.52 and 0.78 to 0.81): the two ooffice executables go from strong to fast, the
- * parquet file from mix to fast. Bytes are a function of the column only, as before. */
+/* CLAUDE 2026-12-18 (lane L): REFIT TO ROUND 2's MODEL COSTS AND LANE L's BLOCKS: r < 0.24 strong; 0.24 <= r <
+ * 0.98 fast; r >= 0.98 mix. Was 0.55 and 0.70 (lane I, fitted on lane F's model). Fit (lanes/L.md, "Auto";
+ * probes-l/autofit2.py on lane L's rows of every preset, one session, and each block's column r): against preset
+ * fast on the 30 panel files, lane I's rule gives -4,160 bytes at +3.5% encode and +3.1% decode cycles, a first
+ * refit (0.45 / 0.80) -90,509 bytes at +3.0% / +4.8% (measured: +3.2% / +4.8%), this rule -9,915 bytes at +0.20% /
+ * +0.34% (within the 0.7% / 1.5% between two runs of one binary). The owner's target (at most fast's bytes AND
+ * cycles) is NOT met by any rule of this form (strong / fast / mix / lite by thresholds on r) other than "fast
+ * everywhere": r does not predict what strong gains (webster at r = 0.29 gains 0.6% for +735 Mcycles encode,
+ * owid_co2.db at 0.30 gains 1.3% for +461, feather at 0.29 1.3% for +302), and mix saves cycles only where it
+ * costs more bytes than strong recovers elsewhere at the same cycles (devstral's second block, r = 0.97: +54 KB
+ * for -738 / -1,566 Mcycles). Strong now goes to the columns with long runs (log, xml, xls; panel r 0.06 to 0.23),
+ * fast to everything else; mix only above any panel column (r >= 0.98: no runs to speak of, a column of noise).
+ * Thresholds in the middle of the gaps between panel columns (0.229 to 0.251; 0.971 to 1). Bytes are a function of
+ * the column only, as before. */
 static unsigned auto_coder(const uint8_t *col,unsigned m) {
     uint64_t runs=m?1:0;
     for(unsigned i=1;i<m;i++) runs+=col[i]!=col[i-1];
-    if(runs*100<(uint64_t)m*45) return C_STRONG;
-    if(runs*100<(uint64_t)m*80) return C_FAST;
+    if(runs*100<(uint64_t)m*24) return C_STRONG;
+    if(runs*100<(uint64_t)m*98) return C_FAST;
     return C_MIX;
 }
 /* CLAUDE 2026-12-17 (lane R2): `threads` added: the block's thread share (j_inner()), passed to lane G's
@@ -404,28 +406,31 @@ static unsigned trial_sample(unsigned n) {
 }
 /* CLAUDE 2026-12-18 (lane L): BLOCK SIZE BY CONTENT (the open item of lane I and R2 section 3.4). The encoder's block
  * count: j_enc_count(n) (one block up to J_ONE = 64 MiB, two above), except that an input of more than J_BIG = 32 MiB
- * and at most 64 MiB is cut into TWO equal blocks when it looks like noise to an order-0 coder: the smallest order-0
- * entropy of the raw bytes and of the lane differences of lags 1, 2, 4, 8, 16, 32 (stats(): trial()'s 16-chunk
- * sample of n/64 bytes, integer log2) is at least 6 bits per byte. Why: one block keeps long-range repeats inside
- * one suffix sort (webster and akiyo were 3.4% and 2.7% larger when split), but data without them (model weights)
- * only pays for the larger sort and gets no context from it: devstral (gguf weights, 40.7 MB) was 0.44% SMALLER and
- * 5.6% cheaper to encode as two blocks (R2, section 3.4). On the panel: webster 4.98 bits, akiyo 3.63 (lag 1),
- * devstral 6.41; the other 27 files are at most 32 MiB and are not affected. The rule depends only on the input's
- * bytes (integer arithmetic), so frames stay the same at every thread count. Two equal blocks of a 32-64 MiB input
- * are a split every decoder since lane C accepts (count <= j_count(n) = 2, block <= J_ONE), so the format does not
- * change. Cost: one pass over n/64 bytes. */
+ * and at most 64 MiB is cut into TWO equal blocks when it looks like noise to an order-0 coder. Measure: for each of
+ * trial()'s 16 chunks (n/1024 bytes each, at the same places), the smallest order-0 entropy of the chunk's raw bytes
+ * and of its lane differences of lags 1, 2, 4, 8, 16, 32 (stats() on the chunk alone, integer log2); split when the
+ * MEAN of these 16 minima is at least 5.5 bits per byte. Why: one block keeps long-range repeats inside one suffix
+ * sort (webster and akiyo were 3.4% and 2.7% larger when split), but data without them (model weights) only pays for
+ * the larger sort and gets no context from it: devstral (gguf weights, 40.7 MB) was 0.44% SMALLER and 5.6% cheaper
+ * to encode as two blocks (R2, section 3.4). Panel means: devstral 5.83 bits (three chunks of its header near 4.3,
+ * the rest 6.1-6.6), webster 4.95, akiyo 3.57; the other 27 files are at most 32 MiB and are not affected. Per
+ * chunk, not over the whole sample: a first version took the entropy of the 16 chunks together; it split a 56 MiB
+ * input made of webster followed by part of akiyo (two order-0 distributions mixed look like noise) and lost 1.8%
+ * there (prefixes of 40 to 64 MiB of webster + akiyo + devstral: per-chunk means 4.40 to 4.95, not split now). The
+ * rule depends only on the input's bytes (integer arithmetic), so frames stay the same at every thread count. Two
+ * equal blocks of a 32-64 MiB input are a split every decoder since lane C accepts (count <= j_count(n) = 2, block
+ * <= J_ONE), so the format does not change. Cost: one pass over n/64 bytes. */
 static unsigned j_enc_split(const uint8_t *x,size_t n) {
     unsigned count=j_enc_count(n);
     if(count!=1 || n<=J_BIG) return count;
     unsigned s=trial_sample((unsigned)n),k=TRIAL_CHUNKS,len=s/k;
-    uint8_t *smp=malloc(s);
-    if(!smp) return count; /* no sample: keep the default (b4_pack then fails on its own allocations anyway) */
-    for(unsigned c=0;c<k;c++) memcpy(smp+(size_t)c*len,x+(size_t)((uint64_t)(2*c+1)*n/(2*k))-len/2,len);
-    Stats st;
-    stats(smp,k,len,&st);
-    free(smp);
-    unsigned e=st.ed[st.best_lag]<st.eraw?st.ed[st.best_lag]:st.eraw;
-    return (uint64_t)e*4>=(uint64_t)s*3?2:1; /* e bytes for s bytes: at least 6 bits per byte */
+    uint64_t e=0;
+    for(unsigned c=0;c<k;c++) {
+        Stats st;
+        stats(x+(size_t)((uint64_t)(2*c+1)*n/(2*k))-len/2,1,len,&st);
+        e+=st.ed[st.best_lag]<st.eraw?st.ed[st.best_lag]:st.eraw;
+    }
+    return e*16>=(uint64_t)s*11?2:1; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
 }
 /* suffix sort + run coder bytes of x[0..m) (m when the coder does not shrink it); 0 on allocation failure */
 /* CLAUDE 2026-12-17 (lane E): unchanged: the sampled trial and copy_pays() judge the column modes by the run

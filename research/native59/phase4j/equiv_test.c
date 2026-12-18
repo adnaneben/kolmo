@@ -580,7 +580,7 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
             unsigned want=policy==B4_PJM_AUTO?0:(unsigned)(policy-B4_P4J);
             const uint8_t *st=f1+pay+(mode==COPIED_COLUMN?4:0);
             /* CLAUDE 2026-12-17 (lane I): auto may now also write fast (3); the preset must be the one frame.c
-             * auto_coder() gives for the block's column (runs per byte: < 0.55 strong, < 0.70 fast, else mix),
+             * auto_coder() gives for the block's column (runs per byte; CLAUDE 2026-12-18 (lane L): < 0.24 strong, < 0.98 fast, else mix; was 0.55, 0.70),
              * checked on the column decoded here from the PJM stream. Was: coder 2 or 4. */
             if(want?coder!=want:(coder<2 || coder>4)) fail("P4J2 coder byte is not the policy's preset",n);
             /* CLAUDE 2026-12-17 (lane R2): PJM stream version 2 (lane G): first byte 1 0 K-1 S0 0 preset, so
@@ -591,8 +591,8 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
                 if(pjm_dec(st,len-(mode==COPIED_COLUMN?4:0),colb,m)) fail("P4J2 auto column does not decode",n);
                 uint64_t runs=m?1:0;
                 for(unsigned k=1;k<m;k++) runs+=colb[k]!=colb[k-1];
-                /* CLAUDE 2026-12-18 (lane L): lane L's thresholds 0.45 and 0.80 (frame.c auto_coder()); was 55, 70 */
-                unsigned rule=runs*100<(uint64_t)m*45?4u:runs*100<(uint64_t)m*80?3u:2u;
+                /* CLAUDE 2026-12-18 (lane L): lane L's thresholds 0.24 and 0.98 (frame.c auto_coder()); was 55, 70 */
+                unsigned rule=runs*100<(uint64_t)m*24?4u:runs*100<(uint64_t)m*98?3u:2u;
                 if(coder!=rule) fail("P4J2 auto preset is not auto_coder()'s choice",n);
                 pauto[coder-2]++;
                 free(colb);
