@@ -32,8 +32,12 @@ static inline uint32_t hash6(const uint8_t *s) {
 static inline unsigned slot_of(uint32_t a) {
     return (a*UINT32_C(2654435761))>>15;
 }
+/* CLAUDE 2026-12-18 (lane P): the same value written as a*33 + (in - out*33^6): the second term does not depend on
+ * a, so the loop-carried chain is one shift-add and one add instead of a subtract, a multiply and an add
+ * ((a - out*33^5)*33 = a*33 - out*33^6 mod 2^32; 33^6 mod 2^32 = 1291467969). Was:
+ * (a-(uint32_t)out*UINT32_C(39135393))*33u+in. */
 static inline uint32_t roll6(uint32_t a,uint8_t out,uint8_t in) {
-    return (a-(uint32_t)out*UINT32_C(39135393))*33u+in;
+    return a*33u+((uint32_t)in-(uint32_t)out*UINT32_C(1291467969));
 }
 /* CLAUDE 2026-12-18 (lane L): helpers of the encoder's tagged slots (reduce_step(), L1). ld64() is an unaligned
  * 8-byte load (memcpy; the value's byte order does not matter for tag8() and for equality tests). tag8() is a 6-bit
@@ -80,27 +84,92 @@ static inline unsigned match_len(const uint8_t *p,const uint8_t *q,unsigned lim)
  * iteration (so pausing at pause = check means "B3 has just passed"). Returns 1 when finished (the result is
  * r->used, 0 meaning "no reduction" as before), 0 when paused, -1 when the loop gave up (C7, B3 or the 6-byte
  * room test: the result is 0, "no reduction"). reduce_until() is the uninterrupted run, unchanged in behaviour. */
-typedef struct { unsigned i,used,check; uint32_t a; int valid; } ReduceAt;
+/* CLAUDE 2026-12-18 (lane P): ReduceAt has one more field, `strict` (0 in every caller of lanes B to L, which keeps
+ * their behaviour): the number of STRICT PREFIX TESTS (P1) still to come. With strict = 2 (encode_column_j(), every
+ * P4J block of at least 256 KiB under the trial) the prefix test at `check` (n/8) compares with 7/8 instead of B3's
+ * 31/32, and a second test with 7/8 follows at 2*check (n/4). Why: the panel's blocks fall into two clear groups
+ * (probes-p/traj.c, prefilter output/input at n/16 steps on all 30 files, lanes/P.md): every block whose copy is
+ * finally taken had shrunk to at most 0.783 at n/8 and at n/4 (genomics 0.779/0.783, fastq 0.769/0.706, owid_co2.db
+ * 0.716/0.724, loghub_all 0.587/0.720, akiyo 0.580, feather 0.392, xml-1m and loghub-1m below 0.65), while the
+ * two blocks that ran the prefilter to the 7/8 cap and then gave up were at 0.946/0.971 (users_noindex_16k.db) and
+ * 0.864/0.927 (AppleGothic.ttf) - about 90% of the prefilter wasted on each (users_noindex: 7.9 cycles per input
+ * byte of its 118). 7/8 is the acceptance test itself (z+4 <= n*7/8): a block whose first quarter has not reached
+ * it needs the rest to shrink more than the whole has to. On the panel this test changes no decision and no byte;
+ * elsewhere it can drop a copy that only starts paying after the first quarter (the decoder reads either). */
+typedef struct { unsigned i,used,check; uint32_t a; int valid; unsigned strict; } ReduceAt;
+/* CLAUDE 2026-12-18 (lane P): the tag of the 64 bytes x[i..i+63] that a copy needs, from their first and last 8 bytes
+ * (lane L's tag8() used x[i..i+7] only). Equal 64-byte windows give equal tags, so no copy of MIN_COPY = 64 or more
+ * bytes is ever rejected; a candidate whose tag differs differs within its first 64 bytes, so it could not have been
+ * a copy. Why: on data with many repeats shorter than 64 bytes (sqlite pages, fastq headers, logs) lane L's tag
+ * matched often, and each such candidate then read x[back+56..63] (often a cache miss) and took an unpredictable
+ * branch; with the last 8 bytes in the tag most of those candidates are rejected from the slot alone. */
+static inline uint32_t tag64(const uint8_t *p) {
+    uint64_t v=(ld64(p)^ld64(p+MIN_COPY-8)*UINT64_C(0xff51afd7ed558ccd))*UINT64_C(0x9E3779B97F4A7C15);
+    return (uint32_t)(v>>(64-(32-TAG_SHIFT)))<<TAG_SHIFT;
+}
 static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap,unsigned pause) {
-    unsigned i=r->i,used=r->used,check=r->check;
+    unsigned i=r->i,used=r->used,check=r->check,strict=r->strict;
     uint32_t a=r->a;
     int valid=r->valid;
     /* CLAUDE 2026-12-18 (lane L): tagged slots (L1 below) when every position fits below bit TAG_SHIFT */
     int tags=n<=(1u<<TAG_SHIFT);
     uint32_t pmask=tags?(1u<<TAG_SHIFT)-1:UINT32_MAX;
+    /* CLAUDE 2026-12-18 (lane P): bounds of the fast literal loop (P2 below): positions with n-i >= MIN_COPY, and an
+     * output of at most lim bytes at the top of an iteration (then used <= cap and n-used >= 6, the two failure tests
+     * of the loop, hold, and z[used+1] is inside z: every caller's z holds at least n bytes) */
+    unsigned fast_end=n>=MIN_COPY?n-MIN_COPY+1:0,lim=n>6?(cap<n-6?cap:n-6):0;
     for(;i<n;) {
         if(n-used<6) return -1;
         if(used>cap) return -1; /* CLAUDE 2026-12-17 C7: the caller would reject this result */
         if(i>=check) { /* CLAUDE 2026-12-17 B3: the prefix test, once */
-            if((uint64_t)used*32>(uint64_t)i*31) return -1;
-            check=UINT32_MAX;
+            /* CLAUDE 2026-12-18 (lane P): P1, the strict tests (see ReduceAt): 7/8 at check and at 2*check. Was:
+             * the 31/32 test at check only (still so when strict = 0). */
+            if(strict?(uint64_t)used*8>(uint64_t)i*7:(uint64_t)used*32>(uint64_t)i*31) return -1;
+            if(strict) strict--;
+            check=strict?2*check:UINT32_MAX;
         }
         if(i>=pause) { /* CLAUDE 2026-12-17 (lane I): pause here; a resumed call starts this iteration again */
-            r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid;
+            r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid; r->strict=strict;
             return 0;
         }
         if(i>=6) {
             if(!valid) { a=hash6(x+i-6); valid=1; }
+            /* CLAUDE 2026-12-18 (lane P): P2, THE FAST LITERAL LOOP (same output, fewer cycles). Every iteration of
+             * this loop tests n-used, used against cap, check, pause, i >= 6, valid, the tags and the room for the tag
+             * and for a copy; inside a stretch where none of them can change its answer they are replaced by two
+             * tests: i < stop (the first position where check, pause or the end of the room acts) and used <= lim
+             * (both failure tests pass). A literal is written without a branch (z[used+1] = 0 always; the output
+             * grows by 2 only for the ESCAPE byte). Slot, tag, candidate test, copy and rolling hash are those of the
+             * code below (with tag64()). After a copy, or at a bound, control returns to the top of the loop, which
+             * runs its tests as before; the loop below handles every position the fast loop does not. */
+            unsigned stop=fast_end<check?fast_end:check;
+            if(stop>pause) stop=pause;
+            if(tags && i<stop && used<=lim) {
+                do {
+                    unsigned h=slot_of(a);
+                    uint32_t e=dict[h],t=tag64(x+i);
+                    dict[h]=i|t;
+                    unsigned back=e&pmask;
+                    if(back && (e&~pmask)==t && ld64(x+back+MIN_COPY-8)==ld64(x+i+MIN_COPY-8) && x[back]==x[i]) {
+                        unsigned len=match_len(x+back,x+i,n-i);
+                        if(len>=MIN_COPY) {
+                            z[used++]=ESCAPE;
+                            unsigned v=len-MIN_COPY+1;
+                            while(v>=128) { z[used++]=(uint8_t)(128|(v&127)); v>>=7; }
+                            z[used++]=(uint8_t)v;
+                            i+=len;
+                            valid=0;
+                            break;
+                        }
+                    }
+                    uint8_t c=x[i];
+                    z[used]=c; z[used+1]=0;
+                    used+=1u+(c==ESCAPE);
+                    a=roll6(a,x[i-6],c);
+                    i++;
+                } while(i<stop && used<=lim);
+                continue;
+            }
             /* CLAUDE 2026-12-18 (lane L): L1 TAGGED SLOTS AND WORD COMPARES (same output, fewer cycles). Was:
              *     back=dict[h]; dict[h]=i;
              *     if(back && n-i>=MIN_COPY && x[back]==x[i]) { len=1; while(len<n-i && x[back+len]==x[i+len]) len++;
@@ -122,8 +191,13 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
              * than 8 bytes left) gets tag 0; it can never be a candidate (a candidate needs n - i' >= MIN_COPY
              * with back < i', so n - back > MIN_COPY). The equivalence test (equiv_test.c) compares reduce() with
              * Codex's phase4b/copy.h on every input. */
+            /* CLAUDE 2026-12-18 (lane P): the tag is now tag64() (x[i..i+7] and x[i+56..i+63]), so a slot gets tag 0
+             * when fewer than MIN_COPY bytes are left (was: fewer than 8); by the argument above such a slot can never
+             * be a candidate either. This code now runs only where the fast loop above does not: the last 63
+             * positions, at check and pause, and blocks above 64 MiB (no tags). Was: t = tags && n-i >= 8 ?
+             * tag8(x+i) : 0. */
             unsigned h=slot_of(a);
-            uint32_t e=dict[h],t=tags && n-i>=8?tag8(x+i):0;
+            uint32_t e=dict[h],t=tags && n-i>=MIN_COPY?tag64(x+i):0;
             dict[h]=i|t;
             unsigned back=e&pmask;
             if(back && n-i>=MIN_COPY && (e&~pmask)==t && ld64(x+back+MIN_COPY-8)==ld64(x+i+MIN_COPY-8) &&
@@ -145,7 +219,7 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
         if(valid) a=roll6(a,x[i-6],x[i]); /* CLAUDE 2026-12-17 C6: now hash6(x+i-5), the next window */
         i++;
     }
-    r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid;
+    r->i=i; r->used=used; r->check=check; r->a=a; r->valid=valid; r->strict=strict;
     return 1;
 }
 /* CLAUDE 2026-12-17 (lane I): the uninterrupted run (lane B's reduce_until(), now a wrapper of reduce_step()) */
