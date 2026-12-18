@@ -1,0 +1,18 @@
+PASS panel_cmp ALL SAME: 360 cases (frames identical, both decoders exact)
+PASS equiv
+PASS damage
+PASS model/test.sh
+tables: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+roundtrip: rc=0 PASS (33 ok lines, 0 FAIL lines)
+corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-roundtrip: rc=0 PASS (33 ok lines, 0 FAIL lines)
+DONE st=0
