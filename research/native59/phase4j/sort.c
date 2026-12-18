@@ -95,6 +95,7 @@
  *      the last sweep reads the text only where it induces: 1-2% faster on webster, 2-5% slower on fastq,
  *      akiyo and owid_co2.db (the extra stores and row checks cost more than the reads they save). */
 #include "transform.h"
+#include "algo/par.h"   /* CLAUDE 2026-12-18 (lane K): Kolmo's crew (src/algo/par.c) for the threaded sort (K1) */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -108,6 +109,8 @@ typedef struct {
     int n,alphabet;
     int32_t *count, *cursor;
     struct Col *col;   /* CLAUDE 2026-12-17 (lane H) H1: set at the byte level of b4_forward_col() only */
+    struct Par *par;   /* CLAUDE 2026-12-18 (lane K) K1: the thread team of one block sort; NULL = one thread (the
+                        * code of lanes A and H, unchanged). Inherited by the integer levels. See "K1" below. */
 } Level;
 
 #define INLINE static inline __attribute__((always_inline))
@@ -257,6 +260,462 @@ INLINE int sublen(const Level *s,int y,size_t words) {
 INLINE void pf_sym(const Level *s,int q,const int wide) {
     if(wide) __builtin_prefetch(&s->ids[q]); else __builtin_prefetch(&s->bytes[q]);
 }
+/* ====================================================================================================================
+ * CLAUDE 2026-12-18 (lane K) K1: the sort of ONE block on several threads, same suffix array.
+ *
+ * Why the bytes cannot change: the suffix array of a text (with the implicit smallest terminal) is unique, so any
+ * correct sort gives the same order, hence the same column, rows and frames, at any thread count. The code below
+ * goes further and keeps every intermediate result of the one-thread code (same seeds in the same slots, same
+ * names, same reduced texts, same insertion order inside every bucket), so the work is the same, only spread over
+ * threads. Integer arithmetic only; no SIMD.
+ *
+ * What runs on the team (Kolmo's crew, src/algo/par.c: workers started once per block sort, barriers between
+ * phases), at every level of at least K_MIN symbols:
+ *  - the four induction sweeps (pind(), the bulk of the work), by blocks of K_BLOCK slots. Phase 1, parallel:
+ *    every thread reads its share of the block's slots and computes, for each slot, the suffix it induces (word
+ *    w, FLAG included) and that suffix's bucket x, i.e. the random text reads T[q-1], T[q-2] of the sequential
+ *    sweep; the results go to small per-block arrays (cv = slot value seen, cw = word or -1, cx = bucket). At the
+ *    byte level each thread also counts its insertions per bucket. Phase 2: if no insertion of this block can
+ *    land inside the block itself (checked from the counts and the bucket cursors: "safe"), every slot of the
+ *    block was final when it was read, and each thread inserts its own share at cursors offset by the counts of
+ *    the threads before it in scan order (a prefix sum per bucket), which is exactly the sequential insertion
+ *    order. Otherwise (integer levels, whose alphabets are too large for per-thread counts, or a block that
+ *    induces into itself, e.g. inside a run) thread 0 replays the block sequentially, taking (w, x) from the
+ *    arrays when the slot still holds the value phase 1 saw and computing them afresh when it does not.
+ *    This is block-wise induction with deferred writes as in Labeit, Shun and Blelloch, "Parallel lightweight
+ *    wavelet tree, suffix array and FM-index construction", J. Discrete Algorithms 43 (2017) (parallel
+ *    read/compute phase, then writes at offsets from per-bucket prefix sums), and Lao, Nong, Chan and Xie,
+ *    "Parallel suffix sorting for large string analytics", PPAM 2017 / 2018 (block-wise pipelined induction);
+ *    the "replay when the block feeds itself" fallback is this lane's.
+ *  - at the byte level: classification, boundary bitmap, and seeding (pclassify(): per-thread histograms and
+ *    per-thread bucket cursors; the type at each chunk's end is resolved from the next chunk, so the type bits
+ *    are those of the sequential right-to-left scan);
+ *  - naming (pname(): pass 1 marks, for every sorted boundary, whether it starts a new class, in a bitmap; a
+ *    prefix sum of the per-thread counts; pass 2 writes the names);
+ *  - the map-back of the reduced suffix array and the clearing before the final seeding (pmap()).
+ * Still on one thread: compaction, reduced text, final seeding, and the classification and seeding of the
+ * integer levels (bucket arrays of up to millions of classes per thread would cost too much memory).
+ *
+ * Memory beyond the one-thread sort: b4_sort_par_heap() (transform.h): the three per-block arrays (12 bytes per
+ * slot of K_BLOCK), the naming bitmap (n/16 bytes, reused by every level) and the team's struct. The one-thread
+ * path (par == NULL) is unchanged and allocates nothing more.
+ * ==================================================================================================================== */
+#ifndef K_MIN
+#define K_MIN (1<<18)    /* a level shorter than this runs the one-thread code, also inside a threaded sort */
+#endif
+#ifndef K_MINW
+#define K_MINW (1<<14)   /* a sweep window shorter than this is run on one thread (seq_L/seq_S) */
+#endif
+enum { K_MAXT=16 };
+typedef struct Par {
+    kolmo_crew *crew;
+    int T,win;                                 /* threads of the crew (caller included); window size, kwin() */
+    int32_t *cw; uint8_t *cx;                  /* win each: word to insert (-1: none), its bucket (pind_job) */
+    uint64_t *diff;                            /* naming: bit j set iff sorted boundary j starts a new class */
+    int32_t cnt[K_MAXT][256],off[K_MAXT][256]; /* byte level: per-thread counts and cursors per bucket */
+    int64_t part[K_MAXT],base[K_MAXT];         /* per-thread counts and their exclusive prefix sums */
+    int kind[K_MAXT],run[K_MAXT];              /* pclassify(): type at each chunk's end, end of the run there */
+    int classes,m,bad;                         /* written by thread 0 between two barriers, read after */
+} Par;
+INLINE int ksplit(int lo,int hi,int t,int T) { return lo+(int)((int64_t)(hi-lo)*t/T); }
+/* the largest window of a threaded sweep: n/64 slots, at least 64 Ki and at most 512 Ki (measured: windows of 64 Ki
+ * slots on 32-64 MiB blocks spent more time in barriers and in cache lines shared between threads at the edges of
+ * their bucket ranges than they saved) */
+#ifdef K_WIN
+INLINE int kwin(int n) { (void)n; return K_WIN; }  /* tests: tiny windows (probes-k/build.sh) */
+#else
+INLINE int kwin(int n) { int b=n/64; return b<(1<<16)?(1<<16):b>(1<<19)?(1<<19):b; }
+#endif
+size_t b4_sort_par_heap(int n,int threads) {
+    if(threads<2 || n<K_MIN) return 0;
+    return sizeof(Par)+5*(size_t)kwin(n)+8*(((size_t)n/2+64)/64);
+}
+static void par_free(Par *P) {
+    if(!P) return;
+    kolmo_crew_destroy(P->crew);
+    free(P->cw); free(P->diff); free(P);
+}
+/* NULL (one-thread sort) when threads < 2, n < K_MIN or anything cannot be allocated or started: the bytes are
+ * the same either way. */
+static Par *par_new(int n,int threads) {
+    if(threads<2 || n<K_MIN) return NULL;
+    Par *P=calloc(1,sizeof *P);
+    if(!P) return NULL;
+    P->win=kwin(n);
+    P->cw=malloc(5*(size_t)P->win);
+    P->diff=malloc(8*(((size_t)n/2+64)/64));
+    P->crew=kolmo_crew_create(threads<K_MAXT?threads:K_MAXT);
+    if(!P->cw || !P->diff || !P->crew) { par_free(P); return NULL; }
+    P->cx=(uint8_t *)(P->cw+P->win);
+    P->T=kolmo_crew_size(P->crew);
+    return P;
+}
+/* ---- the threaded induction at the byte level (both sweeps of one induce() call) ---- */
+/* seq_L / seq_S: induce()'s two loops on the slots [lo,hi) only, at the current cursors: the one-thread sweep cut
+ * into pieces (same insertions, same order). Used by thread 0 for windows too short to share. */
+INLINE void seq_L(Level *s,int32_t *order,int lo,int hi) {
+    int32_t *cur=s->cursor;
+    const int n=s->n,D=H_DIST;
+    for(int j=lo;j<hi;j++) {
+        int a=j+D<n?j+D:n-1,pa=(order[a]&~FLAG)-1;
+        __builtin_prefetch(&s->bytes[clamp0(pa)]);
+        int v=order[j];
+        if(v<0 || (v&FLAG)) continue;
+        int p=v-1,x=s->bytes[p];
+        prefetch_w(order,cur[x]+H_PW);
+        order[cur[x]++]=p|predflag(s,p,x,0,0);
+    }
+}
+INLINE void seq_S(Level *s,int32_t *order,int lo,int hi,const int emit,const int clean) {
+    int32_t *cur=s->cursor;
+    const int n=s->n,D=H_DIST;
+    Col *col=s->col;
+    uint8_t *cb=emit?col->bytes+3*(size_t)n:NULL;
+    for(int j=hi-1;j>=lo;j--) {
+        int a=j-D>=0?j-D:0,pa=(order[a]&~FLAG)-1;
+        __builtin_prefetch(&s->bytes[clamp0(pa)]);
+        int v=order[j];
+        if(emit) {
+            int q=v&~FLAG,x=s->bytes[clamp0(q-1)];
+            if((v&FLAG) && q>0) { prefetch_w(order,cur[x]-H_PW); order[--cur[x]]=(q-1)|predflag(s,q-1,x,0,1); }
+            cb[j]=(uint8_t)x;
+            if(q>=0 && divides(col,(uint32_t)q)) col->rows[(uint32_t)q/col->step]=j+1;
+            continue;
+        }
+        if(v<0 || !(v&FLAG)) continue;
+        int q=v&~FLAG;
+        if(clean) order[j]=q;
+        if(!q) continue;
+        int p=q-1,x=s->bytes[p];
+        prefetch_w(order,cur[x]-H_PW);
+        order[--cur[x]]=p|predflag(s,p,x,0,1);
+    }
+}
+typedef struct { Level *s; int32_t *order; int stage,emit,clean,safe,lo,hi; } Ind;
+/* thread 0: give each thread its cursors for the window [lo,hi): thread order = scan order (thread 0 owns the
+ * share it scans first), so the insertions into every bucket keep the one-thread order. dir 0: left-to-right
+ * sweep (cursors grow), 1: right-to-left (cursors shrink). Returns 0 if an insertion could land inside the window,
+ * which the window's choice (pind_job) rules out; the caller then replays the window on one thread. */
+static int plan_block(Par *P,int32_t *cur,int T,int lo,int hi,int dir) {
+    for(int x=0;x<256;x++) {
+        int tot=0;
+        for(int t=0;t<T;t++) tot+=P->cnt[t][x];
+        if(tot && (dir?cur[x]>lo:cur[x]<hi)) return 0;
+    }
+    for(int x=0;x<256;x++) {
+        int k=cur[x];
+        for(int t=0;t<T;t++) { P->off[t][x]=k; k+=dir?-P->cnt[t][x]:P->cnt[t][x]; }
+        cur[x]=k;
+    }
+    return 1;
+}
+/* The window. Left-to-right: an insertion made while slot j is read lands at cur[x] > j; a bucket whose cursor is
+ * at or below lo receives nothing from [lo,hi), and a cursor at or above hi stays there unless the bucket receives
+ * (its first insertion would land at hi or above). So [lo,hi) with no cursor strictly between lo and hi is safe:
+ * all its insertions land at hi or above, every slot of it is final before the window starts, and the threads can
+ * read it at once. Right-to-left, mirrored: no cursor strictly between lo and hi, insertions land below lo. A window
+ * clipped below K_MINW slots (a bucket that feeds itself, e.g. a long run, or many small buckets) is swept on
+ * thread 0 in pieces of K_MINW slots instead. */
+static void pind_job(void *ctx,int t,int T,kolmo_team *tm) {
+    Ind *c=ctx;
+    Level *s=c->s;
+    Par *P=s->par;
+    int32_t *order=c->order,*cur=s->cursor,*cw=P->cw;
+    uint8_t *cx=P->cx;
+    const int n=s->n,B=P->win,D=H_DIST,emit=c->emit,clean=c->clean;
+    const uint8_t *X=s->bytes;
+    /* left-to-right sweep (induces large suffixes); the first insertion (suffix n-1) was made by the caller */
+    if(!t) c->lo=0;
+    for(;;) {
+        if(!t) {
+            int lo=c->lo,hi=lo;
+            while(lo<n) {
+                hi=lo+B<n?lo+B:n;
+                for(int x=0;x<256;x++) if(cur[x]>lo && cur[x]<hi) hi=cur[x];
+                if(hi-lo>=K_MINW) break;
+                hi=lo+K_MINW<n?lo+K_MINW:n;
+                seq_L(s,order,lo,hi);
+                lo=hi;
+            }
+            c->lo=lo; c->hi=hi;
+        }
+        kolmo_team_barrier(tm);
+        const int lo=c->lo,hi=c->hi;
+        if(lo>=n) break;
+        int a=ksplit(lo,hi,t,T),b=ksplit(lo,hi,t+1,T);
+        int32_t *cnt=P->cnt[t];
+        memset(cnt,0,256*sizeof *cnt);
+        /* phase 1: this thread's share of the window: what each slot inserts (cw, -1 for nothing) and into which
+         * bucket (cx): the random text reads of the sweep */
+        for(int j=a;j<b;j++) {
+            int k=j+D<b?j+D:b-1,pa=(order[k]&~FLAG)-1;
+            __builtin_prefetch(&X[clamp0(pa)]);
+            int v=order[j];
+            if(v<0 || (v&FLAG)) { cw[j-lo]=-1; continue; }
+            int p=v-1,x=X[p];
+            cx[j-lo]=(uint8_t)x; cw[j-lo]=p|predflag(s,p,x,0,0);
+            cnt[x]++;
+        }
+        kolmo_team_barrier(tm);
+        if(!t && !plan_block(P,cur,T,lo,hi,0)) P->bad=1;
+        kolmo_team_barrier(tm);
+        /* phase 2: this thread's insertions at its own cursors; they all land at hi or above */
+        if(!P->bad) {
+            int32_t *off=P->off[t];
+            for(int j=a;j<b;j++) {
+                int w=cw[j-lo];
+                if(w<0) continue;
+                int x=cx[j-lo];
+                prefetch_w(order,off[x]+H_PW);
+                order[off[x]++]=w;
+            }
+        }
+        if(!t) c->lo=P->bad?n:hi;
+        kolmo_team_barrier(tm);
+    }
+    if(!t) { PROBE(c->stage); buckets(s,1); c->hi=P->bad?0:n; }
+    kolmo_team_barrier(tm);
+    /* right-to-left sweep (induces small suffixes; emit: column and rows, H1; clean: strip FLAG) */
+    Col *col=s->col;
+    uint8_t *cb=emit?col->bytes+3*(size_t)n:NULL;
+    for(;;) {
+        if(!t) {
+            int hi=c->hi,lo=hi;
+            while(hi>0) {
+                lo=hi-B>0?hi-B:0;
+                for(int x=0;x<256;x++) if(cur[x]<hi && cur[x]>lo) lo=cur[x];
+                if(hi-lo>=K_MINW) break;
+                lo=hi-K_MINW>0?hi-K_MINW:0;
+                seq_S(s,order,lo,hi,emit,clean);
+                hi=lo;
+            }
+            c->lo=lo; c->hi=hi;
+        }
+        kolmo_team_barrier(tm);
+        const int lo=c->lo,hi=c->hi;
+        if(hi<=0) break;
+        /* thread 0 takes the top share (it is scanned first) */
+        int b=hi-(int)((int64_t)(hi-lo)*t/T),a=hi-(int)((int64_t)(hi-lo)*(t+1)/T);
+        int32_t *cnt=P->cnt[t];
+        memset(cnt,0,256*sizeof *cnt);
+        /* phase 1; the slot's own writes (clean: the slot itself; emit: the sampled row) are made here, as no other
+         * thread reads this thread's slots or rows; the column byte waits for phase 2 (it lands in a slot above j,
+         * which may belong to another thread's share of this window) */
+        for(int j=b-1;j>=a;j--) {
+            int k=j-D>=a?j-D:a,pa=(order[k]&~FLAG)-1;
+            __builtin_prefetch(&X[clamp0(pa)]);
+            int v=order[j];
+            if(emit) {
+                int q=v&~FLAG,x=X[clamp0(q-1)];
+                cx[j-lo]=(uint8_t)x;
+                if((v&FLAG) && q>0) { cw[j-lo]=(q-1)|predflag(s,q-1,x,0,1); cnt[x]++; }
+                else cw[j-lo]=-1;
+                if(q>=0 && divides(col,(uint32_t)q)) col->rows[(uint32_t)q/col->step]=j+1;
+                continue;
+            }
+            if(v<0 || !(v&FLAG)) { cw[j-lo]=-1; continue; }
+            int q=v&~FLAG;
+            if(clean) order[j]=q;
+            if(!q) { cw[j-lo]=-1; continue; }
+            int x=X[q-1];
+            cx[j-lo]=(uint8_t)x; cw[j-lo]=(q-1)|predflag(s,q-1,x,0,1);
+            cnt[x]++;
+        }
+        kolmo_team_barrier(tm);
+        if(!t && !plan_block(P,cur,T,lo,hi,1)) P->bad=1;
+        kolmo_team_barrier(tm);
+        if(!P->bad) {
+            /* every slot of the window was final in phase 1; this thread's share, in scan order, at its own
+             * cursors. The column bytes (emit) go to bytes 3n+j, which lie in slots above j (see Col) and are not
+             * read again; the insertions all land below lo: no two writes meet, and none hits a slot still read. */
+            int32_t *off=P->off[t];
+            for(int j=b-1;j>=a;j--) {
+                if(emit) cb[j]=cx[j-lo];
+                int w=cw[j-lo];
+                if(w<0) continue;
+                int x=cx[j-lo];
+                prefetch_w(order,off[x]-H_PW);
+                order[--off[x]]=w;
+            }
+        }
+        if(!t) c->hi=P->bad?0:lo;
+        kolmo_team_barrier(tm);
+    }
+    if(!t) PROBE(c->stage+1);
+}
+/* the threaded induce() of the byte level: same arguments, same result */
+static void pind(Level *s,int32_t *order,const int stage,const int emit,const int clean) {
+    Ind c={.s=s,.order=order,.stage=stage,.emit=emit,.clean=clean};
+    buckets(s,0);
+    { int x=s->bytes[s->n-1]; order[s->cursor[x]++]=(s->n-1)|predflag(s,s->n-1,x,0,0); }
+    kolmo_crew_run(s->par->crew,s->par->T,pind_job,&c);
+}
+/* ---- byte level: classification, boundary bitmap, clearing and seeding (pclassify) ---- */
+typedef struct { Level *s; int32_t *order; size_t words; } Cls;
+static void pcls_job(void *ctx,int t,int T,kolmo_team *tm) {
+    Cls *c=ctx;
+    Level *s=c->s;
+    Par *P=s->par;
+    const uint8_t *X=s->bytes;
+    const int n=s->n,W=(int)c->words;
+    int wa=ksplit(0,W,t,T),wb=ksplit(0,W,t+1,T);
+    int e=wb*64<n?wb*64:n,lim=ksplit(0,W,t+2>T?T:t+2,T)*64;
+    if(lim>n) lim=n;
+    /* the run of equal bytes that starts this chunk's end, followed inside the next chunk */
+    if(e<n) { int j=e+1; while(j<lim && X[j]==X[e]) j++; P->run[t]=j; }
+    kolmo_team_barrier(tm);
+    if(!t) for(int u=T-1;u>=0;u--) {
+        int eu=ksplit(0,W,u+1,T)*64,lu=ksplit(0,W,u+2>T?T:u+2,T)*64;
+        if(eu>=n) { P->kind[u]=0; continue; }      /* chunk ends at the text's end: next is the terminal */
+        if(lu>n) lu=n;
+        int j=P->run[u];
+        if(j<lu) P->kind[u]=X[eu]<X[j];           /* the run ends inside the next chunk */
+        else if(lu>=n) P->kind[u]=0;                /* runs into the terminal: large */
+        else P->kind[u]=X[eu]==X[lu]?P->kind[u+1]:X[eu]<X[lu];
+    }
+    kolmo_team_barrier(tm);
+    /* the sequential right-to-left classification (sort_level), on this chunk */
+    int32_t *cnt=P->cnt[t];
+    memset(cnt,0,256*sizeof *cnt);
+    {
+        int next=e<n?X[e]:-1,kind=e<n?P->kind[t]:0;
+        uint64_t word=0;
+        for(int i=e;i-->wa*64;) {
+            int x=X[i];
+            cnt[x]++;
+            if(x!=next) kind=x<next;
+            word|=(uint64_t)kind<<(i&63);
+            if(!(i&63)) { s->types[i>>6]=word; word=0; }
+            next=x;
+        }
+    }
+    kolmo_team_barrier(tm);
+    if(!t) {
+        PROBE(P_CLASSIFY);
+        for(int x=0;x<256;x++) { int k=0; for(int u=0;u<T;u++) k+=P->cnt[u][x]; s->count[x]=k; }
+    }
+    kolmo_team_barrier(tm);
+    /* boundary bitmap (as sort_level), clearing of this chunk's slots, boundaries per bucket */
+    memset(cnt,0,256*sizeof *cnt);
+    int64_t m=0;
+    for(int w=wa;w<wb;w++) {
+        uint64_t before=(s->types[w]<<1)|(w?s->types[w-1]>>63:1);
+        uint64_t b=s->types[w]&~before;
+        s->lms[w]=b;
+        m+=__builtin_popcountll(b);
+        for(;b;b&=b-1) cnt[X[(w<<6)+__builtin_ctzll(b)]]++;
+    }
+    P->part[t]=m;
+    memset(c->order+wa*64,0xff,(size_t)(e-wa*64)*sizeof *c->order);
+    kolmo_team_barrier(tm);
+    if(!t) {
+        PROBE(P_LMSBITS);
+        int64_t mm=0;
+        for(int u=0;u<T;u++) mm+=P->part[u];
+        P->m=(int)mm;
+        /* the sequential seeding fills each bucket from its end in descending text order: the last chunk's
+         * boundaries take the top of the bucket, the chunk before it the slots below, and so on */
+        int k=0;
+        for(int x=0;x<256;x++) {
+            k+=s->count[x];
+            int top=k;
+            for(int u=T-1;u>=0;u--) { P->off[u][x]=top; top-=P->cnt[u][x]; }
+        }
+    }
+    kolmo_team_barrier(tm);
+    int32_t *off=P->off[t];
+    for(int w=wb;w-->wa;) for(uint64_t b=s->lms[w];b;) {
+        int bit=63-__builtin_clzll(b);
+        b^=(uint64_t)1<<bit;
+        int i=(w<<6)+bit;
+        c->order[--off[X[i]]]=i;
+    }
+}
+static int pclassify(Level *s,int32_t *order,size_t words) {
+    Cls c={.s=s,.order=order,.words=words};
+    kolmo_crew_run(s->par->crew,s->par->T,pcls_job,&c);
+    return s->par->m;
+}
+/* ---- naming (pname) ---- */
+typedef struct { Level *s; int32_t *order; int m; size_t words; } Nam;
+INLINE void pname_body(Nam *c,int t,int T,kolmo_team *tm,const int wide) {
+    Level *s=c->s;
+    Par *P=s->par;
+    int32_t *order=c->order;
+    const int m=c->m,MW=(m+63)/64;
+    int ja=ksplit(0,MW,t,T)*64,jb=ksplit(0,MW,t+1,T)*64;
+    if(jb>m) jb=m;
+    if(ja>m) ja=m;
+    /* pass 1: the test of the one-thread naming loop, as a bit per sorted boundary */
+    int64_t news=0;
+    {
+        int prev=ja?order[ja-1]:0,prevlen=ja?sublen(s,prev,c->words):0;
+        uint64_t word=0;
+        for(int j=ja;j<jb;j++) {
+            if(j+H_PFN<jb) pf_sym(s,order[j+H_PFN],wide);
+            int y=order[j],len=sublen(s,y,c->words);
+            int nc=!(j && len && len==prevlen && equal(s,prev,y,len,wide));
+            word|=(uint64_t)nc<<(j&63);
+            news+=nc;
+            if((j&63)==63 || j==jb-1) { P->diff[j>>6]=word; word=0; }
+            prev=y; prevlen=len;
+        }
+    }
+    P->part[t]=news;
+    kolmo_team_barrier(tm);
+    if(!t) { int64_t k=0; for(int u=0;u<T;u++) { P->base[u]=k; k+=P->part[u]; } P->classes=(int)k; }
+    kolmo_team_barrier(tm);
+    /* pass 2: the names, from this thread's first class on */
+    int cls=(int)P->base[t];
+    for(int j=ja;j<jb;j++) {
+        if(j+H_PFN<jb) prefetch_w(order,m+order[j+H_PFN]/2);
+        cls+=(int)(P->diff[j>>6]>>(j&63)&1);
+        order[m+order[j]/2]=cls-1;
+    }
+}
+static void pname_b(void *ctx,int t,int T,kolmo_team *tm) { pname_body(ctx,t,T,tm,0); }
+static void pname_w(void *ctx,int t,int T,kolmo_team *tm) { pname_body(ctx,t,T,tm,1); }
+static int pname(Level *s,int32_t *order,int m,size_t words,const int wide) {
+    Nam c={.s=s,.order=order,.m=m,.words=words};
+    kolmo_crew_run(s->par->crew,s->par->T,wide?pname_w:pname_b,&c);
+    return s->par->classes;
+}
+/* ---- map-back of the reduced suffix array, then the clearing of order[m..n) (pmap) ---- */
+typedef struct { Level *s; int32_t *order; int m; size_t words; int mapback; } Map;
+static void pmap_job(void *ctx,int t,int T,kolmo_team *tm) {
+    Map *c=ctx;
+    Level *s=c->s;
+    Par *P=s->par;
+    int32_t *order=c->order;
+    const int n=s->n,m=c->m,W=(int)c->words;
+    if(c->mapback) {
+        int32_t *ids=order+n-m;
+        int wa=ksplit(0,W,t,T),wb=ksplit(0,W,t+1,T);
+        int64_t k=0;
+        for(int w=wa;w<wb;w++) k+=__builtin_popcountll(s->lms[w]);
+        P->part[t]=k;
+        kolmo_team_barrier(tm);
+        if(!t) { int64_t z=0; for(int u=0;u<T;u++) { P->base[u]=z; z+=P->part[u]; } }
+        kolmo_team_barrier(tm);
+        /* the ascending bit walk of sort_level: ids[k] = the k-th boundary position */
+        int kk=(int)P->base[t];
+        for(int w=wa;w<wb;w++) for(uint64_t b=s->lms[w];b;b&=b-1) ids[kk++]=(w<<6)+__builtin_ctzll(b);
+        kolmo_team_barrier(tm);
+        int ja=ksplit(0,m,t,T),jb=ksplit(0,m,t+1,T);
+        for(int j=ja;j<jb;j++) {
+            if(j+H_PFN<jb) __builtin_prefetch(&ids[order[j+H_PFN]]);
+            order[j]=ids[order[j]];
+        }
+        kolmo_team_barrier(tm);  /* ids lies in order[m..n), cleared next */
+    }
+    int ca=ksplit(m,n,t,T),cbnd=ksplit(m,n,t+1,T);
+    memset(order+ca,0xff,(size_t)(cbnd-ca)*sizeof *order);
+}
+static void pmap(Level *s,int32_t *order,int m,size_t words,int mapback) {
+    Map c={.s=s,.order=order,.m=m,.words=words,.mapback=mapback};
+    kolmo_crew_run(s->par->crew,s->par->T,pmap_job,&c);
+}
+/* CLAUDE 2026-12-18 (lane K) K1: end of the threaded section. */
 static int sort_ids(Level s,int32_t *order);
 INLINE int sort_level(Level s,int32_t *order,const int wide) {
     int n=s.n;
@@ -270,6 +729,12 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
     if(!s.types || !s.lms || !s.count) goto done;
     s.cursor=s.count+s.alphabet;
     PROBE(P_ALLOC);
+    /* CLAUDE 2026-12-18 (lane K) K1: with a thread team (s.par) a level of at least K_MIN symbols runs the threaded
+     * steps; shorter levels, and every level of a one-thread sort, run the code below unchanged. */
+    if(s.par && n<K_MIN) s.par=NULL;
+    int m=0;
+    if(s.par && !wide) m=pclassify(&s,order,words);  /* K1: classification, bitmap, clearing, seeding */
+    else {
     int next=-1,kind=0;
     uint64_t word=0;
     for(int i=n;i--;) {
@@ -285,7 +750,6 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
      * position 0 is never a boundary (Codex: i>0 in boundary()). Bits at and above n are 0 in types, so
      * they are 0 in lms as well. */
     PROBE(P_CLASSIFY);
-    int m=0;
     for(size_t w=0;w<words;w++) {
         uint64_t before=(s.types[w]<<1)|(w?s.types[w-1]>>63:1);
         s.lms[w]=s.types[w]&~before;
@@ -302,12 +766,20 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         int i=(int)(w<<6)+bit;
         order[--s.cursor[symbol(&s,i,wide)]]=i;
     }
+    } /* CLAUDE 2026-12-18 (lane K): end of the one-thread classification and seeding */
     PROBE(P_SEED);
     /* CLAUDE 2026-12-17 (lane H): with m <= 1 this first induction is the last one (H1 emit, or clean);
      * otherwise its flags stay for the compaction (H4) */
-    if(m>1) induce(&s,order,wide,P_IND_L,0,0);
+    /* CLAUDE 2026-12-18 (lane K) K1: pind() is the threaded induce() of the byte level, same result */
+    if(s.par && !wide) {
+        if(m>1) pind(&s,order,P_IND_L,0,0);
+        else if(s.col) pind(&s,order,P_IND_L,1,0);
+        else pind(&s,order,P_IND_L,0,1);
+    }
+    else if(m>1) induce(&s,order,wide,P_IND_L,0,0);
     else if(!wide && s.col) induce(&s,order,0,P_IND_L,1,0);
     else induce(&s,order,wide,P_IND_L,0,1);
+    if(s.par && s.par->bad) { result=-1; goto done; } /* CLAUDE 2026-12-18 (lane K): a failed window check */
     if(m>1) {
         /* CLAUDE 2026-12-17 C3: after the right-to-left sweep cursor[c] is the first small suffix of
          * bucket c; boundaries are small, so only the tails need to be looked at. The boundaries come out
@@ -336,7 +808,9 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
          * receives the name as before. */
         PROBE(P_LENGTHS);
         int classes=0,prev=0,prevlen=0;
-        for(int j=0;j<m;j++) {
+        /* CLAUDE 2026-12-18 (lane K) K1: threaded naming, same names (pname()) */
+        if(s.par) classes=pname(&s,order,m,words,wide);
+        else for(int j=0;j<m;j++) {
             /* H6: the text (or names) of the boundary H_PFN slots ahead, and its name slot (for writing) */
             if(j+H_PFN<m) { int z=order[j+H_PFN]; pf_sym(&s,z,wide); prefetch_w(order,m+z/2); }
             int y=order[j],len=sublen(&s,y,words);
@@ -367,7 +841,8 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
              * level's text (at most n/2 + n/4 + ... symbols in all). Byte level (alphabet 256): unchanged. */
             if(wide) { free(s.count); s.count=NULL; s.cursor=NULL; }
             PROBE(P_REDUCED);
-            int rc=sort_ids((Level){.ids=ids,.n=m,.alphabet=classes},order);
+            /* CLAUDE 2026-12-18 (lane K) K1: the team goes down to the integer levels (.par) */
+            int rc=sort_ids((Level){.ids=ids,.n=m,.alphabet=classes,.par=s.par},order);
             if(rc) { result=rc; goto done; }
             if(wide) {
                 s.count=calloc((size_t)s.alphabet,2*sizeof(int32_t));
@@ -376,6 +851,9 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
                 for(int i=0;i<n;i++) s.count[symbol(&s,i,1)]++;
             }
             PROBE(P_RECOUNT);
+            /* CLAUDE 2026-12-18 (lane K) K1: threaded bit walk, map-back and clearing of order[m..n) (pmap()) */
+            if(s.par) pmap(&s,order,m,words,1);
+            else {
             /* CLAUDE 2026-12-17 C2: ascending bit walk (Codex: for(i=1;i<n;i++) if(boundary(i))). */
             for(size_t w=0;w<words;w++) for(uint64_t b=s.lms[w];b;b&=b-1)
                 ids[k++]=(int)(w<<6)+__builtin_ctzll(b);
@@ -384,9 +862,10 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
                 if(j+H_PFN<m) __builtin_prefetch(&ids[order[j+H_PFN]]);
                 order[j]=ids[order[j]];
             }
-        }
+            }
+        } else if(s.par) pmap(&s,order,m,words,0); /* CLAUDE 2026-12-18 (lane K) K1: threaded clearing only */
         PROBE(P_MAPBACK);
-        memset(order+m,0xff,(size_t)(n-m)*sizeof *order);
+        if(!s.par) memset(order+m,0xff,(size_t)(n-m)*sizeof *order); /* CLAUDE 2026-12-18 (lane K): pmap() did it */
         buckets(&s,1);
         for(int j=m;j--;) {
             /* CLAUDE 2026-12-17 (lane H) H6: prefetch the symbol of the seed H_PFN slots ahead */
@@ -398,9 +877,14 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         PROBE(P_FSEED);
         /* CLAUDE 2026-12-17 (lane H): the last induction; at the byte level of b4_forward_col() it also writes
          * the column and the rows (H1) */
-        if(!wide && s.col) induce(&s,order,0,P_FIND_L,1,0);
+        /* CLAUDE 2026-12-18 (lane K) K1: threaded when there is a team */
+        if(s.par && !wide) { if(s.col) pind(&s,order,P_FIND_L,1,0); else pind(&s,order,P_FIND_L,0,1); }
+        else if(!wide && s.col) induce(&s,order,0,P_FIND_L,1,0);
         else induce(&s,order,wide,P_FIND_L,0,1);
     }
+    /* CLAUDE 2026-12-18 (lane K) K1: pind_job() found a window into which its own insertions could land, which the
+     * window rule excludes (an internal check, like k != m above): the order is incomplete, report failure */
+    if(s.par && s.par->bad) { result=-1; goto done; }
     result=0;
 done:
     PROBE(P_FREE);
@@ -418,14 +902,20 @@ static int sort_ids(Level s,int32_t *order) {
     return rc;
 }
 /* CLAUDE 2026-12-17 (lane H): b4_sa()'s body, with the column target of b4_forward_col() (H1; NULL: none) */
-static int sort_bytes(const uint8_t *src,int32_t *a,int n,Col *col) {
+/* CLAUDE 2026-12-18 (lane K) K1: `threads` added. With threads >= 2 and n >= K_MIN the block is sorted by a team of
+ * that many threads (at most K_MAXT; par_new()); otherwise, or if the team cannot be set up, by the one-thread code.
+ * The suffix array is the same in every case. */
+static int sort_bytes(const uint8_t *src,int32_t *a,int n,Col *col,int threads) {
     if(!a || !src || n<0 || n>B4_MAX) return -1;
+    Par *P=par_new(n,threads);
     PROBE_ENTER(n);
-    return sort_level((Level){.bytes=src,.n=n,.alphabet=256,.col=col},a,0);
+    int rc=sort_level((Level){.bytes=src,.n=n,.alphabet=256,.col=col,.par=P},a,0);
+    par_free(P);
+    return rc;
 }
+/* CLAUDE 2026-12-18 (lane K) K1: `threads` is now used (was ignored, as in Codex's phase4b/sort.c) */
 int b4_sa(const uint8_t *src,int32_t *a,int n,int threads) {
-    (void)threads;
-    return sort_bytes(src,a,n,NULL);
+    return sort_bytes(src,a,n,NULL,threads);
 }
 /* CLAUDE 2026-12-17 (lane C): the column loop of Codex's b4_forward(), factored out so that two entry points
  * share it, and with sampled rows for any step >= 1. Codex's frame sampled one row per block (step = 4 MiB, a
@@ -491,8 +981,7 @@ int b4_forward_col(const uint8_t *src,int32_t *a,int n,int step,int32_t *rows,in
     uint32_t inv=d;
     for(int t=0;t<5;t++) inv*=2-d*inv;
     col.inv=inv; col.lim=UINT32_MAX/(uint32_t)step;
-    (void)threads;
-    int rc=sort_bytes(src,a,n,&col);
+    int rc=sort_bytes(src,a,n,&col,threads); /* CLAUDE 2026-12-18 (lane K) K1: threads passed (was ignored) */
     if(rc) return rc;
     uint8_t *b=(uint8_t *)a;
     size_t primary=(size_t)rows[0]-1,N=(size_t)n;
