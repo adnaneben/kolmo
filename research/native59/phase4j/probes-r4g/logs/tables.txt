@@ -1,0 +1,15 @@
+rows 90, round-trip failures 0
+codec	panel	files	bytes	enc c/B	dec c/B
+p4j-r4f-mix	all	30	77191058	107.99	101.07
+p4j-r4f-mix	larger	12	66292508	104.87	98.96
+p4j-r4f-mix	small	18	10898550	129.43	115.53
+p4j-r4f-mix-aa	all	30	77191058	108.04	101.25
+p4j-r4f-mix-aa	larger	12	66292508	104.93	99.16
+p4j-r4f-mix-aa	small	18	10898550	129.43	115.61
+p4j-r4g-mix	all	30	77191058	108.06	101.42
+p4j-r4g-mix	larger	12	66292508	104.94	99.40
+p4j-r4g-mix	small	18	10898550	129.52	115.35
+all: r4g-mix vs r4f-mix enc +0.06% dec +0.35% bytes +0.000%; A/A r4f-mix-aa vs r4f-mix enc +0.05% dec +0.18% bytes +0.000%
+small: r4g-mix vs r4f-mix enc +0.07% dec -0.16% bytes +0.000%; A/A r4f-mix-aa vs r4f-mix enc -0.00% dec +0.07% bytes +0.000%
+larger: r4g-mix vs r4f-mix enc +0.06% dec +0.44% bytes +0.000%; A/A r4f-mix-aa vs r4f-mix enc +0.06% dec +0.20% bytes +0.000%
+files with different bytes: none

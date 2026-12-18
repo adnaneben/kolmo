@@ -9,7 +9,10 @@ from concurrent.futures import ThreadPoolExecutor
 NEW, FIRST, LAST, JOBS = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 BIN = "/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/"
 HERE = os.path.dirname(os.path.abspath(__file__))
-TMP = "/private/tmp/claude-501/s/022577916842/scratchpad/r4f/diff"
+TMP = os.environ.get("DIFF_TMP", "/private/tmp/claude-501/s/022577916842/scratchpad/r4f/diff")
+# CLAUDE 2026-12-18 (lane R4G): POLICIES (default "7 8 9 10 11", as before) and DIFF_TMP may be set in the environment;
+# lane R4G runs inputs 330-377 (32-64 MiB, diffgen.py size_big()) with POLICIES="8 9 10".
+POLICIES = [int(p) for p in os.environ.get("POLICIES", "7 8 9 10 11").split()]
 os.makedirs(TMP, exist_ok=True)
 
 
@@ -27,7 +30,7 @@ def one(idx):
     desc = subprocess.run([sys.executable, "-I", os.path.join(HERE, "diffgen.py"), str(idx), inp], capture_output=True,
                           text=True, check=True).stdout.strip()
     rows = []
-    for p in range(7, 12):
+    for p in POLICIES:  # CLAUDE 2026-12-18 (lane R4G): was range(7, 12)
         a3, a4, af, o = (os.path.join(d, s) for s in ("a3", "a4", "af", "o"))
         enc(BIN + "p4j-r3", p, inp, a3); enc(BIN + "p4j-r4", p, inp, a4); enc(NEW, p, inp, af)
         rt = subprocess.run([NEW, "d", af, o]).returncode == 0 and filecmp.cmp(o, inp, shallow=False)
@@ -50,5 +53,5 @@ with ThreadPoolExecutor(JOBS) as ex:
             print(r, flush=True)
             tot += 1; same3 += "new_vs_r3=SAME" in r; diff3 += "new_vs_r3=DIFF" in r
             diff4 += "new_vs_r4=DIFF" in r; fail += "rt=FAIL" in r
-print(f"difftest: {tot} cases ({LAST - FIRST} inputs x policies 7-11): new = p4j-r3 in {same3}, different in {diff3}; "
+print(f"difftest: {tot} cases ({LAST - FIRST} inputs x policies {' '.join(map(str, POLICIES))}): new = p4j-r3 in {same3}, different in {diff3}; "
       f"new != p4j-r4 in {diff4}; round-trip failures {fail}", file=sys.stderr)

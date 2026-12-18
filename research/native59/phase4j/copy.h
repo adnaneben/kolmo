@@ -84,18 +84,12 @@ static inline unsigned match_len(const uint8_t *p,const uint8_t *q,unsigned lim)
  * iteration (so pausing at pause = check means "B3 has just passed"). Returns 1 when finished (the result is
  * r->used, 0 meaning "no reduction" as before), 0 when paused, -1 when the loop gave up (C7, B3 or the 6-byte
  * room test: the result is 0, "no reduction"). reduce_until() is the uninterrupted run, unchanged in behaviour. */
-/* CLAUDE 2026-12-18 (lane P): ReduceAt has one more field, `strict` (0 in every caller of lanes B to L, which keeps
- * their behaviour): the number of STRICT PREFIX TESTS (P1) still to come. With strict = 2 (encode_column_j(), every
- * P4J block of at least 256 KiB under the trial) the prefix test at `check` (n/8) compares with 7/8 instead of B3's
- * 31/32, and a second test with 7/8 follows at 2*check (n/4). Why: the panel's blocks fall into two clear groups
- * (probes-p/traj.c, prefilter output/input at n/16 steps on all 30 files, lanes/P.md): every block whose copy is
- * finally taken had shrunk to at most 0.783 at n/8 and at n/4 (genomics 0.779/0.783, fastq 0.769/0.706, owid_co2.db
- * 0.716/0.724, loghub_all 0.587/0.720, akiyo 0.580, feather 0.392, xml-1m and loghub-1m below 0.65), while the
- * two blocks that ran the prefilter to the 7/8 cap and then gave up were at 0.946/0.971 (users_noindex_16k.db) and
- * 0.864/0.927 (AppleGothic.ttf) - about 90% of the prefilter wasted on each (users_noindex: 7.9 cycles per input
- * byte of its 118). 7/8 is the acceptance test itself (z+4 <= n*7/8): a block whose first quarter has not reached
- * it needs the rest to shrink more than the whole has to. On the panel this test changes no decision and no byte;
- * elsewhere it can drop a copy that only starts paying after the first quarter (the decoder reads either). */
+/* CLAUDE 2026-12-18 (lane R4G): lane P's comment on its P1 (a field `strict` in ReduceAt: strict prefix tests, 7/8
+ * at n/8 and again at n/4 instead of B3's single 31/32 test at n/8) is rewritten here, because the field no longer
+ * exists (removed by lane R4F, next note) and the old text read as a description of the current code. For the record,
+ * lane P's measurement (probes-p/traj.c, lanes/P.md): every panel block whose copy is taken had shrunk to at most
+ * 0.783 at n/8 and n/4; the two that ran the prefilter to the 7/8 cap and then gave up were at 0.946/0.971
+ * (users_noindex_16k.db) and 0.864/0.927 (AppleGothic.ttf). Was: "ReduceAt has one more field, `strict` ...". */
 /* CLAUDE 2026-12-18 (lane R4F): P1 REMOVED; the `strict` field and its two 7/8 tests are gone, and the prefix test is
  * again lane B's single B3 test (31/32 at `check`, once), exactly as in round 3. Why: the independent verification of
  * round 4 (lanes/R4-verify.md, section 3) built inputs whose first quarter repeats little and whose later quarters

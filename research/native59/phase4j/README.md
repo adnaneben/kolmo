@@ -212,12 +212,14 @@ CLAUDE 2026-12-18 (round-3 verification; lanes/R3-verify.md, `CHANGES.md` sectio
 CLAUDE 2026-12-18 (lane P, round 4). Report `.../native-perf-20261217/lanes/P.md`; numbers in `CHANGES.md`, section "Lane P".
 Encoder only: no new frame version, the decoder is unchanged, and on the 30 panel files every frame (policies 7-12,
 1 to 8 threads) is byte-identical to round 3's. One new encoder choice changes frames elsewhere: a 32-64 MiB input
-with unrelated halves is coded as two blocks (`FORMAT.md`, section "Lane P").
+with unrelated halves is coded as two blocks (`FORMAT.md`, section "Lane P"). [CLAUDE 2026-12-18 (lane R4G): that
+choice (P7) is disabled: it also split halves that share content in another byte mix (+9-14.5% bytes); see "Lane R4G"
+below.]
 
 | file | status |
 |---|---|
 | `copy.h` | `reduce_step()`: fast literal loop, tag of the 64-byte window, one-multiply rolling hash (same output); strict prefix test at n/8 and n/4 (above 7/8 stops the prefilter; REMOVED by lane R4F, see below) |
-| `frame.c` | trial sample capped at 256 KiB; first prefilter step on a second thread during the trial; input CRC on its own thread (3+ threads); unrelated halves of a 32-64 MiB input are two blocks (`j_enc_split()`) |
+| `frame.c` | trial sample capped at 256 KiB; first prefilter step on a second thread during the trial; input CRC on its own thread (3+ threads); unrelated halves of a 32-64 MiB input are two blocks (`j_enc_split()`; DISABLED by lane R4G, see below) |
 | `crc.h` | `p4j_crc_raw()`, `p4j_crc32c_cat()` (CRC of a concatenation from its parts); the combine helpers now in every build |
 | `build.sh` | `cli` builds `p4j-p` as well as `p4j-r3` (four variants each) |
 | `probes-p/` | new: lane P's measurement scripts (interleaved cycle A/B, prefilter bench and trajectory, trial cap, B2 probe, sorter cost per call, half relatedness, 64 MiB inputs, proof run) |
@@ -226,6 +228,8 @@ One thread (interleaved cycles, min of 3; A/A 0.3%): mix encode -1.1% on the 30 
 (still 2.4% slower than codec 18 there), lite -1.7%; same bytes. Four threads, mix wall: -4.5% and -5.9% on the 30
 files in two sessions. Encoder peak on the four-file 64 MiB input of lanes/R3-verify.md: 269 MiB at one thread (was
 404; codec 18 376), but 428 at four threads (codec 18 397). Details and the targets not met: `CHANGES.md`, section "Lane P".
+[CLAUDE 2026-12-18 (lane R4G): the 269 MiB came from P7's split, which lane R4G disabled; that input is one block
+again, with round 3's peak (section "Lane R4G").]
 
 ## Round 4 merged: lanes N (sort), P (frame), M (inverse), Q (model) and the integration (lane R4)
 
@@ -250,7 +254,8 @@ on size, encode and decode on the 18 small files too (128.9 / 115.5 against 136.
 peak measured is below codec 18's". On the panel two files exceed it: AppleGothic.ttf (runs +0.2, lite +0.7, mix +0.6,
 fast and auto +1.4, strong +2.3 MiB over codec 18's 78.1) and the 478-byte PDF (mix +0.8, fast and auto +1.5, strong
 +1.7 over 1.1), and with strong also canterbury (+0.6) and ooffice (+0.1)]; the encoder of a 64 MiB input with unrelated halves at four threads is not (422
-against 394 MiB). bsc default stays faster than every preset (lite: +19% / +14% cycles).
+against 394 MiB) [CLAUDE 2026-12-18 (lane R4G): with P7 disabled that input is one block again and its encoder is
+above codec 18's at one thread too; figures in section "Lane R4G"]. bsc default stays faster than every preset (lite: +19% / +14% cycles).
 
 ## Lane R4F: repairs after the independent verification of round 4
 
@@ -259,7 +264,7 @@ change record `CHANGES.md`, section "Lane R4F". Encoder only; no format change.
 
 | file | status |
 |---|---|
-| `copy.h`, `frame.c` | lane P's P1 (strict prefix tests at n/8 and n/4) removed: the copy prefilter is kept or dropped exactly as round 3 decided, on every input. P1 dropped copies round 3 took when the first quarter of a block repeats little and later quarters repeat it (frames up to 6% larger, 2-3x the cycles; on generated inputs up to 5.5x larger, where the block was then stored) |
+| `copy.h`, `frame.c` | lane P's P1 (strict prefix tests at n/8 and n/4) removed: the copy prefilter is kept or dropped exactly as round 3 decided, on every input. [CLAUDE 2026-12-18 (lane R4G): that holds for the copy decision; the FRAME of p4j-r4f was round 3's only up to 32 MiB, because lane P's P7 still split some 32-64 MiB inputs (lanes/R4F-verify.md section 3.3). Since lane R4G (P7 disabled) the frame is round 3's on every input tested.] P1 dropped copies round 3 took when the first quarter of a block repeats little and later quarters repeat it (frames up to 6% larger, 2-3x the cycles; on generated inputs up to 5.5x larger, where the block was then stored) |
 | `frame.c` | lane P's input-CRC thread (P6) now counts inside the thread budget: it is started only when the blocks leave a thread free (`busy = min(threads, count) * j_inner(threads, count) < threads`); otherwise the CRC is computed after the blocks, as before lane P |
 | `crc.h`, `copy.h`, `sort.c` | attributions (comments only): `p4j_crc32c_cat()` follows zlib's `crc32_combine()`; `tag64()`'s constants are MurmurHash3's fmix64 multiplier and the golden-ratio constant; lane N's four histograms named as the folklore technique (zstd) |
 | `probes-r4f/` | new: the P1 inputs check, the differential test against p4j-r3 (330 inputs x policies 7-11), the CRC-thread wall measurement, the bench session, the test runner, tables and logs |
@@ -276,3 +281,23 @@ round 3; decode unchanged. Mix still encodes 12.5% faster than codec 18 on the 3
 **Corrected claims of lane R4**: "mix beats codec 18 on all three on 10 of 30 files" is a point count; five of the ten
 rest on margins under 3% (kv_small_1k.db, akiyo, csv energy-130col, population-i64, genomics srr835775), inside the
 per-file noise (up to 6%), so the clear wins are 4 to 5 files. The decoder-peak sentence is corrected above.
+
+## Lane R4G: lane P's P7 disabled
+
+CLAUDE 2026-12-18 (lane R4G). Report `.../native-perf-20261217/lanes/R4G.md`; verification it answers
+`lanes/R4F-verify.md`; change record `CHANGES.md`, section "Lane R4G". Encoder only; no format change.
+
+| file | status |
+|---|---|
+| `frame.c` | `j_enc_split()`: lane P's P7 (two blocks when the halves of a 32-64 MiB input have different byte histograms) disabled and removed; lane L's rule alone, as in round 3. P7 split halves that share content in another byte mix (fastq + the same reads as FASTA, lines + the same lines with a hash): +9-14.5% bytes, up to +8% decode cycles |
+| `copy.h`, `frame.c` | lane P's comments on the removed `strict` field rewritten as history |
+| `probes-r4g/` | new: P7 input check, test runner, bench session, tables, logs; `probes-r4f/diffgen.py` and `difftest.py` extended to 32-64 MiB |
+
+**Frames.** With P1 removed (lane R4F) and P7 disabled, every frame tested is round 3's: the verifier's P7 and P3
+inputs and the two 64 MiB inputs (60 of 60, at 1 and 4 threads), 48 new differential inputs of 32-64 MiB (144 of
+144), and, from lane R4F, 330 inputs below 32 MiB (1,650 of 1,650) and the panel.
+
+**Cost.** The four-file 64 MiB input (16 MiB each of webster, akiyo, devstral, feather) is one block again: 1.8% larger
+than with P7 (mix 16,437,750 bytes); encoder peak 382-383 MiB at one thread (codec 18 376) and 388-403 MiB at four
+(codec 18 397); decoder 275-281 MiB (codec 18 275 / 286). So the round-3 open item (encoder memory of one 64 MiB block
+of mixed content) is open again at one thread. Panel: same bytes, cycles within noise.

@@ -47,7 +47,7 @@ All integers are little-endian.
 |---:|---:|---|
 | 0 | 4 | magic `P4J` and version byte 1: `50 34 4A 01` (P4B1's magic is `P4B1`) |
 | 4 | 4 | n, original length (at most `B4_MAX` = 128 MiB; the caller passes the same n to the decoder) |
-| 8 | 4 | block size B. CLAUDE 2026-12-18 (lane L): and B <= 64 MiB (section "Lane L"). CLAUDE 2026-12-17 (lane I): n > 0: B = ceil(n / k) for a block count k with 1 <= k <= ceil(n / 32 MiB); the frame then holds ceil(n / B) blocks of B bytes, the last up to k-1 bytes shorter. The decoder computes k = ceil(n / B) from B and refuses B unless 1 <= B <= n, k <= ceil(n / 32 MiB) and B = ceil(n / k) (`frame.c` `j_valid_block()`). The encoder writes k = 1 (B = n) when n <= 64 MiB, k = 2 above. CLAUDE 2026-12-18 (lane P): no longer exact since lane L: the encoder's k is `j_enc_split()`, which also writes k = 2 for some inputs of 32 to 64 MiB (sections "Lane L" and "Lane P"). 0 when n = 0. (Lanes C to F: B = ceil(n / k) with k = ceil(n / 32 MiB) exactly, still accepted.) |
+| 8 | 4 | block size B. CLAUDE 2026-12-18 (lane L): and B <= 64 MiB (section "Lane L"). CLAUDE 2026-12-17 (lane I): n > 0: B = ceil(n / k) for a block count k with 1 <= k <= ceil(n / 32 MiB); the frame then holds ceil(n / B) blocks of B bytes, the last up to k-1 bytes shorter. The decoder computes k = ceil(n / B) from B and refuses B unless 1 <= B <= n, k <= ceil(n / 32 MiB) and B = ceil(n / k) (`frame.c` `j_valid_block()`). The encoder writes k = 1 (B = n) when n <= 64 MiB, k = 2 above. CLAUDE 2026-12-18 (lane P): no longer exact since lane L: the encoder's k is `j_enc_split()`, which also writes k = 2 for some inputs of 32 to 64 MiB (sections "Lane L" and "Lane P"). CLAUDE 2026-12-18 (lane R4G): lane P's addition (P7) is disabled; the k = 2 for 32-64 MiB is lane L's rule alone again, as in round 3. 0 when n = 0. (Lanes C to F: B = ceil(n / k) with k = ceil(n / 32 MiB) exactly, still accepted.) |
 | 12 | 4 | CRC-32C, as P4B1: `crc32c(crc32c(crc32c(0, bytes 0..11), bytes 16..z-1), original bytes)` |
 
 ## Entry table (immediately after the header)
@@ -321,6 +321,7 @@ compatibility note under the table of "Versions 5 and 6").
   involved: two equal blocks are a split every decoder since lane C accepts.
   CLAUDE 2026-12-18 (lane P): and also when the input's two halves are unrelated (section "Lane P"): no sampled
   chunk of the first half has an order-0 byte histogram within L1 distance len/2 of any sampled chunk of the second.
+  CLAUDE 2026-12-18 (lane R4G): that addition (P7) is disabled; lane L's rule above is the only one again.
 - **Auto** (policy 12): thresholds 0.24 and 0.98 runs per byte (see "Version 2"). Encoder choice only.
 
 ### Decoder memory, worst case
@@ -362,6 +363,10 @@ it as two blocks (section "Lane P"): encoder 269 MiB against codec 18's 376 (was
 423 (was 394). Still open: the four-file input at four threads (the two blocks are coded at once: 428 against codec
 18's 397; was 423), and the DECODER of a 64 MiB one-block frame (webster plus akiyo: 333 against 303, unchanged; the
 four-file input now decodes in 209 MiB against 275).
+CLAUDE 2026-12-18 (lane R4G): lane P's split of the four-file input (P7) is disabled (section "Lane P"); that input
+is one block again and its encoder needs 382-383 MiB at one thread against codec 18's 376, 388-403 at four against
+397; it decodes in 275 MiB at one thread (codec 18 275) and 276-281 at four (286). The encoder half is OPEN again
+for such inputs (CHANGES.md, section "Lane R4G").
 CLAUDE 2026-12-18 (lane R4, after merging lane M and applying its frame patch): no format change; the DECODER half
 is closed too. `b4_inverse()` inverts a column of more than 32 MiB with compact links (inverse.c, "Compact links"):
 `b4_inverse_scratch(n)` = 4(n+1) up to 32 MiB and about 3.02n above (202,376,206 bytes = 193 MiB for n = 64 MiB,
@@ -404,4 +409,8 @@ reaches the same choices, plus one new choice:
   blocks are a split every decoder since lane C accepts (`j_valid_block()`). On the panel no file changes (webster,
   akiyo and devstral have related halves); the four-file 64 MiB input of lanes/R3-verify.md is now two blocks
   (16,143,281 bytes with mix, was 16,437,750), its encoder peak 269 MiB at one thread (was 404; codec 18 376).
+  CLAUDE 2026-12-18 (lane R4G): DISABLED. Halves with different byte histograms can still share content (a fastq
+  followed by the same reads as FASTA, lines followed by the same lines with a hash), and then two blocks cost 9-14.5%
+  in bytes (lanes/R4F-verify.md section 3.3). The encoder's block count is lane L's rule alone, as in round 3, and the
+  four-file input is one block again (16,437,750 bytes with mix; encoder peak in CHANGES.md, section "Lane R4G").
 - **Auto** (policy 12): unchanged (lanes/P.md, "Auto").

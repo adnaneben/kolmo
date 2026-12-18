@@ -448,38 +448,32 @@ static unsigned j_enc_split(const uint8_t *x,size_t n) {
         stats(x+(size_t)((uint64_t)(2*c+1)*n/(2*k))-len/2,1,len,&st);
         e+=st.ed[st.best_lag]<st.eraw?st.ed[st.best_lag]:st.eraw;
     }
-    if(e*16>=(uint64_t)s*11) return 2; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
-    /* CLAUDE 2026-12-18 (lane P): P7, UNRELATED HALVES ARE TWO BLOCKS. Was: return e*16 >= s*11 ? 2 : 1 (lane L's
-     * rule alone). A 32-64 MiB input is also cut into two equal blocks when no sampled chunk of its first half has a
-     * byte distribution like any sampled chunk of its second half: the same 16 chunks (chunks 0-7 lie in the first
-     * half, 8-15 in the second), their order-0 histograms h, and for every pair (a, b), a in the first half and b in
-     * the second, the L1 distance sum_c |h_a[c] - h_b[c]| (0 for the same distribution, 2*len for disjoint ones);
-     * split when every pair is at least len/2 apart. Why: one block of n bytes needs about 4n for the suffix order
-     * plus the sorter's own buffers; lanes/R3-verify.md (finding 1) measured 404 MiB for the encoder on 16 MiB each of
-     * webster, akiyo, devstral and the feather file coded as ONE block, against codec 18's 376 MiB. Halves with
-     * unrelated content share almost no contexts, so one block gains next to nothing from them; two blocks need half
-     * the suffix order at one thread, sort faster (smaller sorts) and can run on two threads. Measured
-     * (probes-p/halves.py, distances in 1/1000 of len, so the threshold is 500): related halves - webster, akiyo,
-     * devstral, webster + akiyo cut at 40, 48, 56 and 64 MiB (the verifier's other 64 MiB input) - all have some pair
-     * at most 184 apart (the cut prefixes through their webster chunks); the four-file input's closest pair is 955.
-     * No panel file changes: the rule only looks at inputs of 32-64 MiB (akiyo, webster and devstral; devstral is
-     * already two blocks by lane L's rule), and their halves are related. Integer arithmetic on the input's bytes
-     * only, so the block count, like every other choice, is the same at every thread count. Every decoder since lane
-     * C accepts two equal blocks of a 32-64 MiB input (j_valid_block()); the format does not change. Cost: one pass
-     * over the n/64 sampled bytes. */
-    unsigned hh[TRIAL_CHUNKS][256]={{0}}; /* 16 KiB on the caller's stack */
-    for(unsigned c=0;c<k;c++) {
-        const uint8_t *p=x+(size_t)((uint64_t)(2*c+1)*n/(2*k))-len/2;
-        for(unsigned i=0;i<len;i++) hh[c][p[i]]++;
-    }
-    uint64_t closest=UINT64_MAX;
-    for(unsigned a=0;a<k/2;a++)
-        for(unsigned b=k/2;b<k;b++) {
-            uint64_t d=0;
-            for(unsigned c=0;c<256;c++) d+=hh[a][c]>hh[b][c]?hh[a][c]-hh[b][c]:hh[b][c]-hh[a][c];
-            if(d<closest) closest=d;
-        }
-    return closest*2>=len?2:1;
+    /* CLAUDE 2026-12-18 (lane R4G): LANE P's P7 IS DISABLED AND ITS CODE REMOVED. A 32-64 MiB input is again cut only
+     * by lane L's rule (the return below, round 3's line), exactly as in round 3 (claude/p4j-r3). P7 (lane P) cut such an input into two equal
+     * blocks when no sampled chunk of its first half (chunks 0-7 of the 16 above) had an order-0 byte histogram within
+     * L1 distance len/2 of any sampled chunk of its second half (chunks 8-15), to lower the encoder's peak (the
+     * four-file 64 MiB input of lanes/R3-verify.md: 405 -> 267 MiB at one thread) and its encode time. Why disabled:
+     * the rule measures byte distributions, not shared content. Halves in different byte mixes can hold the same
+     * content, and then two blocks lose the long repeats (the copy prefilter's copies) and the contexts that one block
+     * shares (lanes/R4F-verify.md section 3.3, one thread, P7 against round 3): a fastq followed by the same reads as
+     * FASTA, 34 and 40 MiB: +12.0% to +14.5% bytes (40 MiB, mix: 4,890,970 -> 5,598,961) and +5.6% to +8.1% decode
+     * cycles; webster lines followed by the same lines each with a 40-hex-digit hash, 33 and 48 MiB: +8.7% to +9.7%
+     * bytes (decode there 0.94-0.96x round 3's cycles: the loss is in bytes). Where P7 helped: CSV records
+     * followed by the same records as JSON lines (34, 48 MiB) -1.4% to -1.7% bytes, the four-file input -1.8%; what
+     * disabling it costs there (bytes, encoder peak) is measured in lanes/R4G.md. The code is not kept: it is in
+     * claude/p4j-r4f (0f933497), j_enc_split(), and summarised under "Was" below.
+     * IDEA FOR A LATER LANE (not done here; it needs its own proof, at least the inputs above and the differential
+     * test of probes-r4f/ above 32 MiB): split only when the halves differ in byte mix AND share few long repeats.
+     * The copy prefilter's tags could measure the second: tag64() (copy.h) of the 64-byte windows of the second
+     * half's sampled chunks, looked up in a table of the tags of the first half (at a step, as the dictionary does);
+     * many hits mean shared content and keep one block. Was (lane P):
+     *     unsigned hh[TRIAL_CHUNKS][256]: the order-0 histogram of each of the 16 sampled chunks;
+     *     closest = min over a in 0..7, b in 8..15 of sum_c |hh[a][c] - hh[b][c]|;
+     *     if(e*16>=(uint64_t)s*11) return 2;  (lane L's rule, kept below)
+     *     unsigned hh[TRIAL_CHUNKS][256]: the order-0 histogram of each of the 16 sampled chunks;
+     *     closest = min over a in 0..7, b in 8..15 of sum_c |hh[a][c] - hh[b][c]|;
+     *     return closest*2>=len?2:1; */
+    return e*16>=(uint64_t)s*11?2:1; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
 }
 /* suffix sort + run coder bytes of x[0..m) (m when the coder does not shrink it); 0 on allocation failure */
 /* CLAUDE 2026-12-17 (lane E): unchanged: the sampled trial and copy_pays() judge the column modes by the run
@@ -770,10 +764,9 @@ static void encode_column_j(Block *b) {
          * (encode_task() counts it). Elsewhere the order is lane B's (B3 absent below 256 KiB; B2 only up to
          * COPY_TRIAL_MAX). */
         int b2=b->trial && n<=COPY_TRIAL_MAX;
-        /* CLAUDE 2026-12-18 (lane P): P1, strict prefix tests (copy.h, ReduceAt): where B3 applies (check = n/8),
-         * the test at n/8 compares with 7/8 instead of 31/32 and a second 7/8 test follows at n/4. Same decision
-         * on every panel block; users_noindex_16k.db and AppleGothic.ttf now stop at n/8 and n/4 instead of near
-         * the end (lanes/P.md). Was: ReduceAt at={.check=check} (now set by prefilter_args()).
+        /* CLAUDE 2026-12-18 (lane R4G): lane P's note on its P1 (strict prefix tests, a `strict` field set here) is
+         * rewritten: the field is gone and P1 with it (lane R4F, next sentence). Was: ReduceAt at={.check=check};
+         * now set by prefilter_args() (lane P), to the same value.
          * CLAUDE 2026-12-18 (lane R4F): P1 is removed again (copy.h, ReduceAt): it dropped copies that round 3 took
          * on inputs whose first quarter repeats little (lanes/R4-verify.md section 3). prefilter_args() now sets
          * at = {.check = check}, round 3's state, and the decision below is round 3's on every input. */
