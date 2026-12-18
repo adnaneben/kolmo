@@ -1943,3 +1943,11 @@ a short check walk, and the chains as the fallback for anything that does not ch
 argument in the code). Used for one thread, columns of at least 2 MiB with 2..64 sampled rows. `b4_inverse_heap(n,
 1)` now returns the walk's pool and tables (was 0), so `j_decode_bound()` counts them. Proofs and numbers: lanes/S.md
 (step 1).
+
+**S2, inverse.c: a leaner step in `mask_walk()`'s full-width rounds.** The walk is bound by how many lane steps fit in
+the core's window, so instructions per step count. `mw_visit()` is visit() with the table addresses in locals (in
+visit() every byte store through `out` may alias the Jobs record, so j->pk/chk/map were reloaded at every step); lane
+i writes at ptr[i] - 1 - t and ptr[] moves once after the rounds (was --ptr[i]: a load and a store per step); the
+stop flag is a select; the 32 lanes are unrolled for the 32-bit links and not for compact links (unrolled measured
+about 4% slower there). inv_bench, one thread, S1 against S2 (c/B of b4_inverse): 4 MB 8.2 -> 7.8, 12 MB (R = 8)
+19.4 -> 16.1, 21 MB 21.2 -> 20.5, 33 MB 23.0 -> 22.2, webster 41 MB (compact) 23.1 -> 21.4. Same bytes.

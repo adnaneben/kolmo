@@ -684,6 +684,23 @@ static int mw_next(MWalk *W) {
     return -1;
 }
 INV_INLINE uint32_t mw_stop(const MWalk *W,uint32_t r) { return (uint32_t)(((r^W->prim)&W->mask)==0); }
+/* CLAUDE 2026-12-19 (lane S): visit() with the table addresses in locals. In visit() every byte store through `out`
+ * may alias the Jobs record (a char store), so the compiler reloaded j->pk, j->chk or j->map at every step: two loads
+ * more per step in the hot loop below, whose speed depends on how many steps fit in the core's window. Same values. */
+INV_INLINE uint32_t mw_visit(const Jobs *j,const uint32_t *map,const uint8_t *pk,const uint32_t *chk,
+                             const uint32_t *starts,uint32_t row,uint8_t *out,const int mode) {
+    if(mode==3) {
+        uint32_t e=inv_entry(pk,row);
+        *out=(uint8_t)e;
+        return chk[(row>>INV_K)<<8|(e&255)]+(e>>8);
+    }
+    if(mode==2) return visit(j,row,out,2);
+    uint32_t v=map[row],c=(uint8_t)v;
+    *out=(uint8_t)c;
+    if(!mode) return (v>>8)+1;
+    uint32_t first=starts[c];
+    return first+(((v>>8)-first)&(MOD-1))+1;
+}
 INV_INLINE void mw_run(Jobs *j,MWalk *W,const int mode) {
     uint32_t row[MW_LANES],t0[MW_LANES];
     uint8_t *ptr[MW_LANES],*lo[MW_LANES],*ph[MW_LANES];
@@ -700,12 +717,23 @@ INV_INLINE void mw_run(Jobs *j,MWalk *W,const int mode) {
         size_t common=SIZE_MAX,t=0;
         for(int i=0;i<lanes;i++) if((size_t)(ptr[i]-lo[i])<common) common=(size_t)(ptr[i]-lo[i]);
         if(lanes==MW_LANES) {
-            while(t<common) {
-                uint32_t hit=0;
-                for(int i=0;i<MW_LANES;i++) { row[i]=visit(j,row[i],--ptr[i],mode); hit|=mw_stop(W,row[i]); }
-                t++;
-                if(hit) break;
-            }
+            /* CLAUDE 2026-12-19 (lane S): the full-width rounds, unrolled, with the tables and the stop test's two
+             * values in locals; lane i writes at ptr[i] - 1 - t and ptr[] moves once after the rounds (was --ptr[i]
+             * per step: a load and a store more per step) */
+            const uint32_t *map=j->map,*chk=j->chk,*starts=j->starts;
+            const uint8_t *pk=j->pk;
+            const uint32_t prim=W->prim,mask=W->mask;
+            /* unrolled for the 32-bit links; not for compact links (mode 3), where the unrolled loop measured about
+             * 4% slower than the rolled one (inv_bench, webster 41 MB; lanes/S.md) */
+#define MW_ROUND(UNROLL)             while(t<common) {                 uint32_t hit=0;                 const size_t t1=t+1;                 UNROLL                 for(int i=0;i<MW_LANES;i++) {                     const uint32_t r=mw_visit(j,map,pk,chk,starts,row[i],ptr[i]-t1,mode);                     row[i]=r;                     hit=(r^prim)&mask?hit:1u;                 }                 t=t1;                 if(hit) break;             }
+#if defined(__clang__)
+            if(mode==3) { MW_ROUND(_Pragma("clang loop unroll(disable)")) }
+            else { MW_ROUND(_Pragma("clang loop unroll(full)")) }
+#else
+            MW_ROUND()
+#endif
+#undef MW_ROUND
+            for(int i=0;i<MW_LANES;i++) ptr[i]-=t;
         } else {
             while(t<common) {
                 uint32_t hit=0;
