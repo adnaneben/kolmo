@@ -1398,12 +1398,13 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
         base=tmp;
     }
     for(unsigned i=0;i<count;i++) jobs[i].out=base+(size_t)i*block;
-    /* CLAUDE 2026-12-18 (lane P): P6, the input's CRC beside the encoder (more than one thread, n >= CRC_PAR bytes):
+    /* CLAUDE 2026-12-18 (lane P): P6, the input's CRC beside the encoder (at least three threads, n >= CRC_PAR bytes;
+     * with two, the block's job and P5's prefilter thread already use both):
      * a second thread computes r(0, src) (crc.h p4j_crc_raw()) while the blocks are coded; the check value is then
      * combined with the header's CRC (p4j_crc32c_cat()): the same value as p4j_crc32c(check(out,z),src,n), which one
      * thread still computes at the end. The thread only reads src. Was: the CRC after the blocks, always. */
     CrcRun crc={.src=src,.n=n};
-    int crc_par=threads>1 && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc);
+    int crc_par=threads>2 && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc);
     kolmo_par_for(threads,(int)count,encode,jobs);
     if(crc_par) pthread_join(crc.th,NULL);
     size_t table=HEADER,z;
