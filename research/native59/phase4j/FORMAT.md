@@ -362,6 +362,20 @@ it as two blocks (section "Lane P"): encoder 269 MiB against codec 18's 376 (was
 423 (was 394). Still open: the four-file input at four threads (the two blocks are coded at once: 428 against codec
 18's 397; was 423), and the DECODER of a 64 MiB one-block frame (webster plus akiyo: 333 against 303, unchanged; the
 four-file input now decodes in 209 MiB against 275).
+CLAUDE 2026-12-18 (lane R4, after merging lane M and applying its frame patch): no format change; the DECODER half
+is closed too. `b4_inverse()` inverts a column of more than 32 MiB with compact links (inverse.c, "Compact links"):
+`b4_inverse_scratch(n)` = 4(n+1) up to 32 MiB and about 3.02n above (202,376,206 bytes = 193 MiB for n = 64 MiB,
+was 256 MiB), and `decode_inv()` / `j_scratch_size()` now allocate exactly that. On two or more threads the inverse
+walks the column by list ranking with a ruling set (inverse.c, "The walk on several threads"), which allocates
+`b4_inverse_heap(n, T)` more (1.66 MB at T = 4 and 2.71 MB at T = 8 for 64 MiB; 0 at one thread), counted in
+`j_decode_bound()`. The worst case above becomes, for B <= 64 MiB: COLUMN about 3.02B; DIFFERENCE about 4.02B;
+COPIED_COLUMN max(scratch(m), m + 512 KiB); so **at most about 257 MiB + T x S + b4_inverse_heap(64 MiB, T)** for
+any valid frame (S = 2.62 MB since lane Q's decoder caches; was 321 MiB + T x 2.5 MB). Measured (whole command
+line, mix, lanes/R4.md section 3): webster plus akiyo as one 64 MiB block decodes in 270 MiB at one thread and 273
+at four (codec 18 303 and 313; round 3 333 and 335); the four-file input (two blocks since lane P) in 210 / 213
+(codec 18 276 / 286). Still open: the ENCODER of the four-file input at four threads (413-432 MiB against codec
+18's 394; its two 32 MiB blocks are coded at once, and two 128 MiB order arrays plus the 64 MiB input and the 64 MiB
+output are already 384 MiB).
 
 ## Lane P (Claude 2026-12-18): encoder only, no format change
 

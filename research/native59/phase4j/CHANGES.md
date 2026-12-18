@@ -1794,3 +1794,44 @@ divsufsort or zstd was read. The stretch and squash functions and logistic mixin
 construction, cited in `pjm.c` and DESIGN.md). Keeping a stretched copy next to a counter is lane Q's engineering
 step, written from the arithmetic in `pjm.c`; lane Q cites no source for it and did not check whether any of the
 libraries named above does the same.
+
+## Lane R4, 2026-12-18: integration of round 4 (lanes N, P, M, Q merged, in that order)
+
+Branch `claude/p4j-r4` (local). Start `claude/p4j` (7514f1ad). Steps: merge N `63cb9d88` (sort.c, probes-n/),
+merge P `8ce8d422` (frame.c, copy.h, crc.h, build.sh, FORMAT.md, README.md, probes-p/), merge M `964d6b60`
+(inverse.c, inverse.h, probes-m/), M's `probes-m/frame-m.patch` applied to lane P's frame.c `01ee8d7a` (clean, with
+offsets), merge Q `3697da63` (model/), integration `964f0dd1` (the four CHANGES-X.md folded in above; `build.sh cli`
+builds `p4j-r4`; README references), then this record, README "Round 4 merged", FORMAT.md's decoder-memory note,
+`r4_tables.py` and `probes-r4/` (test runner, memory, thread-identity and thread-count probes, the bench session, logs).
+Every change of this lane is marked `CLAUDE 2026-12-18 (lane R4):`. Report with all tables:
+`Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/R4.md`. No textual conflict; no frame or
+stream version change (lane P's two-block choice uses a split every P4J decoder accepts).
+
+Proofs after every merge, each from an archive of its own tree (`probes-r4/runtests.sh`): `build.sh equiv` (6
+builds + test-scale twins; part 6 still 15,549,277 / 7,005,801 bytes), `suite`, `ttest`, `heap` + `trial_heap` (30
+files, threads 1, 2, 4), `longrun` (5511 checks, 0 failures, native and ASan+UBSan), `damage` (37,878 damaged frames
+refused), `panel_builds.sh` (ALL SAME, 180); `model/test.sh` 13 of 13 on the final tree. Panel frames are
+byte-identical to `bench/bin/p4j-r3` at 1, 2, 4, 8 threads (180 of 180); decode exact at 1, 3, 8 threads.
+
+Found in integration (not changed): (1) equiv part 5 (not pinned) moved 26,335,271 -> 26,341,626 bytes with lane P:
+one generated 722,962-byte input, 222,261 -> 228,616 bytes (+2.9%), most likely lane P's P1 strict prefix test (the
+only lane P change acting on a block of that size). (2) Lane P's input-CRC thread (P6) runs beside `threads` block
+workers: one extra thread for a few milliseconds; a 5 ms sampler never saw more than `threads` runnable threads.
+
+Before / after, one thread, development cycles per input byte (bench.py, BENCH_REPS=3, one session; A/A: mix 0.0% /
+0.1%, codec 18 0.5% / 0.1% on the 30-file totals), encode / decode:
+
+| preset, panel | p4j-r3 | +N | +N+P | +N+P+M | p4j-r4 | codec 18 |
+|---|---|---|---|---|---|---|
+| mix, 30 files | 117.3 / 111.6 | 109.4 / 111.7 | 107.7 / 111.7 | 107.7 / 107.9 | **108.0 / 101.4** | 123.4 / 124.5 |
+| mix, 18 small | 140.7 / 128.3 | 130.3 / 128.1 | 128.8 / 128.5 | 128.8 / 123.6 | **128.9 / 115.5** | 136.9 / 147.3 |
+| mix, 12 larger | 113.9 / 109.1 | 106.4 / 109.3 | 104.7 / 109.3 | 104.7 / 105.6 | **104.9 / 99.4** | 121.4 / 121.2 |
+| lite, 30 files | 101.5 / 94.5 | 93.6 / 94.5 | 92.0 / 94.4 | 92.1 / 90.7 | **92.1 / 80.2** | |
+| fast, 30 files | 131.2 / 144.3 | 123.1 / 144.7 | 121.7 / 144.7 | 121.7 / 140.6 | **121.7 / 132.2** | |
+
+Bytes unchanged on the panel (mix 77,191,058; codec 18 77,450,761). Peak memory, largest panel file: 234 / 167 MiB
+(r3 240 / 206; codec 18 303 / 220). Single 64 MiB block (webster + akiyo), mix: encode / decode 384 / 270 MiB at one
+thread and 398 / 273 at four (codec 18 423 / 303 and 441 / 313; round 3 396 / 333 and 408 / 335). Four-file 64 MiB
+input: 265 / 210 at one thread (codec 18 376 / 276), but the encoder at four threads 422 against codec 18's 394 (open,
+lane P). Four threads (wall, three runs, median, all 30 files, not timing): mix 66.4 / 95.9 MB/s, codec 18 63.4 / 70.9,
+round 3's mix 58.9 / 75.5.

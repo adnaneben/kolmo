@@ -226,3 +226,25 @@ One thread (interleaved cycles, min of 3; A/A 0.3%): mix encode -1.1% on the 30 
 (still 2.4% slower than codec 18 there), lite -1.7%; same bytes. Four threads, mix wall: -4.5% and -5.9% on the 30
 files in two sessions. Encoder peak on the four-file 64 MiB input of lanes/R3-verify.md: 269 MiB at one thread (was
 404; codec 18 376), but 428 at four threads (codec 18 397). Details and the targets not met: `CHANGES.md`, section "Lane P".
+
+## Round 4 merged: lanes N (sort), P (frame), M (inverse), Q (model) and the integration (lane R4)
+
+CLAUDE 2026-12-18 (lane R4). Report `.../native-perf-20261217/lanes/R4.md`; change record `CHANGES.md`, sections
+"Lane N", "Lane P", "Lane M", "Lane Q", "Lane R4". No new frame or stream version; on the 30 panel files every frame
+is byte-identical to round 3's (policies 7-12, 1 to 8 threads).
+
+| file | status |
+|---|---|
+| `sort.c` | lane N: prefix doubling for mostly-unique reduced strings (Larsson-Sadakane), word-parallel S/L classification, masked-word naming test, branch-free compaction, block-move seeding; same suffix array |
+| `inverse.c`, `inverse.h` (new) | lane M: compact links above 32 MiB (about 3n bytes instead of 4n), ruling-set walk on 2+ threads, four counting tiles; same output |
+| `frame.c`, `copy.h`, `crc.h` | lane P (section above); R4: lane M's patch (decode scratch from `b4_inverse_scratch()`, the walk's heap in `j_decode_bound()`) |
+| `model/` | lane Q: lean decoder walk for lite, mix and fast (stretch caches, carried recency state), tables generated at build time (`gentables.c` -> `pjm_tables.h`, checked by `test.sh` step `tables`) |
+| `build.sh` | `cli` builds `p4j-r4` (old names with `CLI_NAMES`) |
+| `r4_tables.py`, `probes-r4/` | new: the tables of lanes/R4.md; the integrator's test runner, memory, thread-identity, thread-count and bench-session scripts, and their logs |
+
+One thread, 30 panel files, cycles per input byte (development rows, not timing): mix 77,191,058 bytes, encode 108.0,
+decode 101.4 (round 3 117.3 / 111.6); codec 18 77,450,761, 123.4, 124.5 in the same session. Mix now beats codec 18
+on size, encode and decode on the 18 small files too (128.9 / 115.5 against 136.9 / 147.3) and at four threads
+(66.4 / 95.9 MB/s against 63.4 / 70.9, desktop wall). Every decoder peak measured is below codec 18's, including one
+64 MiB block (270 against 303 MiB); the encoder of a 64 MiB input with unrelated halves at four threads is not (422
+against 394 MiB). bsc default stays faster than every preset (lite: +19% / +14% cycles).

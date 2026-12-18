@@ -4,7 +4,9 @@
  * b4_inverse(src, out, a, n, step, rows, threads) uses `a` as scratch. Until lane M it needed 4(n+1) bytes there (one
  * 32-bit link per row). From lane M on, a column longer than INV_COMPACT_MIN bytes is inverted with COMPACT links
  * (inverse.c, "Compact links"): INV_W = INV_K + 8 bits per row plus a table of 256 32-bit bases per block of 2^INV_K
- * rows, about 2.8n bytes instead of 4n. b4_inverse_scratch(n) is the exact number of bytes b4_inverse() uses in `a`
+ * rows, about 2.8n bytes instead of 4n. (CLAUDE 2026-12-18 (lane R4): measured b4_inverse_scratch() = 3.016n for
+ * n of 32 MiB + 1 to 64 MiB, e.g. 202,376,206 bytes = 193 MiB for 64 MiB, matching lane M's "193 instead of 256 MiB";
+ * the 2.8n above is too low. Comment only.) b4_inverse_scratch(n) is the exact number of bytes b4_inverse() uses in `a`
  * for a column of n bytes, whatever the thread count; it is never more than 4(n+1), so a caller that still allocates
  * 4(n+1) bytes stays correct (only the frame's decoder, frame.c, allocates less; probes-m/frame-m.patch).
  *
