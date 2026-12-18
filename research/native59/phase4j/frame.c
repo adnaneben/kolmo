@@ -3,6 +3,7 @@
  * Unchanged unless a CLAUDE 2026-12-17 comment below says otherwise. */
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "frame.h"
+#include "inverse.h" /* CLAUDE 2026-12-18 (lane M): b4_inverse_scratch(), b4_inverse_heap() */
 /* CLAUDE 2026-12-17: "runs.h" is now phase4j/runs.h, the faster run coder with the same bytes; its entry
  * point is runs_fast(), called below wherever Codex called runs(). */
 #include "runs.h"
@@ -1145,7 +1146,8 @@ static void decode_inv(Block *b,uint8_t *s) {
     }
     if(b->method!=COLUMN && b->method!=DIFFERENCE) return;
     int32_t *a=(int32_t *)(void *)s;
-    uint8_t *t=b->lag?s+j_al16(4*((size_t)n+1)):b->out;
+    /* CLAUDE 2026-12-18 (lane M): the links take b4_inverse_scratch(n) bytes (compact above 32 MiB); was 4(n+1) */
+    uint8_t *t=b->lag?s+j_al16(b4_inverse_scratch((int)n)):b->out;
     if(invert(b,b->out,t,a,n)) b->failed=1;
     if(!b->failed && b->lag) {
         unsigned k=0;
@@ -1156,11 +1158,14 @@ static void decode_inv(Block *b,uint8_t *s) {
 /* The scratch decode_inv() needs for block b (0 for blocks without an inverse). */
 static size_t j_scratch_size(const Block *b) {
     size_t n=b->n,dict=DICT*sizeof(uint32_t);
-    if(b->method==COLUMN || b->method==DIFFERENCE) return b->lag?j_al16(4*(n+1))+n:4*(n+1);
+    /* CLAUDE 2026-12-18 (lane M): links of b4_inverse_scratch() bytes (inverse.h: 4(n+1) up to 32 MiB, about 3n
+     * above); was 4(n+1) in both places here and in `links` below */
+    if(b->method==COLUMN || b->method==DIFFERENCE) return b->lag?j_al16(b4_inverse_scratch((int)n))+n:b4_inverse_scratch((int)n);
     if(b->method==COPIED_COLUMN) {
         /* CLAUDE 2026-12-18 (lane R3): the links, then the stream and the dictionary in their place (decode_inv());
          * was j_al16(m) + max(links, dict) (lane L) */
-        size_t m=read32(b->in),links=j_al16(4*(m+1)),after=j_al16(m)+dict;
+        /* CLAUDE 2026-12-18 (lane M): an m above n (a damaged entry, refused in phase 1) keeps the old size */
+        size_t m=read32(b->in),links=j_al16(m<=n?b4_inverse_scratch((int)m):4*(m+1)),after=j_al16(m)+dict;
         return links>after?links:after;
     }
     return 0;
@@ -1607,7 +1612,7 @@ static size_t j_phase1_heap(const Block *b) {
  * lag) a column of more than 2^24 bytes in which a symbol occurs more than 2^24 times (inverse.c, `wide`)
  * CLAUDE 2026-12-18 (lane R3): that copy no longer exists (inverse.c K3); the bound is phase 1 plus the scratch. */
 static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
-    size_t scratch=0,need=0,largest[16]={0};
+    size_t scratch=0,need=0,largest[16]={0},own=0; /* CLAUDE 2026-12-18 (lane M): own */
     for(unsigned i=0;i<count;i++) {
         jobs[i].inner=j_inner(threads,count); /* phase 1's share */
         reserve(largest,threads,j_phase1_heap(jobs+i));
@@ -1615,9 +1620,13 @@ static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
          * n-byte copy when it inverts a wide column in place. Was w = n for COLUMN blocks above 2^24 bytes. */
         size_t c=j_scratch_size(jobs+i);
         if(c>scratch) scratch=c;
+        /* CLAUDE 2026-12-18 (lane M): plus the inverse's own heap on 2+ threads (the ruling-set walk's pool and
+         * tables, inverse.h b4_inverse_heap(); about 1.2 MiB for 64 MiB at four threads), for the largest block */
+        size_t len=jobs[i].method==COPIED_COLUMN?read32(jobs[i].in):jobs[i].n;
+        if(c && b4_inverse_heap((int)len,threads)>own) own=b4_inverse_heap((int)len,threads);
     }
     for(int j=0;j<threads;j++) need+=largest[j];
-    return need+scratch;
+    return need+scratch+own;
 }
 /* CLAUDE 2026-12-17 (lane C): validation of a P4J1 frame (FORMAT.md); the counterpart of prepare() below. Every
  * field is checked before it is used: magic, length, the block size (must be j_block(n); CLAUDE 2026-12-17
