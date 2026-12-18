@@ -157,3 +157,18 @@ CLAUDE 2026-12-17 (lane R2). Reports `.../native-perf-20261217/lanes/G.md`, `H.m
 One thread, 30 panel files, cycles per input byte (development rows, not timing): mix 77,296,211 bytes, encode 137.4,
 decode 115.0; codec 18 77,450,761, 123.7, 124.5 in the same session. Mix is now smaller than codec 18 and decodes
 faster, but still encodes 11% slower.
+
+## Lane L: verifier findings, encoder overhead, auto refit, block count by content
+
+CLAUDE 2026-12-18 (lane L, round 3). Report `.../native-perf-20261217/lanes/L.md`; numbers in `CHANGES-L.md`.
+No new frame version: every frame lane L writes decodes with the round-2 decoder. `FORMAT.md`, section "Lane L".
+
+| file | status |
+|---|---|
+| `frame.c` | decoder: two phases (columns in parallel, inverses one at a time in one scratch buffer per frame), so its peak no longer depends on the thread schedule; blocks above 64 MiB refused; a P4J2 frame must hold a column and name a coder in every column entry (column-free frames are written as version 1/3); encoder: block count by content (`j_enc_split()`: devstral split in two), auto thresholds 0.45/0.80, CRC by `crc.h`, profiler hooks |
+| `copy.h` | `reduce_step()`: 6-bit tag in each dictionary slot and an 8-byte check before the byte-wise match (same output, prefilter about 2x faster) |
+| `crc.h` | new: CRC-32C in three interleaved streams (same value as `kolmo_crc32c()`) |
+| `prof.h` | new: stage profiler, `-DP4J_PROF` only (`p4j-l-prof`) |
+| `equiv_test.c`, `longrun_test.c` | column-free frames written as version 1, relabelled layouts refused, auto's new thresholds |
+| `build.sh` | `cli` also builds `p4j-l` (four variants) and `p4j-l-prof` |
+| `probes-l/` | new: lane L's measurement scripts (stage profile, auto fit, entropy sample, memory) |

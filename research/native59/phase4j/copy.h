@@ -35,6 +35,28 @@ static inline unsigned slot_of(uint32_t a) {
 static inline uint32_t roll6(uint32_t a,uint8_t out,uint8_t in) {
     return (a-(uint32_t)out*UINT32_C(39135393))*33u+in;
 }
+/* CLAUDE 2026-12-18 (lane L): helpers of the encoder's tagged slots (reduce_step(), L1). ld64() is an unaligned
+ * 8-byte load (memcpy; the value's byte order does not matter for tag8() and for equality tests). tag8() is a 6-bit
+ * hash of 8 bytes in bits 26-31 (TAG_SHIFT) of a slot. match_len(p, q, lim) is the number of equal leading bytes of
+ * p and q, at most lim: 8 bytes at a time, the first difference located by counting trailing zero bits of the xor
+ * on little-endian machines (byte by byte elsewhere). Exactly the old `while(len<lim && p[len]==q[len]) len++`. */
+#include <string.h>
+enum { TAG_SHIFT=26 };
+static inline uint64_t ld64(const uint8_t *p) { uint64_t v; memcpy(&v,p,8); return v; }
+static inline uint32_t tag8(const uint8_t *p) {
+    return (uint32_t)((ld64(p)*UINT64_C(0x9E3779B97F4A7C15))>>(64-(32-TAG_SHIFT)))<<TAG_SHIFT;
+}
+static inline unsigned match_len(const uint8_t *p,const uint8_t *q,unsigned lim) {
+    unsigned len=0;
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    for(;len+8<=lim;len+=8) {
+        uint64_t d=ld64(p+len)^ld64(q+len);
+        if(d) return len+((unsigned)__builtin_ctzll(d)>>3);
+    }
+#endif
+    while(len<lim && p[len]==q[len]) len++;
+    return len;
+}
 /* CLAUDE 2026-12-17 B3 (lane B): reduce_until() is reduce() with one more early stop, the prefix test of
  * understand/p4b.md opportunity p4b.6(a). Once the input position reaches `check` (once only), it gives up
  * (returns 0, "no reduction", as C7 does) if the output so far is more than 31/32 of the input so far, that is,
@@ -63,6 +85,9 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
     unsigned i=r->i,used=r->used,check=r->check;
     uint32_t a=r->a;
     int valid=r->valid;
+    /* CLAUDE 2026-12-18 (lane L): tagged slots (L1 below) when every position fits below bit TAG_SHIFT */
+    int tags=n<=(1u<<TAG_SHIFT);
+    uint32_t pmask=tags?(1u<<TAG_SHIFT)-1:UINT32_MAX;
     for(;i<n;) {
         if(n-used<6) return -1;
         if(used>cap) return -1; /* CLAUDE 2026-12-17 C7: the caller would reject this result */
@@ -76,11 +101,34 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
         }
         if(i>=6) {
             if(!valid) { a=hash6(x+i-6); valid=1; }
-            unsigned h=slot_of(a),back=dict[h];
-            dict[h]=i;
-            if(back && n-i>=MIN_COPY && x[back]==x[i]) {
-                unsigned len=1;
-                while(len<n-i && x[back+len]==x[i+len]) len++;
+            /* CLAUDE 2026-12-18 (lane L): L1 TAGGED SLOTS AND WORD COMPARES (same output, fewer cycles). Was:
+             *     back=dict[h]; dict[h]=i;
+             *     if(back && n-i>=MIN_COPY && x[back]==x[i]) { len=1; while(len<n-i && x[back+len]==x[i+len]) len++;
+             * The encoder's profile (lanes/L.md) put this prefilter at 13-20 cycles per byte on the files where it
+             * runs through (owid_co2.db, the fastq, AppleGothic, users_noindex, the logs): nearly every slot holds
+             * a candidate, and testing it read x[back], a random access into the block (a cache miss on blocks
+             * larger than the caches), then compared byte by byte up to the first mismatch, usually after a few
+             * bytes of a shorter repeat that can never reach MIN_COPY = 64. Now:
+             *  - each slot also keeps a 6-bit tag of the 8 bytes AT the stored position (x[i..i+7]) in its bits
+             *    26-31 (TAG_SHIFT; positions are below 2^26 = 64 MiB, the largest block; for a longer input tags
+             *    are off and slots hold plain positions). A candidate whose tag differs from the tag of x[i..i+7]
+             *    differs from x[i] within 8 bytes, so its len would be below 8 < MIN_COPY: rejected without
+             *    touching x[back]. The tag is a pure function of the bytes, so equal bytes always give equal tags.
+             *  - a candidate with an equal tag is first checked at bytes 56..63 (both inside the block: n-i >=
+             *    MIN_COPY and back < i), then len is found 8 bytes at a time (xor, count trailing zero bits).
+             * len, and so every decision and output byte, is exactly the old one. The decoder (expand() below)
+             * keeps its own table of plain positions and is unchanged: the encoder's back is the position part of
+             * the slot, the same value the decoder's slot holds. A slot written near the end of the block (fewer
+             * than 8 bytes left) gets tag 0; it can never be a candidate (a candidate needs n - i' >= MIN_COPY
+             * with back < i', so n - back > MIN_COPY). The equivalence test (equiv_test.c) compares reduce() with
+             * Codex's phase4b/copy.h on every input. */
+            unsigned h=slot_of(a);
+            uint32_t e=dict[h],t=tags && n-i>=8?tag8(x+i):0;
+            dict[h]=i|t;
+            unsigned back=e&pmask;
+            if(back && n-i>=MIN_COPY && (e&~pmask)==t && ld64(x+back+MIN_COPY-8)==ld64(x+i+MIN_COPY-8) &&
+               x[back]==x[i]) {
+                unsigned len=match_len(x+back,x+i,n-i);
                 if(len>=MIN_COPY) {
                     z[used++]=ESCAPE;
                     unsigned v=len-MIN_COPY+1;

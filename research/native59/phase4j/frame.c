@@ -11,6 +11,11 @@
 #include "model/pjm.h"
 #include "algo/par.h"
 #include "algo/krans.h"
+/* CLAUDE 2026-12-18 (lane L): stage profiler, empty unless built with -DP4J_PROF (prof.h; measurements only).
+ * The P4J_PROF_IN/OUT pairs below are no-ops in every other build. */
+#include "prof.h"
+/* CLAUDE 2026-12-18 (lane L): three-stream CRC-32C, the same value as kolmo_crc32c() (crc.h) */
+#include "crc.h"
 #include <pthread.h>
 #include "arch/x86_64/crc32c_sse42.c"
 #include "arch/aarch64/crc32c_arm.c"
@@ -56,6 +61,8 @@ typedef struct {
     /* CLAUDE 2026-12-17 (lane I): `wide` is now 0 (P4B1), 1 (P4J versions 3 and 4) or 2 (P4J versions 1 and 2, plain
      * mode that refuses a run of exactly 2^23-1 bytes); see col_dec() */
     int wide;
+    /* CLAUDE 2026-12-18 (lane L): decoder of a P4J frame only: the frame's shared Chain (decode_chain()). */
+    void *chain;
 } Block;
 enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
 /* CLAUDE 2026-12-17 (lane C): P4J1 frame constants (FORMAT.md).
@@ -157,11 +164,25 @@ static int has_column(unsigned mode) {
  * the per-file oracle over the four presets reaches fast's bytes at only -2.7% encode / -1.3% decode cycles
  * (lanes/I.md, "auto"). The thresholds are fitted to the panel (few files lie between 0.55 and 0.75). The
  * stream's first byte and entry byte 7 record the preset used, as before; the decoder is unchanged. */
+/* CLAUDE 2026-12-18 (lane L): REFIT TO ROUND 2's MODEL COSTS AND LANE L's BLOCKS: r < 0.24 strong; 0.24 <= r <
+ * 0.98 fast; r >= 0.98 mix. Was 0.55 and 0.70 (lane I, fitted on lane F's model). Fit (lanes/L.md, "Auto";
+ * probes-l/autofit2.py on lane L's rows of every preset, one session, and each block's column r): against preset
+ * fast on the 30 panel files, lane I's rule gives -4,160 bytes at +3.5% encode and +3.1% decode cycles, a first
+ * refit (0.45 / 0.80) -90,509 bytes at +3.0% / +4.8% (measured: +3.2% / +4.8%), this rule -9,915 bytes at +0.20% /
+ * +0.34% (within the 0.7% / 1.5% between two runs of one binary). The owner's target (at most fast's bytes AND
+ * cycles) is NOT met by any rule of this form (strong / fast / mix / lite by thresholds on r) other than "fast
+ * everywhere": r does not predict what strong gains (webster at r = 0.29 gains 0.6% for +735 Mcycles encode,
+ * owid_co2.db at 0.30 gains 1.3% for +461, feather at 0.29 1.3% for +302), and mix saves cycles only where it
+ * costs more bytes than strong recovers elsewhere at the same cycles (devstral's second block, r = 0.97: +54 KB
+ * for -738 / -1,566 Mcycles). Strong now goes to the columns with long runs (log, xml, xls; panel r 0.06 to 0.23),
+ * fast to everything else; mix only above any panel column (r >= 0.98: no runs to speak of, a column of noise).
+ * Thresholds in the middle of the gaps between panel columns (0.229 to 0.251; 0.971 to 1). Bytes are a function of
+ * the column only, as before. */
 static unsigned auto_coder(const uint8_t *col,unsigned m) {
     uint64_t runs=m?1:0;
     for(unsigned i=1;i<m;i++) runs+=col[i]!=col[i-1];
-    if(runs*100<(uint64_t)m*55) return C_STRONG;
-    if(runs*100<(uint64_t)m*70) return C_FAST;
+    if(runs*100<(uint64_t)m*24) return C_STRONG;
+    if(runs*100<(uint64_t)m*98) return C_FAST;
     return C_MIX;
 }
 /* CLAUDE 2026-12-17 (lane R2): `threads` added: the block's thread share (j_inner()), passed to lane G's
@@ -171,7 +192,10 @@ static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,
                         unsigned *esc,int threads) {
     *esc=0;
     if(*coder==C_RUNS) return (unsigned)runs_j_encode(col,m,dst,cap,esc);
-    if(*coder==C_AUTO) *coder=auto_coder(col,m); /* CLAUDE 2026-12-17 (lane I): was resolved by PJM's PJM_AUTO */
+    if(*coder==C_AUTO) { P4J_PROF_IN(PS_AUTO); *coder=auto_coder(col,m); P4J_PROF_OUT(); } /* CLAUDE 2026-12-17 (lane I): was resolved by PJM's PJM_AUTO */
+#ifdef P4J_PROF
+    { uint64_t r=m?1:0; for(unsigned i=1;i<m;i++) r+=col[i]!=col[i-1]; fprintf(stderr,"PROFCOL m %u runs %llu coder %u\n",m,(unsigned long long)r,*coder); } /* CLAUDE 2026-12-18 (lane L): profiler only */
+#endif
     int e=0;
     size_t z=pjm_enc_t(col,m,dst,cap,(int)*coder-1,ws,&e,threads); /* C_LITE..C_AUTO = PJM_LITE..PJM_AUTO plus 1 */
     if(e) { *err=1; return 0; }
@@ -209,17 +233,20 @@ static unsigned j_count(size_t n) {
 static unsigned j_enc_count(size_t n) {
     return (unsigned)((n+J_ONE-1)/J_ONE);
 }
-static unsigned j_block(size_t n) {
-    unsigned count=j_enc_count(n); /* CLAUDE 2026-12-17 (lane I): was j_count(n) */
-    return count?(unsigned)((n+count-1)/count):0;
-}
+/* CLAUDE 2026-12-18 (lane L): j_block(n) removed: the encoder's block size is now the equal split into j_enc_split()
+ * blocks (plan_encode()), which may be 2 where j_enc_count(n) is 1. */
 /* CLAUDE 2026-12-17 (lane I): is `block` a valid block size for an n-byte frame? n = 0: block 0. Otherwise the
  * frame holds count = ceil(n / block) blocks, which must be at most j_count(n), and block must be the equal split
  * ceil(n / count) (the last block is up to count - 1 bytes shorter). Every frame of lanes C to F (count =
  * j_count(n)) and every frame of this encoder (count = j_enc_count(n), 1 or 2) passes. Returns the count, or 0 when invalid. */
+/* CLAUDE 2026-12-18 (lane L): and block <= J_ONE (64 MiB), the largest block any encoder of this format writes
+ * (lanes/R2-verify.md finding 2). Was: any split into at most j_count(n) blocks, so a 128 MiB input as ONE block was
+ * valid; no encoder writes it, and it made the decoder's worst case one 128 MiB block (a 681-683 MiB peak against
+ * 479 MiB for the encoder's own two-block frame of the same input). Every frame of lanes C to I stays valid: their
+ * blocks are at most 32 MiB (lanes C-F) or 64 MiB (lane I on). FORMAT.md states the decoder's worst case. */
 static unsigned j_valid_block(size_t n,uint32_t block) {
     if(!n) return 0;
-    if(!block || block>n) return 0;
+    if(!block || block>n || block>(uint32_t)J_ONE) return 0;
     size_t count=(n+block-1)/block;
     if(count>j_count(n) || (n+count-1)/count!=block) return 0;
     return (unsigned)count;
@@ -377,6 +404,34 @@ static unsigned trial_sample(unsigned n) {
     unsigned s=n/64<TRIAL_MIN?TRIAL_MIN:n/64;
     return s/TRIAL_CHUNKS*TRIAL_CHUNKS;
 }
+/* CLAUDE 2026-12-18 (lane L): BLOCK SIZE BY CONTENT (the open item of lane I and R2 section 3.4). The encoder's block
+ * count: j_enc_count(n) (one block up to J_ONE = 64 MiB, two above), except that an input of more than J_BIG = 32 MiB
+ * and at most 64 MiB is cut into TWO equal blocks when it looks like noise to an order-0 coder. Measure: for each of
+ * trial()'s 16 chunks (n/1024 bytes each, at the same places), the smallest order-0 entropy of the chunk's raw bytes
+ * and of its lane differences of lags 1, 2, 4, 8, 16, 32 (stats() on the chunk alone, integer log2); split when the
+ * MEAN of these 16 minima is at least 5.5 bits per byte. Why: one block keeps long-range repeats inside one suffix
+ * sort (webster and akiyo were 3.4% and 2.7% larger when split), but data without them (model weights) only pays for
+ * the larger sort and gets no context from it: devstral (gguf weights, 40.7 MB) was 0.44% SMALLER and 5.6% cheaper
+ * to encode as two blocks (R2, section 3.4). Panel means: devstral 5.83 bits (three chunks of its header near 4.3,
+ * the rest 6.1-6.6), webster 4.95, akiyo 3.57; the other 27 files are at most 32 MiB and are not affected. Per
+ * chunk, not over the whole sample: a first version took the entropy of the 16 chunks together; it split a 56 MiB
+ * input made of webster followed by part of akiyo (two order-0 distributions mixed look like noise) and lost 1.8%
+ * there (prefixes of 40 to 64 MiB of webster + akiyo + devstral: per-chunk means 4.40 to 4.95, not split now). The
+ * rule depends only on the input's bytes (integer arithmetic), so frames stay the same at every thread count. Two
+ * equal blocks of a 32-64 MiB input are a split every decoder since lane C accepts (count <= j_count(n) = 2, block
+ * <= J_ONE), so the format does not change. Cost: one pass over n/64 bytes. */
+static unsigned j_enc_split(const uint8_t *x,size_t n) {
+    unsigned count=j_enc_count(n);
+    if(count!=1 || n<=J_BIG) return count;
+    unsigned s=trial_sample((unsigned)n),k=TRIAL_CHUNKS,len=s/k;
+    uint64_t e=0;
+    for(unsigned c=0;c<k;c++) {
+        Stats st;
+        stats(x+(size_t)((uint64_t)(2*c+1)*n/(2*k))-len/2,1,len,&st);
+        e+=st.ed[st.best_lag]<st.eraw?st.ed[st.best_lag]:st.eraw;
+    }
+    return e*16>=(uint64_t)s*11?2:1; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
+}
 /* suffix sort + run coder bytes of x[0..m) (m when the coder does not shrink it); 0 on allocation failure */
 /* CLAUDE 2026-12-17 (lane E): unchanged: the sampled trial and copy_pays() judge the column modes by the run
  * coder's bytes also when the block's column will be coded by PJM. Tried and measured: a version that coded
@@ -387,8 +442,13 @@ static unsigned trial_sample(unsigned n) {
 static unsigned column_cost(const uint8_t *x,unsigned m,int32_t *order,uint8_t *col,uint8_t *dst) {
     int32_t primary=0;
     if(!m) return 1;
-    if(b4_forward(x,col,order,(int)m,LARGE,&primary,1)) return 0;
+    P4J_PROF_IN(PS_TRIALSORT);
+    int bad=b4_forward(x,col,order,(int)m,LARGE,&primary,1);
+    P4J_PROF_OUT();
+    if(bad) return 0;
+    P4J_PROF_IN(PS_TRIALRUN);
     unsigned z=(unsigned)runs_fast(col,NULL,m,dst,NULL,m);
+    P4J_PROF_OUT();
     return z?z:m;
 }
 /* a < b*num/den */
@@ -396,7 +456,9 @@ static int beats(unsigned a,unsigned b,unsigned num,unsigned den) {
     return (uint64_t)a*den<(uint64_t)b*num;
 }
 /* The sampled trial, for blocks of more than TRIAL_EXACT bytes (see the comment above). Sets method, lag, flat. */
-static void trial(Block *b) {
+static void trial_body(Block *b);
+static void trial(Block *b) { P4J_PROF_IN(PS_TRIAL); trial_body(b); P4J_PROF_OUT(); }
+static void trial_body(Block *b) {
     const uint8_t *x=b->in;
     unsigned n=b->n;
     b->method=COLUMN; b->lag=0; b->flat=0;
@@ -432,7 +494,9 @@ static void trial(Block *b) {
         if(beats(d,cost,19,20)) { best=DIFFERENCE; cost=d; lag=L; }
     }
     if(try_run) {
+        P4J_PROF_IN(PS_TRIALRUN);
         unsigned r=(unsigned)runs_fast(smp,NULL,s,dst,NULL,s);
+        P4J_PROF_OUT();
         if(!r) r=s;
         if(beats(r,cost,19,20)) { best=DIRECT_RUN; cost=r; lag=0; }
     }
@@ -467,7 +531,9 @@ static Block attempt(const Block *b,unsigned method,unsigned lag,int copy,uint8_
     encode(&t,0,0);
     return t;
 }
-static void exact_trial(Block *b) {
+static void exact_trial_body(Block *b);
+static void exact_trial(Block *b) { P4J_PROF_IN(PS_EXACT); exact_trial_body(b); P4J_PROF_OUT(); }
+static void exact_trial_body(Block *b) {
     unsigned n=b->n;
     if(n<64) { b->method=RAW; b->z=n; memcpy(b->out,b->in,n); return; } /* as choose(), then encode() */
     Stats st;
@@ -567,7 +633,14 @@ static int copy_pays(const uint8_t *x,unsigned n,int32_t *order,uint8_t *col,uin
  * of B2's scratch: its order (4P + 4), column (P), and copy_pays()'s red and dst (2P). Why: on macOS the freed
  * scratch stayed in the process's footprint, and the PJM path's larger order buffer could not reuse it; on
  * hold_highway.ttf (179 KB) that put the strong preset's encoder peak 0.4 MB above codec 18's. Same verdict. */
+static int copy_pays_j_body(const uint8_t *x,unsigned n,uint8_t *big);
 static int copy_pays_j(const uint8_t *x,unsigned n,uint8_t *big) {
+    P4J_PROF_IN(PS_COPYTRIAL);
+    int v=copy_pays_j_body(x,n,big);
+    P4J_PROF_OUT();
+    return v;
+}
+static int copy_pays_j_body(const uint8_t *x,unsigned n,uint8_t *big) {
     /* copy_pays() with its own scratch (P4J1 has no 4n order buffer at this point; P is at most 128 KiB) */
     unsigned P=n<COPY_TRIAL?n:COPY_TRIAL;
     if(big) return copy_pays(x,n,(int32_t *)(void *)big,big+4*(size_t)P+4,big+5*(size_t)P+4);
@@ -590,7 +663,9 @@ static void encode_column_j(Block *b) {
     if(b->coder) {
         bigsize=4*(size_t)n;
         if(((2*(size_t)n+63)&~(size_t)63)+pjm_state_bytes()>bigsize) bigsize=((2*(size_t)n+63)&~(size_t)63)+pjm_state_bytes();
+        P4J_PROF_IN(PS_ALLOC);
         big=malloc(bigsize);
+        P4J_PROF_OUT();
         if(!big) { b->failed=1; return; }
     }
     if(b->auto_mode>=2 && !b->lag && n>=1024) {
@@ -609,13 +684,17 @@ static void encode_column_j(Block *b) {
          * COPY_TRIAL_MAX). */
         int b2=b->trial && n<=COPY_TRIAL_MAX;
         ReduceAt at={.check=check};
+        P4J_PROF_IN(PS_PREFILTER);
         int step=reduce_step(&at,b->in,n,b->out,dict,n*7/8-4,b2 && check<n?check:UINT32_MAX);
+        P4J_PROF_OUT();
         int pays=1,b2done=0;
         if(step==0) { /* paused: B3 has passed; B2 decides whether the rest of the prefilter is worth running */
             pays=copy_pays_j(b->in,n,big);
             b2done=1;
             if(pays<0) { free(dict); free(big); b->failed=1; return; }
+            P4J_PROF_IN(PS_PREFILTER);
             if(pays) step=reduce_step(&at,b->in,n,b->out,dict,n*7/8-4,UINT32_MAX);
+            P4J_PROF_OUT();
         }
         free(dict);
         unsigned z=step==1?at.used:0;
@@ -632,10 +711,12 @@ static void encode_column_j(Block *b) {
         } else if(b->flat) { free(big); b->z=0; return; } /* lane B's B1: stored by the caller's RAW fallback */
     }
     if(b->lag) { /* Codex's lane order, into b->out */
+        P4J_PROF_IN(PS_LANE);
         unsigned k=0;
         for(unsigned lane=0;lane<b->lag;lane++)
             for(unsigned i=lane;i<n;i+=b->lag) b->out[k++]=(uint8_t)(b->in[i]-(i>=b->lag?b->in[i-b->lag]:0));
         src=b->out;
+        P4J_PROF_OUT();
     }
     /* CLAUDE 2026-12-17 (lane E): with a PJM coder the sort order's buffer also holds the model state once the
      * sort is done: the column stays in its first m bytes, a copied block's coded column in the next m (as lane
@@ -653,8 +734,12 @@ static void encode_column_j(Block *b) {
     void *ws=b->coder?(void *)((uint8_t *)order+ws_at):NULL;
     unsigned R=j_rows(m),step=(m+R-1)/R;
     /* CLAUDE 2026-12-18 (lane K): the block's thread share (b->inner) goes to the sort (sort.c K1: one block sorted
-     * on several threads, same suffix array, so the same bytes at any thread count). Was 1. */
-    if(b4_forward_col(src,order,(int)m,(int)step,b->rows,b->inner)) { free(order); b->failed=1; return; }
+     * on several threads, same suffix array, so the same bytes at any thread count). Was 1.
+     * CLAUDE 2026-12-18 (lane R3): merged with lane L's profiling hooks (P4J_PROF_IN/OUT, prof.h) around the sort. */
+    P4J_PROF_IN(PS_SORT);
+    int sorted=b4_forward_col(src,order,(int)m,(int)step,b->rows,b->inner);
+    P4J_PROF_OUT();
+    if(sorted) { free(order); b->failed=1; return; }
     uint8_t *col=(uint8_t *)order;
     /* CLAUDE 2026-12-17 (lane E): the column is coded by col_enc() with the block's coder (was runs_fast()); the
      * buffers, caps and fallbacks are unchanged; ws is the state's place in the order buffer (above). */
@@ -663,7 +748,9 @@ static void encode_column_j(Block *b) {
     unsigned esc=0;
     if(copied) {
         uint8_t *coded_col=col+m;
-        unsigned coded=col_enc(col,m,coded_col,m,&b->coder,ws,&err,&esc,b->inner); /* CLAUDE 2026-12-17 (lane R2): b->inner */
+        P4J_PROF_IN(PS_MODEL);
+        unsigned coded=col_enc(col,m,coded_col,m,&b->coder,ws,&err,&esc,b->inner);
+        P4J_PROF_OUT(); /* CLAUDE 2026-12-17 (lane R2): b->inner */
         if(err) { free(order); b->failed=1; return; }
         if(coded && coded+4<m) {
             b->method=COPIED_COLUMN;
@@ -676,13 +763,17 @@ static void encode_column_j(Block *b) {
             b->method=COPIED; b->z=m;
         }
     } else {
+        P4J_PROF_IN(PS_MODEL);
         b->z=col_enc(col,m,b->out,m,&b->coder,ws,&err,&esc,b->inner); /* CLAUDE 2026-12-17 (lane R2): b->inner */
+        P4J_PROF_OUT();
         b->esc=esc;
         if(err) { free(order); b->failed=1; return; }
         b->nrows=R;
     }
     b->primary=b->nrows?(unsigned)b->rows[0]:0;
+    P4J_PROF_IN(PS_ALLOC);
     free(order);
+    P4J_PROF_OUT();
 }
 /* ===== end of lane C's encoder part =========================================================================== */
 
@@ -707,6 +798,7 @@ static void encode(void *ctx,int id,int worker) {
         if(b->failed) return;
     }
     if(b->method==STATIC || b->method==DELTA || b->method==MEAN) {
+        P4J_PROF_IN(PS_KRANS);
         size_t bound=kolmo_krans_bound(n);
         uint8_t *scratch=malloc(bound);
         if(!scratch) { b->failed=1; return; }
@@ -723,6 +815,7 @@ static void encode(void *ctx,int id,int worker) {
         if(!wrote) b->failed=1;
         if(wrote<n) { memcpy(b->out,scratch,wrote); b->z=(unsigned)wrote; }
         free(scratch);
+        P4J_PROF_OUT();
     } else if(b->method==DIRECT_RUN) {
         /* CLAUDE 2026-12-17: was runs(). CLAUDE 2026-12-17 (lane F): a P4J block codes in escape mode (runs.h),
          * a P4B1 block (at most 4 MiB, no run reaches 2^23-1) in plain mode as before. */
@@ -886,6 +979,99 @@ static void decode(void *ctx,int id,int worker) {
     if(b->lag) free(t);
     free(a);
 }
+/* CLAUDE 2026-12-18 (lane L): the two phases of a P4J block's decode (see j_decode_bound()). decode_col() is decode()
+ * for every mode without an inverse, and for the column modes decodes the column into the block's output region
+ * (COPIED_COLUMN: its m bytes into the first m bytes of it); decode_inv() then inverts it. The checks are decode()'s,
+ * in the same order within the block. P4B1 blocks still use decode(). */
+static void decode_col(void *ctx,int id,int worker) {
+    Block *b=(Block *)ctx+id;
+    unsigned n=b->n;
+    if(b->method==COPIED_COLUMN) {
+        unsigned m=read32(b->in);
+        if(!m || m+4>n*7/8 || m>n) { b->failed=1; return; }
+        if(col_dec(b->coder,b->in+4,b->z-4,b->out,m,b->wide,&b->esc,b->inner)) b->failed=1;
+        return;
+    }
+    if(b->method==COLUMN || b->method==DIFFERENCE) {
+        if(col_dec(b->coder,b->in,b->z,b->out,n,b->wide,&b->esc,b->inner)) b->failed=1;
+        return;
+    }
+    decode(ctx,id,worker); /* RAW, DIRECT_RUN, COPIED, STATIC, DELTA, MEAN: done in this phase */
+}
+/* Phase 2 of a P4J block: the inverse, with the frame's shared scratch `s` (j_scratch_size() bytes, see
+ * decode_chain()): the links (4(m+1) bytes) and, for DIFFERENCE, the n-byte inverse output before the lane sum; for
+ * COPIED_COLUMN the m-byte inverse output first (16-byte aligned end), then the links, whose place the copy
+ * prefilter's dictionary (zeroed here) takes once they are no longer needed. Was (decode()): malloc/free of the same
+ * buffers per block. Same calls and checks, same bytes. */
+static size_t j_al16(size_t x) { return (x+15)&~(size_t)15; }
+static void decode_inv(Block *b,uint8_t *s) {
+    unsigned n=b->n;
+    if(b->failed) return;
+    if(b->method==COPIED_COLUMN) {
+        /* CLAUDE 2026-12-18 (lane R3): lane K's saving (probes-k/frame-k.patch, written for decode()) carried into
+         * lane L's phase 2. The column, decoded by phase 1 into the first m bytes of the block's output, is inverted
+         * there IN PLACE (b4_inverse() accepts src == out; since inverse.c K3 it makes no n-byte copy in wide mode),
+         * with the links at the start of the scratch; the links are then dead, so the copy stream (m bytes) is
+         * moved to the start of the scratch and the dictionary follows it at j_al16(m). expand() then rebuilds the
+         * block in its output region (the stream must leave that region: expand() may write past the part of the
+         * stream it has read). Scratch: max(al16(4(m+1)), al16(m) + dict) (j_scratch_size()); lane L's layout was
+         * al16(m) + max(4(m+1), dict): about m bytes less on large blocks (akiyo 25 MiB, feather 11 MiB), for one
+         * m-byte memcpy. Same calls and checks, same bytes. */
+        unsigned m=read32(b->in);
+        int32_t *a=(int32_t *)(void *)s;
+        if(invert(b,b->out,b->out,a,m)) { b->failed=1; return; }
+        uint8_t *t=memcpy(s,b->out,m);
+        uint32_t *dict=(uint32_t *)(void *)(s+j_al16(m));
+        memset(dict,0,DICT*sizeof *dict);
+        if(expand(t,m,b->out,n,dict)) b->failed=1;
+        return;
+    }
+    if(b->method!=COLUMN && b->method!=DIFFERENCE) return;
+    int32_t *a=(int32_t *)(void *)s;
+    uint8_t *t=b->lag?s+j_al16(4*((size_t)n+1)):b->out;
+    if(invert(b,b->out,t,a,n)) b->failed=1;
+    if(!b->failed && b->lag) {
+        unsigned k=0;
+        for(unsigned lane=0;lane<b->lag;lane++)
+            for(unsigned i=lane;i<n;i+=b->lag) b->out[i]=(uint8_t)(t[k++]+(i>=b->lag?b->out[i-b->lag]:0));
+    }
+}
+/* The scratch decode_inv() needs for block b (0 for blocks without an inverse). */
+static size_t j_scratch_size(const Block *b) {
+    size_t n=b->n,dict=DICT*sizeof(uint32_t);
+    if(b->method==COLUMN || b->method==DIFFERENCE) return b->lag?j_al16(4*(n+1))+n:4*(n+1);
+    if(b->method==COPIED_COLUMN) {
+        /* CLAUDE 2026-12-18 (lane R3): the links, then the stream and the dictionary in their place (decode_inv());
+         * was j_al16(m) + max(links, dict) (lane L) */
+        size_t m=read32(b->in),links=j_al16(4*(m+1)),after=j_al16(m)+dict;
+        return links>after?links:after;
+    }
+    return 0;
+}
+/* The frame's shared state: one block at a time in phase 2 (busy), the number of blocks still in phase 1, and the
+ * scratch, allocated by the first block that enters phase 2 with the frame's largest j_scratch_size() (size) and
+ * freed by b4_unpack_limited(). */
+typedef struct { pthread_mutex_t mu; pthread_cond_t cv; int busy,threads; unsigned phase1; uint8_t *scratch; size_t size; } Chain;
+static void decode_chain(void *ctx,int id,int worker) {
+    Block *b=(Block *)ctx+id;
+    Chain *c=(Chain *)b->chain;
+    decode_col(ctx,id,worker);
+    pthread_mutex_lock(&c->mu);
+    c->phase1--;
+    while(c->busy) pthread_cond_wait(&c->cv,&c->mu);
+    c->busy=1;
+    if(!c->phase1) b->inner=c->threads; /* no block is decoding a column any more: the inverse takes every thread */
+    pthread_mutex_unlock(&c->mu);
+    if(!b->failed && j_scratch_size(b)) {
+        if(!c->scratch) c->scratch=malloc(c->size);
+        if(!c->scratch) b->failed=1;
+        else decode_inv(b,c->scratch);
+    }
+    pthread_mutex_lock(&c->mu);
+    c->busy=0;
+    pthread_cond_broadcast(&c->cv);
+    pthread_mutex_unlock(&c->mu);
+}
 size_t b4_bound(size_t n) {
     /* CLAUDE 2026-12-17 (lane C): the larger of Codex's P4B1 bound and the P4J1 bound (each P4J1 entry at most
      * J_ENTRY_MAX = 72 bytes). For n below 1 MiB the P4J1 one is 64 bytes larger; at 128 MiB P4B1's is larger. */
@@ -1017,15 +1203,18 @@ static size_t plan_encode(const uint8_t *src,size_t n,int policy,int threads,Blo
         /* CLAUDE 2026-12-17 (lane C): P4J1 blocks: j_count(n) equal blocks of j_block(n) bytes (one block up to
          * 32 MiB); the mode is chosen by lane B's trial inside the job, with B4_TRIAL's settings (auto_mode 3).
          * No staging buffer (see encode_task()), so the total is only the jobs' own heap. */
-        block=j_block(n);
-        if(j_enc_count(n)>MAX_BLOCKS) return SIZE_MAX; /* only reachable in the -DP4J_TEST_SCALE build */
+        /* CLAUDE 2026-12-18 (lane L): the count is j_enc_split() (content rule for 32-64 MiB inputs); was j_block(n)
+         * and j_enc_count(n) */
+        unsigned count=j_enc_split(src,n);
+        block=count?(unsigned)((n+count-1)/count):0;
+        if(count>MAX_BLOCKS) return SIZE_MAX; /* only reachable in the -DP4J_TEST_SCALE build */
         for(unsigned i=0,at=0;at<n;i++,at+=block) {
             Block *b=jobs+i;
             /* CLAUDE 2026-12-17 (lane E): .coder = policy - B4_P4J: 0 run coder (B4_P4J), C_LITE .. C_AUTO */
             /* CLAUDE 2026-12-17 (lane R2): .inner = the block's thread share (j_inner()), used by the PJM coder's
              * segments (col_enc()) and counted by encode_task(); was 0 (unused in encoding) */
             *b=(Block){.in=src+at,.n=n-at<block?(unsigned)n-at:block,.auto_mode=3,.trial=1,.method=COLUMN,.j=1,
-                       .coder=(unsigned)(policy-B4_P4J),.inner=j_inner(threads,j_enc_count(n))};
+                       .coder=(unsigned)(policy-B4_P4J),.inner=j_inner(threads,count)}; /* CLAUDE 2026-12-18 (lane L): count */
             reserve(largest,threads,encode_task(b));
         }
         size_t total=0;
@@ -1066,7 +1255,9 @@ size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,in
  * is the column coder of a block with a BWT column, 0 for the other modes). */
 static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int threads,size_t budget,size_t need,
                      Block *jobs,int version) {
-    unsigned count=j_enc_count(n),block=j_block(n); /* CLAUDE 2026-12-17 (lane I): j_enc_count() was j_count() */
+    /* CLAUDE 2026-12-18 (lane L): the blocks plan_encode() made (j_enc_split()): block = the first job's length, the
+     * equal split. Was count = j_enc_count(n), block = j_block(n). */
+    unsigned block=n?jobs[0].n:0,count=n?(unsigned)((n+block-1)/block):0;
     size_t tmax=HEADER+(size_t)count*J_ENTRY_MAX;
     uint8_t *tmp=NULL,*base;
     if(cap>=tmax && cap-tmax>=n) base=out+tmax;
@@ -1084,14 +1275,25 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
         table+=J_ENTRY+4*(size_t)jobs[i].nrows;
     }
     z=table;
+    P4J_PROF_IN(PS_MOVE);
     for(unsigned i=0;i<count;i++) {
-        if(jobs[i].z>cap || z>cap-jobs[i].z) { free(tmp); return 0; }
+        if(jobs[i].z>cap || z>cap-jobs[i].z) { free(tmp); P4J_PROF_OUT(); return 0; }
         memmove(out+z,jobs[i].out,jobs[i].z);
         z+=jobs[i].z;
     }
+    P4J_PROF_OUT();
     free(tmp);
     /* CLAUDE 2026-12-17 (lane R2): the P4J2 layout is now written as version 5 (PJM stream version 2 columns,
      * j_magic()); was J_MAGIC2 (version 2) */
+    /* CLAUDE 2026-12-18 (lane L): one representation per frame: a frame of policies 8-12 in which no block has a
+     * column (every block RAW, DIRECT_RUN, COPIED or a KRANS mode) is written in the P4J1 layout (version 1, or 3
+     * with escapes), the only layout prepare_j() accepts for it; its entries are the same (byte 7 is 0 for blocks
+     * without a column in both layouts). Was: version 5 (or 6). Frames with a column are unchanged. */
+    if(version==2) {
+        int columns=0;
+        for(unsigned i=0;i<count;i++) columns|=has_column(jobs[i].method);
+        if(!columns) version=1;
+    }
     memcpy(out,version==2?J_MAGIC5:J_MAGIC,4);
     /* CLAUDE 2026-12-17 (lane F): a frame with at least one long-run escape in its run-coded streams is version
      * 3 (P4J1 layout) or 4 (P4J2 layout); without one it stays version 1 or 2 with the same bytes as before.
@@ -1109,7 +1311,9 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
         p+=J_ENTRY;
         for(unsigned k=0;k<b->nrows;k++,p+=4) write32(p,(uint32_t)b->rows[k]);
     }
-    write32(out+12,kolmo_crc32c(check(out,z),src,n));
+    P4J_PROF_IN(PS_CRC);
+    write32(out+12,p4j_crc32c(check(out,z),src,n)); /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
+    P4J_PROF_OUT();
     return z;
 }
 /* CLAUDE 2026-12-17 (lane F): the body of b4_pack_limited() (unchanged) is now pack_limited(); b4_pack_limited()
@@ -1142,7 +1346,7 @@ static size_t pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,i
         z+=b->z;
     }
     free(tmp);
-    write32(out+12,kolmo_crc32c(check(out,z),src,n));
+    write32(out+12,p4j_crc32c(check(out,z),src,n)); /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
     return z;
 }
 /* CLAUDE 2026-12-17 (lane F): ENCODER SELF-CHECK, a debug option. Built with -DP4J_SELFCHECK, every frame that
@@ -1157,7 +1361,9 @@ static size_t pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,i
 #include <stdio.h>
 #endif
 size_t b4_pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads,size_t budget) {
+    P4J_PROF_IN(PS_FRAME);
     size_t z=pack_limited(src,n,out,cap,policy,threads,budget);
+    P4J_PROF_OUT();
 #ifdef P4J_SELFCHECK
     if(z) {
         uint8_t *back=malloc(n?n:1);
@@ -1200,7 +1406,9 @@ static size_t copied_heap(size_t m,size_t dict) {
     if(m>=dict) return links+dict;
     return links>m+dict?links:m+dict;
 }
-static size_t decode_task_j(const Block *b) {
+/* CLAUDE 2026-12-18 (lane L): no longer used by the decoder (j_decode_bound() below); kept as
+ * lane C/E/R2's one-pass figure for reference. */
+__attribute__((unused)) static size_t decode_task_j(const Block *b) {
     size_t n=b->n,dict=DICT*sizeof(uint32_t),wide=1u<<24,state=b->coder?pjm_dec_state(n,b->inner):0;
     if(b->method==COLUMN || b->method==DIFFERENCE) {
         size_t links=4*(n+1)+(b->lag?n:0); /* CLAUDE 2026-12-18 (lane K): was +(n>wide?n:0), inverse.c K3 */
@@ -1218,6 +1426,58 @@ static size_t decode_task_j(const Block *b) {
         return most>state?most:state;
     }
     return 0;
+}
+/* CLAUDE 2026-12-18 (lane L): TWO-PHASE DECODE OF A P4J FRAME, ONE INVERSE AT A TIME, ONE SHARED SCRATCH. The
+ * decoder's memory no longer depends on the thread schedule (lanes/R2-verify.md finding 1). Was: b4_unpack_limited()
+ * decoded all blocks of a P4J frame at once (one kolmo_par_for of decode() over the blocks, threads/count threads
+ * inside each), so with 2 or more threads the inverse links of two 64 MiB blocks (256 MiB each) could be live
+ * together: a 128 MiB input coded with auto decoded in 479 MiB at one thread and 690 MiB at two or four (codec 18:
+ * 617 MiB), depending on how long each block's column took. The bound b4_decode_heap() covered it, but the peak was
+ * a matter of timing. Now each block's task (decode_chain(), one per block, all started at once as before) runs:
+ *  1. decode_col(): the column (or the whole block for RAW, DIRECT_RUN, COPIED and the KRANS modes) into the block's
+ *     own output region; a COPIED_COLUMN block's column of m < n bytes goes there too. Heap: the PJM models
+ *     (pjm_dec_state()) or COPIED's dictionary (j_phase1_heap()). All blocks run this phase concurrently.
+ *  2. decode_inv(): the inverse, one block at a time (a flag under a mutex, `Chain`), in the order the columns
+ *     finish, in ONE scratch buffer for the whole frame: its size is the largest j_scratch_size() of the frame
+ *     (the links, a lane's inverse output, a COPIED_COLUMN block's m-byte inverse output and its dictionary). The
+ *     first block that needs it allocates it; b4_unpack_limited() frees it. When no block is still in phase 1, the
+ *     inverse gets all the threads (b4_inverse() splits up to 16 chains over them), else the block's share.
+ * Why one shared buffer and not a malloc per block: with the per-block malloc and free kept and only the order
+ * enforced, the 128 MiB auto frame still peaked at 690 MiB at four threads although the two inverses never
+ * overlapped (traced): the freed 300 MB of one block were still counted in the process footprint when another thread
+ * allocated the next block's links. The shared buffer also lowers the one-thread peak of that frame from 479 to 430
+ * MiB (the old per-block buffers of the two blocks were not reused either).
+ * No deadlock: a block waits only for the block in phase 2, which finishes without waiting. A failed block passes
+ * phase 2 doing nothing. Bound (j_decode_bound()): phase 1's heaps of the `threads` largest blocks, plus the scratch,
+ * plus the copy b4_inverse() makes itself for an in-place wide inverse. The bytes decoded are the same (same checks,
+ * same stages in the same order within a block; the inverse's result does not depend on its thread count). A
+ * COPIED_COLUMN block now inverts from its output region into the scratch (was: in place in an m-byte buffer its
+ * column was decoded into), so it never needs the inverse's own wide copy.
+ * CLAUDE 2026-12-18 (lane R3): with lane K's inverse.c K3 merged, b4_inverse() never copies the column, so the
+ * "own" term is gone, and a COPIED_COLUMN block inverts IN PLACE in its output region (decode_inv(); lane K's idea
+ * from frame-k.patch), which takes about m bytes off its scratch. */
+static size_t j_phase1_heap(const Block *b) {
+    size_t dict=DICT*sizeof(uint32_t);
+    if(b->method==COPIED) return dict;
+    if(!b->coder) return 0;
+    if(b->method==COPIED_COLUMN) return pjm_dec_state(read32(b->in),b->inner);
+    return pjm_dec_state(b->n,b->inner);
+}
+/* phase 2: the scratch, plus the n-byte copy b4_inverse() makes itself when it inverts in place (COLUMN without a
+ * lag) a column of more than 2^24 bytes in which a symbol occurs more than 2^24 times (inverse.c, `wide`)
+ * CLAUDE 2026-12-18 (lane R3): that copy no longer exists (inverse.c K3); the bound is phase 1 plus the scratch. */
+static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
+    size_t scratch=0,need=0,largest[16]={0};
+    for(unsigned i=0;i<count;i++) {
+        jobs[i].inner=j_inner(threads,count); /* phase 1's share */
+        reserve(largest,threads,j_phase1_heap(jobs+i));
+        /* CLAUDE 2026-12-18 (lane R3): no `own` term any more: since inverse.c K3 (lane K) b4_inverse() makes no
+         * n-byte copy when it inverts a wide column in place. Was w = n for COLUMN blocks above 2^24 bytes. */
+        size_t c=j_scratch_size(jobs+i);
+        if(c>scratch) scratch=c;
+    }
+    for(int j=0;j<threads;j++) need+=largest[j];
+    return need+scratch;
 }
 /* CLAUDE 2026-12-17 (lane C): validation of a P4J1 frame (FORMAT.md); the counterpart of prepare() below. Every
  * field is checked before it is used: magic, length, the block size (must be j_block(n); CLAUDE 2026-12-17
@@ -1258,7 +1518,7 @@ static int prepare_j(const uint8_t *src,size_t z,size_t n,int threads,Block *job
         for(unsigned k=0;k<R;k++) rows[i][k]=read32(src+pos+4*k);
         pos+=4*(size_t)R;
     }
-    size_t largest[16]={0};
+    unsigned columns=0; /* CLAUDE 2026-12-18 (lane L): blocks with a column (one representation, below) */
     for(unsigned i=0;i<count;i++) {
         Block *b=jobs+i;
         unsigned raw=b->n,len=b->z,mode=b->method,lag=b->lag,R=b->nrows;
@@ -1282,14 +1542,26 @@ static int prepare_j(const uint8_t *src,size_t z,size_t n,int threads,Block *job
             /* CLAUDE 2026-12-17 (lane E): a PJM stream is at least 5 bytes (its first byte and the coder's 4-byte
              * flush); col_dec() also requires its first byte to name the same preset */
             if(b->coder && (mode==COPIED_COLUMN?len-4:len)<5) return -1;
+            /* CLAUDE 2026-12-18 (lane L): ONE REPRESENTATION PER FRAME (lanes/R2-verify.md finding 5). In the P4J2
+             * layout (versions 5 and 6) every block with a column must name a PJM preset (coder 1..4): the
+             * encoder of policies 8-12 never writes a column there with the run coder (col_enc(): C_AUTO resolves
+             * to a preset; a column that PJM cannot shrink falls back to RAW or COPIED). Was: coder 0 accepted, so
+             * a run-coder-only version 1 frame relabelled 5 (CRC recomputed) decoded too. */
+            if(version==2 && !b->coder) return -1;
+            columns++;
         } else if(R || b->coder) return -1; /* CLAUDE 2026-12-17 (lane E): no coder without a column */
         if(mode==COPIED && (uint64_t)len+4>raw*7/8) return -1;
-        reserve(largest,threads,decode_task_j(b));
+        /* CLAUDE 2026-12-18 (lane L): the heap bound is now computed by j_decode_bound() below (was:
+         * reserve(largest,threads,decode_task_j(b)) here, the `threads` largest blocks decoded at once) */
         pos+=len;
     }
     if(pos!=z) return -1;
-    *need=0;
-    for(int j=0;j<threads;j++) *need+=largest[j];
+    /* CLAUDE 2026-12-18 (lane L): and a frame without any column is valid only in the P4J1 layout (versions 1 and
+     * 3), which every decoder since lane C reads: the encoder writes such a frame as version 1 or 3 under every
+     * policy 7-12 (pack_j()). Was: also valid as version 5 or 6, a second representation of the same frame. */
+    if(version==2 && !columns) return -1;
+    *need=j_decode_bound(jobs,count,threads); /* CLAUDE 2026-12-18 (lane L): two phases; was the sum of the
+                                                 `threads` largest decode_task_j() of the blocks */
     return (int)count;
 }
 /* Compute the peak within one job. All P4B1 blocks are smaller than
@@ -1355,9 +1627,26 @@ int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int thre
     uint8_t *cursor=out;
     /* CLAUDE 2026-12-17 (lane C): a P4J1 frame has at most four blocks; with more threads than blocks each
      * block's inverse gets threads/count of them (nested kolmo_par_for; the bytes do not depend on it). */
-    int inner=j_inner(threads,(unsigned)(count>0?count:0)); /* CLAUDE 2026-12-17 (lane R2): j_inner(), same value */
-    for(int i=0;i<count;i++) { jobs[i].out=cursor; cursor+=jobs[i].n; jobs[i].inner=inner; }
-    kolmo_par_for(threads,count,decode,jobs);
+    /* CLAUDE 2026-12-18 (lane L): a P4J frame is decoded by decode_chain() (two phases, the inverses in block
+     * order; see j_decode_bound()). Was: one kolmo_par_for of decode() over all blocks, inner = j_inner(threads,
+     * count). P4B1 frames keep Codex's single pass (blocks of at most 4 MiB). */
+    for(int i=0;i<count;i++) { jobs[i].out=cursor; cursor+=jobs[i].n; }
+    if(j_magic(src,z)) {
+        size_t size=0;
+        for(int i=0;i<count;i++) if(j_scratch_size(jobs+i)>size) size=j_scratch_size(jobs+i);
+        Chain chain={.busy=0,.threads=threads,.phase1=(unsigned)count,.scratch=NULL,.size=size};
+        if(pthread_mutex_init(&chain.mu,NULL)) return -1;
+        if(pthread_cond_init(&chain.cv,NULL)) { pthread_mutex_destroy(&chain.mu); return -1; }
+        int inner=j_inner(threads,(unsigned)count);
+        for(int i=0;i<count;i++) { jobs[i].inner=inner; jobs[i].chain=&chain; }
+        kolmo_par_for(threads,count,decode_chain,jobs);
+        free(chain.scratch);
+        pthread_cond_destroy(&chain.cv); pthread_mutex_destroy(&chain.mu);
+    } else {
+        int inner=j_inner(threads,(unsigned)(count>0?count:0)); /* CLAUDE 2026-12-17 (lane R2): j_inner(), same value */
+        for(int i=0;i<count;i++) jobs[i].inner=inner;
+        kolmo_par_for(threads,count,decode,jobs);
+    }
     for(int i=0;i<count;i++) if(jobs[i].failed) return -1;
     /* CLAUDE 2026-12-17 (lane F): one representation per frame: version 3 or 4 is written only when a run-coded
      * stream of the frame uses the long-run escape, so a version 3/4 frame without any escape is refused (else
@@ -1368,5 +1657,5 @@ int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int thre
         for(int i=0;i<count;i++) esc|=jobs[i].esc;
         if(!esc) return -1;
     }
-    return read32(src+12)==kolmo_crc32c(check(src,z),out,n)?0:-1;
+    return read32(src+12)==p4j_crc32c(check(src,z),out,n)?0:-1; /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
 }

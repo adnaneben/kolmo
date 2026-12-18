@@ -516,6 +516,7 @@ static uint32_t p6_crc(const uint8_t *f,size_t z,const uint8_t *x,unsigned n) { 
     return kolmo_crc32c(kolmo_crc32c(kolmo_crc32c(0,f,12),f+16,z-16),x,n);
 }
 static void wr32(uint8_t *p,uint32_t v) { for(int i=0;i<4;i++) p[i]=(uint8_t)(v>>(8*i)); }
+static unsigned long p6_layout1; /* CLAUDE 2026-12-18 (lane L): part 6 frames written as version 1 (no column) */
 static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
     size_t cap=b4_bound(n);
     uint8_t *f1=xmalloc(cap),*f3=xmalloc(cap),*back=xmalloc((size_t)n+1);
@@ -532,7 +533,30 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
     /* CLAUDE 2026-12-17 (lane R2): the PJM policies now write frame version 5 (P4J2 layout, PJM stream version 2
      * columns; frame.c j_magic()); part 6's inputs have no run of 2^23-1 bytes, so never 6. Was "P4J\2". A copy
      * relabelled 2 or 4 (the versions with PJM version 1 columns), CRC recomputed, must be refused. */
-    if(memcmp(f1,"P4J\5",4) || rd32(f1+4)!=n) fail("P4J2 header",n);
+    /* CLAUDE 2026-12-18 (lane L): a frame without any column block (empty, tiny or incompressible inputs: every
+     * block RAW, DIRECT_RUN, COPIED or a KRANS mode) is now written in the P4J1 layout, version 1 (frame.c pack_j(),
+     * one representation per frame); every other frame of the PJM policies is still version 5. Was: always 5. */
+    int anycol=0;
+    {
+        unsigned cnt=rd32(f1+8)?(unsigned)(((size_t)n+rd32(f1+8)-1)/rd32(f1+8)):0;
+        size_t q=16;
+        for(unsigned i=0;i<cnt && q+8<=z1;i++) {
+            unsigned md=f1[q+4];
+            anycol|=md==COLUMN || md==DIFFERENCE || md==COPIED_COLUMN;
+            q+=8+4*(size_t)f1[q+6];
+        }
+    }
+    if(memcmp(f1,anycol?"P4J\5":"P4J\1",4) || rd32(f1+4)!=n) fail("P4J2 header",n);
+    if(!anycol) p6_layout1++;
+    /* CLAUDE 2026-12-18 (lane L): relabelled to the other layout (5 <-> 1), CRC recomputed: refused */
+    {
+        uint8_t *g=xmalloc(z1);
+        memcpy(g,f1,z1);
+        g[3]=(uint8_t)(anycol?1:5);
+        wr32(g+12,p6_crc(g,z1,x,n));
+        if(!b4_unpack(g,z1,back,n,1)) fail("P4J2 frame relabelled to the other layout accepted",n);
+        free(g);
+    }
     for(int v=2;v<=4;v+=2) {
         uint8_t *g=xmalloc(z1);
         memcpy(g,f1,z1);
@@ -556,7 +580,7 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
             unsigned want=policy==B4_PJM_AUTO?0:(unsigned)(policy-B4_P4J);
             const uint8_t *st=f1+pay+(mode==COPIED_COLUMN?4:0);
             /* CLAUDE 2026-12-17 (lane I): auto may now also write fast (3); the preset must be the one frame.c
-             * auto_coder() gives for the block's column (runs per byte: < 0.55 strong, < 0.70 fast, else mix),
+             * auto_coder() gives for the block's column (runs per byte; CLAUDE 2026-12-18 (lane L): < 0.24 strong, < 0.98 fast, else mix; was 0.55, 0.70),
              * checked on the column decoded here from the PJM stream. Was: coder 2 or 4. */
             if(want?coder!=want:(coder<2 || coder>4)) fail("P4J2 coder byte is not the policy's preset",n);
             /* CLAUDE 2026-12-17 (lane R2): PJM stream version 2 (lane G): first byte 1 0 K-1 S0 0 preset, so
@@ -567,7 +591,8 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
                 if(pjm_dec(st,len-(mode==COPIED_COLUMN?4:0),colb,m)) fail("P4J2 auto column does not decode",n);
                 uint64_t runs=m?1:0;
                 for(unsigned k=1;k<m;k++) runs+=colb[k]!=colb[k-1];
-                unsigned rule=runs*100<(uint64_t)m*55?4u:runs*100<(uint64_t)m*70?3u:2u;
+                /* CLAUDE 2026-12-18 (lane L): lane L's thresholds 0.24 and 0.98 (frame.c auto_coder()); was 55, 70 */
+                unsigned rule=runs*100<(uint64_t)m*24?4u:runs*100<(uint64_t)m*98?3u:2u;
                 if(coder!=rule) fail("P4J2 auto preset is not auto_coder()'s choice",n);
                 pauto[coder-2]++;
                 free(colb);
@@ -725,5 +750,8 @@ int main(int argc,char **argv) {
 #endif
            pframes,ppolicy[0],ppolicy[1],ppolicy[2],ppolicy[3],ppolicy[4],pin,pout,pblocks,pcoded[0],pcoded[1],
            pcoded[2],pcoded[3],pcoded[4],pcoded[5],pflips,pcuts,pcoder,pauto[0],pauto[1],pauto[2]);
+    /* CLAUDE 2026-12-18 (lane L): frames of part 6 written in the P4J1 layout (no column; frame.c pack_j()) */
+    printf("equiv_test part 6: %lu frames without a column written as version 1, every frame relabelled to the "
+           "other layout refused\n",p6_layout1);
     return 0;
 }

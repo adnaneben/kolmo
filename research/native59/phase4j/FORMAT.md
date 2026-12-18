@@ -47,7 +47,7 @@ All integers are little-endian.
 |---:|---:|---|
 | 0 | 4 | magic `P4J` and version byte 1: `50 34 4A 01` (P4B1's magic is `P4B1`) |
 | 4 | 4 | n, original length (at most `B4_MAX` = 128 MiB; the caller passes the same n to the decoder) |
-| 8 | 4 | block size B. CLAUDE 2026-12-17 (lane I): n > 0: B = ceil(n / k) for a block count k with 1 <= k <= ceil(n / 32 MiB); the frame then holds ceil(n / B) blocks of B bytes, the last up to k-1 bytes shorter. The decoder computes k = ceil(n / B) from B and refuses B unless 1 <= B <= n, k <= ceil(n / 32 MiB) and B = ceil(n / k) (`frame.c` `j_valid_block()`). The encoder writes k = 1 (B = n) when n <= 64 MiB, k = 2 above. 0 when n = 0. (Lanes C to F: B = ceil(n / k) with k = ceil(n / 32 MiB) exactly, still accepted.) |
+| 8 | 4 | block size B. CLAUDE 2026-12-18 (lane L): and B <= 64 MiB (section "Lane L"). CLAUDE 2026-12-17 (lane I): n > 0: B = ceil(n / k) for a block count k with 1 <= k <= ceil(n / 32 MiB); the frame then holds ceil(n / B) blocks of B bytes, the last up to k-1 bytes shorter. The decoder computes k = ceil(n / B) from B and refuses B unless 1 <= B <= n, k <= ceil(n / 32 MiB) and B = ceil(n / k) (`frame.c` `j_valid_block()`). The encoder writes k = 1 (B = n) when n <= 64 MiB, k = 2 above. 0 when n = 0. (Lanes C to F: B = ceil(n / k) with k = ceil(n / 32 MiB) exactly, still accepted.) |
 | 12 | 4 | CRC-32C, as P4B1: `crc32c(crc32c(crc32c(0, bytes 0..11), bytes 16..z-1), original bytes)` |
 
 ## Entry table (immediately after the header)
@@ -98,6 +98,8 @@ P4B1's per-mode rules (len > 0; RAW has len = block length, every other mode len
 len >= 9; COPIED and COPIED_COLUMN m + 4 <= 7/8 of the block; lag rules); R = rows(m) for the column modes and 0
 otherwise; every row in 1..m; the payloads fill the frame exactly. Then the run decoder's own checks, every chain
 of the inverse ending on its stored row, the copy expander's checks, and the CRC.
+CLAUDE 2026-12-18 (lane L): also B <= 64 MiB, coder 1..4 in every column entry of a P4J2 frame, and at least one
+column block in a P4J2 frame (section "Lane L").
 
 ## Overhead against P4B1
 
@@ -112,6 +114,8 @@ Per column block 8 + 4R bytes instead of 8: +4 bytes below 64 KiB (none for the 
   at least `b4_bound(n)`). P4B1's path needed 5n + m plus an n-byte staging buffer. Bound: `b4_encode_heap()`.
 - Decoder, per block: 4(m+1) for the inverse's links, plus n for DIFFERENCE's lane buffer, plus m when a symbol
   occurs more than 2^24 times in a column inverted in place (inverse `wide` mode). Bound: `b4_decode_heap()`.
+  CLAUDE 2026-12-18 (lane L): now per FRAME, not per block: one inverse at a time in one scratch buffer; worst case
+  in section "Lane L".
 - CLAUDE 2026-12-17 (lane I): with blocks up to 64 MiB the encoder's block is the whole input up to 64 MiB. Measured
   peak footprint at one thread (`/usr/bin/time -l`, PJM mix; codec 18 `bench/bin/c18` in brackets): webster 41.5 MB
   240 MiB (292), akiyo 203 (237), devstral 282 (302); 32 MiB input 194 (239), 64 MiB 394 (423), 64 MiB + 1 (two
@@ -122,7 +126,9 @@ Per column block 8 + 4R bytes instead of 8: +4 bytes below 64 KiB (none for the 
 ## Threads
 
 The bytes do not depend on the thread count. Blocks are coded and decoded in parallel; with more decoder threads
-than blocks, each block's inverse gets threads / k of them (histogram, links and chain groups). With one thread the
+than blocks, each block's inverse gets threads / k of them (histogram, links and chain groups).
+CLAUDE 2026-12-18 (lane L): the decoder now decodes the blocks' columns in parallel and their inverses one at a
+time (all threads when no column is still being decoded); section "Lane L". With one thread the
 R chains of a block are walked interleaved in one task (`inverse.c` `chains()`).
 
 CLAUDE 2026-12-17 (lane I): since the encoder writes one block up to 64 MiB, an input of 32 to 64 MiB is now one
@@ -153,6 +159,9 @@ Written by policies 8-12. Everything above holds, with these differences:
   100 runs < 55 m, 100 runs < 70 m) and writes strong (3+1 = 4) when r < 0.55, fast (3) when 0.55 <= r < 0.70, mix
   (2) when r >= 0.70 (`frame.c` `auto_coder()`; why and what it promises: the comment there and lanes/I.md). The
   decoder needs nothing new: the entry and the stream's first byte name the preset, as for every policy.
+  CLAUDE 2026-12-18 (lane L): the thresholds are now 0.24 and 0.98 (100 runs < 24 m: strong; 100 runs < 98 m: fast;
+  else mix), refitted to round 2's model costs and lane L's blocks (`frame.c` `auto_coder()`, lanes/L.md). An
+  encoder choice only: frames of either rule are valid and decode the same way.
 - **Payload of a column block coded by PJM**: COLUMN and DIFFERENCE: the PJM stream of the m-byte column (`pjm.c`,
   "STREAM": first byte `0x40 | shaped << 2 | preset`, then one arithmetic-coded stream ending in a 4-byte flush);
   COPIED_COLUMN: the u32 m, then that stream. The stream's preset must equal coder - 1, and the stream must be at
@@ -272,3 +281,57 @@ therefore has two new versions; nothing else in the layout changes.
   encoder's extra states live while the sort order buffer holds the column (the sorter's buffers are freed by
   then).
 
+
+## Lane L (Claude 2026-12-18): block limit, one layout per frame, block count by content, decoder memory
+
+No new version: every frame the lane L encoder writes is a valid frame of the versions above and decodes with the
+round-2 decoder (`claude/p4j-r2`). Three rules are tightened in the decoder, and two encoder choices change.
+
+- **Block size at most 64 MiB** (`frame.c` `j_valid_block()`; lanes/R2-verify.md finding 2). The header's B must now
+  also satisfy B <= 64 MiB (J_ONE). Was: any equal split into at most ceil(n / 32 MiB) blocks, so a 128 MiB input
+  as ONE block was valid although no encoder writes it. Every frame of lanes C to I stays valid (their blocks are at
+  most 32 MiB, or 64 MiB from lane I on).
+- **One layout per frame** (finding 5). In the P4J2 layout (versions 5 and 6) every block with a column (COLUMN,
+  DIFFERENCE, COPIED_COLUMN) must name a PJM preset, coder 1..4; coder 0 is refused there. A frame in which no
+  block has a column is valid only in the P4J1 layout (versions 1 and 3); the encoder of policies 8-12 writes such
+  a frame (all blocks RAW, DIRECT_RUN, COPIED or a KRANS mode: empty, tiny or incompressible inputs) as version 1,
+  or 3 with escapes. Was: written as 5 or 6, and coder 0 accepted in a P4J2 column entry, so a run-coder-only
+  version 1 frame relabelled 5 (CRC recomputed) also decoded. Frames with a column are unchanged. Together with
+  the long-run rules ("Long runs"; lanes/F-verify.md finding 1, closed by lane I's plain-mode refusal of a run of
+  exactly 2^23-1 bytes) the version byte of a valid frame is now determined by its contents. Not unique, by design:
+  the block count of an input of 32 to 128 MiB (any k <= ceil(n / 32 MiB) with B <= 64 MiB), so that the frames of
+  lanes C to I stay valid.
+- **Encoder block count** (`frame.c` `j_enc_split()`): one block up to 64 MiB and two above, as lane I, except that
+  an input of more than 32 MiB and at most 64 MiB is cut into TWO equal blocks when, over the trial's 16 chunks of
+  n/1024 bytes, the mean of each chunk's smallest order-0 entropy (raw bytes and lane differences of lags 1 to 32;
+  integer arithmetic) is at least 5.5 bits per byte. On the panel this splits only devstral (5.83 bits; -0.43% bytes
+  with mix); webster (4.95) and akiyo (3.57) stay one block, and so do mixed inputs made of them. The decoder is not
+  involved: two equal blocks are a split every decoder since lane C accepts.
+- **Auto** (policy 12): thresholds 0.24 and 0.98 runs per byte (see "Version 2"). Encoder choice only.
+
+### Decoder memory, worst case
+
+The decoder (`b4_unpack_limited()`) decodes the blocks of a P4J frame in two phases (`frame.c`, "TWO-PHASE DECODE"):
+first every block's column (or the whole block for the modes without an inverse) into its own output region, all
+blocks at once; then the inverses, ONE BLOCK AT A TIME whatever the thread count, in one scratch buffer allocated
+once per frame. Was: all blocks decoded at once, so at 2 or more threads two blocks' inverse links could be live
+together (a 128 MiB auto frame decoded in 479 MiB at one thread and 690 MiB at four; finding 1).
+
+Heap beyond the caller's input (z bytes) and output (n bytes), with B the block size, S = `pjm_state_bytes()`
+(2.5 MB) and T threads:
+
+- phase 1, the columns: one PJM model per running segment, at most min(T, 8k) models in all (k blocks, at most 8
+  segments each), so at most T x S; a COPIED block's copy dictionary (512 KiB) instead;
+- phase 2, the scratch, the largest of the frame's blocks: COLUMN 4(B+1) bytes for the links, plus B for
+  `b4_inverse()`'s own copy when a symbol occurs more than 2^24 times in a column of more than 2^24 bytes;
+  DIFFERENCE 4(B+1) + B (the lane buffer); COPIED_COLUMN m + max(4(m+1), 512 KiB) with m <= 7B/8 - 4;
+- so at most **5B + T x S + 1 MiB**, and with B <= 64 MiB: **at most 321 MiB + T x 2.5 MB** for any valid frame
+  (before lane L: 5 x 128 MiB = 640 MiB for one 128 MiB block, or two 64 MiB blocks decoded together).
+- CLAUDE 2026-12-18 (lane R3), after merging lane K: `b4_inverse()` no longer copies a wide column (inverse.c K3),
+  so COLUMN needs 4(B+1) only, and a COPIED_COLUMN block is inverted in place in its output region, its scratch
+  being max(4(m+1), m + 512 KiB) (16-byte rounding aside; was m + max(4(m+1), 512 KiB)). DIFFERENCE's 4(B+1) + B is
+  now the only 5B case, so the worst case above is unchanged; COLUMN and COPIED_COLUMN frames need about B less.
+
+The exact bound of a given frame is `b4_decode_heap()` (`j_decode_bound()`). Measured peak footprint (whole command
+line, `/usr/bin/time -l`, input and output included) of the 128 MiB auto frame of lanes/R2-verify.md: 430 MiB at
+one thread and 433 MiB at four (round 2: 479 and 690; codec 18: 607 and 617). lanes/L.md has the other sizes.
