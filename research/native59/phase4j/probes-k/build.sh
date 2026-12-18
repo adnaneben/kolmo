@@ -6,7 +6,6 @@
 #   sa_par_tsan  sa_par_tiny under ThreadSanitizer
 #   stage_k      probes-h/stage_ab.c (lane H's stage table) against this sort.c; since K1 sort.c needs the crew
 #                (src/algo/par.c), which lane H's probes-h/build.sh does not link
-#   inv_k        probes-k/inv_k.c, the inverse alone (cycles hint per byte, memory), see that file
 # Extra compiler flags in $SA_FLAGS, a name suffix in $SA_SUFFIX. Development hints only, not timing (BRIEF rule 4).
 set -eu
 cd "$(dirname "$0")/.."
@@ -32,7 +31,5 @@ for t in ${*:-sa_par sa_par_tiny stage_k}; do
     sa_par_tsan) $CC -O1 -g -fsanitize=thread $X $W -DK_MIN=64 -DK_MINW=16 -DK_WIN=256 $INC probes-k/sa_par.c sort.c probes-h/sort_f_renamed.c $PAR -o "$d/sa_par_tsan$S" ;;
     # shellcheck disable=SC2086
     stage_k) $CC $OPT $X -std=c11 -Wall -Wextra -DP4J_SORT_PROBE $INC probes-h/stage_ab.c sort.c $PAR -o "$d/stage_k$S" ;;
-    # shellcheck disable=SC2086
-    inv_k) $CC $OPT $X $W $INC probes-k/inv_k.c sort.c inverse.c $PAR -o "$d/inv_k$S" ;;
   esac
 done

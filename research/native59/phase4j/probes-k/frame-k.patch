@@ -1,5 +1,5 @@
---- a/research/native59/phase4j/frame.c	2026-12-18 06:10:49
-+++ b/research/native59/phase4j/frame.c	2026-12-18 06:48:55
+--- a/research/native59/phase4j/frame.c
++++ b/research/native59/phase4j/frame.c
 @@ -652,7 +652,9 @@
      if(!order) { b->failed=1; return; }
      void *ws=b->coder?(void *)((uint8_t *)order+ws_at):NULL;
@@ -11,7 +11,7 @@
      uint8_t *col=(uint8_t *)order;
      /* CLAUDE 2026-12-17 (lane E): the column is coded by col_enc() with the block's coder (was runs_fast()); the
       * buffers, caps and fallbacks are unchanged; ws is the state's place in the order buffer (above). */
-@@ -834,23 +836,29 @@
+@@ -834,23 +836,36 @@
      if(b->method==COPIED || b->method==COPIED_COLUMN) {
          unsigned m=b->method==COPIED?b->z:read32(b->in);
          uint8_t *t=NULL;
@@ -25,12 +25,15 @@
 -            t=malloc(m); /* CLAUDE 2026-12-17: runs_fast() below was runs() */
 -            int32_t *a=NULL;
 +            /* CLAUDE 2026-12-18 (lane K): the column (m bytes) is decoded into the LAST m bytes of the block's output
-+             * buffer and inverted there in place (b4_inverse() accepts src == out); the inverse's result (the copy
-+             * stream, m bytes) is then moved into the links buffer a (4m + 4 bytes, no longer needed) and expanded
-+             * from there into the output, and a is freed after the expansion. Was: t = malloc(m) for the column, live
-+             * together with the links: the decoder's peak drops by m bytes (akiyo: 25.1 MiB, the feather file:
-+             * 10.9 MiB). The output cannot be expanded in place from its own tail in general (an escaped literal
-+             * after a copy can put the write position past the unread stream), hence the move. Same output bytes. */
++             * buffer and inverted there in place (b4_inverse() accepts src == out). The copy stream (the inverse's
++             * result, m bytes) must then leave the output buffer, which expand() overwrites (an escaped literal after a
++             * copy can move the write position past the unread stream): with m >= the dictionary's size (512 KiB) it
++             * is moved into the links buffer (4m + 4 bytes, no longer needed), which is freed after expand(); a
++             * smaller one is copied into t = malloc(m) after the links are freed. Peak (copied_heap()): links + dict,
++             * or max(links, m + dict); was m + max(links, dict) (t held the column while the links were live): the
++             * decoder's peak drops by about m bytes on large blocks (akiyo: 25.1 MiB, the feather file: 10.9 MiB).
++             * (Freeing the links and allocating t also for large m gives the same count here, but macOS keeps the
++             * freed links' pages in the footprint, so the measured peak does not drop.) Same output bytes. */
 +            uint8_t *tail=b->out+(n-m);
              /* CLAUDE 2026-12-17 (lane C): invert() was b4_inverse(t,t,a,(int)m,LARGE,&row,1) */
 -            if(!t || col_dec(b->coder,z+4,b->z-4,t,m,b->wide,&b->esc,b->inner) || !(a=malloc(4*((size_t)m+1))) ||
@@ -39,16 +42,20 @@
 -            z=t;
 +            if(col_dec(b->coder,z+4,b->z-4,tail,m,b->wide,&b->esc,b->inner) || !(a=malloc(4*((size_t)m+1))) ||
 +               invert(b,tail,tail,a,m)) b->failed=1;
-+            else z=memcpy(a,tail,m);
++            else if((size_t)m>=DICT*sizeof(uint32_t)) z=memcpy(a,tail,m);
++            else {
++                free(a); a=NULL;
++                if((t=malloc(m))) z=memcpy(t,tail,m); else b->failed=1;
++            }
          }
          uint32_t *dict=calloc(DICT,sizeof *dict);
          if(b->failed || !dict || expand(z,m,b->out,n,dict)) b->failed=1;
 -        free(dict); free(t);
-+        free(dict); free(t); free(a); /* CLAUDE 2026-12-18 (lane K): a holds the copy stream until here */
++        free(dict); free(t); free(a); /* CLAUDE 2026-12-18 (lane K): a may hold the copy stream until here */
          return;
      }
      /* CLAUDE 2026-12-17: was runs(). CLAUDE 2026-12-17 (lane E): col_dec() with the entry's coder (DIRECT_RUN
-@@ -909,7 +917,8 @@
+@@ -909,7 +924,8 @@
           * bytes (encode_column_j(); k = 2m at most, k_64 = k rounded up to 64), held together with the sorter's
           * buffers. The sampled trial still uses the run coder only (column_cost()). */
          if(n<64) return 0;
@@ -58,7 +65,27 @@
          size_t state=b->coder?pjm_state_bytes():0,orderb=4*n;
          if(state && 2*n+64+state>orderb) orderb=2*n+64+state;
          size_t column=orderb+sorter;
-@@ -1179,15 +1188,19 @@
+@@ -1167,7 +1183,7 @@
+  * P4B1 blocks are at most 4 MiB and never need it. */
+ /* CLAUDE 2026-12-17 (lane E): with a PJM coder the model state (pjm_state_bytes()) is live while the column is
+  * decoded and freed before the links are allocated: COLUMN/DIFFERENCE max(state, links...), COPIED_COLUMN
+- * m + max(links, dict, state). */
++ * m + max(links, dict, state). CLAUDE 2026-12-18 (lane K): now max(state, copied_heap()). */
+ /* CLAUDE 2026-12-17 (lane R2): with the block's thread share b->inner > 1 (j_inner()), pjm_dec_t() (lane G) decodes
+  * the column's K = pjm_segments(m) segments on up to min(inner, K) threads, one model each, plus the shared
+  * tables once: at most min(inner, K) States (pjm_state_bytes()). `state` is that bound below (one State at one
+@@ -1176,18 +1192,30 @@
+     size_t K=pjm_segments(m),t=inner>1?(size_t)inner:1;
+     return (t<K?t:K)*pjm_state_bytes();
+ }
++/* CLAUDE 2026-12-18 (lane K): the heap of a COPIED_COLUMN block's inverse and expansion (decode()): links (4m + 4)
++ * while the column is inverted in the output buffer, then either links + dict (m >= dict: the copy stream sits in
++ * the links buffer during expand()) or m + dict (smaller m: links freed, the stream in an m-byte buffer). */
++static size_t copied_heap(size_t m,size_t dict) {
++    size_t links=4*(m+1);
++    if(m>=dict) return links+dict;
++    return links>m+dict?links:m+dict;
++}
  static size_t decode_task_j(const Block *b) {
      size_t n=b->n,dict=DICT*sizeof(uint32_t),wide=1u<<24,state=b->coder?pjm_dec_state(n,b->inner):0;
      if(b->method==COLUMN || b->method==DIFFERENCE) {
@@ -69,16 +96,26 @@
      if(b->method==COPIED) return dict;
      if(b->method==COPIED_COLUMN) {
 -        size_t m=read32(b->in),links=4*(m+1)+(m>wide?m:0);
-+        /* CLAUDE 2026-12-18 (lane K): the column lives in the output buffer and the copy stream in the links buffer
-+         * (decode()), and the inverse no longer copies its input in wide mode (inverse.c K3): max(PJM state while
-+         * the column is decoded, links + dict while it is inverted and expanded). Was m + max(links + (m if
-+         * m > 2^24), dict, state). */
-+        size_t m=read32(b->in),links=4*(m+1);
++        /* CLAUDE 2026-12-18 (lane K): the column is decoded and inverted in the output buffer (decode()), and the
++         * inverse no longer copies its input in wide mode (inverse.c K3): max(PJM state, copied_heap()). Was
++         * m + max(links + (m if m > 2^24), dict, state). */
++        size_t m=read32(b->in);
 +        (void)wide;
          if(state) state=pjm_dec_state(m,b->inner); /* CLAUDE 2026-12-17 (lane R2): K from the column's length m */
 -        if(dict>links) links=dict;
 -        return m+(links>state?links:state);
-+        return links+dict>state?links+dict:state;
++        size_t most=copied_heap(m,dict);
++        return most>state?most:state;
+     }
+     return 0;
+ }
+@@ -1273,8 +1301,7 @@
+         size_t m=b->method==COPIED?b->z:read32(b->in);
+         if(!m || m>n || m+4>n*7/8) return SIZE_MAX;
+         if(b->method==COPIED) return dict;
+-        size_t links=4*(m+1);
+-        return m+(links>dict?links:dict);
++        return copied_heap(m,dict); /* CLAUDE 2026-12-18 (lane K): was m + max(4(m + 1), dict); see decode() */
      }
      return 0;
  }

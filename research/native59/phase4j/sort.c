@@ -271,34 +271,38 @@ INLINE void pf_sym(const Level *s,int q,const int wide) {
  *
  * What runs on the team (Kolmo's crew, src/algo/par.c: workers started once per block sort, barriers between
  * phases), at every level of at least K_MIN symbols:
- *  - the four induction sweeps (pind(), the bulk of the work), by blocks of K_BLOCK slots. Phase 1, parallel:
- *    every thread reads its share of the block's slots and computes, for each slot, the suffix it induces (word
- *    w, FLAG included) and that suffix's bucket x, i.e. the random text reads T[q-1], T[q-2] of the sequential
- *    sweep; the results go to small per-block arrays (cv = slot value seen, cw = word or -1, cx = bucket). At the
- *    byte level each thread also counts its insertions per bucket. Phase 2: if no insertion of this block can
- *    land inside the block itself (checked from the counts and the bucket cursors: "safe"), every slot of the
- *    block was final when it was read, and each thread inserts its own share at cursors offset by the counts of
- *    the threads before it in scan order (a prefix sum per bucket), which is exactly the sequential insertion
- *    order. Otherwise (integer levels, whose alphabets are too large for per-thread counts, or a block that
- *    induces into itself, e.g. inside a run) thread 0 replays the block sequentially, taking (w, x) from the
- *    arrays when the slot still holds the value phase 1 saw and computing them afresh when it does not.
+ *  - the four induction sweeps of the byte level (pind(), the bulk of the work), by windows of slots. Thread 0
+ *    picks the next window so that no insertion can land inside it: left to right, the window [lo,hi) ends at
+ *    lo + win (kwin()) or at the lowest bucket cursor above lo, whichever comes first (right to left: mirrored),
+ *    so every slot of the window is final when it is read. Phase 1, parallel: every thread reads its share of the
+ *    window and computes, for each slot, the suffix it induces (word w, FLAG included) and that suffix's bucket x,
+ *    i.e. the random text reads T[q-1], T[q-2] of the sequential sweep, into two window-sized arrays (cw = word or
+ *    -1, cx = bucket; 5 bytes per slot of the window), and counts its insertions per bucket; the clean writes and
+ *    the column/row writes of the last sweep (lane H's H1) are also done there, as they only touch the thread's
+ *    own slots. Phase 2: each thread inserts its own share at cursors offset by the counts of the threads before
+ *    it in scan order (a prefix sum per bucket, plan_block()), which is exactly the sequential insertion order.
+ *    A window shorter than K_MINW (cursors close together, e.g. inside long runs) is swept by thread 0 alone
+ *    (seq_L/seq_S, the one-thread loops on a slot range). plan_block() re-checks that nothing lands inside the
+ *    window; if it ever did, P->bad is set and the sort is redone on one thread (sort_bytes()).
  *    This is block-wise induction with deferred writes as in Labeit, Shun and Blelloch, "Parallel lightweight
  *    wavelet tree, suffix array and FM-index construction", J. Discrete Algorithms 43 (2017) (parallel
  *    read/compute phase, then writes at offsets from per-bucket prefix sums), and Lao, Nong, Chan and Xie,
  *    "Parallel suffix sorting for large string analytics", PPAM 2017 / 2018 (block-wise pipelined induction);
- *    the "replay when the block feeds itself" fallback is this lane's.
+ *    the window bounded by the bucket cursors is this lane's (the papers use fixed blocks and handle a block
+ *    that feeds itself separately). Parallel induced sorting is also publicly known as a feature of libsais; its
+ *    source was not read.
  *  - at the byte level: classification, boundary bitmap, and seeding (pclassify(): per-thread histograms and
  *    per-thread bucket cursors; the type at each chunk's end is resolved from the next chunk, so the type bits
  *    are those of the sequential right-to-left scan);
  *  - naming (pname(): pass 1 marks, for every sorted boundary, whether it starts a new class, in a bitmap; a
  *    prefix sum of the per-thread counts; pass 2 writes the names);
  *  - the map-back of the reduced suffix array and the clearing before the final seeding (pmap()).
- * Still on one thread: compaction, reduced text, final seeding, and the classification and seeding of the
- * integer levels (bucket arrays of up to millions of classes per thread would cost too much memory).
+ * Still on one thread: compaction, reduced text, final seeding, and the classification, seeding and induction of
+ * the integer levels (bucket arrays of up to millions of classes per thread would cost too much memory).
  *
- * Memory beyond the one-thread sort: b4_sort_par_heap() (transform.h): the three per-block arrays (12 bytes per
- * slot of K_BLOCK), the naming bitmap (n/16 bytes, reused by every level) and the team's struct. The one-thread
- * path (par == NULL) is unchanged and allocates nothing more.
+ * Memory beyond the one-thread sort: b4_sort_par_heap() (transform.h): the window arrays (5 bytes per slot of
+ * kwin(n), at most 2.5 MiB), the naming bitmap (n/16 bytes, reused by every level) and the team's struct. The
+ * one-thread path (par == NULL) is unchanged and allocates nothing more.
  * ==================================================================================================================== */
 #ifndef K_MIN
 #define K_MIN (1<<18)    /* a level shorter than this runs the one-thread code, also inside a threaded sort */
@@ -395,7 +399,8 @@ typedef struct { Level *s; int32_t *order; int stage,emit,clean,safe,lo,hi; } In
 /* thread 0: give each thread its cursors for the window [lo,hi): thread order = scan order (thread 0 owns the
  * share it scans first), so the insertions into every bucket keep the one-thread order. dir 0: left-to-right
  * sweep (cursors grow), 1: right-to-left (cursors shrink). Returns 0 if an insertion could land inside the window,
- * which the window's choice (pind_job) rules out; the caller then replays the window on one thread. */
+ * which the window's choice (pind_job) rules out; pind_job() then sets P->bad and sort_bytes() redoes the whole
+ * sort on one thread. */
 static int plan_block(Par *P,int32_t *cur,int T,int lo,int hi,int dir) {
     for(int x=0;x<256;x++) {
         int tot=0;
@@ -473,6 +478,9 @@ static void pind_job(void *ctx,int t,int T,kolmo_team *tm) {
         if(!t) c->lo=P->bad?n:hi;
         kolmo_team_barrier(tm);
     }
+    /* CLAUDE 2026-12-18 (lane K): every thread has read the last window's bounds before thread 0 sets the next sweep's (TSan found
+     * the write of c->hi below racing with the read above without this barrier) */
+    kolmo_team_barrier(tm);
     if(!t) { PROBE(c->stage); buckets(s,1); c->hi=P->bad?0:n; }
     kolmo_team_barrier(tm);
     /* right-to-left sweep (induces small suffixes; emit: column and rows, H1; clean: strip FLAG) */
@@ -883,7 +891,8 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         else induce(&s,order,wide,P_FIND_L,0,1);
     }
     /* CLAUDE 2026-12-18 (lane K) K1: pind_job() found a window into which its own insertions could land, which the
-     * window rule excludes (an internal check, like k != m above): the order is incomplete, report failure */
+     * window rule excludes (an internal check, like k != m above): the order is incomplete, report failure, and
+     * sort_bytes() redoes the sort on one thread */
     if(s.par && s.par->bad) { result=-1; goto done; }
     result=0;
 done:
@@ -910,6 +919,9 @@ static int sort_bytes(const uint8_t *src,int32_t *a,int n,Col *col,int threads) 
     Par *P=par_new(n,threads);
     PROBE_ENTER(n);
     int rc=sort_level((Level){.bytes=src,.n=n,.alphabet=256,.col=col,.par=P},a,0);
+    /* CLAUDE 2026-12-18 (lane K): a threaded sort that reported failure (P->bad, excluded by construction) is redone on one thread, which
+     * rewrites the whole order and column: the result never depends on the team */
+    if(rc && P && P->bad) { PROBE_ENTER(n); rc=sort_level((Level){.bytes=src,.n=n,.alphabet=256,.col=col},a,0); }
     par_free(P);
     return rc;
 }
