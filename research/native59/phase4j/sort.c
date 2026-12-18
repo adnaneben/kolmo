@@ -111,6 +111,9 @@ typedef struct {
     struct Col *col;   /* CLAUDE 2026-12-17 (lane H) H1: set at the byte level of b4_forward_col() only */
     struct Par *par;   /* CLAUDE 2026-12-18 (lane K) K1: the thread team of one block sort; NULL = one thread (the
                         * code of lanes A and H, unchanged). Inherited by the integer levels. See "K1" below. */
+    int32_t *spare;    /* CLAUDE 2026-12-18 (lane N) N1: a free region of an ancestor's order array (slots that no
+                        * deeper level writes), nspare slots; NULL at the byte level. Used by ls_sort() only. */
+    size_t nspare;
 } Level;
 
 #define INLINE static inline __attribute__((always_inline))
@@ -244,6 +247,33 @@ INLINE int equal(const Level *s,int x,int y,int len,const int wide) {
     }
     for(;d<len;d++) if(symbol(s,x+d,wide)!=symbol(s,y+d,wide)) return 0;
     return 1;
+}
+/* CLAUDE 2026-12-18 (lane N) N4: the naming test without data-dependent branches in the common case. Naming asks,
+ * for each boundary y in sorted order, whether its substring equals the previous one's (x): equal lengths, a length
+ * of 0 never equal (the last substring), and equal symbols. Written as `len && len==prevlen && equal()`, this is two
+ * or three branches per boundary whose outcome follows the data (on text about half of the neighbours differ), so a
+ * good share of naming's time was branch mispredictions; the stage runs at about 3 instructions per cycle, it is
+ * not waiting for memory. Here, when both substrings fit in one 8-byte load (at most 8 bytes at the byte level, 2
+ * names at the integer levels) and both loads stay inside the text, the test is one masked comparison combined
+ * with the length tests by bit operations; the compiler turns the remaining conditions into selects. Longer
+ * substrings, and those near the end of the text, take equal() as before. Same result as the old test for every
+ * input: it is the same predicate. The byte mask assumes little-endian loads (the first symbol in the low byte),
+ * so big-endian targets use equal() always. */
+INLINE int newclass(const Level *s,int x,int prevlen,int y,int len,const int wide) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    const int per=wide?2:8;                                   /* symbols per 8-byte load */
+    const int hi=x>y?x:y;
+    if(len<=per && hi<=s->n-per) {
+        uint64_t u,v;
+        if(wide) { memcpy(&u,s->ids+x,8); memcpy(&v,s->ids+y,8); }
+        else { memcpy(&u,s->bytes+x,8); memcpy(&v,s->bytes+y,8); }
+        const int sh=(wide?32:8)*len;                         /* bits of the substring, 1..64 when len >= 1 */
+        uint64_t mask=sh>=64?~(uint64_t)0:(((uint64_t)1<<(sh&63))-1);
+        int same=((u^v)&mask)==0;
+        return !(same & (len==prevlen) & (len!=0));
+    }
+#endif
+    return !(len && len==prevlen && equal(s,x,y,len,wide));
 }
 /* CLAUDE 2026-12-17 (lane H) H5: length of the substring at boundary y: distance to the next boundary, inclusive,
  * or 0 if there is none (the last substring runs into the terminal), the value C1 stored in order[m+y/2]. */
@@ -558,6 +588,7 @@ static void pind(Level *s,int32_t *order,const int stage,const int emit,const in
     { int x=s->bytes[s->n-1]; order[s->cursor[x]++]=(s->n-1)|predflag(s,s->n-1,x,0,0); }
     kolmo_crew_run(s->par->crew,s->par->T,pind_job,&c);
 }
+static void classify_range(const uint8_t *,int,uint64_t *,size_t,size_t,uint64_t,int32_t *); /* lane N, N3 */
 /* ---- byte level: classification, boundary bitmap, clearing and seeding (pclassify) ---- */
 typedef struct { Level *s; int32_t *order; size_t words; } Cls;
 static void pcls_job(void *ctx,int t,int T,kolmo_team *tm) {
@@ -585,18 +616,9 @@ static void pcls_job(void *ctx,int t,int T,kolmo_team *tm) {
     /* the sequential right-to-left classification (sort_level), on this chunk */
     int32_t *cnt=P->cnt[t];
     memset(cnt,0,256*sizeof *cnt);
-    {
-        int next=e<n?X[e]:-1,kind=e<n?P->kind[t]:0;
-        uint64_t word=0;
-        for(int i=e;i-->wa*64;) {
-            int x=X[i];
-            cnt[x]++;
-            if(x!=next) kind=x<next;
-            word|=(uint64_t)kind<<(i&63);
-            if(!(i&63)) { s->types[i>>6]=word; word=0; }
-            next=x;
-        }
-    }
+    /* CLAUDE 2026-12-18 (lane N) N3: the chunk is classified word-parallel (classify_range(), same bits and counts
+     * as the loop it replaces); P->kind[t] is the type of position e, the carry-in of the chunk's last word */
+    classify_range(X,n,s->types,(size_t)wa,(size_t)wb,e<n?(uint64_t)P->kind[t]:0,cnt);
     kolmo_team_barrier(tm);
     if(!t) {
         PROBE(P_CLASSIFY);
@@ -662,7 +684,7 @@ INLINE void pname_body(Nam *c,int t,int T,kolmo_team *tm,const int wide) {
         for(int j=ja;j<jb;j++) {
             if(j+H_PFN<jb) pf_sym(s,order[j+H_PFN],wide);
             int y=order[j],len=sublen(s,y,c->words);
-            int nc=!(j && len && len==prevlen && equal(s,prev,y,len,wide));
+            int nc=!j || newclass(s,prev,prevlen,y,len,wide); /* CLAUDE 2026-12-18 (lane N) N4 */
             word|=(uint64_t)nc<<(j&63);
             news+=nc;
             if((j&63)==63 || j==jb-1) { P->diff[j>>6]=word; word=0; }
@@ -724,6 +746,245 @@ static void pmap(Level *s,int32_t *order,int m,size_t words,int mapback) {
     kolmo_crew_run(s->par->crew,s->par->T,pmap_job,&c);
 }
 /* CLAUDE 2026-12-18 (lane K) K1: end of the threaded section. */
+/* ====================================================================================================================
+ * CLAUDE 2026-12-18 (lane N) N1: the reduced problem by prefix doubling when its symbols are nearly unique.
+ *
+ * Measured (lanes/N.md, 32 MiB blocks): below the byte level SA-IS recurses through 4 to 7 integer levels, and the
+ * deeper ones have almost no repeated symbols (webster: the reduced strings of levels 3, 4, 5 have 91%, 99.7%,
+ * 99.7% distinct names; devstral gguf level 2: 94.6%), yet each level pays the whole SA-IS pipeline again
+ * (classification, two inductions, naming, its own recursion, map-back, two more inductions): 25-45% of the sort.
+ * When most symbols are distinct, sorting the suffixes of the reduced string R is almost only a bucket sort by the
+ * first symbol; the few groups of equal symbols are then refined by prefix doubling. This is Larsson and Sadakane,
+ * "Faster suffix sorting", Theoretical Computer Science 387(3):258-272 (2007): V[i] = group number of suffix i (the
+ * index of the last slot of its group in I), each pass sorts every unsorted group by the key V[i+h] and splits it
+ * into subgroups of equal key, h doubles, sorted runs of I are skipped through negative lengths. Written here from
+ * the paper's description; one deliberate difference: the keys of a group are read into a buffer before the group
+ * is sorted and its subgroups renumbered (the paper renumbers parts of a group while it is still being split), so
+ * that no key read for a group depends on the order in which that group's parts are processed.
+ *
+ * Why the bytes cannot change: R's suffix array is unique (implicit smallest terminal; R's last symbol is unique,
+ * as the last LMS substring runs into the terminal and gets a name of its own, C1), so prefix doubling returns
+ * exactly the array that the SA-IS recursion returns; the caller maps it back as before. Proved by equiv_test and
+ * probes-k/sa_par against the p4j-f sorter, and by whole frames (lanes/N.md).
+ *
+ * When: classes >= N_LS_PERMILLE/1000 of m (the share of distinct symbols in R), and there is room for V (m slots)
+ * and for the largest group's sort buffer (8 bytes per element beyond N_BUF elements) in a free region of an
+ * ancestor's order array (Level.spare: the slots [m, n-m) of a level are free while its descendants run, as they only
+ * use [0, m) and R sits at [n-m, n)). The bucket array of the first symbol (4 bytes per class, dead before the
+ * refinement) goes into the buffer's part of that free region; only when it does not fit is it allocated, and that is
+ * less than the SA-IS level it replaces allocates (count and cursor, 8 bytes per class, and two bitmaps), so frame.c's
+ * heap bound still holds. (The first version always allocated it: devstral's encoder peak rose 8.8 MiB, measured.) R itself is read only by the initial bucket sort and
+ * stays intact; if the refinement needs more than N_LS_BUDGET*m element visits in all (long repeats in R: doubling
+ * then costs O(m log m)), ls_sort() gives up and the caller runs the SA-IS recursion on the intact R, so the worst
+ * case stays linear plus the bounded wasted work. Measured on the 12 larger panel files: 0.01 to 1.34 visits per
+ * symbol (lanes/N.md), so the budget of 4 is never reached there.
+ * The threshold: doubling at a share of 0.36 distinct symbols (devstral gguf, level 1) made the whole 32 MiB sort
+ * 4.1 times slower, at 0.44 (webster, level 2) 9-20% slower; from 0.6 up it was faster on every file tried; the
+ * thresholds 0.45 and 0.60 measured alike on five files, 0.55 lies between them.
+ * Integer arithmetic only; one thread (the threaded sort runs it on its calling thread).
+ * ==================================================================================================================== */
+#ifndef N_LS_PERMILLE
+#define N_LS_PERMILLE 550
+#endif
+#ifndef N_LS_BUDGET
+#define N_LS_BUDGET 4
+#endif
+/* N_BUF: groups up to this size are sorted in a buffer on the stack, larger ones in the free region. The three
+ * N_* values change only the speed, never the result; probes-n/build.sh sets them to extremes so that the tests
+ * reach every path (doubling at every level, frequent give-ups, the large-group buffer). */
+#ifndef N_LS_ST_CALLOC
+#define N_LS_ST_CALLOC 0 /* CLAUDE 2026-12-18 (lane N): 1 in probes-n's ls_check_stc, to test the allocated bucket array */
+#endif
+#ifndef N_BUF
+#define N_BUF 1024
+#endif
+enum { N_SMALL=16 };
+/* ascending sort of distinct 64-bit values: quicksort (median of three, smaller side first by recursion, larger
+ * side by the loop: depth O(log k)) with insertion sort below N_SMALL. The values are distinct (the low 32 bits are
+ * distinct positions), so the result does not depend on the pivots. */
+static void u64_sort(uint64_t *a,int k) {
+    while(k>N_SMALL) {
+        uint64_t x=a[0],y=a[k/2],z=a[k-1];
+        uint64_t piv=x<y?(y<z?y:(x<z?z:x)):(x<z?x:(y<z?z:y));
+        int i=0,j=k-1;
+        for(;;) {
+            while(a[i]<piv) i++;
+            while(a[j]>piv) j--;
+            if(i>=j) break;
+            uint64_t t=a[i]; a[i]=a[j]; a[j]=t;
+            i++; j--;
+        }
+        /* [0, j] <= piv <= [j+1, k) (Hoare); both sides are non-empty and shorter than k */
+        int left=j+1;
+        if(left<k-left) { u64_sort(a,left); a+=left; k-=left; }
+        else { u64_sort(a+left,k-left); k=left; }
+    }
+    for(int i=1;i<k;i++) {
+        uint64_t v=a[i];
+        int j=i;
+        for(;j>0 && a[j-1]>v;j--) a[j]=a[j-1];
+        a[j]=v;
+    }
+}
+/* the suffix array of R[0..m) (names 0..classes-1) into I[0..m); V: m free slots, big: room for `nbig` 64-bit
+ * values (the sort buffer of groups larger than N_BUF). Returns 0 when done, 1 when it gave up (I and V are then
+ * garbage, R is untouched) or could not allocate. */
+static int ls_sort(const int32_t *R,int m,int classes,int32_t *I,int32_t *V,uint64_t *big,size_t nbig) {
+    /* CLAUDE 2026-12-18 (lane N) N1: st lives in the free region of the 64-bit buffer when it fits (it is dead before
+     * the buffer is first used); a calloc here raised devstral's encoder peak by 8.8 MiB (the replaced SA-IS level
+     * allocates nothing). The calloc stays only for a region too small. */
+    int32_t *st;
+    int own=N_LS_ST_CALLOC || (size_t)classes+1>2*nbig;
+    if(own) { st=calloc((size_t)classes+1,sizeof *st); if(!st) return 1; }
+    else { st=(int32_t *)(void *)big; memset(st,0,((size_t)classes+1)*sizeof *st); }
+    /* bucket sort by the first symbol: st[c] = start of bucket c, then (after the placement) the start of c+1 */
+    for(int i=0;i<m;i++) { if(i+H_PFN<m) __builtin_prefetch(&st[R[i+H_PFN]+1],1); st[R[i]+1]++; }
+    int maxg=0;
+    for(int c=0;c<classes;c++) { if(st[c+1]>maxg) maxg=st[c+1]; st[c+1]+=st[c]; }
+    if(maxg>N_BUF && (size_t)maxg>nbig) { if(own) free(st); return 1; }
+    for(int i=0;i<m;i++) {
+        if(i+H_PFN<m) __builtin_prefetch(&st[R[i+H_PFN]]);
+        I[st[R[i]]++]=i;
+    }
+    /* V[i] = last slot of i's group; a group of one is sorted: its slot becomes -1 (a sorted run of length 1) */
+    for(int i=0;i<m;i++) {
+        if(i+H_PFN<m) __builtin_prefetch(&st[R[i+H_PFN]]);
+        int c=R[i],e=st[c],b=c?st[c-1]:0;
+        V[i]=e-1;
+        if(e-b==1) I[b]=-1;
+    }
+    if(own) free(st);
+    PROBE(P_CLASSIFY);
+    uint64_t small[N_BUF];
+    long long work=0,budget=(long long)N_LS_BUDGET*m;
+    for(int h=1;;h*=2) {
+        int j=0,sl=0;
+        while(j<m) {
+            int v=I[j];
+            if(v<0) { j-=v; sl-=v; continue; }
+            if(sl) { I[j-sl]=-sl; sl=0; }
+            int g=V[v],k=g-j+1;
+            work+=k;
+            if(work>budget) return 1;
+            uint64_t *buf=k<=N_BUF?small:big;
+            /* the keys: V[p+h], read before anything of this group changes; p+h < m for every member of a group of
+             * two or more (a suffix whose h-prefix reaches R's unique last symbol is alone in its group), the test
+             * only guards the read. Key+1 so that the out-of-range key -1 sorts first, as the terminal would. */
+            for(int t=0;t<k;t++) {
+                if(t+8<k) { int q=I[j+t+8]+h; if(q<m) __builtin_prefetch(&V[q]); }
+                int p=I[j+t];
+                uint32_t key=p+h<m?(uint32_t)V[p+h]+1u:0u;
+                buf[t]=(uint64_t)key<<32|(uint32_t)p;
+            }
+            if(k==2) { if(buf[0]>buf[1]) { uint64_t x=buf[0]; buf[0]=buf[1]; buf[1]=x; } }
+            else u64_sort(buf,k);
+            /* the subgroups of equal key, in order; each gets the number of its last slot */
+            for(int a=0;a<k;) {
+                int b=a;
+                uint32_t key=(uint32_t)(buf[a]>>32);
+                while(b+1<k && (uint32_t)(buf[b+1]>>32)==key) b++;
+                if(a==b) { int p=(int)(uint32_t)buf[a]; V[p]=j+a; I[j+a]=-1; }
+                else for(int t=a;t<=b;t++) { int p=(int)(uint32_t)buf[t]; V[p]=j+b; I[j+t]=p; }
+                a=b+1;
+            }
+            j=g+1;
+        }
+        if(sl) I[m-sl]=-sl;
+        if(I[0]==-m) break;
+        if(h>=m) return 1; /* cannot happen (R's last symbol is unique); a guard against an endless loop */
+    }
+    PROBE(P_IND_L);
+    /* every group is a single suffix: V[i] is its rank */
+    for(int i=0;i<m;i++) I[V[i]]=i;
+    PROBE(P_FIND_S);
+    return 0;
+}
+/* CLAUDE 2026-12-18 (lane N) N1: try ls_sort() on the reduced string ids[0..m) of a level whose order array is
+ * order[0..n); spare/nspare: the inherited free region (see Level.spare). Returns 0 when order[0..m) holds R's
+ * suffix array, 1 when the caller must run the SA-IS recursion instead (R intact). */
+static int try_ls(const int32_t *ids,int m,int classes,int32_t *order,int n,int32_t *spare,size_t nspare) {
+    if((long long)classes*1000<(long long)N_LS_PERMILLE*m) return 1;
+    /* the larger free region: this level's [m, n-m) or the inherited one */
+    int32_t *f=order+m;
+    size_t nf=(size_t)(n-2*m);
+    if(spare && nspare>nf) { f=spare; nf=nspare; }
+    if(nf<(size_t)m) return 1;
+    /* V in the first m slots, the 64-bit buffer after them (8-byte aligned) */
+    uintptr_t b=((uintptr_t)(f+m)+7)&~(uintptr_t)7;
+    uintptr_t e=(uintptr_t)(f+nf);
+    size_t nbig=e>b?(e-b)/8:0;
+    PROBE_DOWN();
+    int rc=ls_sort(ids,m,classes,order,f,(uint64_t *)b,nbig);
+    PROBE_UP();
+    return rc;
+}
+/* CLAUDE 2026-12-18 (lane N) N3: classification of the byte level, word-parallel. Same type bits and counts as the
+ * one-thread loop in sort_level() (kept for the integer levels): position i is small (S) iff T[i] < T[i+1], or
+ * T[i] == T[i+1] and i+1 is small; n-1 is large (the terminal is smaller). That loop carries `kind` from one
+ * position to the next (a dependency of one select per byte) and counts with one histogram, whose increments of the
+ * same counter wait for each other on runs of equal bytes. Here, per 64 positions: the masks lt (T[i] < T[i+1]) and
+ * eq (T[i] == T[i+1]) have no dependency between positions; the recurrence S_k = lt_k | (eq_k & S_{k+1}) is a carry
+ * chain running from bit 63 down to bit 0, solved by one addition after the bit order is reversed (generate = lt,
+ * propagate = eq, carry-in = the type of the next word's first position; the carries of (lt|eq) + lt + cin are the
+ * types): the carry-lookahead identity of binary adders, used for bit-parallel string algorithms since Baeza-Yates
+ * and Gonnet, "A new approach to text searching", CACM 35(10), 1992, and Myers, "A fast bit-vector algorithm for
+ * approximate string matching based on dynamic programming", JACM 46(3), 1999. The counts use four histograms
+ * (position mod 4) added at the end, so that a run of equal bytes no longer serialises the increments.
+ * Integer arithmetic only; the bit reversal is the compiler's builtin where it exists, else a portable swap
+ * network with the same result. */
+INLINE uint64_t rev64(uint64_t x) {
+#if defined(__has_builtin)
+#if __has_builtin(__builtin_bitreverse64)
+    return __builtin_bitreverse64(x);
+#endif
+#endif
+    x=((x>>1)&0x5555555555555555ull)|((x&0x5555555555555555ull)<<1);
+    x=((x>>2)&0x3333333333333333ull)|((x&0x3333333333333333ull)<<2);
+    x=((x>>4)&0x0f0f0f0f0f0f0f0full)|((x&0x0f0f0f0f0f0f0f0full)<<4);
+    return __builtin_bswap64(x);
+}
+/* words [wlo, whi) of the type bitmap of T[0..n); cin = type of position 64*whi (0 at or past n); the byte counts
+ * of those positions are added to count[0..255]. Used by classify_bytes() (one thread, all words) and by lane K's
+ * threaded classification (pcls_job(), one chunk of words per thread, cin from the next chunk). */
+static void classify_range(const uint8_t *T,int n,uint64_t *typ,size_t wlo,size_t whi,uint64_t cin,int32_t *count) {
+    uint32_t h[4][256];
+    memset(h,0,sizeof h);
+    for(size_t w=whi;w-->wlo;) {
+        const int base=(int)(w<<6);
+        const uint8_t *a=T+base;
+        uint64_t lt=0,eq=0;  /* bit 63-k: position base+k */
+        if(base+64<n) {
+            for(int k=0;k<64;k++) {
+                lt|=(uint64_t)(a[k]<a[k+1])<<(63-k);
+                eq|=(uint64_t)(a[k]==a[k+1])<<(63-k);
+            }
+            for(int k=0;k<64;k+=4) { h[0][a[k]]++; h[1][a[k+1]]++; h[2][a[k+2]]++; h[3][a[k+3]]++; }
+        } else {
+            /* the last word: positions base .. n-1; n-1 compares with the terminal (neither < nor ==) */
+            for(int k=0;base+k<n;k++) {
+                if(base+k+1<n) {
+                    lt|=(uint64_t)(a[k]<a[k+1])<<(63-k);
+                    eq|=(uint64_t)(a[k]==a[k+1])<<(63-k);
+                }
+                h[k&3][a[k]]++;
+            }
+        }
+        /* reversed: carry into bit r = type of position base+64-r (bit 0: cin) */
+        uint64_t A=lt|eq,X=A+lt;
+        uint64_t co=X<A;
+        uint64_t Y=X+cin;
+        co|=Y<X;
+        uint64_t into=Y^A^lt;
+        uint64_t types=rev64((into>>1)|(co<<63));
+        typ[w]=types;
+        cin=types&1;
+    }
+    for(int c=0;c<256;c++) count[c]+=(int32_t)(h[0][c]+h[1][c]+h[2][c]+h[3][c]);
+}
+static void classify_bytes(Level *s,size_t words) {
+    memset(s->count,0,256*sizeof *s->count);
+    classify_range(s->bytes,s->n,s->types,0,words,0,s->count);
+}
 static int sort_ids(Level s,int32_t *order);
 INLINE int sort_level(Level s,int32_t *order,const int wide) {
     int n=s.n;
@@ -743,6 +1004,9 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
     int m=0;
     if(s.par && !wide) m=pclassify(&s,order,words);  /* K1: classification, bitmap, clearing, seeding */
     else {
+    /* CLAUDE 2026-12-18 (lane N) N3: the byte level classifies word-parallel (classify_bytes(), same bits and counts) */
+    if(!wide) classify_bytes(&s,words);
+    else {
     int next=-1,kind=0;
     uint64_t word=0;
     for(int i=n;i--;) {
@@ -754,6 +1018,7 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         if(!(i&63)) { s.types[i>>6]=word; word=0; }
         next=x;
     }
+    } /* CLAUDE 2026-12-18 (lane N) N3: end of the integer levels' classification */
     /* CLAUDE 2026-12-17 C2: boundary = small with a large predecessor; bit 0 of `before` is forced to 1 so
      * position 0 is never a boundary (Codex: i>0 in boundary()). Bits at and above n are 0 in types, so
      * they are 0 in lms as well. */
@@ -793,16 +1058,25 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
          * bucket c; boundaries are small, so only the tails need to be looked at. The boundaries come out
          * in the same (sorted) order as Codex's full scan. k never passes the read position. */
         int k=0,end=0;
+        /* CLAUDE 2026-12-18 (lane N) N2: lc[c] = number of boundaries whose first byte is c (byte level only), for
+         * the block seeding of the final induction below */
+        int32_t lc[256];
         for(int c=0;c<s.alphabet;c++) {
             end+=s.count[c];
+            if(!wide) lc[c]=k;
             /* CLAUDE 2026-12-17 (lane H) H4: was if(boundary(&s,p)) order[k++]=p, a random read of the boundary
              * bitmap per small suffix. The slots of these tails hold small suffixes q with FLAG = (q-1 small or
              * q == 0) (H2), so q is a boundary (small, q > 0, q-1 large) iff FLAG is clear; a clear FLAG also
              * means the slot is not -1 (which has bit 30 set). Same slots, same order; the k!=m check stays. */
+            /* CLAUDE 2026-12-18 (lane N) N6: branch-free (store always, advance by the test): the test follows the
+             * data (about half of the small suffixes are boundaries), so the branch mispredicted often. k <= i, so
+             * the store never reaches a slot that is still to be read; the kept values and their order are the same. */
             for(int i=s.cursor[c];i<end;i++) {
                 int v=order[i];
-                if(!(v&FLAG)) order[k++]=v;
+                order[k]=v;
+                k+=!(v&FLAG);
             }
+            if(!wide) lc[c]=k-lc[c];
         }
         PROBE(P_COMPACT);
         if(k!=m) { result=-1; goto done; }
@@ -822,7 +1096,8 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
             /* H6: the text (or names) of the boundary H_PFN slots ahead, and its name slot (for writing) */
             if(j+H_PFN<m) { int z=order[j+H_PFN]; pf_sym(&s,z,wide); prefetch_w(order,m+z/2); }
             int y=order[j],len=sublen(&s,y,words);
-            if(!(j && len && len==prevlen && equal(&s,prev,y,len,wide))) classes++;
+            /* CLAUDE 2026-12-18 (lane N) N4: the same test, branch-free for short substrings (newclass()) */
+            classes+=!j || newclass(&s,prev,prevlen,y,len,wide);
             order[m+y/2]=classes-1;
             prev=y; prevlen=len;
         }
@@ -850,7 +1125,14 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
             if(wide) { free(s.count); s.count=NULL; s.cursor=NULL; }
             PROBE(P_REDUCED);
             /* CLAUDE 2026-12-18 (lane K) K1: the team goes down to the integer levels (.par) */
-            int rc=sort_ids((Level){.ids=ids,.n=m,.alphabet=classes,.par=s.par},order);
+            /* CLAUDE 2026-12-18 (lane N) N1: prefix doubling instead of the recursion when R's symbols are nearly
+             * unique (try_ls(); same suffix array). Otherwise the recursion as before, which now also inherits the
+             * larger free region (this level's [m, n-m) or the inherited one) for the levels below it. */
+            int32_t *csp=s.spare;
+            size_t cns=s.nspare;
+            if((size_t)(n-2*m)>cns) { csp=order+m; cns=(size_t)(n-2*m); }
+            int rc=try_ls(ids,m,classes,order,n,s.spare,s.nspare);
+            if(rc) rc=sort_ids((Level){.ids=ids,.n=m,.alphabet=classes,.par=s.par,.spare=csp,.nspare=cns},order);
             if(rc) { result=rc; goto done; }
             if(wide) {
                 s.count=calloc((size_t)s.alphabet,2*sizeof(int32_t));
@@ -873,6 +1155,26 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
             }
         } else if(s.par) pmap(&s,order,m,words,0); /* CLAUDE 2026-12-18 (lane K) K1: threaded clearing only */
         PROBE(P_MAPBACK);
+        /* CLAUDE 2026-12-18 (lane N) N2: the final seeding of the byte level without reading the text. order[0..m)
+         * holds the boundaries in sorted order, so those with first byte c form one block, the c-th in byte order,
+         * of lc[c] slots (counted by the compaction above). Codex's loop below (j from m-1 down: the boundary p is
+         * put at --cursor[T[p]]) puts that block, in the same order, at the end of bucket c; so does one memmove per
+         * bucket, from the highest byte down (bucket c's block moves up or stays: its end-of-bucket target starts
+         * at or above its source, and the sources of lower bytes lie below it, so nothing unread is overwritten).
+         * Every other slot of bucket c is cleared to -1 right after the move, as the loop and the memset left them
+         * (the sources of lower bytes end at or below the bucket's start, so the clearing cannot reach them either);
+         * the pass ends at the low end of the array, where the next sweep begins. Same array, no random reads of
+         * the text (the loop's T[p] was 0.4-0.65 ns per input byte of a 32 MiB block, now 0.05). */
+        if(!wide) {
+            int src=m,top=n;
+            for(int c=256;c--;) {
+                int L=lc[c];
+                src-=L;
+                if(L && top-L!=src) memmove(order+top-L,order+src,(size_t)L*sizeof *order);
+                top-=s.count[c];
+                memset(order+top,0xff,(size_t)(s.count[c]-L)*sizeof *order);
+            }
+        } else {
         if(!s.par) memset(order+m,0xff,(size_t)(n-m)*sizeof *order); /* CLAUDE 2026-12-18 (lane K): pmap() did it */
         buckets(&s,1);
         for(int j=m;j--;) {
@@ -882,6 +1184,7 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
             order[j]=-1;
             order[--s.cursor[symbol(&s,p,wide)]]=p;
         }
+        } /* CLAUDE 2026-12-18 (lane N) N2: end of the integer levels' seeding */
         PROBE(P_FSEED);
         /* CLAUDE 2026-12-17 (lane H): the last induction; at the byte level of b4_forward_col() it also writes
          * the column and the rows (H1) */
