@@ -75,14 +75,11 @@ jobs:
       - name: determinism (the same frames on every platform and thread count as benchmark/determinism/expected.sha256)
         run: python3 benchmark/determinism/check.py build/kolmo build/determinism
       - name: size ledger and level order (benchmark/ledger; the per-kind diff is in the job summary) and append-only v12 pins
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          base=; pins=
-          if [ -n "$GITHUB_BASE_REF" ] && git fetch -q --depth=1 origin "$GITHUB_BASE_REF"; then
-            git show FETCH_HEAD:benchmark/ledger/sizes.tsv > base-sizes.tsv 2>/dev/null && base="--base base-sizes.tsv"
-            git show FETCH_HEAD:tests/v12.sha256 > base-v12.sha256 2>/dev/null && pins="--base base-v12.sha256"
-          fi
-          python3 tests/check_v12_pinned.py $pins
-          python3 benchmark/ledger/ledger.py build/kolmo $base
+          sh tests/test_ci_baselines.sh
+          sh tests/check_ci_baselines.sh
       - name: streaming round trip (multi-frame, bounded memory)
         run: |
           cat $(find src -name '*.[ch]' | sort) README.md > s.in
