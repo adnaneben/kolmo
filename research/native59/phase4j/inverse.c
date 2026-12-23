@@ -430,7 +430,14 @@ enum { MW_C=(1<<14)+128, MW_MIN=1<<21, MW_SMIN=6 };
 #ifndef MW_LANES
 #define MW_LANES 32
 #endif
-typedef struct { uint8_t *lo; uint32_t sub,t0,len; } MFrag;
+/* CLAUDE 2026-12-19 (lane S): MFrag, MSize, mw_size(): a fragment of a piece in a chunk, and the walk's sizes.
+ * CLAUDE 2026-12-23 (lane SF): the check walks no longer take chunks (their bytes go to one sink chunk, see
+ * mask_walk()), so the pool is MW_LANES + 2 chunks plus the sink, whatever the row count (was MW_LANES + 2 + nv
+ * chunks, sized in b4_inverse_heap() for 64 rows: up to 1.0 MiB of pool), and fragments are recorded for the ruler
+ * pieces only (maxfrag = nchunk + np + 1 plus the rooms of mw_steal(), see mw_size(); was nchunk + nsub + 1). */
+/* CLAUDE 2026-12-23 (lane SF): MFrag.at = where the fragment's bytes lie: an offset into the output buffer (< n) or,
+ * from n on, into the pool (was a pointer: 24 bytes per fragment with padding, now 16) */
+typedef struct { uint32_t at,sub,t0,len; } MFrag;
 typedef struct { int s,np,nv,nsub,maxfrag; size_t nco,nchunk,bytes; } MSize;
 static MSize mw_size(int n,int count) {
     MSize z;
@@ -441,9 +448,17 @@ static MSize mw_size(int n,int count) {
     z.nv=count-1;                             /* one check walk per sampled row rows[1..count-1] */
     z.nsub=z.np+z.nv;
     z.nco=((size_t)n+MW_C-1)/MW_C;
-    z.nchunk=z.nco+MW_LANES+2+(size_t)z.nv;   /* the output buffer's chunks, then a pool */
-    z.maxfrag=(int)z.nchunk+z.nsub+1;
-    z.bytes=(z.nchunk-z.nco)*MW_C+(size_t)z.nsub*3*sizeof(uint32_t)+(size_t)z.np*sizeof(uint32_t)+
+    /* CLAUDE 2026-12-23 (lane SF): the output buffer's chunks, then a pool of MW_LANES + 2 (was + nv more); the
+     * ruler pieces of a valid frame never need more than MW_LANES of it (mask_walk(), "Pool") */
+    z.nchunk=z.nco+MW_LANES+2;
+    /* CLAUDE 2026-12-23 (lane SF): was nchunk + nsub + 1. A fragment ends at a piece's end (np) or where its room is
+     * full: a chunk (nchunk) or a room from mw_steal() (only once the output buffer's chunks are all taken: less than
+     * MW_LANES chunks' room is then free in the lanes' rooms, plus the pool's MW_LANES + 2, and every room it hands
+     * out is a disjoint part of that, at least MW_C / 32: at most 32 (2 MW_LANES + 2) of them). Too few would only
+     * send the block to the chains (mw_frag() sets abort). */
+    z.maxfrag=(int)z.nchunk+z.np+1+32*(2*MW_LANES+2);
+    /* CLAUDE 2026-12-23 (lane SF): + MW_C for the check walks' sink */
+    z.bytes=(z.nchunk-z.nco+1)*MW_C+(size_t)z.nsub*3*sizeof(uint32_t)+(size_t)z.np*sizeof(uint32_t)+
             (size_t)z.maxfrag*sizeof(MFrag)+64;
     return z;
 }
@@ -451,6 +466,10 @@ size_t b4_inverse_heap(int n,int threads) {
     if(threads>MAX_TEAM) threads=MAX_TEAM;
     /* CLAUDE 2026-12-19 (lane S): one thread: the multi-start walk's pool and tables (mask_walk(), at most RULE_ROWS
      * sampled rows); was 0 */
+    /* CLAUDE 2026-12-23 (lane SF): the row count now changes mw_size() by 12 bytes per row only (the pieces' start,
+     * end and length), so sizing it for RULE_ROWS = 64 rows costs 576 bytes more than for a frame's 16; the pool
+     * itself no longer depends on it. The P4J frame's own bound (frame.c j_decode_bound()) takes the larger of this
+     * at one thread and at the frame's thread count, because a block's inverse may get either. */
     if(threads<2) return n>=MW_MIN?mw_size(n,RULE_ROWS).bytes:0;
     if(n<RULE_MIN) return 0;
     return rule_size(n,threads,RULE_ROWS).bytes; /* rule_walk() runs only with at most RULE_ROWS sampled rows */
@@ -654,15 +673,63 @@ static int rule_walk(Jobs *j,int threads) {
  * primary row at position 0 is the path's end. In every other case (a damaged frame, a pool or table that runs out, a
  * cycle) the chains are run on the same links, as before, so b4_inverse() returns what it returned before. The walk
  * never reads the column (modes 0, 1 and 3 hold the byte in the link, mode 2 derives it), so it also works in place.
- * A damaged frame cannot make it loop: every step writes one byte into a chunk and the chunks are finite. */
+ * A damaged frame cannot make it loop: every step writes one byte into a chunk and the chunks are finite.
+ * CLAUDE 2026-12-23 (lane SF): two sentences of the argument made explicit (lanes/S-verify-review.md finding 5).
+ * The path's n + 1 rows are distinct without any assumption on the links: if rows i < j of the path were equal, the
+ * walk would repeat from j what it did from i and reach the primary row j - i steps before step n, where it would
+ * have stopped. And the check walk from rows[k] follows the path because rows[k] (1 <= rows[k] <= n, b4_inverse())
+ * is one of its rows and the walk is a function of the row. The links of a column are also injective on the rows
+ * other than the primary row (each holds a distinct rank), so no row off the path could merge into it anyway; the
+ * argument does not need it.
+ *
+ * CLAUDE 2026-12-23 (lane SF): THE CHECK WALKS NO LONGER TAKE CHUNKS (lanes/S-verify-review.md finding 2,
+ * lanes/S-verify-equiv.md finding 2). Was: a check walk's discarded bytes were written into chunks like a ruler
+ * piece's, and the pool held nv chunks for them, so on valid inputs whose check walks were long (two long equal runs
+ * under sampled rows, a period-128 text: check walks of 450,000 steps) the chunks ran out near the END of the walk,
+ * and the chains then walked the whole block again (+9 to +44% decode). Now:
+ *  Sink: a check walk writes its bytes into one sink chunk (all check walks share it; the bytes are never read) and
+ *    records no fragment; only its end row and length are kept.
+ *  Pool: the ruler pieces of a valid frame write exactly n bytes (their pieces tile the path). Every lane holds at
+ *    most one partly filled chunk at a time and holds ruler chunks in one stretch (all check walks are handed out
+ *    before any ruler piece, mw_next(), so a lane never leaves a ruler chunk for a check walk), so at most MW_LANES
+ *    taken chunks are not full. If T chunks were taken, their room is n + (T - nco) MW_C, of which at most n is
+ *    written and at most MW_LANES MW_C is unfilled, so T <= nco + MW_LANES: the pool of MW_LANES + 2 chunks never
+ *    runs out on a valid frame. A valid frame therefore never falls back to the chains (malloc failure aside).
+ *    (Rooms that mw_steal() hands out are parts of taken chunks, and a lane still holds one room at a time, retired
+ *    lanes' rooms included, so the count holds with "room" for "chunk"; stealing only takes fewer chunks.)
+ *  Ruler phase and check tail: mw_run() stops when every ruler piece is walked. On a valid frame with at most
+ *    MW_LANES check walks (P4J frames: at most 15) none is left then: they all start in the first round, and the
+ *    check walk from rows[k] ends where the ruler piece that contains rows[k] ends, so it is at most as long as that
+ *    piece, which one lane walked whole within the ruler phase. So the check walks cost no extra rounds. (With more
+ *    check walks, up to 63 from other callers of b4_inverse(), some start later and may be left.) A check walk left
+ *    over is finished after the ranking (mw_finish()), and only if the ranking succeeded: every row 0..n is then on
+ *    the path, so it reaches a ruler or the primary row within one piece's length.
+ *  Termination: a ruler step writes one byte into a chunk (finite, as before); a check step runs only while a ruler
+ *    lane runs, or in mw_finish() after a successful ranking; and, as a guard, a check walk from rows[k] longer than
+ *    k*step steps cannot be valid (it would pass position 0, where the primary row stops it), so mw_run() and
+ *    mw_finish() give up there (the chains then decide). A damaged frame thus costs at most the ruler phase, plus one
+ *    piece's length per left-over check walk when the ranking succeeds, then the chains. */
+/* CLAUDE 2026-12-19 (lane S): MWalk, the walk's state (one thread, no sharing).
+ * CLAUDE 2026-12-23 (lane SF): + sink (the check walks' chunk), step (their limit k*step), rul (lanes on a ruler
+ * piece), done (no piece left to hand out), and the check walks left when the ruler phase ends (nleft, lrow, lsid,
+ * llen; see "Ruler phase and check tail" above). */
 typedef struct {
     int s,np,nv,nsub,nfrag,maxfrag,next,abort;
+    int rul,done,nleft;                 /* CLAUDE 2026-12-23 (lane SF) */
     uint32_t mask,prim;
+    uint32_t step;                      /* CLAUDE 2026-12-23 (lane SF) */
     uint32_t *start,*end,*len,*pos;
     MFrag *frag;
     uint8_t *pool,*out;
+    uint8_t *sink;                      /* CLAUDE 2026-12-23 (lane SF) */
     size_t n,nco,nchunk,chunk;
+    uint32_t lrow[MW_LANES],llen[MW_LANES]; /* CLAUDE 2026-12-23 (lane SF) */
+    int lsid[MW_LANES];                 /* CLAUDE 2026-12-23 (lane SF) */
+    /* CLAUDE 2026-12-23 (lane SF): the free rooms retired ruler lanes left (mw_steal()) */
+    uint8_t *flo[MW_LANES],*fhi[MW_LANES];
+    int nfree;                          /* CLAUDE 2026-12-23 (lane SF) */
 } MWalk;
+/* CLAUDE 2026-12-19 (lane S): mw_chunk(): the next chunk (the output buffer's, then the pool's) for a ruler piece */
 static int mw_chunk(MWalk *W,uint8_t **lo,uint8_t **hi) {
     size_t q=W->chunk++;
     if(q>=W->nchunk) { W->abort=1; return 0; }
@@ -670,20 +737,53 @@ static int mw_chunk(MWalk *W,uint8_t **lo,uint8_t **hi) {
     else { *lo=W->pool+(q-W->nco)*MW_C; *hi=*lo+MW_C; }
     return 1;
 }
+/* CLAUDE 2026-12-19 (lane S): mw_frag(): a ruler piece's bytes in one chunk (placed after the ranking) */
 static void mw_frag(MWalk *W,uint8_t *lo,int sub,uint32_t t0,uint32_t len) {
     if(!len) return;
     if(W->nfrag>=W->maxfrag) { W->abort=1; return; }
-    W->frag[W->nfrag++]=(MFrag){lo,(uint32_t)sub,t0,len};
+    /* CLAUDE 2026-12-23 (lane SF): an offset (MFrag.at), was the pointer lo */
+    uint32_t at=lo>=W->out && lo<W->out+W->n?(uint32_t)(lo-W->out):(uint32_t)(W->n+(size_t)(lo-W->pool));
+    W->frag[W->nfrag++]=(MFrag){at,(uint32_t)sub,t0,len};
 }
-/* the next piece to walk: the check walks first (short), then the rulers; -1 when none is left */
+/* CLAUDE 2026-12-23 (lane SF): mw_steal(): room for a ruler lane whose chunk is full once the output buffer's chunks
+ * are all taken: the free room [lo, ptr) a retired ruler lane left (whole), else the lower half of the largest free
+ * room [lo, ptr) another ruler lane holds (that lane fills its room downwards from ptr, so it keeps the upper half),
+ * if that half is at least MW_C / 32 bytes; 0 if neither is there. Why: without it, the lanes' partly filled chunks
+ * near the end of the walk sent about 20 lanes to the pool (20 chunks of 16 KiB + 128 freshly touched, about 0.3 MiB
+ * of decode memory on tar__canterbury, lanes/SF.md), while the output buffer still had that much room in other or
+ * retired lanes' chunks. Lanes [0, keep) are the ones already kept in this round of mw_run()'s bookkeeping, lanes
+ * [from, lanes) the ones not yet looked at; the sink (check walks) is never used. Each lane still holds at most one
+ * partly filled room, and a retired lane's room is either left as it was or held by one lane, so the pool bound
+ * ("Pool" above) is unchanged. */
+static int mw_steal(MWalk *W,uint8_t **lo,uint8_t *const *ptr,int keep,int from,int lanes,uint8_t **nlo,uint8_t **nhi) {
+    if(W->nfree) { W->nfree--; *nlo=W->flo[W->nfree]; *nhi=W->fhi[W->nfree]; return 1; }
+    int best=-1;
+    size_t most=0;
+    for(int v=0;v<lanes;v++) {
+        if(v==keep) v=from;
+        if(v>=lanes) break;
+        if(lo[v]!=W->sink && (size_t)(ptr[v]-lo[v])>most) { most=(size_t)(ptr[v]-lo[v]); best=v; }
+    }
+    if(best<0 || most/2<MW_C/32) return 0;
+    *nlo=lo[best]; *nhi=lo[best]+most/2;
+    lo[best]+=most/2;
+    return 1;
+}
+/* CLAUDE 2026-12-19 (lane S): mw_next(): the next piece to walk: the check walks first (short), then the rulers; -1
+ * when none is left. CLAUDE 2026-12-23 (lane SF): this order is what keeps a lane from leaving a ruler chunk for a
+ * check walk (the pool's bound, "Pool" above); `done` is set once none is left. */
 static int mw_next(MWalk *W) {
     while(W->next<W->nsub) {
         int q=W->next++,id=q<W->nv?W->np+q:q-W->nv;
         if(W->start[id]!=UINT32_MAX) return id;
     }
+    W->done=1; /* CLAUDE 2026-12-23 (lane SF) */
     return -1;
 }
+/* CLAUDE 2026-12-19 (lane S): mw_stop(): is r a ruler or the primary row (r = primary mod 2^s)? */
 INV_INLINE uint32_t mw_stop(const MWalk *W,uint32_t r) { return (uint32_t)(((r^W->prim)&W->mask)==0); }
+/* CLAUDE 2026-12-23 (lane SF): the most steps a valid check walk of piece v (from rows[v - np + 1]) can take */
+static inline uint64_t mw_cap(const MWalk *W,int v) { return (uint64_t)(uint32_t)(v-W->np+1)*W->step; }
 /* CLAUDE 2026-12-19 (lane S): visit() with the table addresses in locals. In visit() every byte store through `out`
  * may alias the Jobs record (a char store), so the compiler reloaded j->pk, j->chk or j->map at every step: two loads
  * more per step in the hot loop below, whose speed depends on how many steps fit in the core's window. Same values. */
@@ -705,15 +805,25 @@ INV_INLINE void mw_run(Jobs *j,MWalk *W,const int mode) {
     uint32_t row[MW_LANES],t0[MW_LANES];
     uint8_t *ptr[MW_LANES],*lo[MW_LANES],*ph[MW_LANES];
     int sid[MW_LANES],lanes=0;
+    /* CLAUDE 2026-12-23 (lane SF): a check walk writes into the sink [sink, sh) and takes no chunk; rul counts the
+     * lanes on a ruler piece */
+    uint8_t *const sh=W->sink+MW_C;
     while(lanes<MW_LANES) {
         int s=mw_next(W);
         if(s<0) break;
-        uint8_t *hi;
-        if(!mw_chunk(W,&lo[lanes],&hi)) return;
-        row[lanes]=W->start[s]; sid[lanes]=s; t0[lanes]=0; ptr[lanes]=ph[lanes]=hi;
+        if(s>=W->np) { lo[lanes]=W->sink; ptr[lanes]=ph[lanes]=sh; } /* CLAUDE 2026-12-23 (lane SF): a check walk */
+        else {
+            uint8_t *hi;
+            if(!mw_chunk(W,&lo[lanes],&hi)) return;
+            ptr[lanes]=ph[lanes]=hi;
+            W->rul++;
+        }
+        row[lanes]=W->start[s]; sid[lanes]=s; t0[lanes]=0;
         lanes++;
     }
-    while(lanes && !W->abort) {
+    /* CLAUDE 2026-12-23 (lane SF): and until every ruler piece is walked (was: until every piece is); check walks
+     * still running then are left to mw_finish() */
+    while(lanes && !W->abort && (W->rul || !W->done)) {
         size_t common=SIZE_MAX,t=0;
         for(int i=0;i<lanes;i++) if((size_t)(ptr[i]-lo[i])<common) common=(size_t)(ptr[i]-lo[i]);
         if(lanes==MW_LANES) {
@@ -744,22 +854,50 @@ INV_INLINE void mw_run(Jobs *j,MWalk *W,const int mode) {
         }
         int keep=0;
         for(int i=0;i<lanes;i++) {
-            int live=1;
+            int live=1,chk=sid[i]>=W->np; /* CLAUDE 2026-12-23 (lane SF): chk: a check walk (in the sink) */
             if(mw_stop(W,row[i])) { /* the piece ends at a ruler or at the primary row */
                 uint32_t len=(uint32_t)(ph[i]-ptr[i]);
-                mw_frag(W,ptr[i],sid[i],t0[i],len);
+                if(!chk) mw_frag(W,ptr[i],sid[i],t0[i],len); /* CLAUDE 2026-12-23 (lane SF): ruler pieces only */
                 W->end[sid[i]]=row[i]; W->len[sid[i]]=t0[i]+len;
                 int s=mw_next(W);
-                if(s<0) live=0;
-                else { row[i]=W->start[s]; sid[i]=s; t0[i]=0; ph[i]=ptr[i]; }
+                if(s<0) {
+                    live=0; W->rul-=!chk;
+                    /* CLAUDE 2026-12-23 (lane SF): a retired ruler lane's free room, for mw_steal() */
+                    if(!chk && (size_t)(ptr[i]-lo[i])>=MW_C/32 && W->nfree<MW_LANES) {
+                        W->flo[W->nfree]=lo[i]; W->fhi[W->nfree]=ptr[i]; W->nfree++;
+                    }
+                }
+                else {
+                    row[i]=W->start[s]; sid[i]=s; t0[i]=0;
+                    /* CLAUDE 2026-12-23 (lane SF): a check walk goes on in the sink. A lane that leaves a check walk
+                     * for a ruler piece takes a chunk; a ruler lane keeps its chunk (it never gets a check walk:
+                     * mw_next() hands them out first; were it to, it would leave its chunk, so it is counted out). */
+                    if(s>=W->np) { W->rul-=!chk; chk=1; lo[i]=W->sink; ptr[i]=ph[i]=sh; }
+                    else if(chk) {
+                        uint8_t *hi;
+                        if(!mw_chunk(W,&lo[i],&hi)) return;
+                        ptr[i]=ph[i]=hi;
+                        W->rul++; chk=0;
+                    } else ph[i]=ptr[i];
+                }
             }
             if(live && ptr[i]==lo[i]) { /* the chunk is full: the piece goes on in a new chunk */
                 uint32_t len=(uint32_t)(ph[i]-ptr[i]);
-                mw_frag(W,ptr[i],sid[i],t0[i],len);
-                t0[i]+=len;
-                uint8_t *hi;
-                if(!mw_chunk(W,&lo[i],&hi)) return;
-                ptr[i]=ph[i]=hi;
+                if(chk) {
+                    /* CLAUDE 2026-12-23 (lane SF): a check walk: the sink again; longer than k*step: not valid */
+                    t0[i]+=len;
+                    if(t0[i]>mw_cap(W,sid[i])) { W->abort=1; return; }
+                    ptr[i]=ph[i]=sh;
+                } else {
+                    mw_frag(W,ptr[i],sid[i],t0[i],len);
+                    t0[i]+=len;
+                    uint8_t *hi;
+                    /* CLAUDE 2026-12-23 (lane SF): once the output buffer's chunks are all taken, room from another
+                     * lane first (mw_steal()), a pool chunk only if none has enough; was mw_chunk() alone */
+                    if(W->chunk>=W->nco && mw_steal(W,lo,ptr,keep,i+1,lanes,&lo[i],&hi)) {}
+                    else if(!mw_chunk(W,&lo[i],&hi)) return;
+                    ptr[i]=ph[i]=hi;
+                }
             }
             if(!live) continue;
             row[keep]=row[i]; t0[keep]=t0[i]; ptr[keep]=ptr[i]; lo[keep]=lo[i]; ph[keep]=ph[i]; sid[keep]=sid[i];
@@ -767,8 +905,32 @@ INV_INLINE void mw_run(Jobs *j,MWalk *W,const int mode) {
         }
         lanes=keep;
     }
+    /* CLAUDE 2026-12-23 (lane SF): the check walks still running (all lanes left are check walks: rul == 0) */
+    if(!W->abort)
+        for(int i=0;i<lanes;i++) {
+            W->lrow[W->nleft]=row[i]; W->lsid[W->nleft]=sid[i]; W->llen[W->nleft]=t0[i]+(uint32_t)(ph[i]-ptr[i]);
+            W->nleft++;
+        }
 }
-/* 1 if it inverted the block, 0 if the caller must run the chains instead (nothing of the links is changed then) */
+/* CLAUDE 2026-12-23 (lane SF): mw_finish(): the check walks mw_run() left, after a successful ranking (every row
+ * 0..n is then on the path, so each reaches a ruler or the primary row); 0 if one exceeds k*step steps (a guard: it
+ * cannot on a path). One step at a time: this runs only for walks of more than MW_LANES sampled rows (no P4J frame)
+ * or on damaged rows. */
+static int mw_finish(const Jobs *j,MWalk *W,const int mode) {
+    for(int q=0;q<W->nleft;q++) {
+        uint32_t r=W->lrow[q];
+        uint64_t l=W->llen[q],cap=mw_cap(W,W->lsid[q]);
+        while(!mw_stop(W,r)) {
+            if(l>=cap) return 0;
+            r=visit(j,r,W->sink,mode);
+            l++;
+        }
+        W->end[W->lsid[q]]=r; W->len[W->lsid[q]]=(uint32_t)l;
+    }
+    return 1;
+}
+/* CLAUDE 2026-12-19 (lane S): mask_walk(): 1 if it inverted the block, 0 if the caller must run the chains instead
+ * (nothing of the links is changed then) */
 static int mask_walk(Jobs *j) {
     MSize z=mw_size(j->n,j->count);
     uint8_t *mem=malloc(z.bytes);
@@ -777,6 +939,7 @@ static int mask_walk(Jobs *j) {
     memset(&W,0,sizeof W);
     uint8_t *m=mem;
     W.pool=m; m+=(z.nchunk-z.nco)*MW_C;
+    W.sink=m; m+=MW_C; /* CLAUDE 2026-12-23 (lane SF) */
     W.start=(uint32_t *)(void *)m; m+=(size_t)z.nsub*sizeof(uint32_t);
     W.end=(uint32_t *)(void *)m; m+=(size_t)z.nsub*sizeof(uint32_t);
     W.len=(uint32_t *)(void *)m; m+=(size_t)z.nsub*sizeof(uint32_t);
@@ -785,6 +948,7 @@ static int mask_walk(Jobs *j) {
     W.s=z.s; W.np=z.np; W.nv=z.nv; W.nsub=z.nsub; W.maxfrag=z.maxfrag;
     W.mask=(1u<<z.s)-1u; W.prim=(uint32_t)j->rows[0];
     W.out=j->out; W.n=(size_t)j->n; W.nco=z.nco; W.nchunk=z.nchunk;
+    W.step=(uint32_t)j->step; /* CLAUDE 2026-12-23 (lane SF): mw_cap() */
     /* rulers: the rows r = m 2^s + (primary mod 2^s), 1 <= r <= n, r != primary, in slot m; row 0 in slot np-1 */
     for(int i=0;i<z.np-1;i++) {
         uint32_t r=(uint32_t)i<<z.s|(W.prim&W.mask);
@@ -821,6 +985,8 @@ static int mask_walk(Jobs *j) {
             cur=(int)(e>>z.s); /* < np-1 (e <= n + 1 and the rulers' slots cover 0..n >> s; n + 1 fails below) */
         }
     }
+    /* CLAUDE 2026-12-23 (lane SF): the check walks the ruler phase left (none on a valid P4J frame) */
+    if(good && W.nleft) good=mw_finish(j,&W,j->pk?3:j->wide?2:j->n>MOD?1:0);
     /* the sampled rows: rows[k] must be the row at text position k*step */
     for(int k=1;good && k<j->count;k++) {
         uint32_t r=(uint32_t)j->rows[k],want=(uint32_t)k*(uint32_t)j->step;
@@ -838,8 +1004,10 @@ static int mask_walk(Jobs *j) {
         memcpy(scr,W.out,W.n);
         for(int k=0;k<W.nfrag;k++) {
             const MFrag *f=W.frag+k;
-            if(f->sub>=(uint32_t)z.np) continue; /* a check walk: its bytes are not part of the output */
-            const uint8_t *from=f->lo>=W.out && f->lo<W.out+W.n?scr+(f->lo-W.out):f->lo;
+            /* a check walk: its bytes are not part of the output (CLAUDE 2026-12-23 (lane SF): no longer recorded) */
+            if(f->sub>=(uint32_t)z.np) continue;
+            /* CLAUDE 2026-12-23 (lane SF): from the offset f->at (was the pointer f->lo) */
+            const uint8_t *from=f->at<W.n?scr+f->at:W.pool+(f->at-W.n);
             memcpy(W.out+(W.pos[f->sub]-f->t0-f->len),from,f->len);
         }
     }

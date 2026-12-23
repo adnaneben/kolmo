@@ -1,0 +1,10 @@
+two_blocks policy=7 n=1000000 blocks=4 threads=1 frame=204930 dec_peak=1102922 dec_bound=1121162 slack=18240 ok
+two_blocks policy=7 n=1000000 blocks=4 threads=2 frame=204930 dec_peak=1102922 dec_bound=804846 slack=-298076 FAIL
+two_blocks policy=7 n=1000000 blocks=4 threads=3 frame=204930 dec_peak=1102922 dec_bound=822126 slack=-280796 FAIL
+two_blocks policy=7 n=1000000 blocks=4 threads=4 frame=204930 dec_peak=1102922 dec_bound=829166 slack=-273756 FAIL
+trial_heap: FAIL
+two_blocks policy=7 n=73400320 blocks=2 threads=1 frame=14708665 dec_peak=111897682 dec_bound=112693138 slack=795456 ok
+two_blocks policy=7 n=73400320 blocks=2 threads=2 frame=14708665 dec_peak=111897682 dec_bound=111526310 slack=-371372 FAIL
+two_blocks policy=7 n=73400320 blocks=2 threads=3 frame=14708665 dec_peak=111897682 dec_bound=111788838 slack=-108844 FAIL
+two_blocks policy=7 n=73400320 blocks=2 threads=4 frame=14708665 dec_peak=112049446 dec_bound=112051366 slack=1920 ok
+trial_heap: FAIL

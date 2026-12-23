@@ -1619,7 +1619,10 @@ static size_t j_phase1_heap(const Block *b) {
 }
 /* phase 2: the scratch, plus the n-byte copy b4_inverse() makes itself when it inverts in place (COLUMN without a
  * lag) a column of more than 2^24 bytes in which a symbol occurs more than 2^24 times (inverse.c, `wide`)
- * CLAUDE 2026-12-18 (lane R3): that copy no longer exists (inverse.c K3); the bound is phase 1 plus the scratch. */
+ * CLAUDE 2026-12-18 (lane R3): that copy no longer exists (inverse.c K3); the bound is phase 1 plus the scratch.
+ * CLAUDE 2026-12-23 (lane SF): plus the inverse's own heap (inverse.h b4_inverse_heap()): the ruling set's on two or
+ * more threads, the multi-start walk's on one (lane S), for the larger of the two thread counts a block's inverse
+ * can be given (below). Was "plus the inverse's own heap on 2+ threads" (lane M), stale since lane S. */
 static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
     size_t scratch=0,need=0,largest[16]={0},own=0; /* CLAUDE 2026-12-18 (lane M): own */
     for(unsigned i=0;i<count;i++) {
@@ -1631,8 +1634,19 @@ static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
         if(c>scratch) scratch=c;
         /* CLAUDE 2026-12-18 (lane M): plus the inverse's own heap on 2+ threads (the ruling-set walk's pool and
          * tables, inverse.h b4_inverse_heap(); about 1.2 MiB for 64 MiB at four threads), for the largest block */
+        /* CLAUDE 2026-12-23 (lane SF): the inverse's own heap with EITHER thread count it can be given
+         * (lanes/S-verify-review.md and S-verify-equiv.md, finding 1): decode_chain() runs a block's inverse with
+         * the block's share j_inner(threads, count) while another block is still in phase 1, and with all `threads`
+         * when none is. With two or more blocks and 2 or 3 threads the share is 1, and on one thread b4_inverse()
+         * takes the multi-start walk (inverse.c mask_walk(), lane S) whose pool is larger than the ruling set's at
+         * `threads`; was b4_inverse_heap(len, threads) alone, about 0.4 MB under the measured peak there. Every
+         * inverse runs alone (phase 2 is one block at a time), so the largest over the blocks is enough. */
         size_t len=jobs[i].method==COPIED_COLUMN?read32(jobs[i].in):jobs[i].n;
-        if(c && b4_inverse_heap((int)len,threads)>own) own=b4_inverse_heap((int)len,threads);
+        if(c) {
+            size_t h=b4_inverse_heap((int)len,threads),h1=b4_inverse_heap((int)len,j_inner(threads,count));
+            if(h1>h) h=h1;
+            if(h>own) own=h;
+        }
     }
     for(int j=0;j<threads;j++) need+=largest[j];
     return need+scratch+own;

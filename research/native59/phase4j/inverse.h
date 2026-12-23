@@ -27,6 +27,16 @@
 size_t b4_inverse_scratch(int n);
 /* b4_inverse_heap(n, threads): the heap b4_inverse() allocates itself (malloc) beyond the scratch, at most: the
  * ruling-set walk's pool and tables (inverse.c, "The walk on several threads"), 0 with one thread or n < RULE_MIN.
- * About 1.2 MiB for n = 64 MiB at four threads. If that malloc fails, b4_inverse() walks the chains instead. */
+ * About 1.2 MiB for n = 64 MiB at four threads. If that malloc fails, b4_inverse() walks the chains instead.
+ * CLAUDE 2026-12-23 (lane SF): the contract above is stale since lane S; it is now: the most heap b4_inverse()
+ * allocates itself for a column of n bytes when it is called with `threads` threads (any row count up to 64, any
+ * input, valid or not): with two or more threads (after b4_inverse()'s own clamp) the ruling-set walk's pool and
+ * tables, 0 when n < RULE_MIN (1 MiB); with one thread the multi-start walk's (inverse.c mask_walk(), lane S), 0
+ * when n < MW_MIN (2 MiB). One thread (mw_size() since lane SF, computed): 0.71 MiB at 2 MiB, 0.72 at 8 MiB, 0.85
+ * just below 16 MiB, 0.73 at 16 MiB, 0.87 at 32 MiB, 1.15 at 64 MiB, 1.71 at 128 MiB (lane S: 1.69 to 2.97 MiB); two
+ * threads 0.54 to 1.64 MiB, four 1.05 to 2.15 MiB. It bounds that thread count only, and neither count's figure is
+ * always the larger, so a caller that may run an inverse with different thread counts takes the largest of them
+ * (frame.c j_decode_bound(): the frame's count and the block's share). If that malloc fails, b4_inverse() walks the
+ * chains instead (same bytes). */
 size_t b4_inverse_heap(int n, int threads);
 #endif

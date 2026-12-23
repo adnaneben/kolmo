@@ -1,0 +1,8 @@
+SAME san policy=7 fz_text3m seed=100 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=7 n=3145735 z=615187 blocks=1 [mode 1 R 8 m 3145735]
+SAME san policy=7 fz_pl450 seed=101 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=7 n=5094258 z=1048979 blocks=1 [mode 1 R 8 m 5094258]
+SAME san policy=10 fz_text3m seed=102 threads=1: 60 frames, accepted without CRC 2, accepted with CRC 2, rc s=0 r=0
+FRAME policy=10 n=3145735 z=571412 blocks=1 [mode 1 R 8 m 3145735]
+SAME san policy=10 fz_pl450 seed=103 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=10 n=5094258 z=980168 blocks=1 [mode 1 R 8 m 5094258]

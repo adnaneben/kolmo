@@ -1,0 +1,72 @@
+SAME san_ts policy=7 fz_xml seed=1 threads=1: 60 frames, accepted without CRC 1, accepted with CRC 1, rc s=0 r=0
+FRAME policy=7 n=300000 z=12487 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=7 fz_hubble seed=2 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=7 n=300000 z=174621 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=7 fz_ooffice seed=3 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=7 n=300000 z=153923 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=7 fz_sparse seed=4 threads=1: 60 frames, accepted without CRC 1, accepted with CRC 1, rc s=0 r=0
+FRAME policy=7 n=300000 z=5053 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=7 fz_xml seed=5 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=7 n=300000 z=12487 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=7 fz_ooffice seed=6 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=7 n=300000 z=153923 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=8 fz_xml seed=7 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=8 n=300000 z=12986 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=8 fz_hubble seed=8 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=8 n=300000 z=165207 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=8 fz_ooffice seed=9 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=8 n=300000 z=147211 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=8 fz_sparse seed=10 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=8 n=300000 z=5264 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=8 fz_xml seed=11 threads=2: 30 frames, accepted without CRC 1, accepted with CRC 1, rc s=0 r=0
+FRAME policy=8 n=300000 z=12986 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=8 fz_ooffice seed=12 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=8 n=300000 z=147211 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=9 fz_xml seed=13 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=9 n=300000 z=12580 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=9 fz_hubble seed=14 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=9 n=300000 z=163621 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=9 fz_ooffice seed=15 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=9 n=300000 z=145163 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=9 fz_sparse seed=16 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=9 n=300000 z=5002 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=9 fz_xml seed=17 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=9 n=300000 z=12580 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=9 fz_ooffice seed=18 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=9 n=300000 z=145163 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=10 fz_xml seed=19 threads=1: 60 frames, accepted without CRC 1, accepted with CRC 1, rc s=0 r=0
+FRAME policy=10 n=300000 z=12467 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=10 fz_hubble seed=20 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=10 n=300000 z=162693 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=10 fz_ooffice seed=21 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=10 n=300000 z=143991 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=10 fz_sparse seed=22 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=10 n=300000 z=5001 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=10 fz_xml seed=23 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=10 n=300000 z=12467 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=10 fz_ooffice seed=24 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=10 n=300000 z=143991 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=11 fz_xml seed=25 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=11 n=300000 z=12108 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=11 fz_hubble seed=26 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=11 n=300000 z=162682 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=11 fz_ooffice seed=27 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=11 n=300000 z=143251 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=11 fz_sparse seed=28 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=11 n=300000 z=5026 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=11 fz_xml seed=29 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=11 n=300000 z=12108 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=11 fz_ooffice seed=30 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=11 n=300000 z=143251 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=12 fz_xml seed=31 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=12 n=300000 z=12108 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=12 fz_hubble seed=32 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=12 n=300000 z=162693 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=12 fz_ooffice seed=33 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=12 n=300000 z=143991 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=12 fz_sparse seed=34 threads=1: 60 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=12 n=300000 z=5026 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=12 fz_xml seed=35 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=12 n=300000 z=12108 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]
+SAME san_ts policy=12 fz_ooffice seed=36 threads=2: 30 frames, accepted without CRC 0, accepted with CRC 0, rc s=0 r=0
+FRAME policy=12 n=300000 z=143991 blocks=2 [mode 1 R 16 m 150000] [mode 1 R 16 m 150000]

@@ -20,6 +20,9 @@
 #     heap      Codex's frame_test.c with -DCHECK_HEAP and heap_check.c: peak codec heap <= b4_*_heap() bounds;
 #               CLAUDE 2026-12-17 (lane B): plus trial_heap.c, the same check for policy B4_TRIAL (generated
 #               inputs, and the files in $TRIAL_HEAP_FILES when set)
+#               CLAUDE 2026-12-23 (lane SF): plus trial_heap.c's two_blocks: a 70 MiB word text (two blocks of 35
+#               MiB), policies 7-12, decoded at 1-4 threads, peak <= b4_decode_heap(); and its test-scale twin
+#               (four blocks of 256 KB). p4j-s failed it at 2 and 3 threads (lanes/SF.md)
 #     cli       p4j-a (the bench command line, bench/wrappers/p4b1.c + kwrap.h, compiled against phase4j) in the
 #               native, scalar, x86-64 SSE2 and x86-64 scalar variants, plus the reference p4b1 from phase4b
 #               with the same flags, all into build/p4j/ (the bench copy is a separate, explicit cp);
@@ -27,6 +30,8 @@
 #     damage    (lane C) damage_test.c under ASan+UBSan on the files in $DAMAGE_FILES (not part of the default)
 #               CLAUDE 2026-12-17 (lane E): for every policy in $DAMAGE_POLICIES (default "7 8 9 10 11 12": the
 #               P4J1 run coder and the five PJM policies)
+#               CLAUDE 2026-12-23 (lane SF): plus a generated 2.6 MB input (damage_inputs.py, column above the
+#               one-thread walk's 2 MiB) and damage_rows.c (damaged sampled rows, every frame must be refused)
 #     longrun   CLAUDE 2026-12-17 (lane F): longrun_test.c, native and ASan+UBSan: long runs through every mode and
 #               policy 7-12 (not part of the default; see the function below)
 #   CLAUDE 2026-12-17 (lane E): every equiv_test build also links model/pjm.c ($PJM) and runs part 6 (P4J2 frames,
@@ -129,7 +134,14 @@ heap() {
     run $CC $STD $OPT -Wno-unused-function $INC trial_heap.c $LIBS -o "$d/trial_heap"
     # shellcheck disable=SC2086
     run nice -n 10 "$d/trial_heap" ${TRIAL_HEAP_FILES:-} > "$d/trial_heap.log"
+    # CLAUDE 2026-12-23 (lane SF): trial_heap.log now also holds two_blocks lines (a 70 MiB word text, two blocks,
+    # policies 7-12, decoded at 1-4 threads: the multi-block bound of lanes/S-verify-*.md finding 1)
+    grep -c '^two_blocks.* ok$' "$d/trial_heap.log" | sed 's/^/two_blocks (normal scale): ok lines: /'
     tail -n 1 "$d/trial_heap.log"
+    # CLAUDE 2026-12-23 (lane SF): and its P4J_TEST_SCALE twin, the two-block check only (1 MB, four blocks of 256 KB)
+    run $CC $STD $OPT -DP4J_TEST_SCALE -Wno-unused-function $INC trial_heap.c $LIBS -o "$d/trial_heap_ts"
+    TRIAL_HEAP_TWO=only run nice -n 10 "$d/trial_heap_ts" > "$d/trial_heap_ts.log"
+    tail -n 1 "$d/trial_heap_ts.log"
 }
 cli() {
     W="$WRAP/p4b1.c"
@@ -179,12 +191,29 @@ damage() {
     SAN="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all"
     run $CC $STD $SAN $INC $SELFCHECK damage_test.c $J $LIBS -o "$d/damage_san"
     run $CC $STD $SAN -DP4J_TEST_SCALE $INC $SELFCHECK damage_test.c $J $LIBS -o "$d/damage_san_ts"
+    # CLAUDE 2026-12-23 (lane SF): plus a generated 2.6 MB input (damage_inputs.py) whose column is above the
+    # one-thread multi-start walk's 2 MiB, so that the normal build's one-thread decodes take that walk at full scale
+    # (lane S's three damage files are all smaller; lanes/S-verify-equiv.md nit)
+    [ -f "$d/damage-walk-2600k" ] || run python3 -I "$here/damage_inputs.py" "$d/damage-walk-2600k"
+    DF="${DAMAGE_FILES:?set DAMAGE_FILES} $d/damage-walk-2600k"
     # CLAUDE 2026-12-17 (lane E): one run per policy (damage_test -p)
     for p in ${DAMAGE_POLICIES:-7 8 9 10 11 12}; do
         # shellcheck disable=SC2086
-        run nice -n 10 "$d/damage_san" -p $p -n ${DAMAGE_FLIPS:-200} ${DAMAGE_FILES:?set DAMAGE_FILES}
+        run nice -n 10 "$d/damage_san" -p $p -n ${DAMAGE_FLIPS:-200} $DF
         # shellcheck disable=SC2086
-        run nice -n 10 "$d/damage_san_ts" -p $p -n ${DAMAGE_FLIPS:-200} ${DAMAGE_FILES}
+        run nice -n 10 "$d/damage_san_ts" -p $p -n ${DAMAGE_FLIPS:-200} $DF
+    done
+    # CLAUDE 2026-12-23 (lane SF): damaged SAMPLED ROWS (damage_rows.c, lane S's equivalence check 5b, now permanent):
+    # every stored row of every column block bit-flipped (kept in 1..m), +-1, random, set to the primary row's
+    # value, swapped with the next; CRC recomputed; decoded at 1 and 4 threads; every frame must be refused. Normal
+    # build on the generated 2.6 MB input (the walk at full scale), test-scale build on its first 600,000 bytes
+    # (three blocks, the walk in each), policies $DAMAGE_ROWS_POLICIES (default 7 9 10: the run coder, mix, fast).
+    head -c 600000 "$d/damage-walk-2600k" > "$d/damage-walk-600k"
+    run $CC $STD $SAN $INC damage_rows.c $J $LIBS -o "$d/damage_rows_san"
+    run $CC $STD $SAN -DP4J_TEST_SCALE $INC damage_rows.c $J $LIBS -o "$d/damage_rows_san_ts"
+    for p in ${DAMAGE_ROWS_POLICIES:-7 9 10}; do
+        run nice -n 10 "$d/damage_rows_san" -p $p "$d/damage-walk-2600k"
+        run nice -n 10 "$d/damage_rows_san_ts" -p $p "$d/damage-walk-600k"
     done
 }
 # CLAUDE 2026-12-17 (lane F): long runs (lanes/E-verify.md finding 1). longrun_test.c built with the self-check and

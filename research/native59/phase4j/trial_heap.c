@@ -70,10 +70,61 @@ static int one(const char *name,const uint8_t *x,size_t n) {
     free(f); free(back);
     return bad;
 }
+/* CLAUDE 2026-12-23 (lane SF): FRAMES OF SEVERAL BLOCKS DECODED ON 2+ THREADS (lanes/S-verify-review.md and
+ * S-verify-equiv.md, finding 1: b4_decode_heap() was below the measured peak there, because a block's inverse got
+ * the block's share of one thread while another block was still in phase 1, and on one thread the inverse takes the
+ * multi-start walk, whose pool the bound did not count). A word text of TWO_N bytes (two blocks; normal build: 70
+ * MiB, two blocks of 35 MiB, columns far above the walk's 2 MiB; P4J_TEST_SCALE build: 1 MB, four blocks of 256 KB,
+ * above its 4 KiB), every P4J policy (7-12), packed once at four threads (the bytes do not depend on it), decoded at
+ * 1, 2, 3 and 4 threads: peak <= b4_decode_heap() and the same bytes. */
+#ifdef P4J_TEST_SCALE
+enum { TWO_N=1000000 };
+#else
+enum { TWO_N=70<<20 };
+#endif
+static int two_blocks(void) {
+    static const char *w[]={"the ","of ","and ","a ","to ","in ","is ","you ","that ","it ","he ","was ","for ","on ",
+                            "are ","as ","with ","his ","they ","I ","at ","be ","this ","have ","from ","or ","one ",
+                            "had ","by ","word ","but ","not "};
+    size_t n=TWO_N,cap=b4_bound(n);
+    uint8_t *x=malloc(n),*f=malloc(cap),*back=malloc(n);
+    int bad=0;
+    if(!x || !f || !back) return 1;
+    for(size_t i=0;i<n;) {
+        const char *s=w[rnd()%32];
+        for(;*s && i<n;s++) x[i++]=(uint8_t)*s;
+        if(!(rnd()&15) && i<n) x[i++]=(uint8_t)(rnd()%10==0?'\n':'0'+rnd()%10);
+    }
+    for(int policy=B4_P4J;policy<=B4_PJM_AUTO && !bad;policy++) {
+        size_t z=b4_pack(x,n,f,cap,policy,4);
+        if(!z) { printf("two_blocks policy=%d: pack failed\n",policy); return 1; }
+        for(int t=1;t<=4;t++) {
+            size_t bound=b4_decode_heap(f,z,n,t);
+            begin_probe();
+            int rc=b4_unpack(f,z,back,n,t);
+            size_t used=atomic_load(&peak)-initial;
+            int ok=!rc && live==initial && used<=bound && !memcmp(back,x,n);
+            printf("two_blocks policy=%d n=%zu blocks=%u threads=%d frame=%zu dec_peak=%zu dec_bound=%zu slack=%lld %s\n",
+                   policy,n,(unsigned)((n+read32(f+8)-1)/read32(f+8)),t,z,used,bound,(long long)bound-(long long)used,
+                   ok?"ok":"FAIL");
+            if(!ok) bad=1;
+        }
+    }
+    free(x); free(f); free(back);
+    return bad;
+}
 int main(int argc,char **argv) {
     static const size_t sizes[]={63,64,1023,1024,65536,131072,131073,262143,262144,700000,1048576,1048577,
                                  3000000,4194304,4194305,5000000};
     int bad=0;
+    /* CLAUDE 2026-12-23 (lane SF): TRIAL_HEAP_TWO=only runs the two-block check alone (the test-scale twin) */
+    const char *only=getenv("TRIAL_HEAP_TWO");
+    if(only && !strcmp(only,"only")) {
+        bad=two_blocks();
+        printf("trial_heap: %s\n",bad?"FAIL":"every two-block frame decoded within b4_decode_heap (threads 1-4)");
+        return bad;
+    }
+    bad|=two_blocks(); /* CLAUDE 2026-12-23 (lane SF) */
     uint8_t *x=malloc(5000000);
     for(unsigned s=0;s<sizeof sizes/sizeof *sizes;s++)
         for(int k=0;k<5;k++) {

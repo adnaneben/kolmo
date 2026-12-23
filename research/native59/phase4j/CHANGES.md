@@ -1960,5 +1960,69 @@ ids too. bench.py (BENCH_REPS=3, 30 files, one thread, S2 against S2 + this, bac
 Lane S result (bench.py BENCH_REPS=3, 30 files, one thread, p4j-r4g against p4j-s back to back, rows
 `bench/rows-p4j-s.tsv`): decode cycles per byte fast 131.2 -> 123.9 (codec 18: 124.5), runs 73.0 -> 67.1, lite 79.9 ->
 73.9, mix 101.0 -> 95.1, strong 183.2 -> 177.4, auto 131.7 -> 124.6; the same bytes, encode unchanged, decode memory
-+1 MiB. Fast's lead over codec 18 (0.5%) is under the 0.6% noise limit. build.sh damage (ASan+UBSan): 37,878
++1 MiB [CLAUDE 2026-12-23 (lane SF), correction: measured in these rows, the one-thread decode peak footprint
+per file moved by -0.02 to +0.83 MiB (median +0.31, largest on webster), in every preset; the bound
+b4_inverse_heap(n, 1) was 1.69 to 2.97 MiB; see lane SF].
+Fast's lead over codec 18 (0.5%) is under the 0.6% noise limit. build.sh damage (ASan+UBSan): 37,878
 damaged frames refused, as in round 4.
+
+## Lane SF, 2026-12-23 (round 5): lane S's review findings fixed (same bytes)
+
+CLAUDE 2026-12-23 (lane SF). Input: the three reviews of lane S (`lanes/S-verify-review.md`, `S-verify-equiv.md`,
+`S-verify-cycles.md`). Start p4j-s (b95df2f3); result branch `claude/p4j-sf` (local). Report:
+`native-perf-20261217/lanes/SF.md`. Decoder, tests and documents only: frames byte-identical to p4j-s.
+
+**SF1, frame.c `j_decode_bound()`: a true bound for frames of 2+ blocks on 2-3 threads (major).** A block's inverse
+runs with the block's share `j_inner(threads, count)` while another block is still in phase 1, and with all threads
+when none is; with two or more blocks and 2 or 3 threads the share is one thread, where `b4_inverse()` takes lane S's
+multi-start walk, whose pool the bound did not count (it took `b4_inverse_heap(len, threads)` only). Now the larger of
+the two counts' figures. The new two-block check in `trial_heap.c` (build.sh heap: a 70 MiB word text, two blocks,
+policies 7-12, threads 1-4; and a test-scale twin with four blocks) fails on p4j-s (peak 371,372 bytes over the bound
+at 2 threads, 108,844 at 3) and passes here (smallest slack 576 bytes); the review's heapb on its mix70m input,
+policies 7-12, threads 1-4, and on 1 MB inputs at test scale: 72 of 72 within the bound.
+
+**SF2, inverse.c `mask_walk()`: valid frames no longer fall back to the chains (major).** The check walks (one per
+sampled row, to verify the rows' positions) wrote their discarded bytes into pool chunks, and the pool held one
+chunk per sampled row for them; on valid inputs with long check walks (long equal runs under sampled rows, periodic
+text) the pool ran out near the end and the chains walked the whole block again (+8.7 to +10.1% decode
+cycles against p4j-r4g in the review, +44% instructions on a period-128 string, +26% cycles on one of lane SF's
+inputs). Now the check walks write into one shared sink chunk and take no chunk;
+`mw_run()` stops when every ruler piece is walked, and a check walk still running then is finished after the
+ranking (`mw_finish()`), with a guard of k * step steps for the walk from rows[k]. The pool is MW_LANES + 2 chunks
+whatever the row count, and the comment shows that the ruler pieces of a valid frame never need more than MW_LANES
+of it, so a valid frame never falls back (malloc failure aside). The acceptance argument now also states why the
+path's rows are distinct and why the check walk follows the path (lanes/S-verify-review.md finding 5).
+Measured (verify-sf/fallback_inputs.sh: 51 inputs built to make lane S fall back, policies 7 and 10, one thread,
+minimum of 7 decodes, against p4j-r4g): no inverse falls back; the placed-run, all-rows and ruler-cluster inputs
+decode 2.0 to 24% faster than p4j-r4g (lane S: up to +26%), the (7 i mod 256) period strings of 17-67 MB 6 to 45%
+faster (lane S +17 to +51%). Not done: that column kind at 8.9 MB (+9.1 to +22.4%) and period 128 at 3 MB (+2.7 to
++2.9%). Those are not fallbacks but the 32-lane walk on a column that rotates through P regions of the links; fewer
+lanes help there and hurt on larger columns (lanes/SF.md section 2).
+
+**SF3, inverse.c: less decode memory at one thread.** `MFrag` holds a 32-bit offset instead of a pointer (24 -> 16
+bytes); once the output buffer's chunks are all taken, a ruler lane whose chunk is full takes the room a retired lane
+left, or half of another lane's free room (`mw_steal()`), before a pool chunk (each lane still holds one room, so the
+pool bound is unchanged). `b4_inverse_heap(n, 1)` is now 0.71 MiB at 2 MiB, 0.85 just below 16 MiB, 0.87 at 32 MiB,
+1.15 at 64 MiB, 1.71 at 128 MiB (lane S: 1.69 to 2.97 MiB). Sizing it for the frame's row count instead of 64 rows
+would save 576 bytes, so it stays at 64 rows. tar__canterbury, fast, one thread: decode peak footprint 17.31 -> 16.95
+MiB (codec 18 17.00; max RSS 18.03 -> 17.67-17.69 against 17.72): lane S's one new crossing of codec 18 is gone.
+
+**SF4, documents and tests.** inverse.h's contract for `b4_inverse_heap()` and frame.c's comment on
+`j_decode_bound()` describe the code again; lane S's "+1 MiB" decode memory (here, in lane S's section, and in
+lanes/S.md) is corrected with the measured figures; lane S's helpers carry tags. build.sh damage adds a generated
+2.6 MB input (`damage_inputs.py`, column above the walk's 2 MiB, so the normal build's one-thread decodes take the
+walk) and the damaged-sampled-rows test of lane S's equivalence check (`damage_rows.c`, now permanent).
+
+Tests (all on this tree): build.sh equiv with the pinned totals (part 6 15,549,277 / 7,005,801; part 5 26,335,271),
+suite, ttest, heap (every frame within its bound; two_blocks 24 of 24 at both scales); build.sh damage under
+ASan+UBSan: the round-4 files 37,878 damaged frames refused as before, the new 2.6 MB input 22,401 refused,
+damage_rows 7,608 damaged-row decodes all refused, no sanitizer report; model/test.sh 13 of 13; panel_cmp against
+p4j-s, policies 7-12, threads 1 and 4: ALL SAME, 360 cases; the checkers' inputs and lane SF's (121 inputs, 411
+input-policy cases): frames identical to p4j-s, decoded exactly at 1, 2, 3 and 4 threads; the review's inv_diff
+(test scale, normal scale, ends) and fz (test scale, normal scale, PJM round trips) against p4j-r4g under ASan+UBSan:
+498 of 498 PASS, 40 of 40 and 640 of 640 SAME, no report, and no valid column at or above 2 MiB fell back.
+
+Result (bench.py BENCH_REPS=3, 30 files, one thread, p4j-s against p4j-sf back to back, A/A arm p4j-s fast again;
+rows `bench/rows-p4j-sf.tsv`): decode cycles per byte runs 67.64 -> 67.23, lite 74.28 -> 74.30, mix 94.76 -> 95.19,
+fast 124.00 -> 123.79 (codec 18 124.44), strong 177.54 -> 177.07, auto 124.64 -> 124.77: all within the 0.6% noise
+limit (A/A -0.08%); same bytes; decode peak footprint per file -0.45 to +0.02 MiB (median -0.13).
