@@ -2656,3 +2656,43 @@ Bench (bench.py BENCH_REPS=3, both orders, A/A; most sessions above load 4): 1T 
 in the quiet one, 73.50 -> 72.44 c/B), fast +0.04% (124.38 -> 124.14 quiet), mix +0.59% (at the 0.6% line);
 instructions fast -0.82%, mix -0.93%, lite +0.11%; 4T within +0.5%. The fast target (<= 122 c/B) and the lite target
 (<= 72.0) are not met; details and the options left in lanes/D1.md.
+
+## Lane G2, 2026-12-24 (round 6): lite's split guard, version 2 (lite frames of 32-64 MiB inputs change)
+
+CLAUDE 2026-12-24 (lane G2). Report `.../native-perf-20261217/lanes/G2.md`; plan `plan/ROUND6.md` section 8 (there
+"lane G"; the round-2 names claude/p4j-g, bench/bin/p4j-g and lanes/G.md are not this lane's). Base `claude/p4j-r6p0`
+(8cd0cc35). Findings addressed: RF-verify M1 (the guard missed its targets out of sample), M2 (rel_i64_delta_36M kept
+where the split is better), M3 (lite encode +0.67%), N1-N3.
+
+1. **Held-out set first** (commit 84ca7ed2, before any tuning): `probes-g2/heldgen.py` (74 inputs of 32-64 MiB, fixed
+   seed "lane-G2-heldout-2026-12-24"; kinds: shared chunks, bin-8 and tail placement, short pieces, self-repeats for the
+   copy prefilter, transforms, inputs built against lane RF's fixed points, near copies, controls, ABA patterns) and
+   `heldout.sha256` (`digests.py check` verifies). Not used for any choice below.
+2. **Oracle** (`probes-g2/oracle.py`, `logs/oracle-tune.tsv`): 186 tuning inputs (lane RF's sets and RF-verify's 38
+   inputs, as measured by RF and RF-verify) labelled keep / split / both by this lane's bar against p4j-sf (lite bytes
+   <= 1.04x, encode and decode instructions <= 1.10x, peaks not above p4j-sf's + 1 MiB, at 1 and 4 threads): 102 keep,
+   55 split, 29 both.
+3. **frame.c** (`lite_keep_one()` and new helpers, the call in `j_enc_split()`): see the comment "LITE'S SPLIT GUARD,
+   VERSION 2". Lane L's rule first (the guard only where lane L gives one block); the probe-table scan (2048 windows of
+   32 positions at content-seeded places; the whole input read at every 32nd position; Bentley-McIlroy with the roles
+   swapped); rule 1 an LZ77-parse cost estimate (keep when the cut costs >= 5.6%), rule 2 (repeats nearly everywhere),
+   rule 3 (the copy prefilter's prefix test). Integer arithmetic (Mitchell's log2 and 2^x). N2: the answer never
+   depends on the allocation (a static spare under a mutex when mmap fails). Lane RF's rg_* helpers removed.
+4. **Tuning-set result** (`probes-g2/evalc.py`, frozen guard): 186 inputs, 6 false splits (diffgen 334, 341 and
+   unrel_wav_xml miss the instruction or peak bar through a trial-mode change, not bytes; npyrev and xray1: halves
+   related by a transform; rel_fastq_seqonly: estimate 4.6%, under 5.6%), 2 false keeps (logtmpl, rel_hubble_bgr:
+   p4j-sf's frame where the split was as good).
+
+5. **Differential** (`probes-g2/g2diff.py`, p4j-sf / p4j-r5 / p4j-rf / p4j-g2, lite, threads 1 and 4): tuning set
+   right on 178 of 186 (p4j-rf 160), lite bytes against p4j-sf +0.15% (p4j-rf +1.37%, p4j-r5 +8.44%); HELD-OUT set
+   (74, first used here) right on 68 (p4j-rf 54), bytes +1.43% (p4j-rf +3.36%, p4j-r5 +9.67%). Held-out false splits:
+   two halves related by a transform (+ constant) and one with deletions every 20 bytes. Every frame decoded; changed
+   frames also at 1-16 threads and by p4j-sf and p4j-r4g.
+6. **Proofs**: panel_cmp vs p4j-rf ALL SAME (360); base differential (diffgen 0-399 + vgen, policies 7-12, threads 1
+   and 4) 5,134 of 5,136 cases identical to p4j-rf, the 2 others lite on vgen:rel_fastq_seqonly_44M (the exception);
+   equiv pinned totals; suite; ttest; ttest big aborts as documented; heap; damage 37,878 / 22,401 / 0; model 13/13;
+   TSan 0 warnings (`probes-g2/tests_g2.sh`, `tsan_g2.sh`).
+7. **Bench** (two sessions, opposite orders, load 23-35: cycles unproven): panel bytes and peaks identical to the base
+   for every preset; lite encode instructions +0.12-0.14% against p4j-r6p0, +0.20-0.22% against p4j-r5; per file the
+   guard costs more than lane RF's on webster and akiyo (about 62 and 51 M instructions per run, two runs per encode),
+   nothing on devstral (lane L cuts first).
