@@ -2047,3 +2047,15 @@ that change are lite webster and akiyo at 1 and 4 threads: 6,678,158 -> 6,913,76
 8,943,811 (+2.82%), lite's total 78,043,555 -> 78,524,113 (+0.62%, bsc default 78,935,358). Encoder peak at one
 thread (footprint): webster 234.0 -> 147.2 MiB, akiyo 194.3 -> 133.9; decoder peak webster 167.4 -> 127.5, akiyo
 154.7 -> 105.0. The new frames decode with the unmodified p4j-sf and p4j-r4g binaries.
+
+**T2, frame.c `pack_j()` (and `j_seq()`): blocks coded one after another are placed back to back.** With one thread
+block i's work area now starts right after the payloads of blocks 0..i-1, so the final payload move shifts every
+payload by tmax - table bytes and touches no new page of the output buffer (was: block i at base + i*block, moved down
+over untouched pages: +9.3 MiB on devstral, +3.3 on webster as two blocks, +9.7 on four16 as two). Frames identical to
+T1 (panel, policies 7-12, threads 1 and 4: 360 of 360). Encoder peak at one thread (ledger): devstral 197.1 -> 187.8
+MiB in every preset, lite webster 146.3 -> 144.8, lite four16 265.4 -> 256.0.
+Tried and dropped: returning the sorter's freed buffers to the system after each sort (malloc_zone_pressure_relief());
+on this macOS the allocator keeps freed large blocks resident and counted in the footprint, and the call released
+0 bytes (probe in lanes/T.md; with MallocLargeCache=0 in the environment a free returns them, so it is the allocator's
+large-block cache). That stale memory (devstral: block 0's 23.5 MiB of sorter buffers at block 1's sort) can only be
+removed where it is allocated, in sort.c (lane V's step 6).

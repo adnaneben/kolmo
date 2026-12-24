@@ -1323,6 +1323,12 @@ static size_t encode_task(const Block *b) {
     size_t extra=b->auto_mode>=2 && !b->lag && n>=1024 ? DICT*sizeof(uint32_t) : 0;
     return 5*n+(sorter>extra?sorter:extra);
 }
+/* CLAUDE 2026-12-24 (lane T): are a P4J frame's blocks coded one after another on the calling thread? Yes with one
+ * thread (kolmo_par_for() with one thread runs them in order on the caller too). pack_j() then places each block's
+ * payload right after the previous one (T2b). */
+static int j_seq(int threads) {
+    return threads<=1;
+}
 /* At most one job per worker. Keep the largest costs, including ties. */
 static void reserve(size_t largest[16],int threads,size_t cost) {
     for(int j=0;j<threads && cost;j++) if(cost>largest[j]) {
@@ -1400,8 +1406,10 @@ static void *crc_main(void *arg) {
     c->raw=p4j_crc_raw(c->src,c->n);
     return NULL;
 }
+/* CLAUDE 2026-12-24 (lane T): `seq` added: 1 when the blocks are coded one after another on the calling thread (T2b
+ * above). pack_limited() passes j_seq(). */
 static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int threads,size_t budget,size_t need,
-                     Block *jobs,int version) {
+                     Block *jobs,int version,int seq) {
     /* CLAUDE 2026-12-18 (lane L): the blocks plan_encode() made (j_enc_split()): block = the first job's length, the
      * equal split. Was count = j_enc_count(n), block = j_block(n). */
     unsigned block=n?jobs[0].n:0,count=n?(unsigned)((n+block-1)/block):0;
@@ -1414,7 +1422,18 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
         if(!tmp) return 0;
         base=tmp;
     }
-    for(unsigned i=0;i<count;i++) jobs[i].out=base+(size_t)i*block;
+    /* CLAUDE 2026-12-24 (lane T): T2b, BLOCKS CODED ONE AFTER ANOTHER ARE PLACED BACK TO BACK. When the blocks run in
+     * order on one worker (`seq`: one thread), block i's work area now starts right after the payloads of blocks
+     * 0..i-1 (base + their z), instead of at base + i*block. Why: the payload move below then shifts every payload by
+     * the same small amount (tmax - table bytes) and touches no new page of the output buffer; before, block i's
+     * payload sat at base + i*block and was moved down over the (so far untouched) pages between the payloads, which
+     * added up to n - z bytes to the process's footprint at its very end (the ledger: devstral +9.3 MiB, webster as
+     * two blocks +3.3, four16 as two +9.7; lanes/T.md). The area still has the block's n_i bytes: sum of z_j (j < i)
+     * + n_i <= n, because every payload is at most its block's size, so it fits where the old layout fitted (cap >=
+     * tmax + n, or the n-byte staging buffer). Blocks only ever write inside their own n_i bytes, so nothing earlier
+     * is overwritten. With several workers the blocks run at once and keep the fixed layout. Same frame either way:
+     * the move below copies the same payloads in the same order. Was: always base + i*block. */
+    if(!seq) for(unsigned i=0;i<count;i++) jobs[i].out=base+(size_t)i*block;
     /* CLAUDE 2026-12-18 (lane P): P6, the input's CRC beside the encoder (at least three threads, n >= CRC_PAR bytes;
      * with two, the block's job and P5's prefilter thread already use both):
      * a second thread computes r(0, src) (crc.h p4j_crc_raw()) while the blocks are coded; the check value is then
@@ -1432,7 +1451,15 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
      *     int crc_par=threads>2 && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc); */
     int busy=(threads<(int)count?threads:(int)count)*j_inner(threads,count);
     int crc_par=threads>2 && busy<threads && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc);
-    kolmo_par_for(threads,(int)count,encode,jobs);
+    if(seq) { /* CLAUDE 2026-12-24 (lane T): T2b, in block order, each placed after the previous payloads */
+        size_t at=0;
+        for(unsigned i=0;i<count;i++) {
+            jobs[i].out=base+at;
+            encode(jobs,(int)i,0);
+            if(jobs[i].failed) break; /* reported below */
+            at+=jobs[i].z;
+        }
+    } else kolmo_par_for(threads,(int)count,encode,jobs);
     if(crc_par) pthread_join(crc.th,NULL);
     size_t table=HEADER,z;
     for(unsigned i=0;i<count;i++) {
@@ -1490,7 +1517,7 @@ static size_t pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,i
     size_t need=plan_encode(src,n,policy,threads,jobs);
     if(!src || !out || cap<HEADER || need==SIZE_MAX || need>budget) return 0;
     /* CLAUDE 2026-12-17 (lane C); (lane E) PJM policies write version 2 */
-    if(policy>=B4_P4J) return pack_j(src,n,out,cap,threads,budget,need,jobs,policy==B4_P4J?1:2);
+    if(policy>=B4_P4J) return pack_j(src,n,out,cap,threads,budget,need,jobs,policy==B4_P4J?1:2,j_seq(threads)); /* CLAUDE 2026-12-24 (lane T): j_seq() */
     unsigned block=policy==B4_SMALL?SMALL:LARGE;
     unsigned count=(unsigned)((n+block-1)/block);
     size_t start=HEADER+count*ENTRY;
