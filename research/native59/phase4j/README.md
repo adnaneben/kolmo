@@ -314,3 +314,26 @@ W". No format change: every frame is byte-identical to p4j-sf's (panel 360 of 36
 | `copy.h` | `expand()`: profiler wrapper; `expand_body()` copies 16 bytes at a time (`copy_back()`, byte loop under `P4J_SCALAR`) and runs plain literals through a loop that reads the slot only for ESCAPE tokens; `reduce_step()`: lane P's fast literal loop with one bound and one store per literal |
 | `model/pjm.c` | `choose_depths()`: the counting pass without a branch per run (four tables) |
 | `probes-w/` | new: pfcount (prefilter counters), expcheck (expand/reduce against phase4b, every distance 1-100), pftime, ab, wdiff (differential proof against a reference binary) |
+
+## Round 5 merged: lanes V (sort), W (copy loop, lite encoder), U (decoder input release), T (lite blocks) and the integration (lane R5)
+
+CLAUDE 2026-12-24 (lane R5). Report `.../native-perf-20261217/lanes/R5.md`; change record `CHANGES.md`, sections
+"Lane S", "Lane SF" (the round's base, `claude/p4j-sf`), "Lane V", "Lane W", "Lane U", "Lane T", "Lane R5". No new
+frame or stream version. Frames: policies 7 and 9-12 byte-identical to p4j-sf on every input tested; lite (policy 8)
+now writes two equal blocks for every input of more than 32 MiB and at most 64 MiB (lane T), frames every decoder since
+lane L reads.
+
+| file | status |
+|---|---|
+| `sort.c` | lane V: integer levels classify word-parallel without a histogram (`classify_ids()`) and take their symbol counts from the parent's naming bits (`counts_from_heads()`); same suffix array |
+| `copy.h`, `prof.h`, `model/pjm.c` | lane W (section above) |
+| `frame.c` (decoder), `frame.h`, `cli.c`, `kwrap_p4j.h` (new) | lane U: `b4_unpack_ex()` with an input release after phase 1; the command line (kwrap_p4j.h) unmaps the compressed file there when it is 1 MiB or more |
+| `frame.c` (encoder), `trial_heap.c`, `FORMAT.md` | lane T: lite's split (`j_enc_split()` takes the policy), payloads placed back to back when blocks run in order (`pack_j()`'s `seq`), lite's blocks one after another with every thread (`j_seq()`); trial_heap's two_blocks checks the encoder bound too |
+| `transform_big.c` (new), `build.sh` | lane R5: `ttest` also runs Codex's large ramps without the work-array assertion that phase4j's inverse no longer satisfies (CHANGES.md "Lane R5") |
+| `probes-v/`, `probes-w/`, `probes-u/`, `probes-t/`, `probes-r5/` | the lanes' probes and logs; probes-r5: the integration's differential proof against p4j-sf and lane T's binary, TSan, the stacking table |
+
+One thread, 30 panel files, encode / decode cycles per input byte (development rows, not timing; one session with
+A/A, CHANGES.md "Lane R5"): lite 92.67 / 74.55 -> 88.26 / 73.90 (bytes +0.62%, peaks 234 / 167 -> 186 / 121 MiB);
+mix 108.31 / 95.23 -> 106.22 / 95.49 (same bytes; decoder peak 167 -> 161); fast 122.12 / 124.11 -> 119.92 / 124.28
+(same bytes; decoder peak 168 -> 162); codec 18 124.16 / 125.08. Fast's decode against codec 18 is still a tie that
+rests on one file (5.2% slower without corpus-grp3.bzip2.zip).

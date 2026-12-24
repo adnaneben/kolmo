@@ -1,0 +1,14 @@
+# CLAUDE 2026-12-24 (lane R5): Codex's `ttest big` (phase4b/transform_test.c run with an argument) built against each
+# branch's phase4j sort.c + inverse.c (git archive of research/native59/phase4j; flags as build.sh ttest) and run once.
+# "pass" = all five large ramps passed; "abort" = assert(a[rows[0]]==a[0]) failed at the first ramp (2^24 - 1, period 2,
+# 2 threads), AFTER the inverse's exact-output assertion had passed (the decode was correct).
+claude/p4j-a     pass
+claude/p4j-r2    pass
+claude/p4j-r3    pass
+claude/p4j-m     abort   (lane M: compact links and the ruling-set walk; merged in round 4)
+claude/p4j-r4g   abort
+claude/p4j-s     abort
+claude/p4j-sf    abort   (lanes/V.md; probes-v/logs/base_ttest_big.log)
+claude/p4j-r5    abort   (final-ttest-big-codex.log)
+transform_big.c (Codex's five ramps with every behavioural check, without that assertion; Codex's thread counts and
+1 and 4) at claude/p4j-r5: 15 of 15 pass (final-ttest.log)

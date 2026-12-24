@@ -17,6 +17,7 @@
 #     suite     Codex's phase4b/frame_test.c linked against phase4j: frame rows compared with Codex's committed
 #               evidence (phase4b/evidence/final-threads.csv), native and -DP4J_SCALAR
 #     ttest     Codex's phase4b/transform_test.c (exhaustive binary strings 0..15 bytes) against phase4j's sorter
+#               CLAUDE 2026-12-24 (lane R5): plus transform_big.c (Codex's large ramps without the layout assertion)
 #     heap      Codex's frame_test.c with -DCHECK_HEAP and heap_check.c: peak codec heap <= b4_*_heap() bounds;
 #               CLAUDE 2026-12-17 (lane B): plus trial_heap.c, the same check for policy B4_TRIAL (generated
 #               inputs, and the files in $TRIAL_HEAP_FILES when set)
@@ -123,6 +124,13 @@ suite() {
 ttest() {
     run $CC $STD $OPT $INC sort.c inverse.c "$root/src/algo/par.c" "$root/tests/independence/oracle.c" "$b/transform_test.c" -lpthread -o "$d/ttest"
     run nice -n 10 "$d/ttest"
+    # CLAUDE 2026-12-24 (lane R5): and "ttest big" as phase4j can pass it: transform_big.c runs Codex's five large
+    # ramps (16 MiB - 1 to 128 MiB) at Codex's thread counts and at 1 and 4, with every behavioural check of
+    # transform_test.c's large() (column, sampled rows, inverse, inverse in place) but without its white-box
+    # assertion a[rows[0]] == a[0] on P4B1's work-array layout, which phase4j's inverse has not kept since lane M
+    # (`ttest big` aborts there at p4j-m, p4j-r4g, p4j-s and p4j-sf; lanes/R5.md). About 1.2 GB of memory.
+    run $CC $STD $OPT $INC transform_big.c sort.c inverse.c "$root/src/algo/par.c" -lpthread -o "$d/transform_big"
+    run nice -n 10 "$d/transform_big"
 }
 heap() {
     run $CC $STD $OPT -DCHECK_HEAP -Wno-unused-function $INC heap_check.c $LIBS "$root/tests/independence/inputs.c" "$b/frame_test.c" -o "$d/heap"

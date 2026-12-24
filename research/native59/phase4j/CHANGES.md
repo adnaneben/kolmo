@@ -2067,7 +2067,7 @@ encode wall table), `logs/`.
 
 Found on the way (not this lane's code): `ttest big` (Codex's transform_test.c, `large(2^24-1, 2, 2 threads)`) aborts
 at `assert(a[rows[0]]==a[0])` after `b4_inverse()`, with this sort.c and identically with p4j-sf's sort.c; the
-decoder (inverse.c, lanes S/SF) is the place to look. Proofs and numbers: lanes/V.md; logs in probes-v/logs/.
+decoder (inverse.c, lanes S/SF) is the place to look. [CLAUDE 2026-12-24 (lane R5): not a decoder defect: the assertion is a white-box check of P4B1's work-array layout, failing since lane M after the exact-output check; see "Lane R5" and transform_big.c.] Proofs and numbers: lanes/V.md; logs in probes-v/logs/.
 
 ## Lane W, 2026-12-24 (round 5): copy loop, expand and the lite encoder (same bytes)
 
@@ -2106,7 +2106,7 @@ ASan+UBSan 37,878 refused, no report; model/test.sh 13 of 13; panel_builds (scal
 
 Result (bench.py BENCH_REPS=3, one thread, 30 files, two sessions at load 3.5-6.5 in opposite orders, rows
 `bench/rows-p4j-w-2.tsv` and `-3.tsv`; A/A spread 1-3%): lite encode 99.09 -> 94.73 c/B (-4.4%, -1,174 Mc), above the
-A/A spread in both sessions; every other preset's encode and every decode within the noise (decode instructions -0.3
+A/A spread in both sessions [CLAUDE 2026-12-24 (lane R5): re-measured on a quiet machine (load 1.4-1.6, A/A +0.03%): lane W's own binary -2.24% (-558 Mc), the merged build -2.36%; see "Lane R5"]; every other preset's encode and every decode within the noise (decode instructions -0.3
 to -1.9%, encode -0.3 to -0.6%). pjcyc lite encode (model alone, 33 strings) 43.21 -> 41.90 c/B. Memory unchanged
 (ru_maxrss within 16 KiB, peak footprint within 0.08 MiB). Not reached: users_noindex_16k.db at x1.00-1.01 of p4j-r4
 (x1.035 lite: its prefilter runs to the 7/8 cap and gives up, the rule lane R4F restored), xml-1m and loghub-1m lite
@@ -2233,3 +2233,72 @@ part 5 26,335,271 (unchanged); suite both, ttest pass; heap and trial_heap ok (t
 model/test.sh 13/13; TSan (probes-t/tsan.sh) 32 MiB+1, 48 MiB, 64 MiB at policies 8-10, 4 and 8 threads: 18 ok,
 0 warnings; mem4 (probes-r4/mem4.sh): lite four16 382.2/402.1 -> 254.4/272.0 MiB at 1T/4T, wa 385.0/399.5 ->
 230.0/243.0, devstral 195.5/290.5 -> 186.7/194.3; other policies unchanged except the one-thread devstral (T2, -9).
+
+## Lane R5, 2026-12-24: integration of round 5 (lanes V, W, U, T merged, in that order)
+
+CLAUDE 2026-12-24 (lane R5). Branch `claude/p4j-r5` (local, not pushed). Start `claude/p4j-sf` (c7f28c23; ROUND5.md
+section 8: the base of round 5). Merges, one commit each: V `61608acb` (claude/p4j-v 68b2dfaa: sort.c, probes-v/),
+W `7841a02c` (claude/p4j-w 572ba5ad: copy.h, prof.h, model/pjm.c, README, model/DESIGN.md, probes-w/), U `98cdcf74`
+(claude/p4j-u 6040d5c7: frame.c decoder, frame.h, cli.c, kwrap_p4j.h, damage_test.c, build.sh comment, FORMAT.md,
+probes-u/), T `95e607c3` (claude/p4j-t 212b6b5b: frame.c encoder, trial_heap.c, FORMAT.md, probes-t/). The only
+textual conflicts were the appended "Lane V/W/U/T" sections of this file (kept, in merge order); frame.c merged
+without conflict, and the frame.c/FORMAT.md change of the T merge is exactly lane T's own diff (hunk bodies compared).
+Every other lane-owned file is byte-identical to its lane's branch (sort.c = V's; copy.h, prof.h, model/ = W's; cli.c,
+kwrap_p4j.h, frame.h, damage_test.c = U's; trial_heap.c = T's; inverse.c, inverse.h = p4j-sf's). Report with all
+tables: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/R5.md`.
+
+New in this lane: `transform_big.c` and `build.sh ttest` running it (below), `probes-r5/` (the integration's
+differential proof `r5diff.py` + `r5diff_sum.py`, `tsan_r5.sh`, the stacking table `stack.py`, peak and bench helpers,
+logs). No codec code changed by this lane.
+
+**Proofs after each merge** (logs in probes-r5/logs/): V: panel_cmp against p4j-sf (policies 7-12, threads 1 and 4)
+ALL SAME 360; equiv pinned totals in six builds; V's headline re-measured (integer levels' classify + recount, ns/B,
+p4j-sf -> merged, 3 alternated rounds: webster 0.47 -> 0.30, akiyo 0.31 -> 0.21, devstral 0.99 -> 0.74, fastq 0.47 ->
+0.37, owid_co2.db 0.51 -> 0.43, AppleGothic 0.59 -> 0.39; lane V: 0.50 -> 0.31 ...). W: panel_cmp ALL SAME 360; equiv
+(parts 1-3 equal, prefilter 5,989 inputs, pinned totals); model/test.sh 13 of 13; W's headline: lite encode, p4j-sf ->
+lane W's own binary -2.24% and -> the merged +V+W build -2.36% (A/A +0.03%, rows-p4j-r5-wcheck.tsv, load 1.4-1.6): the
+merge kept the saving (lane W's -4.4% came from sessions with a 1-3% A/A spread). U: panel_cmp ALL SAME 360; the 30
+files x policies 7-12 decoded exactly at 1, 2, 3, 4, 8, 16 threads through the release shell (1,080); heap (143
+probes, two_blocks 24); damage ASan+UBSan 37,878 + 22,401 refused, damage_rows 0 of 7,608 accepted, no report;
+b4_unpack_ex's frame 20,768 bytes (-fstack-usage, as lane U required); U's headline, fast one-thread decoder peak
+(max of 3, footprint MiB, p4j-sf -> merged): webster 167.69 -> 161.48, akiyo 155.31 -> 147.16, devstral gguf 142.39 ->
+119.53 (lane U: 161.45, 147.13, 119.52).
+
+**Proofs after T, at the final tree** (T is the frames-changing lane): lane T's whole differential set (panel, four16,
+wa, r4fv, vgen, diffgen 0-377: 444 inputs, policies 7-12, threads 1 and 4, 5,328 cases) on the integrated build
+(probes-r5/r5diff.py): 5,202 frames identical to p4j-sf; the 126 that change are all policy 8 (lite) on 32-64 MiB
+inputs; EVERY frame (5,328 of 5,328) is byte-identical to lane T's own binary's (bench/bin/p4j-t); every decode exact;
+every changed frame read exactly by p4j-sf and p4j-r4g. Frames identical at 1, 2, 3, 4, 8 and 16 threads and decoded
+exactly at each: 30 panel files + four16 + wa-64M + wa-32M+1, policies 7-12 (198 cases). TSan (probes-r5/tsan_r5.sh)
+at 4 and 8 threads, policies 7-12, 32 MiB+1, 48 MiB, 64 MiB and webster (the release path): 48 of 48 ok, 0 warnings.
+Base proofs: equiv six builds part 6 15,549,277 / 7,005,801, part 5 26,335,271 (unchanged: at test scale lite's split
+has no range); suite and suite_scalar identical to phase4b's evidence; ttest exhaustive pass; transform_big 15 of 15;
+heap (143 probes) and trial_heap (threads 1, 2, 4; two_blocks 84 ok lines); damage 37,878 + 22,401 refused,
+damage_rows 0 of 7,608 accepted, no sanitizer report; model/test.sh 13 of 13.
+
+**`ttest big`** (Codex's transform_test.c with an argument) aborts at `assert(a[rows[0]]==a[0])`, as lane V reported.
+Bisected (probes-r5/logs/ttest-big-bisect.log): it passes at p4j-a, p4j-r2 and p4j-r3 and aborts since lane M (round 4),
+always AFTER the exact-output assertion: it is a white-box check of P4B1's inverse work array (one 32-bit link per row,
+the primary slot a copy), a layout phase4j's inverse no longer has (compact links, ruling-set and multi-start walks). Not
+a decoder defect: `transform_big.c` (new) runs Codex's five ramps with every behavioural check, including the second
+inverse in place on the used work array that the assertion protected, at Codex's thread counts and at 1 and 4: 15 of 15
+pass. `build.sh ttest` now runs it after Codex's exhaustive part; phase4b is not edited.
+
+**Stacking, one thread** (bench.py BENCH_REPS=3, KW_THREADS=1, 30 files, all 18 arms alternated file by file in one
+session by probes-v/bench_alt.sh, load 1.2-1.9; rows `bench/rows-p4j-r5-stack.tsv`; A/A lite -0.12% / +0.11%, fast
+-0.05% / -0.13% enc / dec; development rows, not timing), encode / decode cycles per byte and largest peak footprint:
+
+| preset | p4j-sf | +V | +W | +U | +T = p4j-r5 | r5 vs sf |
+|---|---|---|---|---|---|---|
+| lite | 92.67 / 74.55 | 92.69 / 74.27 | 90.36 / 74.02 | 90.12 / 74.15 | **88.26 / 73.90** | enc -4.75%, dec -0.87%; bytes +0.62%; peaks 234.0 / 167.4 -> 186.2 / 120.7 MiB |
+| mix | 108.31 / 95.23 | 108.24 / 95.35 | 106.06 / 95.03 | 106.06 / 95.16 | **106.22 / 95.49** | enc -1.93%, dec +0.27%; same bytes; peaks 233.9 / 167.3 -> 233.9 / 161.0 |
+| fast | 122.12 / 124.11 | 122.09 / 125.04 | 119.79 / 124.86 | 119.82 / 124.94 | **119.92 / 124.28** | enc -1.81%, dec +0.14%; same bytes; peaks 233.8 / 167.7 -> 233.8 / 161.5 |
+
+codec 18 in the same session: 124.16 / 125.08, 77,450,761 bytes. Fast against codec 18 (F1): all 30 files decode
+-0.64% (a tie inside the 0.6% rule, carried by corpus-grp3.bzip2.zip); without that file fast decodes 5.15% SLOWER and
+encodes 3.81% slower than codec 18 (p4j-sf: 5.01% / 5.72%). F1 is not won. No file's one-thread peak (encode or
+decode, lite, mix, fast) rose by more than 0.1 MiB. Four threads, max over the panel (max of 3, footprint MiB, p4j-sf
+-> p4j-r5): lite encoder 290.5 -> 195.0 (devstral; ROUND5's target 150 not met), lite decoder 169.5 -> 123.4, mix
+decoder 169.3 -> 163.1, fast decoder 171.0 -> 164.7 (webster). mem4: lite four16 384.3/404.7 -> 255.8/271.9 MiB
+encoder at 1T/4T (codec 18 376.3/395.5), decoder 275.6/278.3 -> 194.4/197.8; wa-64M encoder 383.8/399.5 ->
+228.3/241.4, decoder 271.0/273.5 -> 194.5/196.7.
