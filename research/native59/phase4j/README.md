@@ -301,3 +301,16 @@ inputs and the two 64 MiB inputs (60 of 60, at 1 and 4 threads), 48 new differen
 than with P7 (mix 16,437,750 bytes); encoder peak 382-383 MiB at one thread (codec 18 376) and 388-403 MiB at four
 (codec 18 397); decoder 275-281 MiB (codec 18 275 / 286). So the round-3 open item (encoder memory of one 64 MiB block
 of mixed content) is open again at one thread. Panel: same bytes, cycles within noise.
+
+## Lane W (round 5): copy loop, expand and the lite encoder
+
+CLAUDE 2026-12-24 (lane W). Report `.../native-perf-20261217/lanes/W.md`; change record `CHANGES.md`, section "Lane
+W". No format change: every frame is byte-identical to p4j-sf's (panel 360 of 360, lane R4F/R4G's differential set
+1,890 of 1,890, R4G-verify's 32-64 MiB inputs 84 of 84).
+
+| file | status |
+|---|---|
+| `prof.h` | stage PS_EXPAND (the decoder's copy stage) |
+| `copy.h` | `expand()`: profiler wrapper; `expand_body()` copies 16 bytes at a time (`copy_back()`, byte loop under `P4J_SCALAR`) and runs plain literals through a loop that reads the slot only for ESCAPE tokens; `reduce_step()`: lane P's fast literal loop with one bound and one store per literal |
+| `model/pjm.c` | `choose_depths()`: the counting pass without a branch per run (four tables) |
+| `probes-w/` | new: pfcount (prefilter counters), expcheck (expand/reduce against phase4b, every distance 1-100), pftime, ab, wdiff (differential proof against a reference binary) |

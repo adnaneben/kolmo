@@ -157,7 +157,21 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
             unsigned stop=fast_end<check?fast_end:check;
             if(stop>pause) stop=pause;
             if(tags && i<stop && used<=lim) {
-                do {
+                /* CLAUDE 2026-12-24 (lane W): W2, FEWER INSTRUCTIONS PER LITERAL in lane P's loop (same slots, tags,
+                 * candidates, copies and output bytes; same exits). Lane P's loop kept `used` and tested i < stop and
+                 * used <= lim after every byte, and wrote every literal as two stores and a compare-add (z[used] = c,
+                 * z[used+1] = 0, used += 1 + (c == ESCAPE)). A plain literal adds 1 to both i and used, so between
+                 * two ESCAPE bytes used = i + delta with delta fixed, and "used <= lim at the top of the next
+                 * iteration" is "i < i0 + (lim - used0) + 1". So the loop now writes z[i + delta] = c, keeps one bound
+                 * end = min(stop, i + (lim - used) + 1), and recomputes delta and end only after an ESCAPE byte (rare
+                 * outside binary data; its second output byte 0 is written there). used = i + delta again on every
+                 * exit. Bytes at and above z[used] are not part of the result (lane P's loop left a 0 there that the
+                 * next byte overwrote); every caller reads z[0..used) only. Unsigned arithmetic: delta = used - i
+                 * wraps, and i + delta = used exactly. Was the do { ... } while(i<stop && used<=lim) loop with
+                 * z[used]=c; z[used+1]=0; used+=1u+(c==ESCAPE); in place of the literal part below. */
+                unsigned delta=used-i,end=stop-i<=lim-used?stop:i+(lim-used)+1;
+                int copied=0;
+                for(;;) {
                     unsigned h=slot_of(a);
                     uint32_t e=dict[h],t=tag64(x+i);
                     dict[h]=i|t;
@@ -165,21 +179,30 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
                     if(back && (e&~pmask)==t && ld64(x+back+MIN_COPY-8)==ld64(x+i+MIN_COPY-8) && x[back]==x[i]) {
                         unsigned len=match_len(x+back,x+i,n-i);
                         if(len>=MIN_COPY) {
+                            used=i+delta;
                             z[used++]=ESCAPE;
                             unsigned v=len-MIN_COPY+1;
                             while(v>=128) { z[used++]=(uint8_t)(128|(v&127)); v>>=7; }
                             z[used++]=(uint8_t)v;
                             i+=len;
                             valid=0;
+                            copied=1;
                             break;
                         }
                     }
                     uint8_t c=x[i];
-                    z[used]=c; z[used+1]=0;
-                    used+=1u+(c==ESCAPE);
+                    z[i+delta]=c;
                     a=roll6(a,x[i-6],c);
                     i++;
-                } while(i<stop && used<=lim);
+                    if(c==ESCAPE) { /* the escaped literal's 0; then used = i + delta and the bound again */
+                        z[i+delta]=0;
+                        delta++;
+                        unsigned u=i+delta;
+                        end=u>lim?i:stop-i<=lim-u?stop:i+(lim-u)+1;
+                    }
+                    if(i>=end) break;
+                }
+                if(!copied) used=i+delta;
                 continue;
             }
             /* CLAUDE 2026-12-18 (lane L): L1 TAGGED SLOTS AND WORD COMPARES (same output, fewer cycles). Was:
@@ -243,7 +266,55 @@ static unsigned reduce_until(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *di
 static unsigned reduce(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap) {
     return reduce_until(x,n,z,dict,cap,UINT32_MAX);
 }
+/* CLAUDE 2026-12-24 (lane W): expand() is now a wrapper that charges the decoder's copy stage to the profiler's
+ * PS_EXPAND (prof.h; no code at all unless built with -DP4J_PROF). expand_body() is the decoder itself. */
+#include "prof.h"
+static int expand_body(const uint8_t *z,unsigned m,uint8_t *x,unsigned n,uint32_t *dict);
 static int expand(const uint8_t *z,unsigned m,uint8_t *x,unsigned n,uint32_t *dict) {
+    P4J_PROF_IN(PS_EXPAND);
+    int r=expand_body(z,m,x,n,dict);
+    P4J_PROF_OUT();
+    return r;
+}
+/* CLAUDE 2026-12-24 (lane W): W1, THE DECODER'S COPY AND LITERAL LOOPS (same verdicts in the same order, same bytes;
+ * equiv_test part 3 compares expand() with Codex's phase4b/copy.h on every input and on damaged streams, and
+ * probes-w/expcheck.c on copies of every distance 1..80 and lengths 64..300).
+ *  1. Copies (copy_back() below). Codex's loop copied one byte at a time, x[i++] = x[back++]. At a distance d = i -
+ *     back below 8 every byte is read from a byte stored d steps earlier (a store-to-load forwarding wait, several
+ *     cycles per byte at d = 1, which is how the encoder codes a run of one byte value: the slot of six equal bytes
+ *     holds the previous position); at any distance it costs about a cycle per byte. copy_back() writes the same
+ *     bytes 16 at a time.
+ *  2. Literals. A run of plain literals (bytes other than ESCAPE) now goes through a loop of its own: per byte only
+ *     the slot store dict[slot] = i, the output byte and the rolling hash. The slot's old value (the copy source) is
+ *     loaded only for an ESCAPE token, the only place it is used; the tests at the top of the main loop (i < n, i
+ *     >= 6, valid, at < m) are replaced by one count, run = min(m - at, n - i), checked against the same two bounds
+ *     afterwards in Codex's order (at == m ends the loop, then i >= n refuses).
+ * Was: the main loop below handled every token, with back = dict[h] loaded at every position i >= 6. */
+static inline void copy_back(uint8_t *dst,unsigned d,unsigned L) {
+    /* dst[k] = dst[k-d] for k = 0 .. L-1 in increasing order (Codex's byte loop), d >= 1, L >= MIN_COPY = 64. The
+     * result is periodic: dst[j] = dst[j-d] for every j in [0, L), hence dst[j] = dst[j-D] for every multiple D of d
+     * once j - D + d >= 0. Choose D = d when d >= 16, else the smallest multiple of d that is at least 16 (16..30),
+     * and s = D - d (0..15). Bytes 0 .. s-1 are written one at a time from the d source bytes before dst (their
+     * values, dst[k] = dst[(k mod d) - d], need no byte written by this copy). From k = s on, 16-byte chunks: chunk
+     * k reads dst[k-D .. k-D+16), which lies below dst+k (D >= 16, so the two ranges never overlap and memcpy is
+     * defined) and at or above dst-d (k >= s), all final already; the value is right because k >= s. The last chunk
+     * ends exactly at L (it may rewrite bytes with the same values), so nothing is written past dst+L and nothing is
+     * read before dst-d. The scalar build (-DP4J_SCALAR) keeps Codex's byte loop, so both forms are tested. */
+#ifdef P4J_SCALAR
+    const uint8_t *src=dst-d;
+    for(unsigned k=0;k<L;k++) dst[k]=src[k]; /* the byte loop */
+#else
+    unsigned D=d,k=0;
+    if(d<16) {
+        const uint8_t *src=dst-d;
+        D=d*((15+d)/d);
+        for(unsigned j=0;k<D-d;k++) { dst[k]=src[j]; j=j+1==d?0:j+1; }
+    }
+    for(;k+16<=L;k+=16) memcpy(dst+k,dst+k-D,16);
+    if(k<L) memcpy(dst+L-16,dst+L-16-D,16);
+#endif
+}
+static int expand_body(const uint8_t *z,unsigned m,uint8_t *x,unsigned n,uint32_t *dict) {
     unsigned i=0;
     uint32_t a=0;
     int valid=0; /* CLAUDE 2026-12-17 C6: a == hash6(x+i-6) whenever valid */
@@ -252,6 +323,21 @@ static int expand(const uint8_t *z,unsigned m,uint8_t *x,unsigned n,uint32_t *di
         unsigned back=0;
         if(i>=6) {
             if(!valid) { a=hash6(x+i-6); valid=1; }
+            /* CLAUDE 2026-12-24 (lane W): W1 item 2, the literal loop (see above). Each pass is one iteration of
+             * Codex's loop for a plain literal: slot of the hash, slot = i, x[i] = c, rolling hash, i++, at++. */
+            unsigned run=m-at<n-i?m-at:n-i,k=0;
+            while(k<run) {
+                unsigned c=z[at+k];
+                if(c==ESCAPE) break;
+                dict[slot_of(a)]=i+k;
+                x[i+k]=(uint8_t)c;
+                a=roll6(a,x[i+k-6],(uint8_t)c);
+                k++;
+            }
+            i+=k; at+=k;
+            if(at==m) break;     /* Codex's loop ends here: the result is i == n ? 0 : -1 below */
+            if(i>=n) return -1;  /* Codex's test at the top of the next iteration */
+            /* z[at] is ESCAPE: the token goes on as in Codex's loop */
             unsigned h=slot_of(a);
             back=dict[h];
             dict[h]=i;
@@ -280,7 +366,9 @@ static int expand(const uint8_t *z,unsigned m,uint8_t *x,unsigned n,uint32_t *di
             shift+=7;
         } while(last&128);
         if(!last || v+MIN_COPY-1>n-i) return -1;
-        for(unsigned j=0;j<v+MIN_COPY-1;j++) x[i++]=x[back++];
+        /* CLAUDE 2026-12-24 (lane W): W1 item 1, copy_back(). Was: for(j < v+MIN_COPY-1) x[i++] = x[back++]; */
+        copy_back(x+i,i-back,v+MIN_COPY-1);
+        i+=v+MIN_COPY-1;
         valid=0; /* CLAUDE 2026-12-17 C6: the window jumped */
     }
     return i==n?0:-1;

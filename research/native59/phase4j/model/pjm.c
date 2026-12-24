@@ -501,10 +501,35 @@ static void bisect(const uint64_t *w, const int *syms, int lo, int hi, unsigned 
 static int choose_depths(const uint8_t *x, size_t n, uint8_t *depth, uint64_t *run_count, uint8_t *heads) {
     memset(depth, 8, 256);
     uint64_t w[256] = {0}, runs = 0;
-    unsigned prev = 256;
-    for (size_t i = 0; i < n; i++) {
-        unsigned c = x[i];
-        if (c != prev) { w[c]++; runs++; prev = c; }
+    /* CLAUDE 2026-12-24 (lane W): W3a, THE COUNTING PASS WITHOUT A BRANCH PER RUN (same w[] and runs, so the same tree
+     * and the same bytes in every preset). Lane D's loop was
+     *     unsigned prev = 256; for (i < n) { c = x[i]; if (c != prev) { w[c]++; runs++; prev = c; } }
+     * Its branch is taken once per run, where the predictor cannot know it (the panel's columns have 0.06 to 1 runs
+     * per byte); lane J measured this pass with the initialisation at 3.5 of lite's 41.9 encode cycles per byte
+     * (DESIGN.md 7.1, before lane J; lane J did not change it). Now every byte adds (x[i] != x[i-1]) to its own
+     * value's count (x[0] counts 1, as prev = 256 did): w[c] = the number of i with x[i] = c and i = 0 or x[i] !=
+     * x[i-1], which is lane D's count, and runs = the sum of w. Four tables used in turn (i mod 4 from i = 1) keep
+     * the read-modify-writes of one value apart: inside a run every byte hits the same cell, and with one table each
+     * add would wait for the store before it. 4 KiB on the stack; a table counts at most n/4 + 1 < 2^31 heads. */
+    {
+        uint32_t t[4][256];
+        memset(t, 0, sizeof t);
+        if (n) {
+            t[0][x[0]] = 1;
+            size_t i = 1;
+            for (; i + 4 <= n; i += 4) {
+                const unsigned p = x[i - 1], a = x[i], b = x[i + 1], c = x[i + 2], d = x[i + 3];
+                t[0][a] += a != p;
+                t[1][b] += b != a;
+                t[2][c] += c != b;
+                t[3][d] += d != c;
+            }
+            for (; i < n; i++) t[0][x[i]] += x[i] != x[i - 1];
+        }
+        for (int c = 0; c < 256; c++) {
+            w[c] = (uint64_t)t[0][c] + t[1][c] + t[2][c] + t[3][c];
+            runs += w[c];
+        }
     }
     *run_count = runs;
     for (int c = 0; c < 256; c++) heads[c] = w[c] != 0;

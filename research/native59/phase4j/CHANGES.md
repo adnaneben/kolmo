@@ -2065,3 +2065,46 @@ encode wall table), `logs/`.
 Found on the way (not this lane's code): `ttest big` (Codex's transform_test.c, `large(2^24-1, 2, 2 threads)`) aborts
 at `assert(a[rows[0]]==a[0])` after `b4_inverse()`, with this sort.c and identically with p4j-sf's sort.c; the
 decoder (inverse.c, lanes S/SF) is the place to look. Proofs and numbers: lanes/V.md; logs in probes-v/logs/.
+
+## Lane W, 2026-12-24 (round 5): copy loop, expand and the lite encoder (same bytes)
+
+CLAUDE 2026-12-24 (lane W). Start p4j-sf (c7f28c23); result branch `claude/p4j-w` (local). Report:
+`native-perf-20261217/lanes/W.md`. Every frame is byte-identical to p4j-sf's.
+
+**W0, prof.h and copy.h: a PS_EXPAND profiler stage.** `expand()` is a wrapper that charges the decoder's copy stage to
+PS_EXPAND (no code without -DP4J_PROF); `expand_body()` is the decoder. New probe `probes-w/pfcount.c`: the prefilter's
+counters (positions, candidates, tag hits, 8-byte checks passed, copies, literals, escapes) and the decoder's copies by
+distance class, each checked against copy.h.
+
+**W1, copy.h `expand_body()`: 16-byte copies and a literal loop.** A copy was one byte at a time (`x[i++] = x[back++]`);
+`copy_back()` now writes it in 16-byte chunks: at a distance d >= 16 straight, below 16 after s = D - d single bytes,
+where D is the smallest multiple of d that is at least 16 (the copy is periodic, so x[j] = x[j-D]; the chunks never
+overlap their source; the last chunk ends exactly at the copy's end). The scalar build keeps the byte loop. A run of
+plain literals goes through its own loop (slot store, output byte, rolling hash); the slot's old value is loaded only
+for an ESCAPE token, and the per-token tests become one count min(m - at, n - i), checked against the same bounds in
+Codex's order afterwards. Same verdicts in the same order on every input (equiv_test part 3; probes-w/expcheck.c,
+6,552 inputs with copies at every distance 1-100 and 30,642 damaged streams, native, scalar and ASan+UBSan).
+
+**W2, copy.h `reduce_step()`: lane P's fast literal loop with one bound.** Between two ESCAPE bytes `used = i + delta`
+with delta fixed, so the loop writes `z[i + delta]` and tests one bound end = min(stop, i + (lim - used) + 1) instead of
+`i < stop && used <= lim` and two stores per literal; delta and the bound are recomputed only after an ESCAPE byte.
+Same slots, tags, candidates, copies and output bytes, same exits (`used` is set again on every exit). Bytes at and
+above z[used] are no longer zeroed; every caller reads z[0..used) only.
+
+**W3a, model/pjm.c `choose_depths()`: the counting pass without a branch per run.** Every byte adds (x[i] != x[i-1]) to
+its value's count, in four tables used in turn (so that a run does not chain read-modify-writes of one cell); w[] and
+runs are lane D's, so the tree and the bytes are the same in every preset.
+
+Proofs (all against bench/bin/p4j-sf): panel_cmp policies 7-12, threads 1 and 4, ALL SAME 360 cases; lane R4F/R4G's
+differential inputs 0-377 (probes-r4f/diffgen.py), policies 7-11: 1,890 of 1,890 identical (probes-w/wdiff.py);
+R4G-verify's 28 inputs of 32-64 MiB, policies 8-10: 84 of 84; build.sh equiv pinned totals in all six builds (part 6
+15,549,277 / 7,005,801, part 5 26,335,271), suite, ttest, heap and trial_heap (threads 1, 2, 4); damage under
+ASan+UBSan 37,878 refused, no report; model/test.sh 13 of 13; panel_builds (scalar, x86-64, x86-64 scalar) ALL SAME.
+
+Result (bench.py BENCH_REPS=3, one thread, 30 files, two sessions at load 3.5-6.5 in opposite orders, rows
+`bench/rows-p4j-w-2.tsv` and `-3.tsv`; A/A spread 1-3%): lite encode 99.09 -> 94.73 c/B (-4.4%, -1,174 Mc), above the
+A/A spread in both sessions; every other preset's encode and every decode within the noise (decode instructions -0.3
+to -1.9%, encode -0.3 to -0.6%). pjcyc lite encode (model alone, 33 strings) 43.21 -> 41.90 c/B. Memory unchanged
+(ru_maxrss within 16 KiB, peak footprint within 0.08 MiB). Not reached: users_noindex_16k.db at x1.00-1.01 of p4j-r4
+(x1.035 lite: its prefilter runs to the 7/8 cap and gives up, the rule lane R4F restored), xml-1m and loghub-1m lite
+encode -5% (-0.1% and -0.6%: their cost is the block and B2 trial sorts).
