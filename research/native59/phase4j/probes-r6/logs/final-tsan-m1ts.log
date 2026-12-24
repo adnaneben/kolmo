@@ -1,0 +1,21 @@
+start 2026-12-24T22:52:49Z load 10.37 8.39 10.74: env TMP_T=/private/tmp/claude-501/s/022577916842/scratchpad/r6/tsan-ts TSAN_FLAGS=-DP4J_TEST_SCALE -DPJM_SEG_BYTES=4096 SIZES=1048577 3145728 sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-m1/tsan.sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-r6/logs/final-tsan-m1ts.out
+tsan n=1048577 policy=8 threads=2 frame=240378 ok
+tsan n=1048577 policy=8 threads=4 frame=240378 ok
+tsan n=1048577 policy=8 threads=8 frame=240378 ok
+tsan n=1048577 policy=9 threads=2 frame=237658 ok
+tsan n=1048577 policy=9 threads=4 frame=237658 ok
+tsan n=1048577 policy=9 threads=8 frame=237658 ok
+tsan n=1048577 policy=10 threads=2 frame=235019 ok
+tsan n=1048577 policy=10 threads=4 frame=235019 ok
+tsan n=1048577 policy=10 threads=8 frame=235019 ok
+tsan n=3145728 policy=8 threads=2 frame=709294 ok
+tsan n=3145728 policy=8 threads=4 frame=709294 ok
+tsan n=3145728 policy=8 threads=8 frame=709294 ok
+tsan n=3145728 policy=9 threads=2 frame=701176 ok
+tsan n=3145728 policy=9 threads=4 frame=701176 ok
+tsan n=3145728 policy=9 threads=8 frame=701176 ok
+tsan n=3145728 policy=10 threads=2 frame=693033 ok
+tsan n=3145728 policy=10 threads=4 frame=693033 ok
+tsan n=3145728 policy=10 threads=8 frame=693033 ok
+ThreadSanitizer warnings: 0
+rc=0 end 2026-12-24T22:53:29Z load 11.50 8.92 10.83

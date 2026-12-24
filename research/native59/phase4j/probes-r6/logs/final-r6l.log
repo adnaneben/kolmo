@@ -1,0 +1,34 @@
+start 2026-12-24T23:39:59Z load 3.63 4.93 7.05: sh -c sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-r6l/build.sh' r6l && sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-r6l/run.sh' check
+built r6l
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/container__kennedy-xls: 4 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/tar__canterbury: 8 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/exe__ooffice-x86: 12 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db: 16 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/users_noindex_16k.db: 20 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf: 24 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/genomics__srr835775: 28 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/img8__hubble: 32 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-16k: 36 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m: 40 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/loghub_all.log: 44 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032: 48 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k: 52 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/columnar/corpus/dev/owid_energy.snappy_v2_nodict.parquet: 56 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-16k: 60 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m: 64 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64: 68 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/weights__bf16-10mb: 72 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/ooffice: 76 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db: 80 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_337e58bc_digital_govt_architecture_2022.12.cff: 84 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/sys_69071005_AppleGothic.ttf.ttf: 88 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq: 92 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/lzw/corpus/dev/p07_ectl_search_loupe@2x.giflib.gif: 96 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/lzw/corpus/dev/corpus-grp3.bzip2.zip: 100 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/mp3/corpus/dev/real-brew-test.mp3: 104 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/akiyo_cif.y4m: 108 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/columnar/corpus/dev/owid_co2.uncompressed.feather: 112 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster: 116 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/weights/corpus/dev/real_devstral_vblk0.gguf: 120 checks
+R6L PASS 393 checks
+rc=0 end 2026-12-24T23:40:20Z load 2.88 4.68 6.91

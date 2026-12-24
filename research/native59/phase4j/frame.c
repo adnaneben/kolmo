@@ -38,7 +38,8 @@ static void write32(uint8_t *p,uint32_t x) {
  * and free with the same arguments. fz_free() also takes the buffer's byte count (unused today) so that a later body
  * can release large buffers by munmap without a size table (plan/ROUND6.md, lane M1 step 2: "no stale pages"). M1
  * owns the bodies this round; the call sites stay where they are. Decoder allocations, the small fixed ones and lane
- * RF's rg_alloc() (an mmap already) are not routed through them. Same bytes, same heap, same order of calls. */
+ * RF's rg_alloc() (an mmap already) are not routed through them. Same bytes, same heap, same order of calls.
+ * [CLAUDE 2026-12-24 (lane R6): rg_alloc() is gone; lane G2's guard maps its table by g2_alloc(), also not via fz_*.] */
 /* CLAUDE 2026-12-24 (lane M1) M1-2: NO STALE PAGES, as sort.c's sx_alloc(): an encoder buffer of FZ_MAP bytes or more
  * (1 MiB) is an anonymous mapping (zero pages: fz_calloc()'s contract holds) and fz_free() unmaps it with the byte
  * count every call site passes (lane P0). Why: a freed large block stays resident in the macOS allocator's cache and is
@@ -519,7 +520,8 @@ static unsigned trial_sample_capped(unsigned n) {
  * a split every decoder since lane C accepts (j_valid_block(): count <= j_count(n) = 2, block <= J_ONE). The
  * test-scale build has J_ONE = J_BIG, so the new branch never fires there. Was: lite followed lane L's rule.
  * [CLAUDE 2026-12-24 (lane RF): so every decoder that reads lite's one-block frames reads these (FORMAT.md, "Encoder
- * block count", lane RF note). Lane RF guards this split: lite_keep_one() above.] */
+ * block count", lane RF note). Lane RF guards this split: lite_keep_one() above.]
+ * [CLAUDE 2026-12-24 (lane R6): since lane G2 (guard version 2) lite_keep_one() is BELOW, just before j_enc_split().] */
 /* CLAUDE 2026-12-24 (lane G2): LITE'S SPLIT GUARD, VERSION 2 (ROUND6.md section 8, there "lane G"; lanes/RF-verify.md
  * finding M1, minors M2 and M3, nits N1-N3). lite_keep_one(x, n) says whether a 32-64 MiB input should NOT be cut in
  * two for lite. It is asked only when lane L's rule (j_enc_split() below) gives one block: when lane L cuts, p4j-sf's

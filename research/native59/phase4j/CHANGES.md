@@ -2696,3 +2696,46 @@ where the split is better), M3 (lite encode +0.67%), N1-N3.
    for every preset; lite encode instructions +0.12-0.14% against p4j-r6p0, +0.20-0.22% against p4j-r5; per file the
    guard costs more than lane RF's on webster and akiyo (about 62 and 51 M instructions per run, two runs per encode),
    nothing on devstral (lane L cuts first).
+
+## Lane R6, 2026-12-24: integration of round 6 (lanes M1, E1, D2, D1, G2 merged, in that order)
+
+CLAUDE 2026-12-24 (lane R6). Branch `claude/p4j-r6` (local, not pushed). Start `claude/p4j-r6p0` (8cd0cc35, lane P0;
+plan/ROUND6.md section 5). Report with all tables: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/
+lanes/R6.md`. Merges, one commit each: M1 `b50f6af2` (claude/p4j-m1 f73911a2; no conflict, the tree equals lane M1's),
+E1 `07023e1a` (claude/p4j-e1 1779aec5), D2 `ccc5d652` (claude/p4j-d2 fa462362: records and probes only; merged because
+probes-r6l/ is self-contained: it builds against the merged ../sort.c, src/algo/par.c and the panel lists), D1
+`4d40de0b` (claude/p4j-d1 9fd780cf), G2 `87d75d5c` (claude/p4j-g2 0e4b83a8). The only textual conflicts were the
+appended sections of this file and README.md (kept, in merge order). frame.c, sort.c, copy.h, inverse.c/.h,
+model/pjm.c/.h and FORMAT.md after each merge carry exactly the lane's own hunks (probes-r6/hunkcmp.sh); the machine
+code of every function a lane changed equals the lane's own binary (probes-r6/fncmp.py, logs/fnsteps.log). No lane was
+left out and no merge needed a code change. This lane's own code edits: three comment lines (frame.c twice,
+heap_check.c: lane P0's notes on rg_alloc() and on lite_keep_one()'s place, now lane G2's g2_alloc()); the text of the
+command line built from this commit equals the measured one.
+
+Frames: policies 7 and 9-12 byte-identical to p4j-rf on every input tested; lite (policy 8) equals p4j-rf except on
+inputs of more than 32 MiB and at most 64 MiB, where it equals lane G2's binary byte for byte (lane G2's guard).
+
+**Proofs** (logs in probes-r6/logs/; R6.md section 4): after E1 (tree 07023e1a): heap, equiv (pinned totals), panel_cmp
+against p4j-rf at 1, 2, 4, 8, 16 threads ALL SAME 900. After D1 (tree 4d40de0b): heap, damage (37,878 + 22,401 refused,
+damage_rows 0 of 7,608 accepted, no sanitizer report), equiv, panel_cmp ALL SAME 360. Final: equiv (part 5 26,335,271,
+part 6 15,549,277, test scale 7,005,801, in every build), suite (frame rows = phase4b's evidence), ttest (+ transform_big;
+`ttest big` aborts at transform_test.c:48 as R5.md section 6 records), heap (143 probes, exheap 432 + 384), damage (same
+totals), model/test.sh 13 of 13, vab (E1's vabproofs.sh), probes-r6l check; panel_cmp p4j-rf vs p4j-r6 at 1, 2, 4, 8,
+16 threads ALL SAME 900; panel_threads.sh per policy 7-12 at 1, 2, 3, 4, 8, 16 threads ALL SAME (30 files each);
+probes-d1/threads.sh (frames of p4j-r6p0, p4j-r4g, p4j-sf decoded by p4j-r6 at 1-16 threads) 3,240 of 3,240 exact;
+TSan 0 warnings (tsan_r5.sh at 4 and 8 threads, tsan_e1.sh, M1's test-scale twin, tsan_g2.sh); differential
+(probes-r6/r6diff.py, policies 7-12, threads 1 and 4): diffgen 0-399 + vgen 428 inputs, 5,136 cases, 0 failing; lane
+G2's held-out (74) and tuning (186) inputs, 3,120 cases, 0 failing: 2,600 equal p4j-rf, 520 lite cases equal lane G2's
+binary (80 of them differ from p4j-rf and decode exactly at 1-16 threads and with p4j-sf and p4j-r4g).
+
+**Stacking** (development rows, not timing; two bench.py sessions at one thread and two pw_e1.py sessions at four, both
+orders, A/A within 0.25% / 0.53%): one thread, p4j-rf -> p4j-r6: lite decode -1.34% (D1), encode +0.12%; mix and fast
+encode -0.07% / 0.00%, decode +0.64% / +0.63% (P0 +0.12 / +0.43, E1 +0.49 / +0.20, G2 +0.28 / +0.01: each within its
+sessions' spread, the sum is the open item). Footprint peaks: encoder 186.2 -> 141.5 (lite), 233.9 -> 214.3 MiB (mix,
+fast) (M1). Four threads: encode lite -4.80%, mix -3.50%, fast -3.15% (E1); decode within +0.4%; encoder ru_maxrss
+194.0 -> 142.7, 289.3 -> 230.5, 292.6 -> 230.5 MiB.
+
+| file | status |
+|---|---|
+| `frame.c`, `heap_check.c` | three comment lines (above); no code change by this lane |
+| `probes-r6/` (new) | mkcli.sh, textcmp.sh, hunkcmp.sh, fncmp.py + fnsteps.sh, mktree.sh, mkjson.py (bench/codecs.d/p4j-r6.json), stack_chain.sh + stack_r6.py (stacking), r6diff.py (differential), proofs.sh, dmgsum.sh; logs |

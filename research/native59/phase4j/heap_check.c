@@ -52,7 +52,9 @@ size_t end_probe(size_t bound) {
 /* CLAUDE 2026-12-24 (lane M1) M1-2: sort.c's sx_alloc() and frame.c's fz_alloc() map buffers of 1 MiB and more
  * (anonymous mmap) instead of calling malloc; these two counting versions take the place of their mmap and munmap
  * (P4J_SX_MAP/UNMAP, P4J_FZ_MAP/UNMAP), so that the mapped bytes are counted exactly like allocated ones: the bound
- * must still cover them. (Lane RF's rg_alloc() maps its guard tables directly and stays uncounted, as before.) */
+ * must still cover them. (Lane RF's rg_alloc() maps its guard tables directly and stays uncounted, as before.)
+ * [CLAUDE 2026-12-24 (lane R6): after lane G2 the guard's table is G2Mem from g2_alloc() (an mmap, 0.65 MiB, released
+ * before any block is coded), likewise uncounted; rg_alloc() no longer exists.] */
 #if !defined(_WIN32)
 #include <sys/mman.h>
 static void *hp_map(size_t n) {

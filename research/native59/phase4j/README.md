@@ -391,3 +391,18 @@ blocks (p4j-r5's frame). Webster and akiyo are still cut.
 | `FORMAT.md` | "Encoder block count": the guard, version 2 (an encoder choice) |
 | `probes-g2/` | heldgen.py and heldout.sha256 (the held-out set, committed before tuning), oracle.py, mktune.py, feat2.c and the Python analyses, guard2.c (frame.c's guard on files), evalc.py, gridc.py, cost2.sh, g2diff.py; logs |
 
+
+## Round 6 merged: lanes M1 (encoder memory), E1 (four-thread encode), D2 (records), D1 (decoder links), G2 (lite guard) and the integration (lane R6)
+
+CLAUDE 2026-12-24 (lane R6). Report `.../native-perf-20261217/lanes/R6.md`; change record `CHANGES.md`, sections "Lane
+P0" (the round's base, `claude/p4j-r6p0`), "Lane M1", "Lane E1", "Lane D2", "Lane D1", "Lane G2", "Lane R6". No new
+frame or stream version, no decoder format change. Frames: policies 7 and 9-12 byte-identical to p4j-rf on every input
+tested; lite (policy 8) too, except on inputs of more than 32 MiB and at most 64 MiB, where lane G2's guard decides
+(frames identical to lane G2's binary; every decoder since lane L reads them). The sections above for each lane list
+its files; lane R6 adds only `probes-r6/` and three comment lines.
+
+Development rows, not timing (two sessions each, both orders; CHANGES.md "Lane R6"): one thread, p4j-rf -> p4j-r6,
+encode / decode cycles per input byte: lite 88.81 / 73.50 -> 88.91 / 72.52, mix 105.93 / 94.89 -> 105.85 / 95.50, fast
+119.77 / 123.71 -> 119.77 / 124.48; same bytes; encoder footprint peaks lite 186 -> 142 MiB, mix and fast 234 -> 214 MiB.
+Four threads (sum of per-file medians): encode lite 3.54 -> 3.38 s, mix 4.00 -> 3.86 s, fast 4.45 -> 4.30 s (codec 18
+4.33 s); decode unchanged within 0.4%. The official numbers come from the quiet session that follows this lane.
