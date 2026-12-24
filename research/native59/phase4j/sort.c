@@ -152,8 +152,36 @@ typedef struct {
  * the sizes are those of the old calls (calloc(words, 8) is now calloc(1, 8 * words): the same bytes, zeroed; words
  * <= 2^25 and alphabet < 2^31, so no product here can wrap a 64-bit size_t). M1 owns the helpers' bodies this round;
  * their call sites stay where they are (ROUND6.md, "Rules common to all briefs"). */
+/* CLAUDE 2026-12-24 (lane M1) M1-2: NO STALE PAGES. A sorter buffer of SX_MAP bytes or more (1 MiB) is mapped
+ * (anonymous mmap: zero pages, so calloc's contract holds) and unmapped by sx_free(), whose byte count P0 added for this.
+ * Why: freed large blocks stay resident in the macOS allocator's cache (lanes/T.md, "tried and dropped"; T measured
+ * that malloc_zone_pressure_relief() releases nothing), and a later request of another size cannot reuse them, so
+ * every level array that a block freed was still counted in the process's peak (lane M1's ledger: devstral, the
+ * byte level's bitmaps 2 x 2.4 MiB per block and the fallback level arrays). munmap returns the pages at once. Smaller
+ * buffers (the byte level's 2 KiB count, ls_sort()'s small st, the threaded sort's window arrays below 1 MiB) keep
+ * malloc. Windows (no mmap): malloc as before. P4J_SX_MAP / P4J_SX_UNMAP may be predefined by a test that counts the
+ * mapped bytes too (heap_check.c). The bytes of the sort do not depend on where its buffers are. */
+#if defined(_WIN32)
 INLINE void *sx_alloc(size_t bytes,int zero) { return zero?calloc(1,bytes):malloc(bytes); }
 INLINE void sx_free(void *p,size_t bytes) { (void)bytes; free(p); }
+#else
+#include <sys/mman.h>
+#ifndef SX_MAP
+#define SX_MAP ((size_t)1<<20)
+#endif
+#ifndef P4J_SX_MAP
+#define P4J_SX_MAP(len) mmap(NULL,(len),PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0)
+#define P4J_SX_UNMAP(p,len) munmap((p),(len))
+#endif
+INLINE void *sx_alloc(size_t bytes,int zero) {
+    if(bytes>=SX_MAP) { void *p=P4J_SX_MAP(bytes); return p==MAP_FAILED?NULL:p; }
+    return zero?calloc(1,bytes):malloc(bytes);
+}
+INLINE void sx_free(void *p,size_t bytes) {
+    if(!p) return;
+    if(bytes>=SX_MAP) P4J_SX_UNMAP(p,bytes); else free(p);
+}
+#endif
 /* the bucket array's bytes: count and cursor, alphabet entries each (as calloc(alphabet, 2*sizeof(int32_t)) did) */
 INLINE size_t lvl_count_bytes(const Level *s) { return (size_t)s->alphabet*2*sizeof(int32_t); }
 INLINE size_t lvl_words(const Level *s) { return ((size_t)s->n+63)/64; }

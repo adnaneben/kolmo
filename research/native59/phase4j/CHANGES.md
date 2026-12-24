@@ -2440,3 +2440,28 @@ macOS allocator's cache. Same try_ls() decisions on the 7 large panel files (log
 AppleGothic 104.2 -> 91.0; owid_co2.db 109.0 -> 102.3; fastq 117.2 -> 111.3; feather 95.2 -> 90.2; mix devstral 4T
 289.3 -> 248.0, webster 1T 234.5 -> 216.3. Instructions +0.06% over those files (the memsets). Proof: panel_cmp against
 p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360 cases).
+
+**M1-2, sort.c sx_alloc()/sx_free() and frame.c fz_alloc()/fz_calloc()/fz_free(): no stale pages.** Buffers of 1 MiB
+and more are anonymous mappings, released by munmap with the byte count P0 added (Windows: malloc as before). A freed
+large block stayed resident in the macOS allocator's cache until a request of a size it fits came; the byte level's
+bitmaps, fallback level arrays, the threaded sort's large arrays, trial and staging buffers now leave at their free.
+One exception, measured: the column path's sort-order buffer (`big` / `order` in encode_column_j(), new
+fz_alloc_keep()/fz_free_keep(), malloc and free) has the same size in every block of a frame, so the allocator reuses
+it like a per-frame arena; mapped, each block faulted fresh zero pages (+0.11% .. +0.21% encoder instructions at one
+thread) for a gain only where blocks run at once (devstral mix 4T 230 -> 215 MiB). heap_check.c counts mapped bytes as
+allocated ones (P4J_SX_MAP/P4J_FZ_MAP overridable).
+
+**M1-3, model/pjm.c pjm_enc_tx() and enc_task(), frame.c col_enc()'s argument and encode_column_j(): the parallel PJM
+segments inside the order buffer.** pjm_enc_t() is now pjm_enc_tx() with the size of the caller's work area; frame.c
+passes the rest of the block's sort-order buffer (from ws on; resident already). When it has room for W = min(threads,
+K) models and `cap` bytes, the workers use model w (model 0 is the one-thread path's state) and code their segments
+into the same slices at the same offsets of that scratch, copied back to back into out; else exactly the old path.
+Was: a malloc'ed model per task and slices spread over out[hdr, cap), touching output pages beyond the coded length
+(devstral lite 4T: y 26.6 MiB resident against 23.3 at 1T). col_enc() gained the `wsbytes` argument (its only edit;
+col_enc() belongs to no lane this round).
+
+Steps 2-3 together, encoder ru_maxrss MiB, max of 3, p4j-r6p0 -> M1 (8 large panel files, `probes-m1/logs/s4q.tsv`):
+lite 1T / 4T devstral 186.8 -> 142.2 / 194.0 -> 142.2; webster 144.5 -> 131.7 / 149.9 -> 133.4; akiyo 124.7 -> 116.4 /
+127.6 -> 117.0; mix 4T devstral 289.3 -> 229.6, webster 241.8 -> 217.5; frames identical. Ledger (`ledger-s4.log`):
+devstral lite 143.1 MiB at 1T and 4T (x 38.8 + y 23.3 + order 77.7 + 3.4 other). Proof: panel_cmp against p4j-rf,
+policies 7-12, threads 1 and 4: ALL SAME (360 cases, `probes-m1/logs/s23-panel_cmp.log`).

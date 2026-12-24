@@ -49,6 +49,28 @@ size_t end_probe(size_t bound) {
     assert(live==initial && used<=bound);
     return used;
 }
+/* CLAUDE 2026-12-24 (lane M1) M1-2: sort.c's sx_alloc() and frame.c's fz_alloc() map buffers of 1 MiB and more
+ * (anonymous mmap) instead of calling malloc; these two counting versions take the place of their mmap and munmap
+ * (P4J_SX_MAP/UNMAP, P4J_FZ_MAP/UNMAP), so that the mapped bytes are counted exactly like allocated ones: the bound
+ * must still cover them. (Lane RF's rg_alloc() maps its guard tables directly and stays uncounted, as before.) */
+#if !defined(_WIN32)
+#include <sys/mman.h>
+static void *hp_map(size_t n) {
+    void *p=mmap(NULL,n,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
+    if(p==MAP_FAILED) return p;
+    size_t total=atomic_fetch_add(&live,n)+n,old=atomic_load(&peak);
+    while(total>old && !atomic_compare_exchange_weak(&peak,&old,total)) {}
+    return p;
+}
+static int hp_unmap(void *p,size_t n) {
+    atomic_fetch_sub(&live,n);
+    return munmap(p,n);
+}
+#define P4J_SX_MAP(len) hp_map(len)
+#define P4J_SX_UNMAP(p,len) hp_unmap((p),(len))
+#define P4J_FZ_MAP(len) hp_map(len)
+#define P4J_FZ_UNMAP(p,len) hp_unmap((p),(len))
+#endif
 #define malloc hp_malloc
 #define calloc hp_calloc
 #define free hp_free
