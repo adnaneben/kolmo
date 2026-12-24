@@ -381,6 +381,13 @@ at four (codec 18 303 and 313; round 3 333 and 335); the four-file input (two bl
 (codec 18 276 / 286). Still open: the ENCODER of the four-file input at four threads (413-432 MiB against codec
 18's 394; its two 32 MiB blocks are coded at once, and two 128 MiB order arrays plus the 64 MiB input and the 64 MiB
 output are already 384 MiB).
+CLAUDE 2026-12-24 (lane U): no format change, and the heap bound above (`b4_decode_heap()`) is unchanged. What
+changes is the caller's part: with `b4_unpack_ex()` (frame.h) the caller may free the frame (z bytes) once every
+block's column is decoded, before the inverse's scratch is allocated, so the whole decoder's peak is about
+n + max(z + phase 1's heaps, scratch + the inverse's own heap) instead of n + z + the bound (bench/bin/p4j-u's shell,
+kwrap_p4j.h, does it). Measured (whole command line, fast, one thread): webster 161.5 MiB (was 167.7), akiyo 147.1
+(155.3), the gguf 119.8 (142.4). A one-block frame of n bytes above 32 MiB still needs n + 3.02n of the output and
+the compact links at the inverse, so 160 MiB is out of reach above about 41 MB with this link format.
 
 ## Lane P (Claude 2026-12-18): encoder only, no format change
 

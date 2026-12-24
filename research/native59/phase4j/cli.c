@@ -9,7 +9,9 @@
 #include "frame.h"
 #define KW_NAME "p4j"
 #define KW_SEG_MAX ((size_t)B4_MAX)
-#include "kwrap.h"
+/* CLAUDE 2026-12-24 (lane U): kwrap_p4j.h (this folder): kwrap.h with the compressed input released after phase 1 of
+ * the decode (kw_dec_rel() below); was #include "kwrap.h" from bench/wrappers. Same container bytes. */
+#include "kwrap_p4j.h"
 
 static size_t kw_cap(size_t n) { return b4_bound(n); }
 /* CLAUDE 2026-12-17 (lane C): the default policy is now a build switch: B4_P4J (7, the P4J1 frame) unless the
@@ -24,6 +26,13 @@ static size_t kw_enc(const uint8_t *x, size_t n, uint8_t *y, size_t cap, int thr
     if (policy < B4_SMALL || policy > B4_PJM_AUTO) policy = P4J_CLI_POLICY;
     return b4_pack(x, n, y, cap, policy, threads);
 }
-static int kw_dec(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads) {
+/* CLAUDE 2026-12-24 (lane U): unused since kwrap_p4j.h (kw_dec_rel() below); kept for kwrap.h's contract */
+__attribute__((unused)) static int kw_dec(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads) {
     return b4_unpack(y, z, x, n, threads);
+}
+/* CLAUDE 2026-12-24 (lane U): the shell's decoder (kwrap_p4j.h): b4_unpack_ex() releases the compressed segment after
+ * phase 1 (frame.c); same output bytes as kw_dec() */
+static int kw_dec_rel(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads, void (*release)(void *),
+                      void *ctx) {
+    return b4_unpack_ex(y, z, x, n, threads, SIZE_MAX, release, ctx);
 }

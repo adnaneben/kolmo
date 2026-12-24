@@ -34,10 +34,16 @@ static void *xmalloc(size_t n) {
     return p;
 }
 static unsigned long tried;
+/* CLAUDE 2026-12-24 (lane U): release callback of b4_unpack_ex(): frees the frame copy, so that ASan reports any read
+ * of the frame after the release */
+static void rel_free(void *ctx) { uint8_t **p=ctx; free(*p); *p=NULL; }
 static void refuse(const uint8_t *g,size_t len,uint8_t *back,size_t n,const char *what,size_t at,const char *path) {
     uint8_t *h=xmalloc(len); /* exact size, so that the sanitizer sees any read past the frame */
     memcpy(h,g,len);
-    if(!b4_unpack(h,len,back,n,1+(int)(tried%4))) {
+    /* CLAUDE 2026-12-24 (lane U): every other frame through b4_unpack_ex() with the release (the frame freed after
+     * phase 1), at the same thread counts; was b4_unpack() for every frame */
+    int t=1+(int)(tried%4);
+    if(!((tried/4)&1?b4_unpack_ex(h,len,back,n,t,SIZE_MAX,rel_free,&h):b4_unpack(h,len,back,n,t))) {
         fprintf(stderr,"ACCEPTED: %s at %zu, %s\n",what,at,path);
         exit(1);
     }
@@ -66,6 +72,17 @@ int main(int argc,char **argv) {
         uint8_t *fr=xmalloc(cap),*back=xmalloc(n),*g=xmalloc(cap);
         size_t z=b4_pack(x,n,fr,cap,policy,1); /* CLAUDE 2026-12-17 (lane E): was B4_P4J */
         if(!z || b4_unpack(fr,z,back,n,1) || memcmp(back,x,n)) { fprintf(stderr,"round trip failed: %s\n",argv[a]); return 1; }
+        /* CLAUDE 2026-12-24 (lane U): and through b4_unpack_ex() with the release at 1-4 threads (the frame freed
+         * after phase 1: ASan reports any later read of it) */
+        for(int t=1;t<=4;t++) {
+            uint8_t *h=xmalloc(z);
+            memcpy(h,fr,z);
+            memset(back,0,n);
+            if(b4_unpack_ex(h,z,back,n,t,SIZE_MAX,rel_free,&h) || memcmp(back,x,n) || h) {
+                fprintf(stderr,"round trip with release failed (threads %d): %s\n",t,argv[a]);
+                return 1;
+            }
+        }
         /* header and entries: walk the table as FORMAT.md lays it out */
         uint32_t block=fr[8]|(uint32_t)fr[9]<<8|(uint32_t)fr[10]<<16|(uint32_t)fr[11]<<24;
         unsigned count=block?(unsigned)((n+block-1)/block):0;
