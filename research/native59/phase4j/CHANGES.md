@@ -2419,3 +2419,31 @@ cycles within -0.41% .. +0.41% (strong encode -0.31%, auto decode +0.41% with id
 under the 0.6% rule. Proofs: panel_cmp against p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360); diffgen 0-399
 and R4G-verify's vgen (28): 5,136 cases, frames identical to p4j-rf, decoded exactly; `build.sh equiv` (six builds,
 incl. ASan+UBSan): part 6 15,549,277 / 7,005,801, part 5 26,335,271, unchanged; model/test.sh 13 of 13 PASS.
+
+## Lane G2, 2026-12-24 (round 6): lite's split guard, version 2 (lite frames of 32-64 MiB inputs change)
+
+CLAUDE 2026-12-24 (lane G2). Report `.../native-perf-20261217/lanes/G2.md`; plan `plan/ROUND6.md` section 8 (there
+"lane G"; the round-2 names claude/p4j-g, bench/bin/p4j-g and lanes/G.md are not this lane's). Base `claude/p4j-r6p0`
+(8cd0cc35). Findings addressed: RF-verify M1 (the guard missed its targets out of sample), M2 (rel_i64_delta_36M kept
+where the split is better), M3 (lite encode +0.67%), N1-N3.
+
+1. **Held-out set first** (commit 84ca7ed2, before any tuning): `probes-g2/heldgen.py` (74 inputs of 32-64 MiB, fixed
+   seed "lane-G2-heldout-2026-12-24"; kinds: shared chunks, bin-8 and tail placement, short pieces, self-repeats for the
+   copy prefilter, transforms, inputs built against lane RF's fixed points, near copies, controls, ABA patterns) and
+   `heldout.sha256` (`digests.py check` verifies). Not used for any choice below.
+2. **Oracle** (`probes-g2/oracle.py`, `logs/oracle-tune.tsv`): 186 tuning inputs (lane RF's sets and RF-verify's 38
+   inputs, as measured by RF and RF-verify) labelled keep / split / both by this lane's bar against p4j-sf (lite bytes
+   <= 1.04x, encode and decode instructions <= 1.10x, peaks not above p4j-sf's + 1 MiB, at 1 and 4 threads): 102 keep,
+   55 split, 29 both.
+3. **frame.c** (`lite_keep_one()` and new helpers, the call in `j_enc_split()`): see the comment "LITE'S SPLIT GUARD,
+   VERSION 2". Lane L's rule first (the guard only where lane L gives one block); the probe-table scan (2048 windows of
+   32 positions at content-seeded places; the whole input read at every 32nd position; Bentley-McIlroy with the roles
+   swapped); rule 1 an LZ77-parse cost estimate (keep when the cut costs >= 5.6%), rule 2 (repeats nearly everywhere),
+   rule 3 (the copy prefilter's prefix test). Integer arithmetic (Mitchell's log2 and 2^x). N2: the answer never
+   depends on the allocation (a static spare under a mutex when mmap fails). Lane RF's rg_* helpers removed.
+4. **Tuning-set result** (`probes-g2/evalc.py`, frozen guard): 186 inputs, 6 false splits (diffgen 334, 341 and
+   unrel_wav_xml miss the instruction or peak bar through a trial-mode change, not bytes; npyrev and xray1: halves
+   related by a transform; rel_fastq_seqonly: estimate 4.6%, under 5.6%), 2 false keeps (logtmpl, rel_hubble_bgr:
+   p4j-sf's frame where the split was as good).
+
+Status: guard frozen; differential, held-out report, proofs and bench in lanes/G2.md as they complete.

@@ -349,6 +349,8 @@ CLAUDE 2026-12-24 (lane RF). Report `.../native-perf-20261217/lanes/RF.md`; chan
 "Lane RF". No new frame or stream version, no decoder change. Policies 7 and 9-12: same bytes as p4j-r5 and p4j-sf.
 Lite (policy 8) on 32-64 MiB inputs keeps lane L's rule (p4j-sf's frame) when the halves share long repeats or the cut
 would lose the copy prefilter, and is cut in two as in lane T otherwise; webster and akiyo are still cut.
+[CLAUDE 2026-12-24 (lane G2): round 6 replaces the guard (section "Round 6 lane G2" below; lite frames of 32-64 MiB
+inputs change).]
 
 | file | status |
 |---|---|
@@ -362,3 +364,19 @@ Lite on the 142 inputs of 32-64 MiB of the differential sets, one thread: p4j-sf
 p4j-rf -0.18% against p4j-sf. Targets against p4j-sf (bytes +1%, instructions +5%, no higher peaks) met on 134 of 142;
 the 8 others are webster and akiyo (cut as the panel requires), three webster-like texts, and three inputs on which
 a half's trial picks DIFFERENCE (CHANGES.md "Lane RF").
+
+## Round 6 lane G2: lite's split guard, version 2
+
+CLAUDE 2026-12-24 (lane G2). Report `.../native-perf-20261217/lanes/G2.md`; change record `CHANGES.md`, section
+"Lane G2"; brief `plan/ROUND6.md` section 8 (there "lane G"). No new frame or stream version, no decoder change.
+Policies 7 and 9-12: same bytes as p4j-rf. Lite (policy 8) on 32-64 MiB inputs: lane L's rule first; when it gives
+one block, the new guard keeps it (p4j-sf's frame) if the cut would lose at least 5.6% by an estimate of the bytes
+at stake, if the input repeats itself nearly everywhere, or if the cut would lose the copy prefilter; else lane T's two
+blocks (p4j-r5's frame). Webster and akiyo are still cut.
+
+| file | status |
+|---|---|
+| `frame.c` | `lite_keep_one()` replaced (probe-table scan `g2_scan()`, `g2_keep()`, G2Mem in an anonymous mapping or a static spare under a mutex); `j_enc_split()` asks it after lane L's rule. lane RF's `rg_*` helpers removed |
+| `FORMAT.md` | "Encoder block count": the guard, version 2 (an encoder choice) |
+| `probes-g2/` | heldgen.py and heldout.sha256 (the held-out set, committed before tuning), oracle.py, mktune.py, feat2.c and the Python analyses, guard2.c (frame.c's guard on files), evalc.py, gridc.py, cost2.sh, g2diff.py; logs |
+

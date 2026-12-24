@@ -472,132 +472,234 @@ static unsigned trial_sample_capped(unsigned n) {
  * test-scale build has J_ONE = J_BIG, so the new branch never fires there. Was: lite followed lane L's rule.
  * [CLAUDE 2026-12-24 (lane RF): so every decoder that reads lite's one-block frames reads these (FORMAT.md, "Encoder
  * block count", lane RF note). Lane RF guards this split: lite_keep_one() above.] */
-/* CLAUDE 2026-12-24 (lane RF): LITE'S SPLIT GUARD (ROUND5.md lane T step 1's exception; R5-verify-frames finding:
- * lane T's split loses the whole-input copy prefilter and the content the halves share). lite_keep_one(x, n) says
- * whether a 32-64 MiB input should NOT be cut in two for lite; then lite takes lane L's rule below (p4j-sf's block
- * count, so p4j-sf's frame), else lane T's two blocks.
- * Signal: a sampled index of long repeats. For two window lengths, (L, S) = (64, 128) and (32, 64): an index of the
- * L-byte windows at every S-th position of each half (first occurrence per slot; slot = a hash of the window's first
- * and last 8 bytes with copy.h tag64()'s two constants, top bits), and K = 4096 probe points evenly spaced over the
- * input (256 in each of 16 bins of n/16 bytes). At a point i the windows at i .. i+S-1 are looked up, each candidate
- * checked byte for byte, so every exact repeat of at least L+S-1 bytes through i whose source window is indexed is
- * found. This is Bentley and McIlroy's construction (J. Bentley, D. McIlroy, "Data compression using long common
- * strings", DCC 1999: fingerprints of the windows at every b-th position, looked up at every position), here at
- * sampled points only. Per point: OWN = a repeat earlier in its own half; for a point of bins 9-15 (the second half
- * without its first eighth) also FIRST = a repeat in the first half. Counted over bins 9-15: X = FIRST without OWN
- * (what the second block loses by the cut), U = neither (not covered).
- * Keep one block when any of:
- *   1. X >= 3% of those points at L = 64;            shared content (the "share" inputs: 10% shared -> X 5%)
- *   2. X >= 6% at L = 32;                            shared content in shorter pieces (lines with inserted hashes)
- *   3. X > 0 and X >= U/9 at L = 64;                 of what the second half cannot cover itself, at least 10% is in
- *                                                    the first half (halves nearly copies of each other)
- *   4. OWN at L = 64 at >= 61/64 of all 4096 points; the copy prefilter leaves little: the one block's sort is
- *                                                    small, so the split saves nothing and loses the copies
- *   5. OWN at L = 64 >= 25% in bins 0 and 1, < 5% in bin 8 and >= 40% over bins 9-15: the whole input's prefilter
- *      passes its prefix test (the first n/8 bytes) while the second half's would give up on its own (copy.h's
- *      B3 test reads the first eighth of each block), so the second block loses the copies the one block removes.
- * Thresholds from probes-rf/feat.c over the 142 inputs of 32-64 MiB of the differential sets (probes-rf/logs/feat.tsv,
- * lanes/RF.md): webster (X 0.9% at 64, 3.7% at 32, U-ratio 1.0%, OWN 3.5%) and akiyo (2.0%, 1.4%, 5.8%, 62%; bin 8 at
- * 45%) stay split, as the panel requires. Integer counts only, no threads: the decision depends only on the bytes, so
- * frames stay the same at every thread count, and b4_encode_heap() (which calls plan_encode()) gets the same count.
- * Cost: the L = 64 configuration indexes n/128 windows and makes at most 4096 x 128 + 1792 x 128 window lookups
- * (each a hash, a table read and, on a slot hit, a 64-byte compare); the L = 32 one, only when needed, n/64 windows
- * and at most 2 x 1792 x 64 lookups and no first-half points. Measured (bench.py, lanes/RF.md): 31-45 million
- * instructions, about 31 million cycles on each of webster, akiyo and devstral (+0.5-1.0% of their lite encode).
- * Memory: ONE table of 2^bits uint32 slots at a time, 2^bits >= 2 x (n/2)/S: 2 MiB for L = 64, 4 MiB for L = 32 (built
- * only when rules 1, 3, 4, 5 keep nothing), in an anonymous mapping released at once (rg_alloc() below). Why so
- * small: on an input whose encoder needs little beyond the input (long runs, coded to tens of bytes) the guard's table
- * IS the process peak; the first version held all four tables (12 MiB) and raised such peaks by 10 MB (run_zeros_marks
- * 46.4 -> 56.3 MB). If the allocation fails the guard answers "split" (lane T's choice, the smaller encoder). */
-enum { RG_K=4096, RG_BIN=RG_K/16 };
-static inline uint32_t rg_hash(const uint8_t *p,unsigned L,unsigned bits) {
-    uint64_t v=(ld64(p)^ld64(p+L-8)*UINT64_C(0xff51afd7ed558ccd))*UINT64_C(0x9E3779B97F4A7C15);
-    return (uint32_t)(v>>(64-bits));
+/* CLAUDE 2026-12-24 (lane G2): LITE'S SPLIT GUARD, VERSION 2 (ROUND6.md section 8, there "lane G"; lanes/RF-verify.md
+ * finding M1, minors M2 and M3, nits N1-N3). lite_keep_one(x, n) says whether a 32-64 MiB input should NOT be cut in
+ * two for lite. It is asked only when lane L's rule (j_enc_split() below) gives one block: when lane L cuts, p4j-sf's
+ * frame is already the two-block split and no answer of the guard can change the frame (lane RF asked first and spent
+ * its 28-50 M instructions on devstral for nothing). Keep one block = p4j-sf's frame; else lane T's two blocks.
+ * Why a new signal (M1): lane RF counted sampled POINTS with a repeat, not the bytes at stake; never counted bin 8; did
+ * not see shared pieces under 32-45 bytes (its windows were 64 and 32 bytes at steps of 128 and 64); missed the copy
+ * prefilter cases its rule 5 was meant for; and its 4096 points were fixed (an input can put its shared pieces between
+ * them). Halves related by a transform (bytes + 1, reversed) are still not seen: lanes/G2.md, "not done".
+ * The measure, the probe-table scan (g2_scan()):
+ *  - K = 2048 probe windows of W = 32 consecutive positions, 128 in each sixteenth (bin) of the input, one per cell of
+ *    n/2048 bytes at a pseudo-random offset in it. The generator is SplitMix64 (G. Steele, D. Lea, C. Flood, "Fast
+ *    splittable pseudorandom number generators", OOPSLA 2014) seeded by n and 64 words spread over the input, so the
+ *    windows move with the content.
+ *  - Every one of the 65,536 probe positions q goes into a table of 2^17 slots keyed by a hash of x[q..q+12) (copy.h
+ *    tag64()'s two constants, as lane RF's), and the WHOLE input is read at every 32nd position j: an exact hit with
+ *    j < q is extended both ways (at most 64 bytes each way), a repeat of len bytes (at most 140) over probe positions.
+ *    This is Bentley and McIlroy's construction (J. Bentley, D. McIlroy, "Data compression using long common strings",
+ *    DCC 1999: fingerprints of the blocks at every b-th position, looked up at every position) with the roles swapped:
+ *    the few probe positions are indexed at EVERY position and the input is read at every 32nd, so the table is small
+ *    and every exact repeat of at least L + S - 1 = 43 bytes over a probe position is found, one of 12 + d bytes with
+ *    probability (d + 1)/32 (S = 16, W = 16, K = 4096 found >= 27 bytes but cost 2.7 times as much on webster: lanes/
+ *    G2.md). Repeats of at most 16 bytes are not noted (they cost a literal below). Equal 12-grams at two
+ *    probe positions are paired when the second is inserted. Classes of a repeat at a probe position: OWN = its source
+ *    is earlier in the same half; FIRST = the position is in the second half and the source in the first. Per position
+ *    the longest OWN and the longest FIRST are kept; a repeat is not noted where one as long is noted at its hit
+ *    position already (the same pattern seen again: most of the hits in text; it cannot change the answer much).
+ *  - Rule 1, the bytes at stake: a cost model of an LZ77 parse (J. Ziv, A. Lempel, "A universal algorithm for
+ *    sequential data compression", IEEE Trans. Inf. Theory 23(3), 1977): a position inside a repeat of len bytes costs
+ *    min(1, (16/len)^2) of a literal (1 when there is none), a literal costs 2^(H0 - 5) with H0 the order-0 entropy
+ *    (bits per byte) of the 256 bytes from the window's start (random shared bytes cost about four times what text
+ *    does: RF-verify's rshare inputs). One block: a second-half position takes the longer of OWN and FIRST; two blocks:
+ *    OWN only. Keep when two >= 1.056 x one. log2 and 2^x by Mitchell's approximation (J. N. Mitchell, "Computer
+ *    multiplication and division using binary logarithms", IRE Trans. Electronic Computers EC-11, 1962), in integers.
+ *  - Rule 2: OWN of >= 64 bytes at >= 90% of the 65,536 probe positions: the copy prefilter removes nearly everything of
+ *    one block, so the cut saves nothing and loses its copies (runs, "ab", zeros).
+ *  - Rule 3: OWN >= 64 at >= 1.5% of the positions of bins 0 and 1 (mean), at <= 3% of bin 8 and at >= 40% of bins
+ *    9-15: the whole input's copy prefilter passes its prefix test (copy.h, B3: the block's first eighth) where the
+ *    second block's would give up (its first eighth is bin 8), so the cut loses the copies (lane RF's rule 5 with the
+ *    thresholds of RF-verify's misses).
+ * The shape (16, the square, the slope 1 of the exponent), 5.6% and the thresholds of rules 2 and 3 were chosen on the
+ * tuning set only (RF's sets and RF-verify's inputs; probes-g2/oracle.py, grid2.py, decide2.py, gridc.py); the held-out set of
+ * probes-g2/heldgen.py (digests committed before any tuning, 84ca7ed2) was not looked at until the guard was frozen.
+ * Integer arithmetic, one thread: the answer depends only on the bytes, so frames are the same at every thread count
+ * and on every machine, and b4_encode_heap() and b4_pack() (both through plan_encode()) get the same block count.
+ * Memory: one G2Mem (0.65 MiB) in an anonymous mapping released at once (lane RF's reason: the guard runs before any
+ * block is coded); if the mapping fails, a static G2Mem under a mutex, so the answer never depends on the allocation
+ * (nit N2: lane RF answered "split" then). Cost: n/32 hash lookups, the extensions of exact hits (none once a repeat
+ * of 140 bytes covers a window: sat[]), 2048 histograms of 256 bytes; measured in lanes/G2.md.
+ * Was (lane RF, claude/p4j-rf ac4721c0): rg_hash(), rg_bits(), rg_index(), rg_look(), rg_alloc(), rg_free(),
+ * rg_measure(): two sampled indexes of each half ((L, S) = (64, 128), then (32, 64) when needed, 2-4 MiB), 4096 points
+ * at fixed places, X = FIRST without OWN, U = neither over bins 9-15; keep when X >= 3% (L = 64), X >= 6% (L = 32),
+ * X > 0 and 9X >= U, OWN at >= 61/64 of the points, or OWN >= 25% in bins 0 and 1, < 5% in bin 8 and >= 40% over 9-15;
+ * "split" when the table could not be had. */
+enum { G2_K=2048, G2_BIN=G2_K/16, G2_W=32, G2_P=G2_K*G2_W, G2_L=12, G2_S=G2_W, G2_X=64, G2_MAX=2*G2_X+G2_L, G2_BITS=17 };
+typedef struct {
+    uint32_t t[1u<<G2_BITS];      /* tag (odd, 16 bits) << 16 | probe position index (k * W + w); 0 = empty */
+    uint32_t pos[G2_K];           /* first byte of probe window k */
+    uint8_t own[G2_P],fst[G2_P];  /* longest OWN / FIRST repeat over each probe position, 0 = none */
+    uint8_t sat[G2_K];            /* bit 0 OWN, bit 1 FIRST: a repeat of G2_MAX bytes covers the whole window */
+} G2Mem;
+typedef struct { uint64_t one,two; unsigned o64[16]; } G2Stat;
+#ifdef P4J_G2_PROBE
+static unsigned long g2_count[8]; /* probes-g2/guard2.c only: event counts of the scan */
+#define G2_COUNT(i) (g2_count[i]++)
+#else
+#define G2_COUNT(i) ((void)0)
+#endif
+static inline uint64_t g2_mix(uint64_t z) {
+    z+=UINT64_C(0x9E3779B97F4A7C15);
+    z=(z^(z>>30))*UINT64_C(0xBF58476D1CE4E5B9);
+    z=(z^(z>>27))*UINT64_C(0x94D049BB133111EB);
+    return z^(z>>31);
 }
-static unsigned rg_bits(size_t h,unsigned S) {
-    unsigned bits=4;
-    while(((size_t)1<<bits)<2*(h/S)) bits++;
-    return bits;
+static inline uint64_t g2_hash(const uint8_t *p) {
+    return (ld64(p)^ld64(p+G2_L-8)*UINT64_C(0xff51afd7ed558ccd))*UINT64_C(0x9E3779B97F4A7C15);
 }
-static void rg_index(uint32_t *t,unsigned bits,const uint8_t *x,size_t from,size_t to,unsigned L,unsigned S) {
-    memset(t,0xff,sizeof(uint32_t)<<bits);
-    for(size_t p=from;p+L<=to;p+=S) {
-        uint32_t k=rg_hash(x+p,L,bits);
-        if(t[k]==UINT32_MAX) t[k]=(uint32_t)p;
+static inline uint32_t g2_slot(uint64_t v) { return (uint32_t)(v>>(64-G2_BITS)); }
+static inline uint32_t g2_tag(uint64_t v) { return (((uint32_t)(v>>(64-G2_BITS-16))&0xffffu)|1u)<<16; }
+/* equal bytes just before a and b (a < b), at most G2_X */
+static inline unsigned g2_back(const uint8_t *x,size_t a,size_t b) {
+    unsigned k=0;
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    while(k<G2_X && a>=(size_t)k+8) {
+        uint64_t d=ld64(x+a-k-8)^ld64(x+b-k-8);
+        if(d) return k+((unsigned)__builtin_clzll(d)>>3);
+        k+=8;
+    }
+#endif
+    while(k<G2_X && a>k && x[a-1-k]==x[b-1-k]) k++;
+    return k;
+}
+/* equal bytes from a and b on (a < b), at most G2_X */
+static inline unsigned g2_fwd(const uint8_t *x,size_t n,size_t a,size_t b) {
+    unsigned k=0;
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    while(k<G2_X && b+k+8<=n) {
+        uint64_t d=ld64(x+a+k)^ld64(x+b+k);
+        if(d) return k+((unsigned)__builtin_ctzll(d)>>3);
+        k+=8;
+    }
+#endif
+    while(k<G2_X && b+k<n && x[a+k]==x[b+k]) k++;
+    return k;
+}
+/* the repeat x[q-b .. q+L+f) of class cls (1 OWN, 2 FIRST) over probe window k */
+static void g2_note(G2Mem *m,unsigned k,size_t q,unsigned b,unsigned f,unsigned cls) {
+    unsigned len=b+G2_L+f;
+    if(len<=16) return;                         /* costs a literal (g2_keep()'s cost[]): the same as no repeat */
+    size_t ws=m->pos[k],we=ws+G2_W,a=q-b<ws?ws:q-b,z=q+G2_L+f>we?we:q+G2_L+f;
+    uint8_t *v=(cls==1?m->own:m->fst)+(size_t)k*G2_W;
+    if(v[q-ws]>=len) return;                    /* a repeat as long is noted at q already: nearly always over [a, z) */
+    for(size_t r=a-ws;r<z-ws;r++) v[r]=v[r]<len?(uint8_t)len:v[r];
+    if(len==G2_MAX) m->sat[k]|=(uint8_t)cls;
+}
+static void g2_scan(G2Mem *m,const uint8_t *x,size_t n) {
+    size_t h=n/2;
+    uint64_t seed=n;
+    for(unsigned k=0;k<64;k++) seed=g2_mix(seed^ld64(x+(size_t)k*(n-8)/63));
+    for(unsigned k=0;k<G2_K;k++) {
+        unsigned bin=k/G2_BIN;
+        size_t lo=(size_t)bin*n/16,hi=(size_t)(bin+1)*n/16,cell=(hi-lo)/G2_BIN;
+        m->pos[k]=(uint32_t)(lo+(size_t)(k%G2_BIN)*cell+g2_mix(seed+k)%(cell-256-G2_W-G2_L));
+    }
+    for(unsigned k=0;k<G2_K;k++) for(unsigned w=0;w<G2_W;w++) {
+        size_t q=m->pos[k]+w;
+        uint64_t v=g2_hash(x+q);
+        uint32_t s=g2_slot(v),tg=g2_tag(v),e=m->t[s];
+        if((e&0xffff0000u)==tg) {
+            uint32_t i0=e&0xffffu;
+            size_t q0=m->pos[i0/G2_W]+i0%G2_W;
+            if(!memcmp(x+q0,x+q,G2_L)) {
+                unsigned b=g2_back(x,q0,q),f=g2_fwd(x,n,q0+G2_L,q+G2_L);
+                unsigned cls=(q0<h)==(q<h)?1:(q0<h?2:0);
+                if(cls) g2_note(m,k,q,b,f,cls);
+            }
+        }
+        m->t[s]=tg|(k*G2_W+w);
+    }
+    for(size_t j=0;j+G2_L<=n;j+=G2_S) {
+        uint64_t v=g2_hash(x+j);
+        uint32_t e=m->t[g2_slot(v)];
+        if((e&0xffff0000u)!=g2_tag(v)) continue;
+        G2_COUNT(0);
+        uint32_t i=e&0xffffu,k=i/G2_W;
+        size_t q=m->pos[k]+i%G2_W;
+        if(j>=q) continue;                          /* a source comes before the probe position */
+        unsigned cls=(j<h)==(q<h)?1:2;              /* j < q: other halves means j < h <= q */
+        if(m->sat[k]&cls) continue;                 /* nothing can grow there */
+        if(ld64(x+j)!=ld64(x+q) || ld64(x+j+G2_L-8)!=ld64(x+q+G2_L-8)) continue;
+        G2_COUNT(1);
+        g2_note(m,k,q,g2_back(x,j,q),g2_fwd(x,n,j+G2_L,q+G2_L),cls);
     }
 }
-/* 1 when one of the windows x[i+k..i+k+L), k < S, inside x[..end), has an indexed occurrence below `before` */
-static int rg_look(const uint32_t *t,unsigned bits,const uint8_t *x,size_t i,size_t end,unsigned L,unsigned S,
-                   size_t before) {
-    for(unsigned k=0;k<S && i+k+L<=end;k++) {
-        uint32_t j=t[rg_hash(x+i+k,L,bits)];
-        if(j!=UINT32_MAX && j<before && !memcmp(x+i+k,x+j,L)) return 1;
-    }
-    return 0;
+/* log2(c) x 1024 by Mitchell's approximation, c >= 1 */
+static inline uint32_t g2_lg(uint32_t c) {
+    unsigned e=31-(unsigned)__builtin_clz(c);
+    return (e<<10)+((c<<10)>>e)-1024;
 }
-/* CLAUDE 2026-12-24 (lane RF): the tables live in an anonymous mapping, unmapped at the end, not in malloc memory: with
- * malloc the macOS allocator kept the freed 12 MiB resident and the encoder's maximum RSS rose by 4.0 to 12.6 MB on
- * webster, akiyo and devstral (lite, one thread, p4j-r5 -> first p4j-rf build; lanes/RF.md). Unmapped pages leave the
- * process at once, and the guard runs before any block is coded, when the process holds little more than the input,
- * so its 12 MiB never raises the peak. Not counted by heap_check.c (no malloc), which is right for the same reason. */
+static int g2_keep(G2Mem *m,const uint8_t *x,size_t n,G2Stat *out) {
+    G2Stat st; memset(&st,0,sizeof st);
+    size_t h=n/2;
+    uint16_t hist[256]; memset(hist,0,sizeof hist);
+    uint32_t cost[256];
+    for(unsigned l=0;l<256;l++) cost[l]=l<=16?65536:(65536u*256u)/(l*l);
+    g2_scan(m,x,n);
+    for(unsigned k=0;k<G2_K;k++) {
+        const uint8_t *p=x+m->pos[k];
+        uint32_t s=0;
+        for(unsigned i=0;i<256;i++) hist[p[i]]++;
+        for(unsigned i=0;i<256;i++) { uint32_t c=hist[p[i]]; if(c) { s+=c*g2_lg(c); hist[p[i]]=0; } }
+        int e=(int)(8192-s/256)-5*1024;             /* (H0 - 5) x 1024 */
+        int ip=e>=0?e>>10:-((-e+1023)>>10);
+        uint64_t wt=(uint64_t)(1024+(e-ip*1024))<<(ip+5);
+        int second=m->pos[k]>=h;
+        for(unsigned w=0;w<G2_W;w++) {
+            unsigned o=m->own[k*G2_W+w],f=m->fst[k*G2_W+w];
+            uint64_t co=wt*cost[o];
+            st.o64[k/G2_BIN]+=o>=64;
+            st.two+=co;
+            st.one+=second && f>o?wt*cost[f]:co;
+        }
+    }
+    if(out) *out=st;
+    unsigned all=0,late=0;
+    for(unsigned b=0;b<16;b++) all+=st.o64[b];
+    for(unsigned b=9;b<16;b++) late+=st.o64[b];
+    const unsigned per=G2_BIN*G2_W; /* positions per bin */
+    return st.two*1000>=st.one*1056 ||                                                   /* rule 1 */
+           all*10>=9u*G2_P ||                                                            /* rule 2 */
+           ((st.o64[0]+st.o64[1])*1000>=2*15u*per && st.o64[8]*1000<=30u*per && late*10>=4u*7*per); /* rule 3 */
+}
 #if defined(_WIN32)
-static void *rg_alloc(size_t len) { return malloc(len); }
-static void rg_free(void *p,size_t len) { (void)len; free(p); }
+static G2Mem *g2_alloc(void) { return calloc(1,sizeof(G2Mem)); }
+static void g2_free(G2Mem *m) { free(m); }
 #else
 #include <sys/mman.h>
-static void *rg_alloc(size_t len) {
-    void *p=mmap(NULL,len,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
+static G2Mem *g2_alloc(void) {
+    void *p=mmap(NULL,sizeof(G2Mem),PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
     return p==MAP_FAILED?NULL:p;
 }
-static void rg_free(void *p,size_t len) { munmap(p,len); }
+static void g2_free(G2Mem *m) { munmap(m,sizeof(G2Mem)); }
 #endif
-/* CLAUDE 2026-12-24 (lane RF): one probe configuration (L, S) with ONE table live at a time. Pass 1, the first half's
- * index: OWN for the points of bins 0-7 (when own != NULL) and FIRST for every point of bins 9-15 (kept in f[]).
- * Pass 2, the second half's index in the same table: OWN for bins 8-15; for bins 9-15, X counts FIRST without OWN and
- * U neither. The counts are the same as with both tables live and FIRST looked up only without OWN (the first
- * version, measured in probes-rf/logs/feat.tsv): FIRST is now looked up for every point of bins 9-15, which costs
- * those lookups but halves the memory. -1 if the table cannot be had. */
-static int rg_measure(const uint8_t *x,size_t n,unsigned L,unsigned S,unsigned own[16],unsigned *xc,unsigned *uc) {
-    size_t h=n/2;
-    unsigned bits=rg_bits(h,S);
-    size_t len=sizeof(uint32_t)<<bits;
-    uint32_t *t=rg_alloc(len);
-    if(!t) return -1;
-    uint8_t f[7*RG_BIN];
-    rg_index(t,bits,x,0,h,L,S);
-    for(unsigned k=0;k<RG_K;k++) {
-        size_t i=(size_t)((2*(uint64_t)k+1)*n/(2*RG_K));
-        unsigned bin=k/RG_BIN;
-        if(bin<8) { if(own) own[bin]+=rg_look(t,bits,x,i,h,L,S,i); }
-        else if(bin>8) f[k-9*RG_BIN]=(uint8_t)rg_look(t,bits,x,i,n,L,S,h);
-    }
-    rg_index(t,bits,x,h,n,L,S);
-    for(unsigned k=8*RG_BIN;k<RG_K;k++) {
-        size_t i=(size_t)((2*(uint64_t)k+1)*n/(2*RG_K));
-        unsigned bin=k/RG_BIN;
-        int o=rg_look(t,bits,x,i,n,L,S,i);
-        if(own) own[bin]+=o;
-        if(bin>8 && !o) { int fi=f[k-9*RG_BIN]; *xc+=fi; *uc+=!fi; }
-    }
-    rg_free(t,len);
-    return 0;
+static G2Mem g2_spare;
+static pthread_mutex_t g2_spare_mu=PTHREAD_MUTEX_INITIALIZER;
+#ifdef P4J_G2_PROBE
+static int g2_force_spare; /* probes-g2/guard2.c only: take the static G2Mem as if the mapping had failed */
+#endif
+static int lite_keep_one_stat(const uint8_t *x,size_t n,G2Stat *out) {
+    G2Mem *m=g2_alloc();
+#ifdef P4J_G2_PROBE
+    if(m && g2_force_spare) { g2_free(m); m=NULL; }
+#endif
+    if(m) { int keep=g2_keep(m,x,n,out); g2_free(m); return keep; }
+    pthread_mutex_lock(&g2_spare_mu);
+    memset(&g2_spare,0,sizeof g2_spare);
+    int keep=g2_keep(&g2_spare,x,n,out);
+    pthread_mutex_unlock(&g2_spare_mu);
+    return keep;
 }
-static int lite_keep_one(const uint8_t *x,size_t n) {
-    unsigned own[16]={0},x64=0,u64=0,x32=0,u32=0,p9=7*RG_BIN,ownall=0,late=0;
-    if(rg_measure(x,n,64,128,own,&x64,&u64)<0) return 0;
-    for(unsigned b=0;b<16;b++) ownall+=own[b];
-    for(unsigned b=9;b<16;b++) late+=own[b];
-    if(x64*100>=3u*p9 || (x64 && 9*x64>=u64) || ownall*64>=61u*RG_K ||
-       (own[0]*4>=RG_BIN && own[1]*4>=RG_BIN && own[8]*20<RG_BIN && late*5>=2*p9)) return 1; /* rules 1, 3, 4, 5 */
-    if(rg_measure(x,n,32,64,NULL,&x32,&u32)<0) return 0;
-    return x32*100>=6u*p9; /* rule 2, only when the L = 64 rules keep nothing */
-}
+static int lite_keep_one(const uint8_t *x,size_t n) { return lite_keep_one_stat(x,n,NULL); }
 static unsigned j_enc_split(const uint8_t *x,size_t n,int policy) {
     unsigned count=j_enc_count(n);
     if(count!=1 || n<=J_BIG) return count;
-    /* CLAUDE 2026-12-24 (lane RF): lite cuts in two unless lite_keep_one() says the cut loses repeats; then lane L's
-     * rule below (p4j-sf's count). Was (lane T): if(policy==B4_PJM_LITE) return 2; */
-    if(policy==B4_PJM_LITE && !lite_keep_one(x,n)) return 2; /* CLAUDE 2026-12-24 (lane T): step 1 */
+    /* CLAUDE 2026-12-24 (lane G2): the guard's call moved below lane L's rule: lite cuts in two when lane L does, and
+     * when lane L keeps one block, unless lite_keep_one() says the cut loses repeats (same answers as lane RF's
+     * order, without the guard's cost where lane L cuts). Was (lane RF), here:
+     *     if(policy==B4_PJM_LITE && !lite_keep_one(x,n)) return 2; (lane T step 1, lane RF's guard) */
     unsigned s=trial_sample((unsigned)n),k=TRIAL_CHUNKS,len=s/k;
     uint64_t e=0;
     for(unsigned c=0;c<k;c++) {
@@ -632,7 +734,10 @@ static unsigned j_enc_split(const uint8_t *x,size_t n,int policy) {
      *     unsigned hh[TRIAL_CHUNKS][256]: the order-0 histogram of each of the 16 sampled chunks;
      *     closest = min over a in 0..7, b in 8..15 of sum_c |hh[a][c] - hh[b][c]|;
      *     return closest*2>=len?2:1; */
-    return e*16>=(uint64_t)s*11?2:1; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
+    /* CLAUDE 2026-12-24 (lane G2): lane L's count is kept in `c` for the guard's call; was: return e*16>=...?2:1; */
+    unsigned c=e*16>=(uint64_t)s*11?2:1; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
+    if(c==1 && policy==B4_PJM_LITE && !lite_keep_one(x,n)) return 2; /* CLAUDE 2026-12-24 (lane G2): lane T, guarded */
+    return c;
 }
 /* suffix sort + run coder bytes of x[0..m) (m when the coder does not shrink it); 0 on allocation failure */
 /* CLAUDE 2026-12-17 (lane E): unchanged: the sampled trial and copy_pays() judge the column modes by the run

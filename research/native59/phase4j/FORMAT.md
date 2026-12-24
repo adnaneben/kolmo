@@ -335,6 +335,11 @@ compatibility note under the table of "Versions 5 and 6").
   claims. Lane RF also adds a guard: lite keeps lane L's rule (one block unless the input looks like noise) when its
   halves share long repeats or the cut would lose the copy prefilter (`frame.c` `lite_keep_one()`); an encoder
   choice, no format change.
+  CLAUDE 2026-12-24 (lane G2): the guard is replaced (version 2, `frame.c` "LITE'S SPLIT GUARD, VERSION 2"): it is
+  asked only when lane L's rule gives one block, and keeps that block when an estimate of the bytes the cut loses (a
+  probe-table scan of repeats of 12 bytes and more over 65,536 sampled positions, costed as an LZ77 parse) is at
+  least 5.6%, when nearly the whole input repeats itself, or when the cut would lose the copy prefilter. Still an
+  encoder choice: the same two block counts, no format change; which decoders read the frames is unchanged.
 - **Auto** (policy 12): thresholds 0.24 and 0.98 runs per byte (see "Version 2"). Encoder choice only.
 
 ### Decoder memory, worst case
