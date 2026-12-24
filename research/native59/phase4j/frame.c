@@ -879,15 +879,30 @@ static void prefilter_args(const Block *b,unsigned *check,unsigned *cap,unsigned
      * Was: *at=(ReduceAt){.check=*check,.strict=*check<n?2u:0u}; */
     *at=(ReduceAt){.check=*check};
 }
-typedef struct { pthread_t th; Block *b; uint32_t *dict; ReduceAt at; unsigned cap,pause; int step; } PreRun;
+/* CLAUDE 2026-12-24 (lane E1) E1c: PreRun now carries the prefilter ring of copy.h (PreRing; ring.e NULL: no ring)
+ * and its helper threads. Was: typedef struct { pthread_t th; Block *b; uint32_t *dict; ReduceAt at; unsigned
+ * cap,pause; int step; } PreRun; */
+typedef struct { pthread_t th; Block *b; uint32_t *dict; ReduceAt at; unsigned cap,pause; int step;
+                 PreRing ring; pthread_t hth[2]; int nh; } PreRun;
 /* CLAUDE 2026-12-24 (lane P0): the heap of a prefilter ring that a later lane (plan/ROUND6.md, lane E1 step 2: the
  * prefilter's hashes computed ahead on idle threads) may add to P5's pre-run; no such ring exists yet, so 0. It is
  * already added once to encode_task()'s P5 term (the dictionary live during the trial) so that E1 changes only this
  * body and encode_task() stays M1's alone. Same bound as before (+ 0). */
-static size_t pre_ring_heap(const Block *b) { (void)b; return 0; }
+/* CLAUDE 2026-12-24 (lane E1) E1c: the ring exists (pre_ring_on()) for blocks of PRE_RING_MIN = 2 MiB to 64 MiB
+ * (tagged slots, copy.h) with a thread share above 1: 512 KiB of entries, live during the trial with the dictionary.
+ * Below 2 MiB the prefilter's first step takes about 2 ms or less (lanes/E1.md step 0: the join is 0.1 ms or less on
+ * the 1 MiB panel blocks), not worth two thread starts. Was: { (void)b; return 0; } */
+enum { PRE_RING_MIN=1<<21 };
+static int pre_ring_on(const Block *b) { return b->inner>1 && b->n>=PRE_RING_MIN && b->n<=(1u<<TAG_SHIFT); }
+static size_t pre_ring_heap(const Block *b) { return pre_ring_on(b)?(size_t)PRE_CHUNKS*PRE_CHUNK*sizeof(uint32_t):0; }
+static void *pre_ring_main(void *arg) { pre_ring_help((PreRing *)arg); return NULL; } /* CLAUDE 2026-12-24 (lane E1) */
 static void *prerun_main(void *arg) {
     PreRun *p=(PreRun *)arg;
-    p->step=reduce_step(&p->at,p->b->in,p->b->n,p->b->out,p->dict,p->cap,p->pause);
+    /* CLAUDE 2026-12-24 (lane E1) E1c: with the ring (p->ring.e set); then stop the helpers. Was: reduce_step(...) */
+    if(p->ring.e) {
+        p->step=reduce_step_ring(&p->at,p->b->in,p->b->n,p->b->out,p->dict,p->cap,p->pause,&p->ring);
+        atomic_store_explicit(&p->ring.stop,1,memory_order_release);
+    } else p->step=reduce_step(&p->at,p->b->in,p->b->n,p->b->out,p->dict,p->cap,p->pause);
     return NULL;
 }
 static void encode_column_j(Block *b) {
@@ -1061,11 +1076,27 @@ static void encode(void *ctx,int id,int worker) {
             unsigned check;
             prefilter_args(b,&check,&pre.cap,&pre.pause,&pre.at);
             pre.dict=fz_calloc(DICT,sizeof *pre.dict); /* CLAUDE 2026-12-24 (lane P0): fz_* (was calloc/free) */
+            /* CLAUDE 2026-12-24 (lane E1) E1c: the prefilter ring (copy.h) before the prefilter thread starts; no ring
+             * if it cannot be allocated */
+            uint32_t *re=pre.dict && pre_ring_on(b)?fz_alloc(pre_ring_heap(b)):NULL;
+            if(re) pre_ring_init(&pre.ring,b->in,n,re);
             started=pre.dict && !pthread_create(&pre.th,NULL,prerun_main,&pre);
             if(!started) { fz_free(pre.dict,DICT*sizeof *pre.dict); pre.dict=NULL; }
+            /* CLAUDE 2026-12-24 (lane E1) E1c: up to two helper threads within the block's share (thread 0 runs the
+             * trial, one thread the prefilter); thread 0 helps too once its trial is done (below) */
+            if(re && !started) { fz_free(re,pre_ring_heap(b)); pre.ring.e=NULL; re=NULL; }
+            for(int h=0;re && h<2 && h<b->inner-2;h++)
+                if(!pthread_create(&pre.hth[pre.nh],NULL,pre_ring_main,&pre.ring)) pre.nh++;
         }
         trial(b);
-        if(started) pthread_join(pre.th,NULL);
+        /* CLAUDE 2026-12-24 (lane E1) E1c: thread 0 helps the ring until the prefilter step returns, then the helpers
+         * are joined and the ring freed (before the sort). Was: if(started) pthread_join(pre.th,NULL); */
+        if(started) {
+            if(pre.ring.e) pre_ring_help(&pre.ring);
+            pthread_join(pre.th,NULL);
+            for(int h=0;h<pre.nh;h++) pthread_join(pre.hth[h],NULL);
+            if(pre.ring.e) { fz_free(pre.ring.e,pre_ring_heap(b)); pre.ring.e=NULL; }
+        }
         if(b->failed) { fz_free(pre.dict,DICT*sizeof *pre.dict); return; }
         if(started && b->j && !b->lag && (b->method==COLUMN || b->method==DIFFERENCE || b->method==COPIED_COLUMN))
             b->pre=&pre; /* taken over (and the dictionary freed) by encode_column_j() */

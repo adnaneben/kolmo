@@ -8,6 +8,7 @@
 #               (suffix array, column and rows equal) and `vab_e1 time REPS T FILE...` (alternated, min of REPS)
 #   vab_e1_tiny the same with lane K's tiny windows (-DK_MIN=64 -DK_MINW=16 -DK_WIN=256) in BOTH sorters
 #   vab_e1_tsan vab_e1_tiny under ThreadSanitizer;  vab_e1_asan: under ASan+UBSan
+#   ringtest, ringtest_tsan: probes-e1/ringtest.c (the prefilter ring of copy.h against reduce_step())
 # Name suffix in $SA_SUFFIX. Development hints only, not timing.
 set -eu
 cd "$(dirname "$0")/.."
@@ -43,5 +44,8 @@ for t in ${*:-vab_e1 vab_e1_tiny}; do
     vab_e1_asan) F="-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all"
          $CC $F $W $TINY $INC $REN -c "$d/e1base/sort.c" -o "$d/e1base/sort_asan$S.o"
          $CC $F $NF $W $TINY $INC probes-v/vab.c sort.c "$d/e1base/sort_asan$S.o" $PAR -o "$d/vab_e1_asan$S" ;;
+    # CLAUDE 2026-12-24 (lane E1): the prefilter ring's test (probes-e1/ringtest.c), plain and under ThreadSanitizer
+    ringtest) $CC $OPT $W -Wno-unused-function $INC probes-e1/ringtest.c -lpthread -o "$d/ringtest$S" ;;
+    ringtest_tsan) $CC -O1 -g -fsanitize=thread $W -Wno-unused-function $INC probes-e1/ringtest.c -lpthread -o "$d/ringtest_tsan$S" ;;
   esac
 done

@@ -2419,3 +2419,30 @@ cycles within -0.41% .. +0.41% (strong encode -0.31%, auto decode +0.41% with id
 under the 0.6% rule. Proofs: panel_cmp against p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360); diffgen 0-399
 and R4G-verify's vgen (28): 5,136 cases, frames identical to p4j-rf, decoded exactly; `build.sh equiv` (six builds,
 incl. ASan+UBSan): part 6 15,549,277 / 7,005,801, part 5 26,335,271, unchanged; model/test.sh 13 of 13 PASS.
+
+## Lane E1, 2026-12-24 (round 6): the four-thread encode critical path (same frames)
+
+CLAUDE 2026-12-24 (lane E1). Report `.../native-perf-20261217/lanes/E1.md`; plan `plan/ROUND6.md` section 3 "Lane E1"
+and section 4 (ownership). Base `claude/p4j-r6p0` 8cd0cc35. Frames byte-identical to the base at every policy and
+thread count. The measured keep/drop decision of each step is in E1.md.
+
+0. **Step 0, probes only** (`probes-e1/`): a per-thread timeline of the four-thread encoder and decoder (tl.h, tl.c,
+   tl.sh, tl.py, step0.py: forced-include probe on scratch copies; no codec file edited), the integer levels' K1 window
+   lengths (winprobe.sh), the prefilter with precomputed slots and tags (ring.c). Decisions in E1.md: steps 1 and 2
+   go, step 3 (integer levels on the team) and step 4 no-go.
+1. **E1a, sort.c**: the reduced text on the team (`pred()`, `pred_job()`): per-thread popcounts of the boundary bitmap,
+   prefix sum, each thread writes its boundaries' names to order[k] (free at that point), barrier, parallel copy to
+   order[n-m..n). Was: thread 0's descending in-place bit walk. Same reduced text.
+2. **E1b, sort.c**: the compaction after the first induction on the team (`pcomp()`, `pcomp_job()`, Par fields gsum,
+   gstart, w0, gb, wave, waves): buckets cut into 64 groups, thread ranges of whole groups by slot count, each thread
+   compacts its own buckets into the start of its range (lc[] per bucket at the byte level), then the runs move down
+   to their final place in waves ordered so that no run is overwritten before it is read. Same boundaries, same
+   order, same lc[]. Was: thread 0's in-place loop.
+3. **E1c, copy.h and frame.c**: the prefilter ring (`PreRing`, `pre_ring_init()`, `pre_ring_help()`,
+   `reduce_step_ring()`; reduce_step() is now reduce_step_ring(.., NULL), the same code). During P5 up to two helper
+   threads (within the block's share), and thread 0 after its trial, compute slot | tag of 4096-position chunks ahead
+   of the prefilter into a 32-chunk ring (512 KiB, `pre_ring_heap()`, blocks of 2-64 MiB with a share above 1); the
+   prefilter reads a chunk's values when a helper has filled it, else computes them as before. C11 atomics; the
+   prefilter never waits. Same slots, tags, candidates and output bytes (copy.h comment before reduce_step()).
+   Published sources: C. Bloom, "LZP: a new data compression algorithm", DCC 1996 (the context-hash prefilter);
+   Knuth, TAOCP vol. 3, section 6.4 (multiplicative hashing).

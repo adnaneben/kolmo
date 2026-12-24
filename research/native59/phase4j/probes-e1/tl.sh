@@ -35,8 +35,30 @@ if [ "$cmd" = build ]; then
     s=$TMP/src-$name; mkdir -p "$s/model"
     cp "${FRAME:-$here/frame.c}" "$s/frame.c"; cp "${SORT:-$here/sort.c}" "$s/sort.c"
     cp "$here"/*.h "$s/"; cp "$here/cli.c" "$here/inverse.c" "$s/"; cp "$here"/model/*.h "$here/model/pjm.c" "$s/model/"
+    if grep -qF 'reduce_step_ring(&p->at' "$s/frame.c"; then
+        # CLAUDE 2026-12-24 (lane E1): frame.c with lane E1's prefilter ring (E1c): the pre-run span is the whole
+        # prerun_main() body, the join span runs from the end of the trial to the end of the helpers' join
+        python3 -I - "$s/frame.c" <<'PY'
+import sys
+f = sys.argv[1]; s = open(f).read()
+a = "    PreRun *p=(PreRun *)arg;\n"
+assert s.count(a) == 1, "prerun start"
+s = s.replace(a, a + "    TL_BEGIN(K_PRERUN);\n")
+b = "    } else p->step=reduce_step(&p->at,p->b->in,p->b->n,p->b->out,p->dict,p->cap,p->pause);\n"
+assert s.count(b) == 1, "prerun end"
+s = s.replace(b, b + "    TL_END(K_PRERUN);\n")
+c = "        trial(b);\n        /* CLAUDE 2026-12-24 (lane E1) E1c: thread 0 helps"
+assert s.count(c) == 1, "join start"
+s = s.replace(c, "        trial(b);\n        TL_BEGIN(K_JOIN);\n        /* CLAUDE 2026-12-24 (lane E1) E1c: thread 0 helps")
+d = "            if(pre.ring.e) { fz_free(pre.ring.e,pre_ring_heap(b)); pre.ring.e=NULL; }\n        }\n"
+assert s.count(d) == 1, "join end"
+s = s.replace(d, d + "        TL_END(K_JOIN);\n")
+open(f, "w").write(s)
+PY
+    else
     ins "$s/frame.c" 'p->step=reduce_step(&p->at,p->b->in' 'TL_BEGIN(K_PRERUN);' 'TL_END(K_PRERUN);'
     ins "$s/frame.c" 'if(started) pthread_join(pre.th,NULL);' 'TL_BEGIN(K_JOIN);' 'TL_END(K_JOIN);'
+    fi
     ins "$s/frame.c" 'c->raw=p4j_crc_raw(c->src,c->n);' 'TL_BEGIN(K_CRCTH);' 'TL_END(K_CRCTH);'
     ins "$s/frame.c" '    decode_col(ctx,id,worker);' 'TL_BEGIN(K_DCOL);' 'TL_END(K_DCOL);'
     ins "$s/frame.c" 'kolmo_par_for(threads,count,decode_col,jobs);' 'TL_BEGIN(K_DCOL);' 'TL_END(K_DCOL);'
