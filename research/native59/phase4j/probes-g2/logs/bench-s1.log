@@ -1,0 +1,13 @@
+start 2026-12-24T18:17:52Z load 22.98 22.99 25.70
+# file 1 22.98 22.99 25.70
+p4j-r6p0-runs    container__kennedy-xls                      1029744 ->     100235 ok
+p4j-g2-runs      container__kennedy-xls                      1029744 ->     100235 ok
+p4j-r6p0-lite    container__kennedy-xls                      1029744 ->      69402 ok
+p4j-g2-lite      container__kennedy-xls                      1029744 ->      69402 ok
+p4j-r6p0-lite-aa-g2 container__kennedy-xls                      1029744 ->      69402 ok
+p4j-r5-lite      container__kennedy-xls                      1029744 ->      69402 ok
+p4j-r6p0-mix     container__kennedy-xls                      1029744 ->      61418 ok
+p4j-g2-mix       container__kennedy-xls                      1029744 ->      61418 ok
+p4j-r6p0-fast    container__kennedy-xls                      1029744 ->      59116 ok
+p4j-g2-fast      container__kennedy-xls                      1029744 ->      59116 ok
+p4j-r6p0-fast-aa-g2 container__kennedy-xls                      1029744 ->      59116 ok

@@ -535,7 +535,7 @@ typedef struct {
 } G2Mem;
 typedef struct { uint64_t one,two; unsigned o64[16]; } G2Stat;
 #ifdef P4J_G2_PROBE
-static unsigned long g2_count[8]; /* probes-g2/guard2.c only: event counts of the scan */
+static _Thread_local unsigned long g2_count[8]; /* probes-g2/guard2.c only: event counts of the scan (per thread) */
 #define G2_COUNT(i) (g2_count[i]++)
 #else
 #define G2_COUNT(i) ((void)0)

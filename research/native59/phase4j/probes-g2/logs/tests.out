@@ -1,0 +1,9 @@
+panel_cmp rc=0
+equiv rc=0
+suite rc=0
+ttest rc=0
+probes-g2/tests_g2.sh: line 22: 61557 Abort trap: 6           nice -n 10 "$root/build/p4j/ttest" big > "$L/final-ttest-big.log" 2>&1
+fixture,bytes,threads,checks,result
+exhaustive_binary,0-15,all,65535,pass
+ttest big rc=134 (expected: abort)
+heap rc=0

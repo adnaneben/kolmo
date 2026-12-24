@@ -1,0 +1,36 @@
+set tune: 186 inputs (lite, 32-64 MiB); failing rows (decode, thread, old decoders, OTHER): 0 
+  guard g2: right 178, false splits 6, false keeps 2
+  guard rf: right 160, false splits 22, false keeps 4
+  1T totals: sf 1577781300 B, enc 2173.902 G, dec 1272.809 G, peaks 406.0/277.6 MiB  r5 1711000758 B, enc 2238.709 G, dec 1351.915 G, peaks 261.4/227.3 MiB  rf 1599331740 B, enc 2136.344 G, dec 1244.003 G, peaks 387.1/260.3 MiB  g2 1580081265 B, enc 2134.065 G, dec 1227.380 G, peaks 395.2/260.3 MiB
+  1T vs p4j-sf: r5 bytes +8.44% enc +2.98% dec +6.22%  rf bytes +1.37% enc -1.73% dec -2.26%  g2 bytes +0.15% enc -1.83% dec -3.57%
+  4T totals: sf 1577781300 B, enc 2654.582 G, dec 1423.393 G, peaks 430.8/279.6 MiB  r5 1711000758 B, enc 2713.671 G, dec 1480.424 G, peaks 271.5/229.7 MiB  rf 1599331740 B, enc 2595.157 G, dec 1377.334 G, peaks 399.4/262.8 MiB  g2 1580081265 B, enc 2591.876 G, dec 1368.951 G, peaks 409.5/262.8 MiB
+  4T vs p4j-sf: r5 bytes +8.44% enc +2.23% dec +4.01%  rf bytes +1.37% enc -2.24% dec -3.24%  g2 bytes +0.15% enc -2.36% dec -3.82%
+diffgen:334                                   67108864 g2 split FS    rf split FS    r5/sf  +0.41% g2/sf  +0.41% split-misses enc@1T,dec@1T,encpk@1T,decpk@1T,enc@4T,dec@4T,encpk@4T,decpk@4T
+diffgen:341                                   45857701 g2 split FS    rf split FS    r5/sf  +1.00% g2/sf  +1.00% split-misses enc@1T,dec@1T,encpk@1T,decpk@1T,enc@4T,dec@4T,encpk@4T,decpk@4T
+my:bin8_rand_36M                              37748736 g2 keep  right rf split FS    r5/sf +30.53% g2/sf  +0.00% split-misses bytes@1T,dec@1T,bytes@4T,dec@4T
+my:bin8_rand_48M                              50331648 g2 keep  right rf split FS    r5/sf +29.65% g2/sf  +0.00% split-misses bytes@1T,dec@1T,bytes@4T,dec@4T
+my:bin8_rand_64M                              67108864 g2 keep  right rf split FS    r5/sf +30.19% g2/sf  +0.00% split-misses bytes@1T,dec@1T,bytes@4T,dec@4T
+my:bin8_rand_half_52M                         54525952 g2 keep  right rf split FS    r5/sf +16.90% g2/sf  +0.00% split-misses bytes@1T,bytes@4T
+my:evade_48M                                  50331648 g2 keep  right rf split FS    r5/sf +13.46% g2/sf  +0.00% split-misses bytes@1T,dec@1T,bytes@4T
+my:evade_60M                                  62914560 g2 keep  right rf split FS    r5/sf +11.65% g2/sf  +0.00% split-misses bytes@1T,bytes@4T
+my:ins20_48M                                  50331648 g2 keep  right rf split FS    r5/sf  +7.53% g2/sf  +0.00% split-misses bytes@1T,bytes@4T
+my:ins28_40M                                  41943040 g2 keep  right rf split FS    r5/sf +14.21% g2/sf  +0.00% split-misses bytes@1T,dec@1T,bytes@4T,dec@4T
+my:logtmpl_44M                                46137344 g2 keep  FK    rf split right r5/sf  +0.59% g2/sf  +0.00% split-misses -
+my:npyrev_38M                                 39845888 g2 split FS    rf split FS    r5/sf +11.20% g2/sf +11.20% split-misses bytes@1T,bytes@4T
+my:pf_a_text_48M                              50331648 g2 keep  right rf split FS    r5/sf +17.34% g2/sf  +0.00% split-misses bytes@1T,enc@1T,bytes@4T,enc@4T
+my:pf_d_text_36M                              37748736 g2 keep  right rf split FS    r5/sf +15.70% g2/sf  +0.00% split-misses bytes@1T,enc@1T,bytes@4T,enc@4T,dec@4T
+my:rshare1.5_33M                              34603008 g2 keep  right rf split FS    r5/sf  +4.24% g2/sf  +0.00% split-misses bytes@1T,bytes@4T
+my:rshare2.5_48M                              50331648 g2 keep  right rf split FS    r5/sf  +7.33% g2/sf  +0.00% split-misses bytes@1T,bytes@4T
+my:rshare2_32M+1                              33554433 g2 keep  right rf split FS    r5/sf  +5.76% g2/sf  +0.00% split-misses bytes@1T,bytes@4T
+my:rshare2_40M                                41943040 g2 keep  right rf split FS    r5/sf  +6.10% g2/sf  +0.00% split-misses bytes@1T,bytes@4T
+my:rshare3_56M                                58720256 g2 keep  right rf split FS    r5/sf  +7.91% g2/sf  +0.00% split-misses bytes@1T,bytes@4T
+my:shuf_words_48M                             50331648 g2 keep  right rf split FS    r5/sf  +5.68% g2/sf  +0.00% split-misses bytes@1T,bytes@4T
+my:sub24_44M                                  46137344 g2 keep  right rf split FS    r5/sf  +9.88% g2/sf  +0.00% split-misses bytes@1T,dec@1T,bytes@4T
+my:xray1_34M                                  35651584 g2 split FS    rf split FS    r5/sf +82.00% g2/sf +82.00% split-misses bytes@1T,enc@1T,dec@1T,bytes@4T,enc@4T,dec@4T
+new:share10_33M                               34603008 g2 split right rf keep  FK    r5/sf  +1.15% g2/sf  +1.15% split-misses -
+new:share10_48M                               50331648 g2 split right rf keep  FK    r5/sf  +1.23% g2/sf  +1.23% split-misses -
+new:share10_64M                               67108864 g2 split right rf keep  FK    r5/sf  +1.02% g2/sf  +1.02% split-misses -
+own:rel_hubble_bgr_40M                        41943040 g2 keep  FK    rf split right r5/sf  -2.41% g2/sf  +0.00% split-misses -
+own:rel_i64_delta_36M                         37748736 g2 split right rf keep  FK    r5/sf  +0.47% g2/sf  +0.47% split-misses -
+own:unrel_wav_xml_36M                         37748736 g2 split FS    rf split FS    r5/sf  +0.19% g2/sf  +0.19% split-misses enc@1T,dec@1T,encpk@1T,decpk@1T,enc@4T,dec@4T,encpk@4T,decpk@4T
+vgen:rel_fastq_seqonly_44M                    46137344 g2 split FS    rf keep  right r5/sf  +6.54% g2/sf  +6.54% split-misses bytes@1T,bytes@4T
