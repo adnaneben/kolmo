@@ -2419,3 +2419,24 @@ cycles within -0.41% .. +0.41% (strong encode -0.31%, auto decode +0.41% with id
 under the 0.6% rule. Proofs: panel_cmp against p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360); diffgen 0-399
 and R4G-verify's vgen (28): 5,136 cases, frames identical to p4j-rf, decoded exactly; `build.sh equiv` (six builds,
 incl. ASan+UBSan): part 6 15,549,277 / 7,005,801, part 5 26,335,271, unchanged; model/test.sh 13 of 13 PASS.
+
+## Lane M1, 2026-12-24 (round 6): encoder memory inside buffers already held (same frames)
+
+CLAUDE 2026-12-24 (lane M1). Report `.../native-perf-20261217/lanes/M1.md`; plan `plan/ROUND6.md` section 3 "Lane M1"
+and section 4 (column M1). Base `claude/p4j-r6p0` 8cd0cc35 (P0 on `claude/p4j-rf`). Branch `claude/p4j-m1`. Probes,
+scripts and logs in `probes-m1/`. Frames byte-identical to p4j-rf: only where buffers live and when their pages
+leave the process changes.
+
+**M1-1, sort.c (lvl_alloc(), lvl_count_drop(), lvl_count_again(), lvl_free(), Level.placed): the integer levels'
+arrays inside the order array.** An integer level's bucket array (count and cursor, 8 bytes per class) goes to the
+start of the free region it inherits (Level.spare: an ancestor's [m, n-m), unused while its descendants run), and its
+two bitmaps to the region's end when both fit; the bitmaps are then carved out of the region (nspare shortened), so the
+child level and try_ls() never receive their slots. The bucket array is not carved: it is dead while the child sorts
+(C8), and the recount puts it back at the same place. calloc remains the fallback. Placed arrays are zeroed with
+memset. Why: level 1's bucket array was the largest sorter buffer (devstral 18.7 / 19.8 MiB per block; 5-8 MiB on
+owid_co2.db, fastq, akiyo, AppleGothic, webster), live on top of the order array and, once freed, kept resident by the
+macOS allocator's cache. Same try_ls() decisions on the 7 large panel files (logged). Encoder ru_maxrss, max of 3, lite
+1T / 4T: devstral 186.8 -> 147.6 / 194.0 -> 153.8 MiB; webster 142.0 -> 132.6 / 151.5 -> 141.1; akiyo 124.7 -> 116.4;
+AppleGothic 104.2 -> 91.0; owid_co2.db 109.0 -> 102.3; fastq 117.2 -> 111.3; feather 95.2 -> 90.2; mix devstral 4T
+289.3 -> 248.0, webster 1T 234.5 -> 216.3. Instructions +0.06% over those files (the memsets). Proof: panel_cmp against
+p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360 cases).
