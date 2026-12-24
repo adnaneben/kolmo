@@ -114,6 +114,10 @@ typedef struct {
     int32_t *spare;    /* CLAUDE 2026-12-18 (lane N) N1: a free region of an ancestor's order array (slots that no
                         * deeper level writes), nspare slots; NULL at the byte level. Used by ls_sort() only. */
     size_t nspare;
+    const uint64_t *heads; /* CLAUDE 2026-12-24 (lane V) V1: integer levels only: bit j set iff the j-th boundary in
+                        * the parent's sorted order starts a new class (the parent's naming test), j < n. The parent
+                        * keeps it in its own type bitmap, which it no longer reads after its boundaries are found.
+                        * This level's symbol counts are read from it (counts_from_heads()); NULL at the byte level. */
 } Level;
 
 #define INLINE static inline __attribute__((always_inline))
@@ -333,6 +337,8 @@ INLINE void pf_sym(const Level *s,int q,const int wide) {
  * Memory beyond the one-thread sort: b4_sort_par_heap() (transform.h): the window arrays (5 bytes per slot of
  * kwin(n), at most 2.5 MiB), the naming bitmap (n/16 bytes, reused by every level) and the team's struct. The
  * one-thread path (par == NULL) is unchanged and allocates nothing more.
+ * [CLAUDE 2026-12-24 (lane V) V1: the naming bitmap is no longer allocated: pname() keeps its bits in the level's
+ * type bitmap, see Level.heads.]
  * ==================================================================================================================== */
 #ifndef K_MIN
 #define K_MIN (1<<18)    /* a level shorter than this runs the one-thread code, also inside a threaded sort */
@@ -345,7 +351,8 @@ typedef struct Par {
     kolmo_crew *crew;
     int T,win;                                 /* threads of the crew (caller included); window size, kwin() */
     int32_t *cw; uint8_t *cx;                  /* win each: word to insert (-1: none), its bucket (pind_job) */
-    uint64_t *diff;                            /* naming: bit j set iff sorted boundary j starts a new class */
+    /* CLAUDE 2026-12-24 (lane V) V1: `uint64_t *diff` (naming: bit j set iff sorted boundary j starts a new class) was
+     * here; pname() now keeps those bits in the level's type bitmap */
     int32_t cnt[K_MAXT][256],off[K_MAXT][256]; /* byte level: per-thread counts and cursors per bucket */
     int64_t part[K_MAXT],base[K_MAXT];         /* per-thread counts and their exclusive prefix sums */
     int kind[K_MAXT],run[K_MAXT];              /* pclassify(): type at each chunk's end, end of the run there */
@@ -360,14 +367,16 @@ INLINE int kwin(int n) { (void)n; return K_WIN; }  /* tests: tiny windows (probe
 #else
 INLINE int kwin(int n) { int b=n/64; return b<(1<<16)?(1<<16):b>(1<<19)?(1<<19):b; }
 #endif
+/* CLAUDE 2026-12-24 (lane V) V1: the naming bitmap P->diff (n/16 bytes) is gone: pname() now writes its bits into the
+ * level's type bitmap (see Level.heads), so its term is dropped from the bound too. */
 size_t b4_sort_par_heap(int n,int threads) {
     if(threads<2 || n<K_MIN) return 0;
-    return sizeof(Par)+5*(size_t)kwin(n)+8*(((size_t)n/2+64)/64);
+    return sizeof(Par)+5*(size_t)kwin(n);
 }
 static void par_free(Par *P) {
     if(!P) return;
     kolmo_crew_destroy(P->crew);
-    free(P->cw); free(P->diff); free(P);
+    free(P->cw); free(P);
 }
 /* NULL (one-thread sort) when threads < 2, n < K_MIN or anything cannot be allocated or started: the bytes are
  * the same either way. */
@@ -377,9 +386,8 @@ static Par *par_new(int n,int threads) {
     if(!P) return NULL;
     P->win=kwin(n);
     P->cw=malloc(5*(size_t)P->win);
-    P->diff=malloc(8*(((size_t)n/2+64)/64));
     P->crew=kolmo_crew_create(threads<K_MAXT?threads:K_MAXT);
-    if(!P->cw || !P->diff || !P->crew) { par_free(P); return NULL; }
+    if(!P->cw || !P->crew) { par_free(P); return NULL; }
     P->cx=(uint8_t *)(P->cw+P->win);
     P->T=kolmo_crew_size(P->crew);
     return P;
@@ -687,7 +695,7 @@ INLINE void pname_body(Nam *c,int t,int T,kolmo_team *tm,const int wide) {
             int nc=!j || newclass(s,prev,prevlen,y,len,wide); /* CLAUDE 2026-12-18 (lane N) N4 */
             word|=(uint64_t)nc<<(j&63);
             news+=nc;
-            if((j&63)==63 || j==jb-1) { P->diff[j>>6]=word; word=0; }
+            if((j&63)==63 || j==jb-1) { s->types[j>>6]=word; word=0; } /* CLAUDE 2026-12-24 (lane V) V1: was P->diff */
             prev=y; prevlen=len;
         }
     }
@@ -699,7 +707,7 @@ INLINE void pname_body(Nam *c,int t,int T,kolmo_team *tm,const int wide) {
     int cls=(int)P->base[t];
     for(int j=ja;j<jb;j++) {
         if(j+H_PFN<jb) prefetch_w(order,m+order[j+H_PFN]/2);
-        cls+=(int)(P->diff[j>>6]>>(j&63)&1);
+        cls+=(int)(s->types[j>>6]>>(j&63)&1); /* CLAUDE 2026-12-24 (lane V) V1: was P->diff */
         order[m+order[j]/2]=cls-1;
     }
 }
@@ -989,6 +997,78 @@ static void classify_bytes(Level *s,size_t words) {
     memset(s->count,0,256*sizeof *s->count);
     classify_range(s->bytes,s->n,s->types,0,words,0,s->count);
 }
+/* ====================================================================================================================
+ * CLAUDE 2026-12-24 (lane V) V1: the integer levels classify without a histogram, and take their symbol counts from
+ * the parent's naming.
+ *
+ * Before (Codex's loop, kept by lanes A-N for the integer levels): one right-to-left pass over the reduced string R
+ * that carried the type from position to position (one select per symbol, serial) and incremented count[R[i]] for
+ * every i. R's symbols are class numbers (up to millions), so count[] is a table of up to tens of MiB and every
+ * increment was a random access that the core could not prefetch; and after the recursion the same histogram was
+ * built a second time (lane C's C8 recount: count[] is freed while the deeper levels run). Both are m random
+ * read-modify-writes per level.
+ *
+ * Now:
+ *  - the types come from classify_ids(): lane N's word-parallel carry-chain classification (N3, classify_range())
+ *    with 32-bit compares and no histogram. Same bits: position i is small iff R[i] < R[i+1], or R[i] == R[i+1] and
+ *    i+1 is small; position n-1 is large.
+ *  - the counts come from counts_from_heads(). R is the list of the parent's boundaries in text order, each replaced
+ *    by its class (name), and names are given in sorted order: the j-th boundary in sorted order gets the number of
+ *    classes started at or before j, minus 1. So the occurrences of class c in R are exactly the boundaries at sorted
+ *    positions h_c .. h_{c+1}-1, where h_c is the c-th position whose naming test said "new class" (h_classes = n);
+ *    count[c] = h_{c+1} - h_c. The parent records those tests as a bitmap (Level.heads, one bit per sorted boundary)
+ *    in its own type bitmap, which it no longer reads once its boundaries are known (types is read only by the
+ *    boundary computation; the sweeps use FLAG, lane H's H2). Walking the set bits writes count[] in order: no random
+ *    access. This is the bucket arithmetic of induced sorting applied one level down: the reduced string's bucket of
+ *    symbol c is the c-th class's interval of the parent's sorted boundaries (Nong, Zhang and Chan 2011, section on
+ *    the reduced problem; Nong, "Practical linear-time O(1)-workspace suffix sorting for constant alphabets", ACM TOIS
+ *    31(3), 2013, goes further and names each class by its bucket's position; here the names are unchanged, so the
+ *    reduced strings, the suffix arrays and lane N's doubling threshold are exactly as before).
+ *  - the recount after the recursion (C8) reads the same bitmap again instead of R.
+ * Memory: none added (the bitmap lives in an array the parent already holds; the count arrays are unchanged).
+ * ==================================================================================================================== */
+static void classify_ids(const int32_t *T,int n,uint64_t *typ,size_t words) {
+    uint64_t cin=0;
+    for(size_t w=words;w-->0;) {
+        const int base=(int)(w<<6);
+        const int32_t *a=T+base;
+        uint64_t lt=0,eq=0;  /* bit 63-k: position base+k (as classify_range()) */
+        if(base+64<n) {
+            for(int k=0;k<64;k++) {
+                lt|=(uint64_t)(a[k]<a[k+1])<<(63-k);
+                eq|=(uint64_t)(a[k]==a[k+1])<<(63-k);
+            }
+        } else {
+            for(int k=0;base+k+1<n;k++) {
+                lt|=(uint64_t)(a[k]<a[k+1])<<(63-k);
+                eq|=(uint64_t)(a[k]==a[k+1])<<(63-k);
+            }
+        }
+        uint64_t A=lt|eq,X=A+lt;
+        uint64_t co=X<A;
+        uint64_t Y=X+cin;
+        co|=Y<X;
+        uint64_t into=Y^A^lt;
+        uint64_t types=rev64((into>>1)|(co<<63));
+        typ[w]=types;
+        cin=types&1;
+    }
+}
+/* count[c] = h_{c+1} - h_c over the set bits h_0 < h_1 < ... of heads[0..n) (h_0 = 0: the first sorted boundary always
+ * starts a class), with h_classes = n. Returns the number of set bits, which the caller checks against its alphabet. */
+static int counts_from_heads(const uint64_t *heads,int n,int32_t *count,int classes) {
+    size_t words=((size_t)n+63)/64;
+    int c=-1,prev=0;
+    for(size_t w=0;w<words;w++) for(uint64_t b=heads[w];b;b&=b-1) {
+        int h=(int)(w<<6)+__builtin_ctzll(b);
+        if(h>=n) break;
+        if(c>=0 && c<classes) count[c]=h-prev;
+        c++;
+        prev=h;
+    }
+    if(c>=0 && c<classes) count[c]=n-prev;
+    return c+1;
+}
 static int sort_ids(Level s,int32_t *order);
 INLINE int sort_level(Level s,int32_t *order,const int wide) {
     int n=s.n;
@@ -1010,6 +1090,12 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
     else {
     /* CLAUDE 2026-12-18 (lane N) N3: the byte level classifies word-parallel (classify_bytes(), same bits and counts) */
     if(!wide) classify_bytes(&s,words);
+    /* CLAUDE 2026-12-24 (lane V) V1: integer levels: word-parallel types and counts from the parent's class bitmap
+     * (see classify_ids()); Codex's loop below stays for an integer level without that bitmap (none today) */
+    else if(s.heads) {
+        classify_ids(s.ids,n,s.types,words);
+        if(counts_from_heads(s.heads,n,s.count,s.alphabet)!=s.alphabet) { result=-1; goto done; }
+    }
     else {
     int next=-1,kind=0;
     uint64_t word=0;
@@ -1095,15 +1181,24 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         PROBE(P_LENGTHS);
         int classes=0,prev=0,prevlen=0;
         /* CLAUDE 2026-12-18 (lane K) K1: threaded naming, same names (pname()) */
+        /* CLAUDE 2026-12-24 (lane V) V1: both namings also store their "new class" bits in s.types (bit j for the
+         * j-th sorted boundary), which the integer level below reads as Level.heads; s.types is no longer read here */
         if(s.par) classes=pname(&s,order,m,words,wide);
-        else for(int j=0;j<m;j++) {
+        else {
+        uint64_t hw=0;
+        for(int j=0;j<m;j++) {
             /* H6: the text (or names) of the boundary H_PFN slots ahead, and its name slot (for writing) */
             if(j+H_PFN<m) { int z=order[j+H_PFN]; pf_sym(&s,z,wide); prefetch_w(order,m+z/2); }
             int y=order[j],len=sublen(&s,y,words);
             /* CLAUDE 2026-12-18 (lane N) N4: the same test, branch-free for short substrings (newclass()) */
-            classes+=!j || newclass(&s,prev,prevlen,y,len,wide);
+            int nc=!j || newclass(&s,prev,prevlen,y,len,wide);
+            classes+=nc;
+            hw|=(uint64_t)nc<<(j&63);
+            if((j&63)==63) { s.types[j>>6]=hw; hw=0; }
             order[m+y/2]=classes-1;
             prev=y; prevlen=len;
+        }
+        if(m&63) s.types[(m-1)>>6]=hw;
         }
         PROBE(P_NAMING);
         if(classes<m) {
@@ -1136,13 +1231,17 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
             size_t cns=s.nspare;
             if((size_t)(n-2*m)>cns) { csp=order+m; cns=(size_t)(n-2*m); }
             int rc=try_ls(ids,m,classes,order,n,s.spare,s.nspare);
-            if(rc) rc=sort_ids((Level){.ids=ids,.n=m,.alphabet=classes,.par=s.par,.spare=csp,.nspare=cns},order);
+            /* CLAUDE 2026-12-24 (lane V) V1: .heads = this level's class bitmap (written by the naming above) */
+            if(rc) rc=sort_ids((Level){.ids=ids,.n=m,.alphabet=classes,.par=s.par,.spare=csp,.nspare=cns,.heads=s.types},order);
             if(rc) { result=rc; goto done; }
             if(wide) {
                 s.count=calloc((size_t)s.alphabet,2*sizeof(int32_t));
                 if(!s.count) { result=-2; goto done; }
                 s.cursor=s.count+s.alphabet;
-                for(int i=0;i<n;i++) s.count[symbol(&s,i,1)]++;
+                /* CLAUDE 2026-12-24 (lane V) V1: the recount reads the parent's class bitmap (counts_from_heads()), as
+                 * the classification did; Codex's histogram of R stays for a level without it */
+                if(s.heads) counts_from_heads(s.heads,n,s.count,s.alphabet);
+                else for(int i=0;i<n;i++) s.count[symbol(&s,i,1)]++;
             }
             PROBE(P_RECOUNT);
             /* CLAUDE 2026-12-18 (lane K) K1: threaded bit walk, map-back and clearing of order[m..n) (pmap()) */
