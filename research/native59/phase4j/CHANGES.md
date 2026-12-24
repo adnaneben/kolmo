@@ -2451,3 +2451,36 @@ In lite and mix, (b) and (c) moved by -0.1% to +1.5%. The go bar was -3%.
 The cause: the fast decoder runs at about 5 instructions per cycle and its tables hit the cache, so every prefetch
 costs about its own instructions in cycles. Section 7.4 of model/DESIGN.md has the numbers. The patch and the runs
 are kept in `probes-d2/` (d2_prefetch.patch, run_gate2.sh, mkcyc.sh, cycab.py, fncmp.sh, logs/).
+
+**R6-LMS probe (the plan's fallback for D2's slot): no-go.** `probes-r6l/r6l.c` includes sort.c and replaces the
+seeding, first induction and compaction of the byte level with a direct sort of the LMS substrings:
+- two-byte buckets, then multikey quicksort on 60-bit keys (Bentley and Sedgewick, SODA 1997);
+- then today's naming, reduced string and final induction.
+
+It has three arms:
+- the substring sort;
+- the same with a per-group key buffer (R6L_CACHE=1);
+- the plan's own route, sorting the LMS suffixes (Itoh and Tanaka, SPIRE 1999), as a lower bound: depth 96, no
+  deep-group sort, no final induction (R6L_SUFFIX=96).
+
+The suffix array equals b4_sa()'s on every check:
+- 393 checks native: the 30 panel files at 32 MiB plus three slices each, and the 13 generated kinds;
+- 349 checks under ASan+UBSan;
+- both substring arms.
+
+Six largest panel files at 32 MiB, cycles against today's whole sort (session 1, load 36-48):
+
+| arm | ratio | gate |
+|---|---:|---:|
+| substring | 1.87x | 0.80x |
+| key buffer | 1.33x | 0.80x |
+| suffix bound, sort stage alone | 1.44x | 0.80x |
+
+Further results:
+- No file is at or under 1.0x.
+- The key buffer needs up to 256 MiB on ab^n (outside today's sorter heap).
+- The suffix route takes 5-12x on Fibonacci, Thue-Morse, period 7 and ab^n.
+- Even with the sort free, the replaced stages are 34% of webster's sort (V.md), so 0.80x needs the buckets and sort
+  together at 0.14x. The sort stage alone is 0.48x (key buffer) to 0.82x.
+
+F4's encode gap is not reachable by this route. Report: lanes/D2.md, "R6-LMS probe".
