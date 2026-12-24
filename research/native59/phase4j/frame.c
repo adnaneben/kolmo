@@ -39,9 +39,52 @@ static void write32(uint8_t *p,uint32_t x) {
  * can release large buffers by munmap without a size table (plan/ROUND6.md, lane M1 step 2: "no stale pages"). M1
  * owns the bodies this round; the call sites stay where they are. Decoder allocations, the small fixed ones and lane
  * RF's rg_alloc() (an mmap already) are not routed through them. Same bytes, same heap, same order of calls. */
+/* CLAUDE 2026-12-24 (lane M1) M1-2: NO STALE PAGES, as sort.c's sx_alloc(): an encoder buffer of FZ_MAP bytes or more
+ * (1 MiB) is an anonymous mapping (zero pages: fz_calloc()'s contract holds) and fz_free() unmaps it with the byte
+ * count every call site passes (lane P0). Why: a freed large block stays resident in the macOS allocator's cache and is
+ * counted in the encoder's peak until a request of a size it fits comes (lanes/T.md; lanes/M1.md has the ledger). The
+ * sort-order buffer of the blocks of one frame has the same size for every block, so it was reused, not stale: it is
+ * the one exception and keeps malloc (fz_alloc_keep() below, with the measurement). Smaller buffers (the copy
+ * prefilter's 512 KiB dictionary, small blocks) keep malloc. Windows: malloc as before. P4J_FZ_MAP / P4J_FZ_UNMAP may
+ * be predefined by a test that counts mapped bytes (heap_check.c). Same bytes: no frame depends on an address. */
+#if defined(_WIN32)
 static inline __attribute__((always_inline)) void *fz_alloc(size_t size) { return malloc(size); }
 static inline __attribute__((always_inline)) void *fz_calloc(size_t count,size_t size) { return calloc(count,size); }
 static inline __attribute__((always_inline)) void fz_free(void *p,size_t size) { (void)size; free(p); }
+#else
+#include <sys/mman.h>
+#ifndef FZ_MAP
+#define FZ_MAP ((size_t)1<<20)
+#endif
+#ifndef P4J_FZ_MAP
+#define P4J_FZ_MAP(len) mmap(NULL,(len),PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0)
+#define P4J_FZ_UNMAP(p,len) munmap((p),(len))
+#endif
+static inline __attribute__((always_inline)) void *fz_alloc(size_t size) {
+    if(size>=FZ_MAP) { void *p=P4J_FZ_MAP(size); return p==MAP_FAILED?NULL:p; }
+    return malloc(size);
+}
+static inline __attribute__((always_inline)) void *fz_calloc(size_t count,size_t size) {
+    if(size && count>SIZE_MAX/size) return NULL;
+    if(count*size>=FZ_MAP) return fz_alloc(count*size);
+    return calloc(count,size);
+}
+static inline __attribute__((always_inline)) void fz_free(void *p,size_t size) {
+    if(!p) return;
+    if(size>=FZ_MAP) P4J_FZ_UNMAP(p,size); else free(p);
+}
+#endif
+/* CLAUDE 2026-12-24 (lane M1) M1-2: THE EXCEPTION, the column path's sort-order buffer (encode_column_j(): `big`, or
+ * `order` for the run coder) keeps malloc and free. Every block of a frame asks the same size (blocks are equal to
+ * within one byte, rounded to whole pages), so the allocator's cache already behaves as the plan's "one arena per frame
+ * reused by every block": block 1 reuses block 0's pages, nothing of it is stale while the next block runs, and no page
+ * is faulted in twice. Mapped instead, every block's buffer is fresh zero pages: measured +0.11% (owid_co2.db) to +0.21%
+ * (devstral) encoder instructions at one thread (probes-m1/logs, variants m1s3 / m1s3f8 / m1s3a), for a gain only
+ * where two blocks run AT ONCE (mix and fast at 2+ threads: their freed buffers stay resident while the other block
+ * and the payload move run; devstral mix 4T 230 -> 215 MiB, still far below p4j-rf's 289). Lite's blocks run in order
+ * (lane T's T3), so lite gains nothing from it. lanes/M1.md, "tried and dropped". */
+static inline __attribute__((always_inline)) void *fz_alloc_keep(size_t size) { return malloc(size); }
+static inline __attribute__((always_inline)) void fz_free_keep(void *p,size_t size) { (void)size; free(p); }
 /* CLAUDE 2026-12-17 (lane B): two new fields. `trial` marks a block of policy B4_TRIAL: its mode is chosen by
  * trial() inside the encode job instead of by choose() in plan_encode(). `flat` is set by trial() when the
  * sample looked incompressible in every mode; such a block is then only offered to the long-copy prefilter and
@@ -209,8 +252,12 @@ static unsigned auto_coder(const uint8_t *col,unsigned m) {
 /* CLAUDE 2026-12-17 (lane R2): `threads` added: the block's thread share (j_inner()), passed to lane G's
  * pjm_enc_t(), which codes the column's PJM segments in parallel when threads > 1 (same bytes at any count; one
  * model state of its own per running segment, counted in encode_task()). Was pjm_enc_ws() (one thread). */
-static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,unsigned *coder,void *ws,int *err,
-                        unsigned *esc,int threads) {
+/* CLAUDE 2026-12-24 (lane M1) M1-3: `wsbytes` added, the bytes available at ws (the rest of the sort-order buffer,
+ * encode_column_j()), passed to pjm_enc_tx(), whose parallel path then keeps its extra models and segment slices there
+ * (model/pjm.c); was pjm_enc_t(), which knew only one state at ws. Same bytes. This one-argument change is the only
+ * edit to col_enc() (a function no lane owns this round; lane M1 needs it to hand the area on). */
+static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,unsigned *coder,void *ws,size_t wsbytes,
+                        int *err,unsigned *esc,int threads) {
     *esc=0;
     if(*coder==C_RUNS) return (unsigned)runs_j_encode(col,m,dst,cap,esc);
     if(*coder==C_AUTO) { P4J_PROF_IN(PS_AUTO); *coder=auto_coder(col,m); P4J_PROF_OUT(); } /* CLAUDE 2026-12-17 (lane I): was resolved by PJM's PJM_AUTO */
@@ -218,7 +265,8 @@ static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,
     { uint64_t r=m?1:0; for(unsigned i=1;i<m;i++) r+=col[i]!=col[i-1]; fprintf(stderr,"PROFCOL m %u runs %llu coder %u\n",m,(unsigned long long)r,*coder); } /* CLAUDE 2026-12-18 (lane L): profiler only */
 #endif
     int e=0;
-    size_t z=pjm_enc_t(col,m,dst,cap,(int)*coder-1,ws,&e,threads); /* C_LITE..C_AUTO = PJM_LITE..PJM_AUTO plus 1 */
+    size_t z=pjm_enc_tx(col,m,dst,cap,(int)*coder-1,ws,wsbytes,&e,threads); /* C_LITE..C_AUTO = PJM_LITE..PJM_AUTO plus 1 */
+    /* CLAUDE 2026-12-24 (lane M1) M1-3: was pjm_enc_t(col,m,dst,cap,(int)*coder-1,ws,&e,threads) */
     if(e) { *err=1; return 0; }
     if(z) *coder=1u+(dst[0]&3u);
     return (unsigned)z;
@@ -904,7 +952,8 @@ static void encode_column_j(Block *b) {
         bigsize=4*(size_t)n;
         if(((2*(size_t)n+63)&~(size_t)63)+pjm_state_bytes()>bigsize) bigsize=((2*(size_t)n+63)&~(size_t)63)+pjm_state_bytes();
         P4J_PROF_IN(PS_ALLOC);
-        big=fz_alloc(bigsize); /* CLAUDE 2026-12-24 (lane P0): fz_* (was malloc); every free of big below is fz_free(.., bigsize) */
+        big=fz_alloc_keep(bigsize); /* CLAUDE 2026-12-24 (lane P0): fz_* (was malloc); every free of big below is fz_free(.., bigsize) */
+        /* CLAUDE 2026-12-24 (lane M1) M1-2: fz_alloc_keep() / fz_free_keep() for big and order (malloc and free: see fz_alloc_keep()) */
         P4J_PROF_OUT();
         if(!big) { b->failed=1; return; }
     }
@@ -914,7 +963,7 @@ static void encode_column_j(Block *b) {
         PreRun *pre=(PreRun *)b->pre;
         b->pre=NULL;
         uint32_t *dict=pre?pre->dict:fz_calloc(DICT,sizeof *dict); /* CLAUDE 2026-12-24 (lane P0): fz_*: pre->dict is fz_calloc'ed too (encode()) */
-        if(!dict) { fz_free(big,bigsize); b->failed=1; return; }
+        if(!dict) { fz_free_keep(big,bigsize); b->failed=1; return; }
         /* as Codex's path: the frame's acceptance cap (C7) and, under the trial, lane B's prefix stop (B3) */
         /* CLAUDE 2026-12-18 (lane P): check, cap and pause now come from prefilter_args() (the same values) */
         unsigned check,cap,pause;
@@ -948,7 +997,7 @@ static void encode_column_j(Block *b) {
         if(step==0) { /* paused: B3 has passed; B2 decides whether the rest of the prefilter is worth running */
             pays=copy_pays_j(b->in,n,big);
             b2done=1;
-            if(pays<0) { fz_free(dict,DICT*sizeof *dict); fz_free(big,bigsize); b->failed=1; return; }
+            if(pays<0) { fz_free(dict,DICT*sizeof *dict); fz_free_keep(big,bigsize); b->failed=1; return; }
             P4J_PROF_IN(PS_PREFILTER);
             if(pays) step=reduce_step(&at,b->in,n,b->out,dict,cap,UINT32_MAX); /* CLAUDE 2026-12-18 (lane P): cap = n*7/8-4 */
             P4J_PROF_OUT();
@@ -959,13 +1008,13 @@ static void encode_column_j(Block *b) {
         /* lane B's B2 where it did not run above (no B3 below 256 KiB, or a copy that ended the block before n/8) */
         if(take && b2 && !b2done) {
             pays=copy_pays_j(b->in,n,big); /* CLAUDE 2026-12-17 (lane E): big added */
-            if(pays<0) { fz_free(big,bigsize); b->failed=1; return; }
+            if(pays<0) { fz_free_keep(big,bigsize); b->failed=1; return; }
             take=pays;
         }
         if(take) {
             m=z; src=b->out; copied=1;
-            if(b->auto_mode>=3 && diffuse(src,m)) { fz_free(big,bigsize); b->method=COPIED; b->z=m; return; }
-        } else if(b->flat) { fz_free(big,bigsize); b->z=0; return; } /* lane B's B1: stored by the caller's RAW fallback */
+            if(b->auto_mode>=3 && diffuse(src,m)) { fz_free_keep(big,bigsize); b->method=COPIED; b->z=m; return; }
+        } else if(b->flat) { fz_free_keep(big,bigsize); b->z=0; return; } /* lane B's B1: stored by the caller's RAW fallback */
     }
     if(b->lag) { /* Codex's lane order, into b->out */
         P4J_PROF_IN(PS_LANE);
@@ -988,9 +1037,17 @@ static void encode_column_j(Block *b) {
     /* with a PJM coder: big, max(4n, 2n_64 + state) >= max(4m, k_64 + state) bytes, allocated above */
     /* CLAUDE 2026-12-24 (lane P0): fz_*: order is big (bigsize bytes) or its own 4m bytes (was malloc); ordersize is what fz_free() gets below */
     size_t ordersize=big?bigsize:4*(size_t)m;
-    int32_t *order=big?(int32_t *)(void *)big:fz_alloc(4*(size_t)m);
+    int32_t *order=big?(int32_t *)(void *)big:fz_alloc_keep(4*(size_t)m);
     if(!order) { b->failed=1; return; }
     void *ws=b->coder?(void *)((uint8_t *)order+ws_at):NULL;
+    /* CLAUDE 2026-12-24 (lane M1) M1-3: the whole rest of the order buffer from ws on is the PJM coder's work area: the
+     * state (pjm_state_bytes()) and, when the column's segments are coded in parallel, the extra workers' models and
+     * the segment slices (pjm_enc_tx()). It lies after the column (and the coded column of a copied block, [m, 2m)),
+     * so it overlaps neither the coder's input nor its output. What the parallel path uses of it lies inside the first
+     * 4m bytes, which the sort wrote (resident already): W <= K <= m / 4 MiB models of about 2.6 MB (at most 0.63m) and
+     * m bytes of slices after k_64 <= 2m + 64. With a PJM coder, ordersize - ws_at >= max(4m, k_64 + state) - k_64 >=
+     * state, the one state the one-thread path needs. */
+    size_t wsbytes=ws?ordersize-ws_at:0;
     unsigned R=j_rows(m),step=(m+R-1)/R;
     /* CLAUDE 2026-12-18 (lane K): the block's thread share (b->inner) goes to the sort (sort.c K1: one block sorted
      * on several threads, same suffix array, so the same bytes at any thread count). Was 1.
@@ -998,7 +1055,7 @@ static void encode_column_j(Block *b) {
     P4J_PROF_IN(PS_SORT);
     int sorted=b4_forward_col(src,order,(int)m,(int)step,b->rows,b->inner);
     P4J_PROF_OUT();
-    if(sorted) { fz_free(order,ordersize); b->failed=1; return; }
+    if(sorted) { fz_free_keep(order,ordersize); b->failed=1; return; }
     uint8_t *col=(uint8_t *)order;
     /* CLAUDE 2026-12-17 (lane E): the column is coded by col_enc() with the block's coder (was runs_fast()); the
      * buffers, caps and fallbacks are unchanged; ws is the state's place in the order buffer (above). */
@@ -1008,9 +1065,9 @@ static void encode_column_j(Block *b) {
     if(copied) {
         uint8_t *coded_col=col+m;
         P4J_PROF_IN(PS_MODEL);
-        unsigned coded=col_enc(col,m,coded_col,m,&b->coder,ws,&err,&esc,b->inner);
+        unsigned coded=col_enc(col,m,coded_col,m,&b->coder,ws,wsbytes,&err,&esc,b->inner); /* CLAUDE 2026-12-24 (lane M1): wsbytes */
         P4J_PROF_OUT(); /* CLAUDE 2026-12-17 (lane R2): b->inner */
-        if(err) { fz_free(order,ordersize); b->failed=1; return; }
+        if(err) { fz_free_keep(order,ordersize); b->failed=1; return; }
         if(coded && coded+4<m) {
             b->method=COPIED_COLUMN;
             write32(b->out,m);
@@ -1023,15 +1080,15 @@ static void encode_column_j(Block *b) {
         }
     } else {
         P4J_PROF_IN(PS_MODEL);
-        b->z=col_enc(col,m,b->out,m,&b->coder,ws,&err,&esc,b->inner); /* CLAUDE 2026-12-17 (lane R2): b->inner */
+        b->z=col_enc(col,m,b->out,m,&b->coder,ws,wsbytes,&err,&esc,b->inner); /* CLAUDE 2026-12-17 (lane R2): b->inner; (lane M1): wsbytes */
         P4J_PROF_OUT();
         b->esc=esc;
-        if(err) { fz_free(order,ordersize); b->failed=1; return; }
+        if(err) { fz_free_keep(order,ordersize); b->failed=1; return; }
         b->nrows=R;
     }
     b->primary=b->nrows?(unsigned)b->rows[0]:0;
     P4J_PROF_IN(PS_ALLOC);
-    fz_free(order,ordersize);
+    fz_free_keep(order,ordersize);
     P4J_PROF_OUT();
 }
 /* ===== end of lane C's encoder part =========================================================================== */

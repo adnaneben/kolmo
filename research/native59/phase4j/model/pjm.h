@@ -103,6 +103,12 @@ int pjm_dec(const unsigned char *in, size_t z, unsigned char *bwt, size_t n);
  * state, pjm_state_bytes() at most, per running thread and frees it before returning). */
 size_t pjm_enc_t(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws, int *err,
                  int threads);
+/* CLAUDE 2026-12-24 (lane M1) M1-3: pjm_enc_t() with the byte size of the work area ws (at least pjm_state_bytes()
+ * when ws is not NULL; pjm_enc_t() passes exactly that). When the area also holds one more model state per extra
+ * worker and cap bytes, the parallel path keeps its models and segment slices there instead of allocating models and
+ * spreading slices over out; the bytes written are the same in every case (model/pjm.c). */
+size_t pjm_enc_tx(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws,
+                  size_t wsbytes, int *err, int threads);
 /* CLAUDE 2026-12-17 (lane G): pjm_dec() with a thread count: the segments are decoded by up to `threads` threads.
  * The result does not depend on threads. pjm_dec(...) is pjm_dec_t(..., 1). */
 int pjm_dec_t(const unsigned char *in, size_t z, unsigned char *bwt, size_t n, int threads);

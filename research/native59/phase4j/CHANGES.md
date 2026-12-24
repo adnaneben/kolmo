@@ -2419,3 +2419,75 @@ cycles within -0.41% .. +0.41% (strong encode -0.31%, auto decode +0.41% with id
 under the 0.6% rule. Proofs: panel_cmp against p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360); diffgen 0-399
 and R4G-verify's vgen (28): 5,136 cases, frames identical to p4j-rf, decoded exactly; `build.sh equiv` (six builds,
 incl. ASan+UBSan): part 6 15,549,277 / 7,005,801, part 5 26,335,271, unchanged; model/test.sh 13 of 13 PASS.
+
+## Lane M1, 2026-12-24 (round 6): encoder memory inside buffers already held (same frames)
+
+CLAUDE 2026-12-24 (lane M1). Report `.../native-perf-20261217/lanes/M1.md`; plan `plan/ROUND6.md` section 3 "Lane M1"
+and section 4 (column M1). Base `claude/p4j-r6p0` 8cd0cc35 (P0 on `claude/p4j-rf`). Branch `claude/p4j-m1`. Probes,
+scripts and logs in `probes-m1/`. Frames byte-identical to p4j-rf: only where buffers live and when their pages
+leave the process changes.
+
+**M1-1, sort.c (lvl_alloc(), lvl_count_drop(), lvl_count_again(), lvl_free(), Level.placed): the integer levels'
+arrays inside the order array.** An integer level's bucket array (count and cursor, 8 bytes per class) goes to the
+start of the free region it inherits (Level.spare: an ancestor's [m, n-m), unused while its descendants run), and its
+two bitmaps to the region's end when both fit; the bitmaps are then carved out of the region (nspare shortened), so the
+child level and try_ls() never receive their slots. The bucket array is not carved: it is dead while the child sorts
+(C8), and the recount puts it back at the same place. calloc remains the fallback. Placed arrays are zeroed with
+memset. Why: level 1's bucket array was the largest sorter buffer (devstral 18.7 / 19.8 MiB per block; 5-8 MiB on
+owid_co2.db, fastq, akiyo, AppleGothic, webster), live on top of the order array and, once freed, kept resident by the
+macOS allocator's cache. Same try_ls() decisions on the 7 large panel files (logged). Encoder ru_maxrss, max of 3, lite
+1T / 4T: devstral 186.8 -> 147.6 / 194.0 -> 153.8 MiB; webster 142.0 -> 132.6 / 151.5 -> 141.1; akiyo 124.7 -> 116.4;
+AppleGothic 104.2 -> 91.0; owid_co2.db 109.0 -> 102.3; fastq 117.2 -> 111.3; feather 95.2 -> 90.2; mix devstral 4T
+289.3 -> 248.0, webster 1T 234.5 -> 216.3. Instructions +0.06% over those files (the memsets). Proof: panel_cmp against
+p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360 cases).
+
+**M1-2, sort.c sx_alloc()/sx_free() and frame.c fz_alloc()/fz_calloc()/fz_free(): no stale pages.** Buffers of 1 MiB
+and more are anonymous mappings, released by munmap with the byte count P0 added (Windows: malloc as before). A freed
+large block stayed resident in the macOS allocator's cache until a request of a size it fits came; the byte level's
+bitmaps, fallback level arrays, the threaded sort's large arrays, trial and staging buffers now leave at their free.
+One exception, measured: the column path's sort-order buffer (`big` / `order` in encode_column_j(), new
+fz_alloc_keep()/fz_free_keep(), malloc and free) has the same size in every block of a frame, so the allocator reuses
+it like a per-frame arena; mapped, each block faulted fresh zero pages (+0.11% .. +0.21% encoder instructions at one
+thread) for a gain only where blocks run at once (devstral mix 4T 230 -> 215 MiB). heap_check.c counts mapped bytes as
+allocated ones (P4J_SX_MAP/P4J_FZ_MAP overridable).
+
+**M1-3, model/pjm.c pjm_enc_tx() and enc_task(), frame.c col_enc()'s argument and encode_column_j(): the parallel PJM
+segments inside the order buffer.** pjm_enc_t() is now pjm_enc_tx() with the size of the caller's work area; frame.c
+passes the rest of the block's sort-order buffer (from ws on; resident already). When it has room for W = min(threads,
+K) models and `cap` bytes, the workers use model w (model 0 is the one-thread path's state) and code their segments
+into the same slices at the same offsets of that scratch, copied back to back into out; else exactly the old path.
+Was: a malloc'ed model per task and slices spread over out[hdr, cap), touching output pages beyond the coded length
+(devstral lite 4T: y 26.6 MiB resident against 23.3 at 1T). col_enc() gained the `wsbytes` argument (its only edit;
+col_enc() belongs to no lane this round).
+
+Steps 2-3 together, encoder ru_maxrss MiB, max of 3, p4j-r6p0 -> M1 (8 large panel files, `probes-m1/logs/s4q.tsv`):
+lite 1T / 4T devstral 186.8 -> 142.2 / 194.0 -> 142.2; webster 144.5 -> 131.7 / 149.9 -> 133.4; akiyo 124.7 -> 116.4 /
+127.6 -> 117.0; mix 4T devstral 289.3 -> 229.6, webster 241.8 -> 217.5; frames identical. Ledger (`ledger-s4.log`):
+devstral lite 143.1 MiB at 1T and 4T (x 38.8 + y 23.3 + order 77.7 + 3.4 other). Proof: panel_cmp against p4j-rf,
+policies 7-12, threads 1 and 4: ALL SAME (360 cases, `probes-m1/logs/s23-panel_cmp.log`).
+
+**Step 4, bounds: unchanged.** sorter_heap() and encode_task() stay upper bounds; neither is lowered: the level arrays
+still fall back to calloc when the inherited region is too small, and the PJM parallel term (a Model per running
+segment), although slack in the normal build (K > 1 needs m >= 8 MiB; W models <= 0.63m; the area >= 2m - 64), stays
+reachable in test-scale builds and if Model grows. `build.sh heap` (mapped bytes counted) passes.
+
+**30 panel files, all presets, 1T and 4T** (`probes-m1/logs/p30-r6p0-m1-cmp.txt`, max of 3): lite max 188.4 -> 142.2
+(1T), 197.1 -> 142.3 (4T); mix/fast/strong/auto/runs 4T max 284-297 -> 229.5-230.2, 1T 235-236 -> 214.8-214.9; no
+file above its p4j-r6p0 peak by more than 0.5 MiB; frames identical in all 360 cells. mem4: four16 lite 255.7 -> 211.8
+(1T), 270.8 -> 214.9 (4T); wa-64M lite 228.6 -> 211.6 / 243.7 -> 213.7; decoder peaks unchanged.
+
+**Proofs at the final code** (`probes-m1/logs/`): panel_cmp 360 ALL SAME (twice); diffgen 0-399 + vgen (28), policies
+7-12, threads 1 and 4: 5,136 cases identical to p4j-rf and decoded (`m1diff.tsv`); `build.sh equiv` part 6 15,549,277 /
+7,005,801, part 5 26,335,271 in all six builds; suite and suite_scalar identical to Codex's evidence; ttest exhaustive
+and transform_big pass; `ttest big` aborts at `assert(a[rows[0]]==a[0])` as R5.md section 6 documents; damage under
+ASan+UBSan 60,279 damaged frames refused (37,878 + 22,401), damage_rows 0 accepted, no report; model/test.sh 13 of 13;
+heap, trial_heap (1, 2, 4 threads), two_blocks, exheap pass; vab check against p4j-rf's sorter at 1, 2, 4 and 8
+threads PASS (1,319 checks each); ThreadSanitizer: encoder (`probes-m1/tsan.sh`, 32 MiB + 1, 48 and 64 MiB, policies
+8-10, threads 2, 4, 8: 27 ok) and its test-scale twin (-DP4J_TEST_SCALE -DPJM_SEG_BYTES=4096: 18 ok), and vab_tsan
+(tiny windows) at 2, 4, 8 threads (972 checks each): no report.
+
+**Speed** (`probes-m1/bench_m1.sh`, bench.py BENCH_REPS=3, 1T, 30 files, two sessions in opposite orders, A/A arm;
+rows `bench/rows-p4j-m1.tsv`, `-rev.tsv`): same bytes; encode instructions +0.07% to +0.17% per preset (lite +0.17%),
+decode unchanged; pooled encode cycles -0.67% .. +1.02%, every session's difference inside that session's A/A spread
+except auto in one session, which the other contradicts. Load1 was 17-32 in both sessions: by the rules the cycle
+comparison is UNPROVEN; re-run in a quiet window.

@@ -1586,16 +1586,24 @@ typedef struct {
     uint8_t *base;
     size_t slice[SEG_MAX], off[SEG_MAX], len[SEG_MAX];
     int shaped[SEG_MAX], preset, fail;
+    Model *models; /* CLAUDE 2026-12-24 (lane M1) M1-3: NULL, or one model per worker (nmodels), in the caller's area */
+    int nmodels;
 } EncJob;
+/* CLAUDE 2026-12-24 (lane M1) M1-3: with J->models (pjm_enc_tx() had room for them in the caller's work area) worker w
+ * codes its segments with model w, which encode_segment() initialises for every segment exactly as it initialises a
+ * fresh allocation (the one-thread path already reuses one model for all segments: ws). A worker runs its tasks one
+ * after another (kolmo_par_for(): worker ids 0 .. threads-1, threads <= K), so no two running tasks share a model.
+ * Was: every task allocated a model of its own and freed it (2.5 MiB each; at four threads the frees left up to
+ * 7.5 MiB of the allocator's cached pages in the encoder's peak, lanes/M1.md). Without J->models: as before. */
 static void enc_task(void *ctx, int task, int worker) {
-    (void)worker;
     EncJob *J = ctx;
-    Model *M = malloc(sizeof *M);
+    const int own = !J->models || worker < 0 || worker >= J->nmodels;
+    Model *M = own ? malloc(sizeof *M) : J->models + worker;
     if (!M) { J->fail = 2; return; }
     const size_t lo = seg_lo(J->n, J->K, (size_t)task), hi = seg_lo(J->n, J->K, (size_t)task + 1);
     J->len[task] = encode_segment(J->S, M, J->x + lo, hi - lo, J->base + J->off[task], J->slice[task], J->preset,
                                   &J->shaped[task]);
-    free(M);
+    if (own) free(M);
 }
 
 /* CLAUDE 2026-12-17 (lane G): the encoder of version 2. threads > 1 encodes the segments in parallel, each into
@@ -1605,6 +1613,23 @@ static void enc_task(void *ctx, int task, int worker) {
  * the parallel path allocates one Model per running task. */
 size_t pjm_enc_t(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws, int *err,
                  int threads) {
+    /* CLAUDE 2026-12-24 (lane M1) M1-3: the body is now pjm_enc_tx(); a work area of exactly one state, as before */
+    return pjm_enc_tx(bwt, n, out, cap, preset, ws, ws ? sizeof(State) : 0, err, threads);
+}
+/* CLAUDE 2026-12-24 (lane M1) M1-3: pjm_enc_t() with the size of the caller's work area (wsbytes >= pjm_state_bytes()
+ * when ws is given). PARALLEL SEGMENTS INSIDE THE WORK AREA: when threads > 1, K > 1 and the area holds W models
+ * (W = min(threads, K): one per worker, model 0 being the one-thread path's state) and cap more bytes, the workers use
+ * those models and code their segments into slices of that scratch (the same slices as before, at the same offsets
+ * relative to its start), and the segments are then copied back to back into out. Was: every task allocated a model,
+ * and the slices were spread over out[hdr, cap), so the parallel path touched pages of out beyond the coded length
+ * (devstral's output pages: 26.6 MiB resident at four threads against 23.3 at one, lane T's ledger) and its models'
+ * pages were left in the allocator's cache. phase4j's frame passes the rest of the block's sort-order buffer as the
+ * area (frame.c encode_column_j(): resident already, the sort used it), so the parallel path adds no memory to the
+ * frame. Same bytes: the segments, their slices and the one-thread fallback (when a segment does not fit its slice)
+ * are unchanged; only where the slices and models live changes. Without the room (a small area, test builds with
+ * small segments): exactly the old path. */
+size_t pjm_enc_tx(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws,
+                  size_t wsbytes, int *err, int threads) {
     *err = 1;
     if (!out || cap < 1 || n > 0x7FFFFFFFu || preset < PJM_LITE || preset > PJM_AUTO || (n && !bwt)) return 0;
     if (!n) {
@@ -1639,6 +1664,15 @@ size_t pjm_enc_t(const unsigned char *bwt, size_t n, unsigned char *out, size_t 
         J.K = K;
         J.base = out;
         J.preset = preset;
+        /* CLAUDE 2026-12-24 (lane M1) M1-3: models and slices in the work area when it has the room (see above) */
+        const size_t W = (size_t)threads < K ? (size_t)threads : K;
+        /* models[0] is St->m and models[1..W-1] follow it: State must be exactly one Model */
+        _Static_assert(offsetof(State, m) == 0 && sizeof(State) == sizeof(Model), "State is one Model (lane M1)");
+        if (ws && wsbytes / sizeof(Model) >= W && (wsbytes - W * sizeof(Model)) >= cap) {
+            J.models = &St->m;
+            J.nmodels = (int)W;
+            J.base = (uint8_t *)ws + W * sizeof(Model);
+        }
         size_t room = cap - hdr, at = hdr;
         for (size_t k = 0; k < K; k++) {
             J.off[k] = at;
@@ -1652,7 +1686,9 @@ size_t pjm_enc_t(const unsigned char *bwt, size_t n, unsigned char *out, size_t 
         if (fits) {
             size_t pos = hdr;
             for (size_t k = 0; k < K; k++) {
-                if (J.off[k] != pos) memmove(out + pos, out + J.off[k], J.len[k]);
+                /* CLAUDE 2026-12-24 (lane M1) M1-3: from the work area's slices (J.base != out), or within out as before */
+                if (J.base != out) memcpy(out + pos, J.base + J.off[k], J.len[k]);
+                else if (J.off[k] != pos) memmove(out + pos, out + J.off[k], J.len[k]);
                 pos += J.len[k];
                 len[k] = J.len[k];
                 shaped[k] = J.shaped[k];

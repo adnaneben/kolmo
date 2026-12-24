@@ -129,6 +129,10 @@ typedef struct {
                         * the parent's sorted order starts a new class (the parent's naming test), j < n. The parent
                         * keeps it in its own type bitmap, which it no longer reads after its boundaries are found.
                         * This level's symbol counts are read from it (counts_from_heads()); NULL at the byte level. */
+    unsigned placed;   /* CLAUDE 2026-12-24 (lane M1) M1-1: which of this level's arrays lvl_alloc() placed inside the
+                        * inherited free region (spare) instead of allocating them: L_BITS (types and lms), L_COUNT
+                        * (count and cursor). lvl_count_drop(), lvl_count_again() and lvl_free() release only what
+                        * was allocated. 0 at the byte level (no spare) and whenever nothing fits. */
 } Level;
 
 #define INLINE static inline __attribute__((always_inline))
@@ -148,35 +152,139 @@ typedef struct {
  * the sizes are those of the old calls (calloc(words, 8) is now calloc(1, 8 * words): the same bytes, zeroed; words
  * <= 2^25 and alphabet < 2^31, so no product here can wrap a 64-bit size_t). M1 owns the helpers' bodies this round;
  * their call sites stay where they are (ROUND6.md, "Rules common to all briefs"). */
+/* CLAUDE 2026-12-24 (lane M1) M1-2: NO STALE PAGES. A sorter buffer of SX_MAP bytes or more (1 MiB) is mapped
+ * (anonymous mmap: zero pages, so calloc's contract holds) and unmapped by sx_free(), whose byte count P0 added for this.
+ * Why: freed large blocks stay resident in the macOS allocator's cache (lanes/T.md, "tried and dropped"; T measured
+ * that malloc_zone_pressure_relief() releases nothing), and a later request of another size cannot reuse them, so
+ * every level array that a block freed was still counted in the process's peak (lane M1's ledger: devstral, the
+ * byte level's bitmaps 2 x 2.4 MiB per block and the fallback level arrays). munmap returns the pages at once. Smaller
+ * buffers (the byte level's 2 KiB count, ls_sort()'s small st, the threaded sort's window arrays below 1 MiB) keep
+ * malloc. Windows (no mmap): malloc as before. P4J_SX_MAP / P4J_SX_UNMAP may be predefined by a test that counts the
+ * mapped bytes too (heap_check.c). The bytes of the sort do not depend on where its buffers are. */
+#if defined(_WIN32)
 INLINE void *sx_alloc(size_t bytes,int zero) { return zero?calloc(1,bytes):malloc(bytes); }
 INLINE void sx_free(void *p,size_t bytes) { (void)bytes; free(p); }
+#else
+#include <sys/mman.h>
+#ifndef SX_MAP
+#define SX_MAP ((size_t)1<<20)
+#endif
+#ifndef P4J_SX_MAP
+#define P4J_SX_MAP(len) mmap(NULL,(len),PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0)
+#define P4J_SX_UNMAP(p,len) munmap((p),(len))
+#endif
+INLINE void *sx_alloc(size_t bytes,int zero) {
+    if(bytes>=SX_MAP) { void *p=P4J_SX_MAP(bytes); return p==MAP_FAILED?NULL:p; }
+    return zero?calloc(1,bytes):malloc(bytes);
+}
+INLINE void sx_free(void *p,size_t bytes) {
+    if(!p) return;
+    if(bytes>=SX_MAP) P4J_SX_UNMAP(p,bytes); else free(p);
+}
+#endif
 /* the bucket array's bytes: count and cursor, alphabet entries each (as calloc(alphabet, 2*sizeof(int32_t)) did) */
 INLINE size_t lvl_count_bytes(const Level *s) { return (size_t)s->alphabet*2*sizeof(int32_t); }
 INLINE size_t lvl_words(const Level *s) { return ((size_t)s->n+63)/64; }
+/* ====================================================================================================================
+ * CLAUDE 2026-12-24 (lane M1) M1-1: THE INTEGER LEVELS' ARRAYS INSIDE THE ORDER ARRAY (same suffix array, same frames).
+ *
+ * Measured (plan/ROUND6.md lane M1; lanes/M1.md step 0b, probes-m1/ledger.sh): the largest heap buffer of the sorter
+ * after the order array is level 1's bucket array, count and cursor, 8 bytes per class: 18.7 and 19.8 MiB for the two
+ * blocks of the devstral gguf (2.45 and 2.60 million classes), 5-8 MiB on owid_co2.db, fastq, akiyo, AppleGothic and
+ * webster. It was a calloc, live during the level's own work, so it sat on top of the order array (4 bytes per input
+ * byte) in the encoder's peak; and after its free the macOS allocator kept its pages resident (its large-block cache),
+ * where block 1 of a two-block frame could not reuse them (another size): the devstral peak was 48 MiB above x + y +
+ * order, lanes/T.md.
+ *
+ * Where it goes now. An integer level L inherits a FREE REGION of an ancestor's order array (Level.spare, nspare
+ * slots; lane N's N1): the slots [m, n-m) of an ancestor level are unused while its descendants run, as a descendant
+ * only uses the ancestor's [0, m) (its own order array) and [n-m, n) (its text). lvl_alloc() puts
+ *  - count/cursor (2*alphabet slots) at the START of that region when it fits, and
+ *  - the two bitmaps (types and lms, 2*words 64-bit words) at its END (8-byte aligned) when both fit;
+ * and calloc remains the fallback for whatever does not fit (the old code path, same sizes). The bitmaps are then
+ * CARVED out of the region: s->nspare is shortened to end before them, so neither lvl_child_spare() (the region handed
+ * to the child level) nor try_ls() (lane N's doubling, which works in the larger of [m, n-m) and the inherited region)
+ * can hand those slots on while they are live: the bitmaps are live until this level ends (types holds the class
+ * heads that the child reads as Level.heads; lms is read by the map-back after the child). The count/cursor area is
+ * NOT carved: it is dead while the child level sorts (lane C's C8: lvl_count_drop() before the recursion), so the child
+ * (or try_ls()) may use those slots, and lvl_count_again() puts the recount's array at the same place once the child
+ * has returned (everything the child placed or allocated is dead by then: its result is in order[0..m)).
+ * Why the region is free for exactly this level's life: L's region is either its parent P's carved region (P's own
+ * bitmaps excluded) or P's [mP, nP-mP), which neither P's live arrays (allocated, or in P's region) nor L's order array
+ * (P's [0, mP)) nor L's text (P's [nP-mP, nP)) overlap; L's own order array and text lie in [0, n) of L, i.e. in P's
+ * [0, mP) and [nP-mP, nP); and the byte level's column (lane H's H1: bytes 3N+j) is written only by the byte level's
+ * last sweep, after every integer level has ended. Placed arrays are zeroed with memset (calloc's contract, which the
+ * classification's histogram path relies on; counts_from_heads() and the bitmap passes overwrite every word anyway).
+ * The suffix array is unique, so the placement cannot change it; every intermediate value is also the same (same
+ * names, same reduced strings): only the addresses of three arrays change. One indirect effect: the carved bitmaps make
+ * the inherited region 2*words 64-bit words shorter for the child and try_ls(), which may (rarely) change WHICH of the
+ * two equivalent sorters a deeper level uses (doubling or SA-IS: same result) or send a deeper array to the calloc
+ * fallback; probes-m1 logs try_ls()'s decisions before and after (lanes/M1.md).
+ * Literature: induced sorting (Nong, Zhang and Chan, "Linear suffix array construction by almost pure induced-sorting",
+ * DCC 2009; "Two efficient algorithms for linear time suffix array construction", IEEE Trans. Computers 60(10), 2011);
+ * the reuse of the order array's free part for the recursion's working arrays follows the free-region argument of
+ * Nong, "Practical linear-time O(1)-workspace suffix sorting for constant alphabets", ACM TOIS 31(3), 2013 (no code
+ * of it is used; its point that the reduced problem leaves most of the array free is the one used here).
+ * frame.c's sorter_heap() is unchanged: it counts every array as allocated, which is still the worst case (the
+ * fallback); see lanes/M1.md, step 4.
+ * ==================================================================================================================== */
+enum { L_BITS=1, L_COUNT=2 };
+/* bytes of the two bitmaps together (types, then lms; each words 64-bit words) */
+INLINE size_t lvl_bits_bytes(size_t words) { return 2*words*sizeof(uint64_t); }
 /* types, lms (words 64-bit words each, zeroed) and count (zeroed); the caller tests the three pointers (was
  * sort_level(): s.types=calloc(words,...); s.lms=calloc(words,...); s.count=calloc(alphabet,8)) */
 INLINE void lvl_alloc(Level *s,size_t words) {
-    s->types=sx_alloc(words*sizeof *s->types,1);
-    s->lms=sx_alloc(words*sizeof *s->lms,1);
-    s->count=sx_alloc(lvl_count_bytes(s),1);
+    /* CLAUDE 2026-12-24 (lane M1) M1-1: placed in the inherited free region when they fit (see above) */
+    s->placed=0;
+    size_t cb=lvl_count_bytes(s),bb=lvl_bits_bytes(words);
+    if(s->spare && s->nspare) {
+        uintptr_t lo=(uintptr_t)s->spare,hi=(uintptr_t)(s->spare+s->nspare);
+        uintptr_t bits=(hi&~(uintptr_t)7)-bb; /* the bitmaps' start: 8-aligned, ending at or below hi */
+        if(hi-lo>=bb+cb+8 && bits>=lo+cb) {
+            s->types=(uint64_t *)(void *)bits;
+            s->lms=s->types+words;
+            memset(s->types,0,bb);
+            s->nspare=(size_t)(bits-lo)/sizeof *s->spare; /* carved: the region now ends before the bitmaps */
+            s->placed|=L_BITS;
+        }
+        if(cb<=s->nspare*sizeof *s->spare) {
+            s->count=s->spare;
+            memset(s->count,0,cb);
+            s->placed|=L_COUNT;
+        }
+    }
+    if(!(s->placed&L_BITS)) {
+        s->types=sx_alloc(words*sizeof *s->types,1);
+        s->lms=sx_alloc(words*sizeof *s->lms,1);
+    }
+    if(!(s->placed&L_COUNT)) s->count=sx_alloc(cb,1);
 }
 /* the integer level's bucket array is dropped while the child level sorts (was: free(s.count); s.count=NULL;
  * s.cursor=NULL;) */
-INLINE void lvl_count_drop(Level *s) { sx_free(s->count,lvl_count_bytes(s)); s->count=NULL; s->cursor=NULL; }
+/* CLAUDE 2026-12-24 (lane M1) M1-1: a placed array is not freed (its slots are free for the child level) */
+INLINE void lvl_count_drop(Level *s) {
+    if(!(s->placed&L_COUNT)) sx_free(s->count,lvl_count_bytes(s));
+    s->count=NULL; s->cursor=NULL;
+}
 /* and allocated again, zeroed, for the recount; 0 when done, -1 when the allocation failed (was: s.count=calloc(...);
  * if(!s.count) fail; s.cursor=s.count+s.alphabet;) */
+/* CLAUDE 2026-12-24 (lane M1) M1-1: a placed array goes back to the start of the region (the child has returned) */
 INLINE int lvl_count_again(Level *s) {
-    s->count=sx_alloc(lvl_count_bytes(s),1);
+    if(s->placed&L_COUNT) { s->count=s->spare; memset(s->count,0,lvl_count_bytes(s)); }
+    else s->count=sx_alloc(lvl_count_bytes(s),1);
     if(!s->count) return -1;
     s->cursor=s->count+s->alphabet;
     return 0;
 }
 /* the end of sort_level() (was: free(s.types); free(s.lms); free(s.count);); any of them may be NULL */
+/* CLAUDE 2026-12-24 (lane M1) M1-1: only what was allocated is freed */
 INLINE void lvl_free(Level *s) {
     size_t words=lvl_words(s);
-    sx_free(s->types,words*sizeof *s->types);
-    sx_free(s->lms,words*sizeof *s->lms);
-    sx_free(s->count,lvl_count_bytes(s));
+    if(!(s->placed&L_BITS)) {
+        sx_free(s->types,words*sizeof *s->types);
+        sx_free(s->lms,words*sizeof *s->lms);
+    }
+    if(!(s->placed&L_COUNT)) sx_free(s->count,lvl_count_bytes(s));
 }
 /* the free region the child level inherits: this level's [m, n-m) of the order array when it is larger than the one
  * this level inherited, else the inherited one (was in sort_level(): int32_t *csp=s.spare; size_t cns=s.nspare;
