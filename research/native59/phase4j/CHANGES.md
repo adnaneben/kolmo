@@ -2419,3 +2419,35 @@ cycles within -0.41% .. +0.41% (strong encode -0.31%, auto decode +0.41% with id
 under the 0.6% rule. Proofs: panel_cmp against p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360); diffgen 0-399
 and R4G-verify's vgen (28): 5,136 cases, frames identical to p4j-rf, decoded exactly; `build.sh equiv` (six builds,
 incl. ASan+UBSan): part 6 15,549,277 / 7,005,801, part 5 26,335,271, unchanged; model/test.sh 13 of 13 PASS.
+
+## Lane D2, 2026-12-24 (round 6): decoder prefetch measured and dropped (no codec change); R6-LMS probe
+
+CLAUDE 2026-12-24 (lane D2). Plan: plan/ROUND6.md, lane D2 (model decoder latency by prefetch, same frames, 3-hour
+gate). Report: lanes/D2.md.
+
+**Codec: unchanged.** model/pjm.c, frame.c, sort.c and inverse.c are p4j-r6p0's byte for byte, so every frame and
+every build is p4j-r6p0's.
+
+**Step 0 (go/no-go): no-go.** Three kinds of software prefetch were tried in the decoder (no values computed ahead,
+same bytes):
+- (a) the grandchildren's final-map rows, one tree level ahead (fast);
+- (b) the decoded symbol's rows at lean_walk()'s return;
+- (c) the next exponent step's and the mantissa's cells.
+
+Measured with pjcyc on the 33 block-sorted strings, three alternated rounds with an A/A arm (A/A within 0.17%,
+1.39% for mix at load 6-10):
+
+| variant | fast decode cycles |
+|---|---:|
+| (a) | +20.8% |
+| (a), 4 prefetches per level | +9.9% |
+| the children's rows | +10.3% |
+| the grandchildren's s1c cells | +5.2% |
+| (b) | +0.85% |
+| (c) | +0.42% |
+
+In lite and mix, (b) and (c) moved by -0.1% to +1.5%. The go bar was -3%.
+
+The cause: the fast decoder runs at about 5 instructions per cycle and its tables hit the cache, so every prefetch
+costs about its own instructions in cycles. Section 7.4 of model/DESIGN.md has the numbers. The patch and the runs
+are kept in `probes-d2/` (d2_prefetch.patch, run_gate2.sh, mkcyc.sh, cycab.py, fncmp.sh, logs/).

@@ -463,6 +463,36 @@ more instructions; the branch it replaces is on a bit read from the queue 8 deci
 cheaper even with its mispredictions. Coding two queued decisions per renormalisation check changes the bytes (the
 next step's range differs when a shift is postponed), so it was not tried.
 
+### 7.4 Decoder prefetch: measured and dropped (lane D2, CLAUDE 2026-12-24)
+
+Round 6 (plan/ROUND6.md, lane D2) tried software prefetch in the decoder: no values computed ahead, same bytes
+(Mowry, Lam and Gupta, ASPLOS 1992; Chen, Ailamaki, Gibbons and Mowry, ACM TODS 2007). Three places were tried:
+- (a) the four grandchildren's final-map (`apt`) rows, one tree level ahead (fast);
+- (b) the decoded symbol's rows at `lean_walk()`'s return;
+- (c) the next exponent step's and the mantissa's cells in the length loop.
+
+Method: `pjcyc` on the 33 strings, flags of the bench binaries, three alternated rounds with an A/A arm
+(`probes-d2/`). Fast decode against 117.2-117.8 c/B and 592.8 instructions per byte:
+
+| variant | decode cycles |
+|---|---:|
+| (a), 8 prefetches per level | +20.8% |
+| (a), 4 per level | +9.9% |
+| the children's rows at the level's start | +10.3% |
+| the grandchildren's `s1c` cells | +5.2% |
+| (b) | +0.85% |
+| (c) | +0.4% |
+
+In lite and mix, (b) and (c) moved by -0.1% to +1.5%, inside or near the A/A spread.
+
+Reason: the fast decoder already runs at about 5 instructions per cycle, and its tables hit the cache. Each prefetch
+and its address arithmetic costs about as many cycles as the instructions it adds; there is no miss latency for it
+to hide. Nothing was kept, and `pjm.c` is unchanged. The patch and the runs are in `probes-d2/` (`d2_prefetch.patch`,
+`run_gate2.sh`, `logs/`) and `lanes/D2.md`.
+
+Not tried: 128-byte-aligned `apt` rows (ROUND6 step 4, +0.26 MiB per fast state, owner decision 2). These results do
+not suggest that row alignment would help either.
+
 ## 8. Tests (`test.sh`, logs summarised in lanes/D.md)
 
 | Step | What | Normal build | AddressSanitizer + UBSan |
