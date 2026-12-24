@@ -15,7 +15,9 @@
  * Adapter contract: kwrap.h's, plus
  *     static int kw_dec_rel(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads,
  *                           void (*release)(void *), void *ctx);
- *                                            kw_dec() that calls release(ctx) at most once, when it no longer reads y
+ *                                            kw_dec() that calls release(ctx) at most once, when it no longer reads y;
+ *                                            release may be NULL (then exactly kw_dec(): the shell passes NULL when it
+ *                                            has nothing to free, a file or payload below 1 MiB)
  *
  * kwrap.h: one command-line shell for every native research codec body.
  *
@@ -253,7 +255,11 @@ static int kw_decompress(const char *in, const char *out, int threads, int verbo
         pos += 4;
         if (pz > end - pos) { bad = 1; break; }
         KwRel rel = { ylen ? &ymap : NULL, y + pos + pz }; /* CLAUDE 2026-12-24 (lane U): this segment's payload ends at hi */
-        if (word >> 31) bad = pz >= len || kw_dec_rel(y + pos, pz, x + at, len, threads, kw_release, &rel) != 0;
+        /* CLAUDE 2026-12-24 (lane U): a release callback only when it frees something, the file mapped and this payload
+         * of 1 MiB or more; otherwise none, and the codec decodes exactly as kw_dec() (b4_unpack_ex() with release NULL
+         * is b4_unpack_limited()): its two-pass schedule cost up to 4 pages more at 4 threads on such files (lanes/U.md) */
+        void (*rf)(void *) = ylen && pz >= KW_MAP_MIN ? kw_release : NULL;
+        if (word >> 31) bad = pz >= len || kw_dec_rel(y + pos, pz, x + at, len, threads, rf, &rel) != 0;
         else if (pz != len) bad = 1;
         else memcpy(x + at, y + pos, len);
         pos += pz;

@@ -2061,6 +2061,12 @@ frame is p4j-sf's b4_unpack_limited()'s (20,768 bytes); and kwrap_p4j.h's mappin
 its small regions, so a compressed file below 1 MiB is read with kwrap.h's malloc again (no release). A 1000-byte, a
 16 KB and a 114-byte input now decode in exactly p4j-sf's peak footprint (max of 3).
 
+**U1c, the shell passes a release only when it frees something (third commit).** At four threads the two-pass
+schedule still cost 1 to 4 pages (0.02 to 0.06 MiB peak footprint, max of 3) on files whose compressed payload is
+below 1 MiB, where kwrap_p4j.h has nothing to release. kwrap_p4j.h now passes `release = NULL` unless the file is
+mapped and the segment's payload is 1 MiB or more, so those files decode exactly as with p4j-sf (`b4_unpack_ex()`
+with NULL is `b4_unpack_limited()`). frame.c unchanged.
+
 **U2, the pair walk (step 2 of the brief): NO-GO, not in the codec.** The super-alphabet inverse of Karkkainen, Kempa
 and Puglisi (DCC 2012; 6-byte entries, two output bytes per step) built on lane S's multi-start walk costs, as a whole
 `b4_inverse()` at one thread on webster prefixes, 1.06 to 1.32 times p4j-sf's inverse at 12-33 MB (the bar was 0.80):
