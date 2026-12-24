@@ -2446,3 +2446,15 @@ thread count. The measured keep/drop decision of each step is in E1.md.
    prefilter never waits. Same slots, tags, candidates and output bytes (copy.h comment before reduce_step()).
    Published sources: C. Bloom, "LZP: a new data compression algorithm", DCC 1996 (the context-hash prefilter);
    Knuth, TAOCP vol. 3, section 6.4 (multiplicative hashing).
+
+Proofs (code of d9449de8, logs in `probes-e1/logs/`): panel_cmp against p4j-rf, policies 7-12, threads 1, 2, 4, 8,
+16: ALL SAME (900); diffgen 0-399 + vgen (28), policies 7-12, threads 1 and 4: 5,136 cases, 0 failing; `build.sh
+equiv`: pinned totals in all six builds; damage: 37,878 refused, walk 22,401, damage_rows 0 accepted; model/test.sh 13
+of 13; suite, ttest, transform_big pass; Codex's `ttest big` aborts as R5.md section 6 documents; heap (trial_heap at
+1, 2, 4 threads, exheap) within bounds; vab_e1 check 1,319 checks at 1-16 threads, tiny/TSan/ASan pass; sa_par and
+sa_par_tiny pass; TSan on the encoder at 2, 4, 8 threads 36/36, no report; ringtest (also under TSan) and expcheck
+pass. One-thread code: reduce_step() and encode_column_j() compile to the base's code.
+Measurement (load 12-49 all evening, so unproven by the brief's rule): 4T walls inside the A/A spread (2.2-4.8%) in
+three sessions; thread 0's one-thread byte-level sort time on 8 large files 296 -> 196 ms (min of 5, A/A 313), P5 join
+146 -> 128 ms (A/A 135); one thread: same bytes and peaks, cycles inside the A/A spread, instructions +0.04% to
++0.06%. E1c can be switched off entirely by `pre_ring_on()` returning 0 if a quiet run shows it does not pay.
