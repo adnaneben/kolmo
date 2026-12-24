@@ -2455,4 +2455,15 @@ model decoder emits the column as runs in row order, so it can write the ranks i
    and boundary columns), pjlinks.c (model/test.sh's pjtest steps through pjm_dec_links()), walkab.c, ab.sh, asmcmp.sh,
    threads.sh, d1diff.py, tests.sh, peaks_d1.py, mkjson.py; logs in probes-d1/logs.
 
-Results and proofs: lanes/D1.md.
+Proofs (logs in probes-d1/logs): panel_cmp vs p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360); diffgen 0-399 +
+vgen (28): 5,136 cases, frames identical to the base, decoded exactly; equiv part 6 15,549,277 / 7,005,801, part 5
+26,335,271; suite, ttest pass (Codex's `ttest big` aborts as documented in R5.md section 6); heap, trial_heap, exheap
+within the bounds; damage under ASan+UBSan 37,878 refused, walk input 22,401, damage_rows 0 of 7,608 accepted;
+model/test.sh 13/13; model streams through pjm_dec_links() 12/12 with pjm_dec_t()'s verdicts; link differential (scratch
+equal byte for byte to histogram() + links() or the compact build) 62/62 panel blocks and 2,096 boundary columns; exact
+decodes at 1, 2, 3, 4, 8, 16 threads of p4j-r6p0, p4j-r4g and p4j-sf frames (3,240). One-thread decoder footprint not
+above p4j-rf's on any file or preset beyond run-to-run variation (one 16 KiB page).
+Bench (bench.py BENCH_REPS=3, both orders, A/A; most sessions above load 4): 1T decode lite -1.24% (six sessions; -1.45%
+in the quiet one, 73.50 -> 72.44 c/B), fast +0.04% (124.38 -> 124.14 quiet), mix +0.59% (at the 0.6% line);
+instructions fast -0.82%, mix -0.93%, lite +0.11%; 4T within +0.5%. The fast target (<= 122 c/B) and the lite target
+(<= 72.0) are not met; details and the options left in lanes/D1.md.
