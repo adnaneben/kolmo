@@ -1287,13 +1287,64 @@ static inline __attribute__((always_inline)) void decode_col(void *ctx,int id,in
     }
     decode(ctx,id,worker); /* RAW, DIRECT_RUN, COPIED, STATIC, DELTA, MEAN: done in this phase */
 }
+/* CLAUDE 2026-12-24 (lane D1): PHASE 1 THAT WRITES THE INVERSE'S LINKS (plan/ROUND6.md lane D1; model/pjm.c, "THE
+ * DECODER THAT WRITES THE LINKS"; inverse.c b4_inverse_links()).
+ *
+ * Why: phase 1 wrote the column into the output region, and phase 2 read it twice (histogram() and links(), or
+ * hist_c() and fill_c()) to build the links: 953 Mcycles of fast's one-thread decode of the 30 panel files
+ * (lanes/D1.md, step 0). Now, for a PJM-coded column decoded at one thread, pjm_dec_links() writes the link entries
+ * straight into the frame's scratch (the same bytes as the passes' links, after b4_inverse_links() adds the starts),
+ * and the column is never written; phase 2 (decode_inv() with K) walks them. Same output bytes, same checks and
+ * verdicts (pjm_dec_links() makes pjm_dec_t()'s checks; b4_inverse_links() b4_inverse()'s).
+ *
+ * When (j_fusable()): the frame is decoded on one thread (the counts run across the column's PJM segments, which then
+ * decode in order); the block is COLUMN, DIFFERENCE or COPIED_COLUMN with a PJM coder; and the peak may not rise: the
+ * scratch is now live during phase 1, beside the model and the compressed input (`held`: the frame's bytes when the
+ * caller releases them after phase 1, 0 when they are held to the end anyway), but the column's m bytes are not
+ * written there; phase 2's own peak is unchanged (output + scratch + the walk's heap). So a block is fused only when
+ * pjm_state_bytes() + sizeof(PjmLinks) + held <= m + b4_inverse_heap(m, 1). The compact layout needs the inverse's
+ * 2^16-row blocks (b4_inverse_chk_bytes() != SIZE_MAX). */
+static int j_fusable(const Block *b,size_t held) {
+    if(!b->j || !b->coder || (b->method!=COLUMN && b->method!=DIFFERENCE && b->method!=COPIED_COLUMN)) return 0;
+    size_t m=b->method==COPIED_COLUMN?b->colm:b->n;
+    if(!m || m>b->n || b4_inverse_chk_bytes((int)m)==SIZE_MAX) return 0;
+    return pjm_state_bytes()+sizeof(PjmLinks)+held<=m+b4_inverse_heap((int)m,1);
+}
+/* fused phase 1 of block b into the scratch s (j_scratch_size(b) bytes at least); K: the sink, holds the counts for
+ * phase 2. Checks: decode_col()'s and col_dec()'s, in their order. */
+static void decode_col_links(Block *b,uint8_t *s,PjmLinks *K) {
+    unsigned n=b->n,m=n,z=b->z;
+    const uint8_t *in=b->in;
+    if(b->method==COPIED_COLUMN) {
+        m=read32(b->in);
+        if(!m || m+4>n*7/8 || m>n) { b->failed=1; return; }
+        in+=4; z-=4;
+    }
+    if(!z || (in[0]&3u)!=b->coder-1) { b->failed=1; return; }
+    size_t ck=b4_inverse_chk_bytes((int)m);
+    K->primary=(uint32_t)b->rows[0];
+    if(m>INV_COMPACT_MIN) {
+        K->map=NULL; K->chk=(uint32_t *)(void *)s; K->pk=s+ck; K->nblk=((m+1)>>16)+1;
+    } else {
+        K->map=(uint32_t *)(void *)s; K->chk=NULL; K->pk=NULL; K->nblk=0;
+    }
+    if(pjm_dec_links(in,z,m,K)) b->failed=1;
+}
 /* Phase 2 of a P4J block: the inverse, with the frame's shared scratch `s` (j_scratch_size() bytes, see
  * decode_chain()): the links (4(m+1) bytes) and, for DIFFERENCE, the n-byte inverse output before the lane sum; for
  * COPIED_COLUMN the m-byte inverse output first (16-byte aligned end), then the links, whose place the copy
  * prefilter's dictionary (zeroed here) takes once they are no longer needed. Was (decode()): malloc/free of the same
  * buffers per block. Same calls and checks, same bytes. */
 static size_t j_al16(size_t x) { return (x+15)&~(size_t)15; }
-static inline __attribute__((always_inline)) void decode_inv(Block *b,uint8_t *s) { /* lane U: always_inline */
+/* CLAUDE 2026-12-24 (lane D1): the inverse of phase 2: from the column (invert()), or, when phase 1 wrote the links
+ * (K != NULL, decode_col_links()), from them (b4_inverse_links(); same result and verdict) */
+static inline __attribute__((always_inline)) int invert_k(const Block *b,const PjmLinks *K,const uint8_t *col,
+                                                          uint8_t *dst,int32_t *a,unsigned m) {
+    if(!K) return invert(b,col,dst,a,m);
+    return b4_inverse_links(dst,a,(int)m,(int)((m+b->nrows-1)/b->nrows),b->rows,b->inner,K->cnt);
+}
+/* CLAUDE 2026-12-24 (lane D1): K added: NULL as before, or the links phase 1 wrote (decode_col_links()) */
+static inline __attribute__((always_inline)) void decode_inv(Block *b,uint8_t *s,const PjmLinks *K) { /* lane U: always_inline */
     unsigned n=b->n;
     if(b->failed) return;
     if(b->method==COPIED_COLUMN) {
@@ -1308,7 +1359,7 @@ static inline __attribute__((always_inline)) void decode_inv(Block *b,uint8_t *s
          * m-byte memcpy. Same calls and checks, same bytes. */
         unsigned m=b->colm; /* CLAUDE 2026-12-24 (lane U): was read32(b->in) (the frame may be released now) */
         int32_t *a=(int32_t *)(void *)s;
-        if(invert(b,b->out,b->out,a,m)) { b->failed=1; return; }
+        if(invert_k(b,K,b->out,b->out,a,m)) { b->failed=1; return; } /* CLAUDE 2026-12-24 (lane D1): was invert() */
         uint8_t *t=memcpy(s,b->out,m);
         uint32_t *dict=(uint32_t *)(void *)(s+j_al16(m));
         memset(dict,0,DICT*sizeof *dict);
@@ -1319,7 +1370,7 @@ static inline __attribute__((always_inline)) void decode_inv(Block *b,uint8_t *s
     int32_t *a=(int32_t *)(void *)s;
     /* CLAUDE 2026-12-18 (lane M): the links take b4_inverse_scratch(n) bytes (compact above 32 MiB); was 4(n+1) */
     uint8_t *t=b->lag?s+j_al16(b4_inverse_scratch((int)n)):b->out;
-    if(invert(b,b->out,t,a,n)) b->failed=1;
+    if(invert_k(b,K,b->out,t,a,n)) b->failed=1; /* CLAUDE 2026-12-24 (lane D1): was invert() */
     if(!b->failed && b->lag) {
         unsigned k=0;
         for(unsigned lane=0;lane<b->lag;lane++)
@@ -1345,11 +1396,23 @@ static size_t j_scratch_size(const Block *b) {
 /* The frame's shared state: one block at a time in phase 2 (busy), the number of blocks still in phase 1, and the
  * scratch, allocated by the first block that enters phase 2 with the frame's largest j_scratch_size() (size) and
  * freed by b4_unpack_limited(). */
-typedef struct { pthread_mutex_t mu; pthread_cond_t cv; int busy,threads; unsigned phase1; uint8_t *scratch; size_t size; } Chain;
+/* CLAUDE 2026-12-24 (lane D1): + links, the sink of a fused block (one thread only; allocated by the first fused block,
+ * freed by b4_unpack_ex() with the scratch) */
+typedef struct { pthread_mutex_t mu; pthread_cond_t cv; int busy,threads; unsigned phase1; uint8_t *scratch; size_t size;
+                 PjmLinks *links; } Chain;
 static void decode_chain(void *ctx,int id,int worker) {
     Block *b=(Block *)ctx+id;
     Chain *c=(Chain *)b->chain;
-    decode_col(ctx,id,worker);
+    /* CLAUDE 2026-12-24 (lane D1): at one thread (blocks in turn on this thread, so the scratch is free here), a block
+     * whose links the model decoder can write (j_fusable(); the frame's bytes are held to the end on this path, so
+     * held = 0) gets them in the scratch now (decode_col_links()); was decode_col() for every block */
+    const PjmLinks *K=NULL;
+    if(c->threads==1 && j_fusable(b,0)) {
+        if(!c->scratch) c->scratch=malloc(c->size);
+        if(!c->links) c->links=malloc(sizeof *c->links);
+        if(!c->scratch || !c->links) b->failed=1;
+        else { decode_col_links(b,c->scratch,c->links); K=c->links; }
+    } else decode_col(ctx,id,worker);
     pthread_mutex_lock(&c->mu);
     c->phase1--;
     while(c->busy) pthread_cond_wait(&c->cv,&c->mu);
@@ -1359,7 +1422,7 @@ static void decode_chain(void *ctx,int id,int worker) {
     if(!b->failed && j_scratch_size(b)) {
         if(!c->scratch) c->scratch=malloc(c->size);
         if(!c->scratch) b->failed=1;
-        else decode_inv(b,c->scratch);
+        else decode_inv(b,c->scratch,K); /* CLAUDE 2026-12-24 (lane D1): + K */
     }
     pthread_mutex_lock(&c->mu);
     c->busy=0;
@@ -1831,12 +1894,15 @@ __attribute__((unused)) static size_t decode_task_j(const Block *b) {
  * CLAUDE 2026-12-18 (lane R3): with lane K's inverse.c K3 merged, b4_inverse() never copies the column, so the
  * "own" term is gone, and a COPIED_COLUMN block inverts IN PLACE in its output region (decode_inv(); lane K's idea
  * from frame-k.patch), which takes about m bytes off its scratch. */
+/* CLAUDE 2026-12-24 (lane D1): + sizeof(PjmLinks) for a PJM column: at one thread phase 1 may write the links
+ * (decode_col_links(): one Model, at most pjm_dec_state(m, 1), plus the sink, which stays allocated through phase 2;
+ * the scratch it writes into is the `scratch` term of j_decode_bound()) */
 static size_t j_phase1_heap(const Block *b) {
     size_t dict=DICT*sizeof(uint32_t);
     if(b->method==COPIED) return dict;
     if(!b->coder) return 0;
-    if(b->method==COPIED_COLUMN) return pjm_dec_state(read32(b->in),b->inner);
-    return pjm_dec_state(b->n,b->inner);
+    if(b->method==COPIED_COLUMN) return pjm_dec_state(read32(b->in),b->inner)+sizeof(PjmLinks);
+    return pjm_dec_state(b->n,b->inner)+sizeof(PjmLinks);
 }
 /* phase 2: the scratch, plus the n-byte copy b4_inverse() makes itself when it inverts in place (COLUMN without a
  * lag) a column of more than 2^24 bytes in which a symbol occurs more than 2^24 times (inverse.c, `wide`)
@@ -2036,7 +2102,47 @@ int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int thre
  * block's phase 1 (2+ blocks at 2+ threads); every block still decodes the same bytes. */
 /* CLAUDE 2026-12-24 (lane U): b4_unpack_ex()'s two passes with the release (see above), out of line so that the
  * common path's stack frame stays p4j-sf's */
-static __attribute__((noinline)) void j_two_pass(Block *jobs,int count,int threads,void (*release)(void *),void *ctx) {
+/* CLAUDE 2026-12-24 (lane D1): `z` added (the frame's length, the bytes release() frees). At one thread, blocks whose
+ * links the model decoder can write (j_fusable() with held = z: the frame's bytes are now held until the last such
+ * block's phase 1) take this order instead (j_links_pass()): phase 1 of the other blocks, then each fused block's
+ * phase 1 and phase 2 in block order, release() right after the last fused block's phase 1, then phase 2 of the other
+ * blocks. A fused block before the last one walks while the frame is still held, so it is fused only when the frame
+ * is no larger than the output of the fused blocks after it (still untouched then): the peak stays at most the
+ * two-pass schedule's (output + scratch + walk heap, or phase 1's). Same bytes; release() once, as before. */
+static __attribute__((noinline)) int j_links_pass(Block *jobs,int count,void (*release)(void *),void *ctx,size_t z) {
+    unsigned char fz[MAX_BLOCKS];
+    int last=-1;
+    size_t after=0,size=0;
+    for(int i=count-1;i>=0;i--) {
+        fz[i]=0;
+        if(j_scratch_size(jobs+i)>size) size=j_scratch_size(jobs+i);
+        if(!j_fusable(jobs+i,z) || (last>=0 && z>after)) continue;
+        fz[i]=1; after+=jobs[i].n;
+        if(last<0) last=i;
+    }
+    if(last<0) return 0;
+    for(int i=0;i<count;i++) { jobs[i].inner=1; if(!fz[i]) decode_col(jobs,i,0); }
+    uint8_t *s=malloc(size);
+    PjmLinks *K=malloc(sizeof *K);
+    for(int i=0;i<count;i++) {
+        if(!fz[i]) continue;
+        if(!s || !K) jobs[i].failed=1;
+        else decode_col_links(jobs+i,s,K);
+        if(i==last) release(ctx);
+        if(s && K) decode_inv(jobs+i,s,K);
+    }
+    for(int i=0;i<count;i++) {
+        if(fz[i] || jobs[i].failed || !j_scratch_size(jobs+i)) continue;
+        if(!s) { jobs[i].failed=1; continue; }
+        decode_inv(jobs+i,s,NULL);
+    }
+    free(K);
+    free(s);
+    return 1;
+}
+static __attribute__((noinline)) void j_two_pass(Block *jobs,int count,int threads,void (*release)(void *),void *ctx,
+                                                 size_t z) {
+    if(threads==1 && j_links_pass(jobs,count,release,ctx,z)) return; /* CLAUDE 2026-12-24 (lane D1) */
     int inner=j_inner(threads,(unsigned)count);
     for(int i=0;i<count;i++) jobs[i].inner=inner;
     kolmo_par_for(threads,count,decode_col,jobs);
@@ -2048,7 +2154,7 @@ static __attribute__((noinline)) void j_two_pass(Block *jobs,int count,int threa
         if(jobs[i].failed || !j_scratch_size(jobs+i)) continue;
         jobs[i].inner=threads;
         if(!s && !(s=malloc(size))) { jobs[i].failed=1; break; }
-        decode_inv(jobs+i,s);
+        decode_inv(jobs+i,s,NULL); /* CLAUDE 2026-12-24 (lane D1): + NULL (the column is in the output region) */
     }
     free(s);
 }
@@ -2069,7 +2175,7 @@ int b4_unpack_ex(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,s
     const int jm=j_magic(src,z),escv=jm && j_escaped(src[3]);
     const uint32_t want=read32(src+12),head=release?check(src,z):0;
     if(jm && release) {
-        j_two_pass(jobs,count,threads,release,ctx); /* CLAUDE 2026-12-24 (lane U) */
+        j_two_pass(jobs,count,threads,release,ctx,z); /* CLAUDE 2026-12-24 (lane U); (lane D1): + z */
     } else if(jm) {
         size_t size=0;
         for(int i=0;i<count;i++) if(j_scratch_size(jobs+i)>size) size=j_scratch_size(jobs+i);
@@ -2079,6 +2185,7 @@ int b4_unpack_ex(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,s
         int inner=j_inner(threads,(unsigned)count);
         for(int i=0;i<count;i++) { jobs[i].inner=inner; jobs[i].chain=&chain; }
         kolmo_par_for(threads,count,decode_chain,jobs);
+        free(chain.links); /* CLAUDE 2026-12-24 (lane D1) */
         free(chain.scratch);
         pthread_cond_destroy(&chain.cv); pthread_mutex_destroy(&chain.mu);
     } else {

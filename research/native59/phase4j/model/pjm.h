@@ -109,6 +109,36 @@ int pjm_dec_t(const unsigned char *in, size_t z, unsigned char *bwt, size_t n, i
 /* CLAUDE 2026-12-17 (lane G): number of segments of a block of n bytes, 1..8 (part of the stream format). */
 size_t pjm_segments(size_t n);
 
+/* CLAUDE 2026-12-24 (lane D1): THE DECODER THAT WRITES THE INVERSE'S LINKS (plan/ROUND6.md, lane D1).
+ * pjm_dec_links() decodes the same stream as pjm_dec_t(..., 1) (same checks, same verdict) but, instead of the column
+ * bytes, writes for every column byte x (x = 0..n-1, in order) the LINK ENTRY of its row r = x + (x >= primary), the
+ * row layout of the phase4j inverse (inverse.c): the column itself is never written. Two layouts, chosen by the
+ * caller through the pointers:
+ *  - plain (map != NULL): map[r] = occ << 8 | c (32 bits), c = the byte, occ = how many bytes c the column holds
+ *    before x. map has n + 1 entries; map[primary] is left undefined (the inverse sets it). This is links()' entry
+ *    without the start of c's range: the inverse adds starts[c] << 8 (inverse.c b4_inverse_links()).
+ *  - compact (pk != NULL, for the inverse's compact links): the 24-bit entry loc << 8 | c of row r at byte 3r of pk
+ *    (little-endian), loc = how many rows of r's block of 2^16 rows before r hold c (the primary row holds none);
+ *    the primary row's entry is 0; and chk[b * 256 + c] = how many rows before row b << 16 hold c, for every block b
+ *    of nblk. Bytes from 3(n + 1) on are left as they are (the inverse zeroes the extra row and the tail).
+ * On return cnt[c] = the count of byte c in the column. The other fields are the decoder's own. Returns 0, or
+ * nonzero exactly when pjm_dec_t() would (the entries are then unspecified, but never written outside rows 0..n of
+ * the layout). Segments are decoded one after another on the calling thread, whatever the stream's segment count,
+ * because the occurrence counts run across segments. Memory: one Model (pjm_state_bytes()), as pjm_dec_t() at one
+ * thread. */
+#include <stdint.h>
+typedef struct {
+    uint32_t *map;       /* plain layout, or NULL */
+    uint8_t *pk;         /* compact layout, or NULL */
+    uint32_t *chk;       /* compact: nblk x 256 counts */
+    uint32_t nblk;       /* compact: blocks of 2^16 rows, ((n + 1) >> 16) + 1 */
+    uint32_t primary;    /* the primary row, 1..n */
+    uint32_t cnt[256];   /* out: the count of every byte */
+    /* the decoder's own state */
+    uint32_t loc[256], row, ev, nbdone; /* local counts (compact), next row, the writers' room, blocks done */
+} PjmLinks;
+int pjm_dec_links(const unsigned char *in, size_t z, size_t n, PjmLinks *links);
+
 /* A capacity that always suffices for pjm_enc on n bytes. */
 size_t pjm_bound(size_t n);
 

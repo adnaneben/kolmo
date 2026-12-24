@@ -401,6 +401,18 @@ n + max(z + phase 1's heaps, scratch + the inverse's own heap) instead of n + z 
 kwrap_p4j.h, does it). Measured (whole command line, fast, one thread): webster 161.5 MiB (was 167.7), akiyo 147.1
 (155.3), the gguf 119.8 (142.4). A one-block frame of n bytes above 32 MiB still needs n + 3.02n of the output and
 the compact links at the inverse, so 160 MiB is out of reach above about 41 MB with this link format.
+CLAUDE 2026-12-24 (lane D1): no format change; the bound (`b4_decode_heap()`) gains sizeof(PjmLinks) (2,096 bytes)
+per PJM column block in phase 1's term. At ONE thread, a PJM-coded COLUMN, DIFFERENCE or COPIED_COLUMN block may be
+decoded "fused": the model decoder writes the inverse's links straight into the scratch (model/pjm.c
+`pjm_dec_links()`), the column is never written, and the inverse starts from those links (inverse.c
+`b4_inverse_links()`). The scratch is then live during phase 1, beside the model and (with `b4_unpack_ex()`'s release)
+the frame, while the output region is untouched until the walk. A block is fused only when that cannot raise the
+peak: pjm_state_bytes() + sizeof(PjmLinks) + held <= m + b4_inverse_heap(m, 1), where held is the frame's z bytes
+while the caller still holds them (frame.c `j_fusable()`); with several blocks, a fused block before the last one
+walks while the frame is held, so it is fused only when z is at most the output of the fused blocks after it
+(`j_links_pass()`). Two or more threads: the two-phase decoder of lane U, unchanged. So the one-thread peak is about
+max(z + model + scratch, n + scratch + the walk's heap) for a fused block, which the rule keeps at or below lane U's
+max(z + model + m, n + scratch + the walk's heap); measured per file in lanes/D1.md.
 
 ## Lane P (Claude 2026-12-18): encoder only, no format change
 
