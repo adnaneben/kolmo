@@ -2026,3 +2026,42 @@ Result (bench.py BENCH_REPS=3, 30 files, one thread, p4j-s against p4j-sf back t
 rows `bench/rows-p4j-sf.tsv`): decode cycles per byte runs 67.64 -> 67.23, lite 74.28 -> 74.30, mix 94.76 -> 95.19,
 fast 124.00 -> 123.79 (codec 18 124.44), strong 177.54 -> 177.07, auto 124.64 -> 124.77: all within the 0.6% noise
 limit (A/A -0.08%); same bytes; decode peak footprint per file -0.45 to +0.02 MiB (median -0.13).
+
+## Lane V, 2026-12-24 (round 5): sort speed and threaded integer levels (same bytes)
+
+CLAUDE 2026-12-24 (lane V). Start p4j-sf (c7f28c23); result branch `claude/p4j-v` (local). Report:
+`native-perf-20261217/lanes/V.md`. sort.c and the new `probes-v/` only: frames byte-identical to p4j-sf (panel
+900 cases at 1, 2, 4, 8, 16 threads; R4F's and R4G-verify's differential inputs). Status partial: one small step kept,
+three routes dropped; the lane's speed targets are not met.
+
+**V1, sort.c: the integer levels classify without a histogram and take their symbol counts from the parent's naming.**
+Codex's loop for a reduced string carried the type from symbol to symbol and incremented `count[R[i]]` (a table of up
+to tens of MiB, one random read-modify-write per symbol); lane C's C8 recount built the histogram again after the
+recursion. Now `classify_ids()` computes the types word-parallel (lane N's N3 carry chain with 32-bit compares) and
+`counts_from_heads()` reads the counts from the parent's naming: the reduced string's symbol c occurs exactly at the
+parent's sorted boundaries h_c .. h_{c+1}-1 (h_c the c-th "new class"), so count[c] = h_{c+1} - h_c. The naming
+loop and `pname()` keep those bits in the parent's type bitmap (dead once the boundaries are known), passed down as
+`Level.heads`; the recount reads them too. Integer levels' classification + recount: -0.1 to -0.3 ns/B on each of the
+six 32 MiB prefixes (1-2% of the sort, below the machine's run-to-run spread). `pname()` no longer needs `Par.diff`:
+the threaded sort allocates n/16 bytes less and `b4_sort_par_heap()` drops that term (frame.c's `encode_task()` adds
+the figure at 2+ inner threads; frame.c is unchanged).
+
+**Dropped (code kept as records in probes-v/, numbers in lanes/V.md):**
+- V2, signature naming at the byte level (SAIS-OPT, Timoshevskaya and Feng 2014): LMS substrings of 3-8 bytes
+  stored exactly in their name slots by a text-order pass, the sorted-order naming then compares integers. Faster on
+  webster and devstral, slower on akiyo, fastq, owid_co2.db and AppleGothic (the extra pass writes 2n bytes); the
+  six-file sum is slower. `probes-v/dropped_v2.patch`.
+- V4, the integer levels' induction sweeps on the team (parallel reads, ordered writes on one thread): +16 to +39%
+  slower at 4 threads. V5, the same split sweep on one thread: the integer sweeps doubled.
+  `probes-v/dropped_v4v5.c` (not compiled).
+
+**probes-v/** (new, tests only): `vab.c` (suffix array, column and rows against the base sorter, extracted with `git
+show $V_BASE:.../sort.c` and renamed, on files, slices and 12 generated hard kinds; `time` and `one` modes),
+`stage_v.c` (lane H's stage table with a thread count), `build.sh` (vab, vab_tiny, vab_tsan, vab_asan, stage_v,
+stage_v0), `cyc_ab.sh` (cycle A/B per process), `diff_sf.py` (R4F's and R4G-verify's inputs against p4j-sf, policies
+7-12, threads 1 and 4), `bench_alt.sh` (bench.py with the arms alternated file by file), `t4_v.py` (four-thread
+encode wall table), `logs/`.
+
+Found on the way (not this lane's code): `ttest big` (Codex's transform_test.c, `large(2^24-1, 2, 2 threads)`) aborts
+at `assert(a[rows[0]]==a[0])` after `b4_inverse()`, with this sort.c and identically with p4j-sf's sort.c; the
+decoder (inverse.c, lanes S/SF) is the place to look. Proofs and numbers: lanes/V.md; logs in probes-v/logs/.
