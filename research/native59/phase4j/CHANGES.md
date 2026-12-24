@@ -2073,3 +2073,15 @@ overlap, and a single block does not use four threads as well as two blocks use 
 trial_heap.c: two_blocks() also checks the encoder (every policy at 1, 2 and 4 threads: peak <= b4_encode_heap(), one
 byte less refused, same frame) and runs at a second size, 48 MiB (lite's new split; test scale 400,000). The
 two_blocks ok count in `build.sh heap` is 84 (was 24): 2 sizes x 6 policies x (3 encoder + 4 decoder lines).
+
+**Lane T proofs at 2e83de75 (logs in probes-t/logs/final-*).** Differential against p4j-sf (probes-t/tdiff.py),
+policies 7-12, threads 1 and 4, 443 inputs (panel, four16, wa, vgen, r4fv, diffgen 0-377): 5,316 cases, 5,192 frames
+identical; the 124 that change are all policy 8 (lite) on 32-64 MiB inputs, all decode with NEW, p4j-sf and p4j-r4g,
+and are identical between 1 and 4 threads. Lite on panel/four16/wa identical at 1, 2, 3, 4, 8, 16 threads. Shared
+content costs lite much (two blocks cannot see each other): diffgen's 33 changed frames +23.6%, worst +110% (an input
+of two equal halves); vgen +5.9%, r4fv +8.8%; four16 -1.7%. equiv in six builds: part 6 15,549,277 / 7,005,801,
+part 5 26,335,271 (unchanged); suite both, ttest pass; heap and trial_heap ok (two_blocks 84 lines); damage ASan+UBSan
+37,878 refused on the three files (+22,401 on the walk input), damage_rows 0 accepted, no sanitizer report;
+model/test.sh 13/13; TSan (probes-t/tsan.sh) 32 MiB+1, 48 MiB, 64 MiB at policies 8-10, 4 and 8 threads: 18 ok,
+0 warnings; mem4 (probes-r4/mem4.sh): lite four16 382.2/402.1 -> 254.4/272.0 MiB at 1T/4T, wa 385.0/399.5 ->
+230.0/243.0, devstral 195.5/290.5 -> 186.7/194.3; other policies unchanged except the one-thread devstral (T2, -9).
