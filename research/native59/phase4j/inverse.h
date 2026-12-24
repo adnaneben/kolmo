@@ -15,6 +15,7 @@
 #ifndef KOLMO_P4J_INVERSE_H
 #define KOLMO_P4J_INVERSE_H
 #include <stddef.h>
+#include <stdint.h> /* CLAUDE 2026-12-24 (lane D1): b4_inverse_links() */
 /* Columns longer than this use compact links. 32 MiB: blocks of at most 32 MiB keep the 32-bit links (the target
  * was: no cost on them); P4J_TEST_SCALE builds lower it so that the tests reach the compact path with small inputs. */
 #ifndef INV_COMPACT_MIN
@@ -39,4 +40,16 @@ size_t b4_inverse_scratch(int n);
  * (frame.c j_decode_bound(): the frame's count and the block's share). If that malloc fails, b4_inverse() walks the
  * chains instead (same bytes). */
 size_t b4_inverse_heap(int n, int threads);
+/* CLAUDE 2026-12-24 (lane D1): THE INVERSE FROM LINKS THE MODEL DECODER WROTE (model/pjm.h pjm_dec_links()).
+ * b4_inverse_chk_bytes(n): where the packed entries start in the scratch of a column of n > INV_COMPACT_MIN bytes
+ * (the compact layout: chk, then the entries; 0 for the plain layout of n <= INV_COMPACT_MIN, whose 32-bit entries
+ * start at the scratch's first byte). b4_inverse_links(out, a, n, step, rows, threads, cnt): b4_inverse() without its
+ * build passes: `a` (b4_inverse_scratch(n) bytes) holds the entries pjm_dec_links() wrote for the primary row rows[0]
+ * (plain: occ << 8 | c per row; compact: chk counts and the 24-bit entries), cnt the byte counts; the result, the
+ * return value and the checks are b4_inverse()'s on the column those entries describe. In the plain layout a column
+ * in which a byte occurs more than 2^24 times (b4_inverse()'s wide mode, whose links hold ranks of up to 31 bits) is
+ * first written out to `out` from the entries' bytes and inverted by b4_inverse() in place. */
+size_t b4_inverse_chk_bytes(int n);
+int b4_inverse_links(uint8_t *out, int32_t *a, int n, int step, const int32_t *rows, int threads,
+                     const uint32_t cnt[256]);
 #endif

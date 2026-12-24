@@ -1198,6 +1198,25 @@ typedef struct {
     unsigned c1, c2, c3, rcls, plc; /* recency list (lane D): see seg_run */
     int shaped;
 } Seg;
+/* CLAUDE 2026-12-24 (lane D1): SegL, a Seg followed by the links sink of pjm_dec_links() (see "THE DECODER THAT WRITES
+ * THE LINKS" at dec_put_run()): lbase the entry of the segment's position 0 (plain: uint32_t entries; compact: 3-byte
+ * entries) as long as no event is passed, so that the run at g.at starts at entry g.at; lev the position (g.at) where
+ * the fast writers must stop (the next event: the primary row, a block boundary of the compact layout, or the end of
+ * their room); lrow0 the row of position 0 (the row of position at is lrow0 + at until the next event); lcnt the
+ * running counts the entries take their ranks from; lsink the whole state for the slow path. Only the links decoders
+ * use it: seg_run() gets &SegL.g, and dec_put_run() (dec = 2 or 3) converts it back (a pointer to a struct's first
+ * member converts to a pointer to the struct, C11 6.7.2.1). Seg itself is unchanged: a first version added these
+ * fields to Seg, and every existing decoder and encoder compiled differently (+1.5% decode instructions on files that
+ * do not take this path; lanes/D1.md). The fast path keeps few values live (lbase, lev, lcnt; g.at is the decoder's):
+ * a second version kept a row, an event row, an end and two pointers, and the lite decoder spilled them. */
+typedef struct {
+    Seg g;
+    uint8_t *lbase;
+    uint32_t *lcnt;
+    size_t lev;
+    uint32_t lrow0;
+    PjmLinks *lsink;
+} SegL;
 
 /* Tree header (when shaped) and first symbol. Returns 0, or -1 for a malformed stream. */
 PJM_INLINE int seg_begin(const Tables *S, Seg *g, const int preset, const int dec) {
@@ -1267,7 +1286,158 @@ PJM_INLINE int seg_begin(const Tables *S, Seg *g, const int preset, const int de
  * round 6 gives seg_run() to lane D2 and the run write to lane D1 (plan/ROUND6.md, section 4: D1 adds a sink here that
  * also writes the inverse's links), and two lanes must not edit one function. No change of behaviour: PJM_INLINE is
  * always_inline under GCC and Clang, so the decoder's loop is compiled from the same statements. */
-PJM_INLINE void dec_put_run(Seg *const g, const unsigned cur, const uint32_t L, const int preset) {
+/* CLAUDE 2026-12-24 (lane D1): THE DECODER THAT WRITES THE LINKS (pjm.h, pjm_dec_links(); plan/ROUND6.md lane D1).
+ *
+ * Why: after the model decoder wrote a column, the inverse read it twice more to build its links (inverse.c:
+ * histogram() then links(), or hist_c() then fill_c() above 32 MiB): 953 Mcycles of the 30 panel files' one-thread
+ * fast decode (lanes/D1.md, step 0), for information the decoder has in hand when it emits a run: the run's byte c,
+ * its length L and its rows. Now, in pjm_dec_links() only, the run is written as L link entries with consecutive
+ * ranks (occ << 8 | c, occ + 1 << 8 | c, ...) taken from a running count of c, instead of L bytes; the column is
+ * never written and the inverse skips its two passes (inverse.c b4_inverse_links()). This is the LF mapping
+ * (Burrows and Wheeler, SRC report 124, 1994: the rank of a row's byte among the rows with the same byte, plus the
+ * start of that byte's range) computed in text order of the column instead of in a separate pass; the compact layout
+ * is lane M's rank directory (Jacobson, FOCS 1989; Ferragina and Manzini, FOCS 2000: block counts plus a count in the
+ * block), whose block counts (chk) are snapshots of the running counts at every 2^16-th row.
+ *
+ * How it is compiled: seg_run() passes its `dec` to this function; pjm_dec_links() runs seg_run() with dec = 2
+ * (plain 32-bit links) or 3 (compact links), both true wherever seg_run() and the coder test `dec`, so those are the
+ * decoder's statements; here the constant selects the writer. dec = 1 (pjm_dec_t()) is the old run write below,
+ * unchanged. Each (preset, layout) pair is a separately compiled decoder (dec_*_lp, dec_*_lc below), so the old
+ * decoders keep their code. An integrator of lane D2 (which owns seg_run()) must keep `dec` a truth value there (no
+ * `dec == 1`). */
+enum { PJM_SINK_PLAIN = 2, PJM_SINK_COMPACT = 3 };
+/* How the writers are compiled differs by preset (PJM_LK_HOT: lite and mix): the instructions of the whole decoder
+ * moved by 1-2% with choices that the writers' own few instructions do not explain (register allocation over the
+ * model's loop); each preset takes the variant measured best for it (lanes/D1.md, "Writers"):
+ *  - lite and mix: the slow path's state comes back as values (links_slow() returns the row and the next event); the
+ *    plain writer stores 4 entries with one 16-byte store; the compiler's own vector loops are disabled (their
+ *    dispatch cost more per short run than they saved);
+ *  - fast and strong: links_seek(), the compiler's choice to inline it or not (it was not: the decoder's SegL is then
+ *    in memory around the slow path's call), 4 scalar stores, the compiler's loops. */
+#define PJM_LK_HOT(preset) ((preset) == PJM_LITE || (preset) == PJM_MIX)
+#if defined(__clang__)
+#define PJM_NOVEC _Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#else
+#define PJM_NOVEC
+#endif
+PJM_INLINE void lk_st32(uint8_t *p, uint32_t x) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    x = __builtin_bswap32(x);
+#endif
+    memcpy(p, &x, 4);
+}
+/* the first row from r on where the fast writers below must stop: the primary row (if not passed), the next block
+ * boundary of the compact layout above row 0, or K->ev, the end of their room (plain: they may write 3 entries past a
+ * run, and the map's last row is n; compact: one byte past it, into row n + 1) */
+static uint32_t links_event(const PjmLinks *K, uint32_t r) {
+    uint32_t e = K->ev;
+    if (K->primary >= r && K->primary < e) e = K->primary;
+    if (K->pk) {
+        const uint32_t b = ((r ? r - 1 : 0) | 0xFFFFu) + 1u; /* the first multiple of 2^16 that is >= r and > 0 */
+        if (b < e) e = b;
+    }
+    return e > r ? e : r;
+}
+/* compact layout: row r = b << 16 (b >= 1) is reached: the counts of block b - 1 join the totals, chk[b] = totals */
+static void links_block(PjmLinks *K, uint32_t b) {
+    uint32_t *const t = K->chk + (size_t)b * 256;
+    for (int c = 0; c < 256; c++) { K->cnt[c] += K->loc[c]; t[c] = K->cnt[c]; K->loc[c] = 0; }
+    K->nbdone = b + 1;
+}
+/* the slow path: a run of L rows from row r that reaches an event; one row at a time, events in row order (block
+ * boundaries, the primary row, whose entry is set later: compact 0 here, plain by the inverse). Returns the row after
+ * the run (low half) and the next event from there (high half). Its arguments are values, not the SegL. */
+static PJM_NOINLINE uint64_t links_slow(PjmLinks *const K, uint32_t *const lcnt, uint32_t r, const unsigned cur,
+                                         const uint32_t L) {
+    for (uint32_t i = 0; i < L; i++) {
+        for (;;) {
+            if (K->pk && r && !(r & 0xFFFFu) && K->nbdone <= (r >> 16)) links_block(K, r >> 16);
+            if (r != K->primary) break;
+            if (K->pk) lk_st32(K->pk + (size_t)r * 3, 0); /* the primary row's compact entry is 0 */
+            r++;
+        }
+        const uint32_t e = lcnt[cur]++ << 8 | cur;
+        if (K->pk) lk_st32(K->pk + (size_t)r * 3, e);
+        else K->map[r] = e;
+        r++;
+    }
+    return (uint64_t)links_event(K, r) << 32 | r;
+}
+/* the state of the fast writers for a segment position `at` whose row is r and whose next event is row ev */
+PJM_INLINE void links_set(SegL *const g, const size_t at, const uint32_t r, const uint32_t ev) {
+    const PjmLinks *const K = g->lsink;
+    g->lrow0 = r - (uint32_t)at;
+    g->lbase = K->pk ? K->pk + (size_t)g->lrow0 * 3 : (uint8_t *)(void *)(K->map + g->lrow0);
+    g->lev = at + (ev - r);
+}
+static void links_seek(SegL *const g, const size_t at, const uint32_t r) { links_set(g, at, r, links_event(g->lsink, r)); }
+PJM_INLINE void links_slow_g(SegL *const g, const unsigned cur, const uint32_t L, const int preset) {
+    const size_t at = g->g.at;
+    const uint64_t v = links_slow(g->lsink, g->lcnt, g->lrow0 + (uint32_t)at, cur, L);
+    if (PJM_LK_HOT(preset)) links_set(g, at + L, (uint32_t)v, (uint32_t)(v >> 32));
+    else links_seek(g, at + L, (uint32_t)v);
+}
+/* plain layout: L entries from position g.at; 4 at a time, which may write up to 3 entries past the run (into rows
+ * written again later: rows are written in increasing order, every row 0..n but the primary one, whose entry the
+ * inverse sets; and never past row n: lev). */
+PJM_INLINE void links_put_plain(SegL *const g, const unsigned cur, const uint32_t L, const int preset) {
+    const size_t at = g->g.at;
+    if (PJM_UNLIKELY(L > g->lev - at)) { links_slow_g(g, cur, L, preset); return; }
+    uint32_t *const d = (uint32_t *)(void *)g->lbase + at;
+    uint32_t e = g->lcnt[cur] << 8 | cur;
+    g->lcnt[cur] += L;
+    uint32_t i = 0;
+#if defined(__GNUC__) || defined(__clang__)
+    if (PJM_LK_HOT(preset)) {
+        typedef uint32_t v4u __attribute__((vector_size(16)));
+        v4u v = (v4u){e, e, e, e} + (v4u){0, 256, 512, 768};
+        PJM_NOVEC
+        do {
+            memcpy(d + i, &v, 16);
+            v += 1024;
+            i += 4;
+        } while (i < L);
+        return;
+    }
+#endif
+    do {
+        d[i] = e;
+        d[i + 1] = e + 256;
+        d[i + 2] = e + 512;
+        d[i + 3] = e + 768;
+        e += 1024;
+        i += 4;
+    } while (i < L);
+}
+/* compact layout: L entries of 3 bytes from position g.at, each by a 4-byte store whose last byte the next entry
+ * overwrites (the last one's goes into the next row, written later, or into the extra row n + 1, zeroed by the
+ * inverse); all rows of the run lie before lev, so in one block and none of them the primary row */
+PJM_INLINE void links_put_compact(SegL *const g, const unsigned cur, const uint32_t L, const int preset) {
+    const size_t at = g->g.at;
+    if (PJM_UNLIKELY(L > g->lev - at)) { links_slow_g(g, cur, L, preset); return; }
+    uint8_t *d = g->lbase + at * 3;
+    uint32_t e = g->lcnt[cur] << 8 | cur;
+    g->lcnt[cur] += L;
+    uint32_t i = 0;
+    if (PJM_LK_HOT(preset)) {
+        PJM_NOVEC
+        do {
+            lk_st32(d, e);
+            d += 3;
+            e += 256;
+        } while (++i < L);
+        return;
+    }
+    do {
+        lk_st32(d, e);
+        d += 3;
+        e += 256;
+    } while (++i < L);
+}
+/* CLAUDE 2026-12-24 (lane D1): `dec` added (seg_run()'s; see above): 2 and 3 write link entries, 1 the bytes */
+PJM_INLINE void dec_put_run(Seg *const g, const unsigned cur, const uint32_t L, const int preset, const int dec) {
+    if (dec == PJM_SINK_PLAIN) { links_put_plain((SegL *)(void *)g, cur, L, preset); return; }
+    if (dec == PJM_SINK_COMPACT) { links_put_compact((SegL *)(void *)g, cur, L, preset); return; }
     (void)preset; /* used by PJM_DEC_FILL8() below; PJM_DEC_FILL8 may be overridden (-D) by one that ignores it */
     /* A constant-size 16-byte store for short runs was tried here and measured 1.5 instructions
      * per byte WORSE in every preset on the development subset (DESIGN.md, "Rejected"). */
@@ -1337,7 +1507,7 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
             L = v;
             if (L > g->n - g->at) return -1;
             /* CLAUDE 2026-12-24 (lane P0): the run's write moved, byte for byte, into dec_put_run() (above seg_run()) */
-            dec_put_run(g, cur, L, preset);
+            dec_put_run(g, cur, L, preset, dec); /* CLAUDE 2026-12-24 (lane D1): + dec (the links sink's layout) */
         }
     }
     const unsigned lcls = len_class(L);
@@ -1527,6 +1697,25 @@ PJM_SPECIALISE(enc_lite, dec_lite, PJM_LITE)
 PJM_SPECIALISE(enc_mix, dec_mix, PJM_MIX)
 PJM_SPECIALISE(enc_fast, dec_fast, PJM_FAST)
 PJM_SPECIALISE(enc_strong, dec_strong, PJM_STRONG)
+/* CLAUDE 2026-12-24 (lane D1): the decoders of pjm_dec_links(): one segment, its runs written as link entries
+ * (dec_put_run(), "THE DECODER THAT WRITES THE LINKS"); seg_begin() is the decoder's (dec = 1: it writes nothing).
+ * The Seg is a local copy for the loop, as in seg_decode_group(). */
+PJM_INLINE int seg_decode_links(const Tables *S, SegL *gp, const int preset, const int sink) {
+    if (seg_begin(S, &gp->g, preset, 1)) return -1;
+    SegL one = *gp;
+    int r;
+    do r = seg_run(S, &one.g, preset, sink);
+    while (!r);
+    *gp = one;
+    return r < 0 ? -1 : 0;
+}
+#define PJM_SPECIALISE_LINKS(plain_name, compact_name, preset)                                                      \
+    static PJM_NOINLINE int plain_name(const Tables *S, SegL *g) { return seg_decode_links(S, g, preset, PJM_SINK_PLAIN); } \
+    static PJM_NOINLINE int compact_name(const Tables *S, SegL *g) { return seg_decode_links(S, g, preset, PJM_SINK_COMPACT); }
+PJM_SPECIALISE_LINKS(dec_lite_lp, dec_lite_lc, PJM_LITE)
+PJM_SPECIALISE_LINKS(dec_mix_lp, dec_mix_lc, PJM_MIX)
+PJM_SPECIALISE_LINKS(dec_fast_lp, dec_fast_lc, PJM_FAST)
+PJM_SPECIALISE_LINKS(dec_strong_lp, dec_strong_lc, PJM_STRONG)
 
 /* ------------------------------------------------------------------------------------------------------------
  * Segments, threads and the stream header.
@@ -1814,35 +2003,46 @@ static void dec_task(void *ctx, int task, int worker) {
  * version bits, reserved bits, K == pjm_segments(n), the shaped mask, every segment length >= 4 and the lengths
  * adding up to the stream. threads > 1 gives the groups of segments to separate threads; the decoded bytes do
  * not depend on it. Memory: one Model per segment of a running group (PJM_LOCKSTEP per thread at most). */
-int pjm_dec_t(const unsigned char *in, size_t z, unsigned char *bwt, size_t n, int threads) {
-    if (!in || z < 1 || n > 0x7FFFFFFFu || (in[0] & 0x88) != 0x80 || (n && !bwt)) return -1;
+/* CLAUDE 2026-12-24 (lane D1): the header checks of pjm_dec_t() (lane G's, unchanged), moved into dec_head() so that
+ * pjm_dec_links() makes exactly the same ones: 1 for an empty block (valid iff the stream is the one empty-block
+ * byte), 0 with J's preset, K, mask and segment starts set, -1 for a malformed header. */
+static int dec_head(const unsigned char *in, size_t z, size_t n, DecJob *J) {
+    if (!in || z < 1 || n > 0x7FFFFFFFu || (in[0] & 0x88) != 0x80) return -1;
     const int preset = in[0] & 3;
     const size_t K = (size_t)((in[0] >> 4) & 7) + 1;
-    if (!n) return z == 1 && K == 1 && !(in[0] & 4) ? 0 : -1;
+    if (!n) return z == 1 && K == 1 && !(in[0] & 4) ? 1 : -1;
     if (K != pjm_segments(n)) return -1;
     const size_t hdr = K > 1 ? 2 + 4 * (K - 1) : 1;
     if (z < hdr + 4 * K) return -1;
     /* shaped flags: segment 0 in byte 0, segments 1..K-1 in byte 1 */
     const unsigned mask = ((in[0] >> 2) & 1u) | (K > 1 ? (unsigned)in[1] << 1 : 0u);
     if (mask >> K) return -1;
-    DecJob J;
-    memset(&J, 0, sizeof J);
-    J.in = in;
-    J.bwt = bwt;
-    J.n = n;
-    J.K = K;
-    J.mask = mask;
-    J.preset = preset;
+    J->in = in;
+    J->n = n;
+    J->K = K;
+    J->mask = mask;
+    J->preset = preset;
     size_t at = hdr;
     for (size_t k = 0; k + 1 < K; k++) {
         const size_t len = get32(in + 2 + 4 * k);
         if (len < 4 || len > z - at - 4) return -1; /* every segment, the last included, holds at least 4 bytes */
-        J.start[k] = at;
+        J->start[k] = at;
         at += len;
     }
-    J.start[K - 1] = at;
-    J.start[K] = z;
+    J->start[K - 1] = at;
+    J->start[K] = z;
     if (z - at < 4) return -1;
+    return 0;
+}
+int pjm_dec_t(const unsigned char *in, size_t z, unsigned char *bwt, size_t n, int threads) {
+    /* CLAUDE 2026-12-24 (lane D1): the header checks are dec_head()'s (moved, same order and verdicts) */
+    if (n && !bwt) return -1;
+    DecJob J;
+    memset(&J, 0, sizeof J);
+    const int h = dec_head(in, z, n, &J);
+    if (h) return h > 0 ? 0 : -1;
+    J.bwt = bwt;
+    const size_t K = J.K;
     if (threads < 1) threads = 1;
     /* group size: PJM_LOCKSTEP segments per thread at one thread; with more threads, fewer per group so that
      * every thread gets one */
@@ -1863,4 +2063,71 @@ int pjm_dec_t(const unsigned char *in, size_t z, unsigned char *bwt, size_t n, i
 }
 int pjm_dec(const unsigned char *in, size_t z, unsigned char *bwt, size_t n) {
     return pjm_dec_t(in, z, bwt, n, 1);
+}
+/* CLAUDE 2026-12-24 (lane D1): pjm_dec_links() (pjm.h; "THE DECODER THAT WRITES THE LINKS" at dec_put_run()). The
+ * same checks as pjm_dec_t() (dec_head(), then per segment dec_task()'s set-up, the decoder, and the end test), the
+ * segments one after another on this thread with ONE Model (as pjm_enc_t() does on one thread; model_init() sets
+ * every field a segment reads), and the sink's row and counts carried from one segment to the next. */
+int pjm_dec_links(const unsigned char *in, size_t z, size_t n, PjmLinks *K) {
+    if (!K || (!K->map == !K->pk) || (K->pk && !K->chk) || (n && (K->primary < 1 || K->primary > n))) return -1;
+    DecJob J;
+    memset(&J, 0, sizeof J);
+    memset(K->cnt, 0, sizeof K->cnt);
+    memset(K->loc, 0, sizeof K->loc);
+    const int h = dec_head(in, z, n, &J);
+    /* CLAUDE 2026-12-24 (lane D1): an empty column (n = 0, h = 1): row 0 is the primary row and has no entry; compact
+     * links still give every block its (zero) counts. Found by the ASan build of pjlinks.c (malloc not zeroed). */
+    if (h > 0 && K->pk) memset(K->chk, 0, (size_t)K->nblk * 256 * sizeof *K->chk);
+    if (h) return h > 0 ? 0 : -1;
+    /* rows 0..n; the fast writers' room (links_event()): plain up to row n - 3 (+3 past it), compact up to row n */
+    K->ev = K->pk ? (uint32_t)n + 1 : (n > 3 ? (uint32_t)n - 2 : 0);
+    K->row = 0;
+    K->nbdone = 1;
+    if (K->pk) memset(K->chk, 0, 256 * sizeof *K->chk); /* block 0: nothing before row 0 */
+    Model *M = malloc(sizeof *M);
+    if (!M) return -1;
+    int rc = 0;
+    for (size_t k = 0; k < J.K && !rc; k++) {
+        const size_t lo = seg_lo(n, J.K, k), hi = seg_lo(n, J.K, k + 1);
+        SegL gl;
+        memset(&gl, 0, sizeof gl);
+        Seg *const gs = &gl.g;
+        gs->M = M;
+        gs->x = NULL; /* the decoder's runs go to the sink */
+        gs->n = hi - lo;
+        gs->shaped = (int)((J.mask >> k) & 1);
+        model_init(M, J.preset, gs->n);
+        uint8_t depth[256];
+        memset(depth, 8, sizeof depth);
+        /* the plain tree (depth 8) needs `ins` only for strong, or fast off the lean walk (as dec_task()) */
+        if (!gs->shaped && tree_from_depths(M, depth, J.preset == PJM_STRONG || (J.preset == PJM_FAST && !PJM_DEC_LEAN(PJM_FAST)), 0)) { rc = -1; break; }
+        gs->c.lo = 0;
+        gs->c.hi = 0xFFFFFFFFu;
+        gs->c.in = in + J.start[k];
+        gs->c.lim = J.start[k + 1] - J.start[k];
+        gs->c.pos = 0;
+        gs->c.code = 0;
+        for (int i = 0; i < 4; i++) gs->c.code = gs->c.code << 8 | gs->c.in[gs->c.pos++];
+        gl.lcnt = K->pk ? K->loc : K->cnt;
+        gl.lsink = K;
+        links_seek(&gl, 0, K->row);
+        const int compact = K->pk != NULL;
+        rc = J.preset == PJM_STRONG ? (compact ? dec_strong_lc(&PJM_TB, &gl) : dec_strong_lp(&PJM_TB, &gl))
+             : J.preset == PJM_FAST ? (compact ? dec_fast_lc(&PJM_TB, &gl) : dec_fast_lp(&PJM_TB, &gl))
+             : J.preset == PJM_MIX  ? (compact ? dec_mix_lc(&PJM_TB, &gl) : dec_mix_lp(&PJM_TB, &gl))
+                                    : (compact ? dec_lite_lc(&PJM_TB, &gl) : dec_lite_lp(&PJM_TB, &gl));
+        /* the encoder ends each segment with the four bytes of lo (as dec_task()) */
+        if (!rc && (gs->c.pos != gs->c.lim || gs->c.code != gs->c.lo)) rc = -1;
+        K->row = gl.lrow0 + (uint32_t)gs->at;
+    }
+    free(M);
+    if (rc) return -1;
+    if (K->pk) {
+        /* the last block's counts join the totals; the blocks after the last row written (the extra row n + 1, a
+         * primary row n) get the totals */
+        for (int c = 0; c < 256; c++) { K->cnt[c] += K->loc[c]; K->loc[c] = 0; }
+        for (uint32_t b = K->nbdone; b < K->nblk; b++) memcpy(K->chk + (size_t)b * 256, K->cnt, sizeof K->cnt);
+        K->nbdone = K->nblk;
+    }
+    return 0;
 }

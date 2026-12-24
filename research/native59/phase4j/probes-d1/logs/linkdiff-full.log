@@ -1,0 +1,32 @@
+linkdiff n 1 done
+linkdiff n 2 done
+linkdiff n 3 done
+linkdiff n 4 done
+linkdiff n 5 done
+linkdiff n 7 done
+linkdiff n 100 done
+linkdiff n 4095 done
+linkdiff n 4096 done
+linkdiff n 4097 done
+linkdiff n 65535 done
+linkdiff n 65536 done
+linkdiff n 65537 done
+linkdiff n 131071 done
+linkdiff n 131072 done
+linkdiff n 131073 done
+linkdiff n 300000 done
+linkdiff n 2097151 done
+linkdiff n 2097152 done
+linkdiff n 2097153 done
+linkdiff n 16777215 done
+linkdiff n 16777216 done
+linkdiff n 16777217 done
+linkdiff n 22369621 done
+linkdiff n 33554431 done
+linkdiff n 33554432 done
+linkdiff n 33554433 done
+linkdiff n 33619971 done
+linkdiff n 41943040 done
+linkdiff fails 0
+LINKDIFF blocks 2304 same 2096 DIFFER 0 verdict-mismatch 0 both-rejected 208 plain 1896 compact 140 wide 60 startless 120
+nice -n 10 $S/linkdiff3  632.31s user 2.11s system 33% cpu 31:26.14 total

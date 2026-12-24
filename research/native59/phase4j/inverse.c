@@ -32,6 +32,9 @@ typedef struct {
     uint8_t *pk;
     uint32_t *chk;
     int nblk,ptiles;
+    /* CLAUDE 2026-12-24 (lane D1): lf = 1: 32-bit links WITHOUT the starts (occ << 8 | c, b4_inverse_links()); the walk
+     * adds starts[c] at each step (mode 4 of visit()). 0 everywhere else. */
+    int lf;
 } Jobs;
 
 /* CLAUDE 2026-12-18 (lane M) M3: FOUR TILES PER TASK, IN LOCKSTEP. Was: one tile per thread (tiles = threads), each
@@ -251,6 +254,7 @@ static inline uint32_t visit(const Jobs *j,uint32_t row,uint8_t *out,int mode) {
     }
     *out=(uint8_t)c;
     if(!mode) return (v>>8)+1;
+    if(mode==4) return j->starts[c]+(v>>8)+1; /* CLAUDE 2026-12-24 (lane D1): links without the starts (Jobs.lf) */
     uint32_t first=j->starts[c];
     return first+(((v>>8)-first)&(MOD-1))+1;
 }
@@ -318,6 +322,7 @@ static void walk(void *ctx,int id,int worker) {
     int first=(int)((int64_t)j->count*id/j->tasks),last=(int)((int64_t)j->count*(id+1)/j->tasks);
     if(j->pk) chains(j,first,last,worker,3); /* CLAUDE 2026-12-18 (lane M) M1: compact links */
     else if(j->wide) chains(j,first,last,worker,2);
+    else if(j->lf) chains(j,first,last,worker,4); /* CLAUDE 2026-12-24 (lane D1) */
     else if(j->n>MOD) chains(j,first,last,worker,1);
     else chains(j,first,last,worker,0);
 }
@@ -559,6 +564,7 @@ static void rule_task(void *ctx,int id,int worker) {
     RCtx *c=ctx;
     if(c->j->pk) rule_run(c->j,c->R,3);
     else if(c->j->wide) rule_run(c->j,c->R,2);
+    else if(c->j->lf) rule_run(c->j,c->R,4); /* CLAUDE 2026-12-24 (lane D1) */
     else if(c->j->n>MOD) rule_run(c->j,c->R,1);
     else rule_run(c->j,c->R,0);
 }
@@ -798,6 +804,7 @@ INV_INLINE uint32_t mw_visit(const Jobs *j,const uint32_t *map,const uint8_t *pk
     uint32_t v=map[row],c=(uint8_t)v;
     *out=(uint8_t)c;
     if(!mode) return (v>>8)+1;
+    if(mode==4) return starts[c]+(v>>8)+1; /* CLAUDE 2026-12-24 (lane D1): links without the starts (Jobs.lf) */
     uint32_t first=starts[c];
     return first+(((v>>8)-first)&(MOD-1))+1;
 }
@@ -965,6 +972,7 @@ static int mask_walk(Jobs *j) {
     if(good) {
         if(j->pk) mw_run(j,&W,3);
         else if(j->wide) mw_run(j,&W,2);
+        else if(j->lf) mw_run(j,&W,4); /* CLAUDE 2026-12-24 (lane D1) */
         else if(j->n>MOD) mw_run(j,&W,1);
         else mw_run(j,&W,0);
         good=!W.abort;
@@ -986,7 +994,7 @@ static int mask_walk(Jobs *j) {
         }
     }
     /* CLAUDE 2026-12-23 (lane SF): the check walks the ruler phase left (none on a valid P4J frame) */
-    if(good && W.nleft) good=mw_finish(j,&W,j->pk?3:j->wide?2:j->n>MOD?1:0);
+    if(good && W.nleft) good=mw_finish(j,&W,j->pk?3:j->wide?2:j->lf?4:j->n>MOD?1:0); /* (lane D1): + lf */
     /* the sampled rows: rows[k] must be the row at text position k*step */
     for(int k=1;good && k<j->count;k++) {
         uint32_t r=(uint32_t)j->rows[k],want=(uint32_t)k*(uint32_t)j->step;
@@ -1016,6 +1024,12 @@ static int mask_walk(Jobs *j) {
 }
 /* CLAUDE 2026-12-18 (lane M) M2: the walk, after the links are built (every mode): the ruling set above with two or
  * more threads and n >= RULE_MIN, else (and whenever the ruling set does not accept) the chains, as before. */
+/* CLAUDE 2026-12-24 (lane D1): b4_inverse() and b4_inverse_links() call the walk as INV_WALK(): run_walk(), or in
+ * lane D1's link differential (probes-d1/linkdiff.c, which includes this file) a function that first copies the links
+ * the walk starts from, so that the two builds are compared byte for byte. Same code in every other build. */
+#ifndef INV_WALK
+#define INV_WALK run_walk
+#endif
 /* CLAUDE 2026-12-19 (lane S): and on one thread the multi-start walk above for columns of at least MW_MIN bytes with
  * at least two sampled rows (the P4J frame's 8 or 16; a P4B1 frame's single row keeps the chains, so Codex's P4B1
  * decode heap is unchanged) */
@@ -1061,7 +1075,7 @@ int b4_inverse(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,const i
             for(int c=0;c<256;c++) { uint32_t t=h[c]; h[c]=run[c]; run[c]+=t; }
         }
         kolmo_par_for(threads,j.ptiles,fill_c,&j);
-        return run_walk(&j,threads);
+        return INV_WALK(&j,threads);
     }
     kolmo_par_for(threads,threads,histogram,&j); /* CLAUDE 2026-12-18 (lane M) M3: SUB tiles per task; was j.tiles tasks */
     uint32_t base=0;
@@ -1099,5 +1113,79 @@ int b4_inverse(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,const i
      *   j.tasks=threads<count?threads:count;
      *   if(j.tasks<(count+MAX_LANES-1)/MAX_LANES) j.tasks=(count+MAX_LANES-1)/MAX_LANES;
      *   kolmo_par_for(threads,j.tasks,walk,&j); then -1 if any j.bad[] */
-    return run_walk(&j,threads);
+    return INV_WALK(&j,threads);
+}
+/* CLAUDE 2026-12-24 (lane D1): THE INVERSE FROM THE MODEL DECODER'S LINKS (inverse.h; model/pjm.c, "THE DECODER THAT
+ * WRITES THE LINKS"; frame.c decode_col_links()).
+ *
+ * pjm_dec_links() wrote, for every row, the entry the build passes above would write, minus the start of its byte's
+ * range (the starts need the whole column's counts, known only at its end):
+ *  - plain layout (n <= INV_COMPACT_MIN): occ << 8 | c, then map[primary] = map[0], as after links(). Up to 2^24
+ *    rows one pass adds starts[c] << 8 first (then the scratch holds exactly histogram() + links()'s bytes); above,
+ *    the starts are not added to the entries: the walk adds starts[c] at each step instead (Jobs.lf, visit() mode 4:
+ *    next row = starts[c] + occ + 1, which is what mode 1 computes from links()' entries, rank << 8 | c with the
+ *    rank's low 24 bits). A column with a byte of more than 2^24 rows
+ *    (wide mode: links of rank + 1) is first written out to `out` from the entries' low bytes, and b4_inverse() inverts
+ *    it in place, as the frame did before (rare: no panel column is wide).
+ *  - compact layout (n > INV_COMPACT_MIN): the 24-bit entries are fill_c()'s already; chk[b][c] holds the count of c
+ *    before block b, to which 1 + starts[c] is added (hist_c() and the prefix pass give the same table); the primary
+ *    row's entry, the extra row n + 1 and the 8 bytes after it are zeroed, as fill_c() leaves them.
+ * Then the same walk (run_walk(); plain above 2^24 rows: mode 4): same rows visited, same output, same verdict. The checks of
+ * b4_inverse() on the arguments and the rows come first, in its order. */
+size_t b4_inverse_chk_bytes(int n) {
+#if INV_KBITS==16
+    return n>INV_COMPACT_MIN?inv_chk_bytes(n):0;
+#else
+    return n>INV_COMPACT_MIN?SIZE_MAX:0; /* pjm_dec_links() writes 24-bit entries in blocks of 2^16 rows only */
+#endif
+}
+int b4_inverse_links(uint8_t *out,int32_t *a,int n,int step,const int32_t *rows,int threads,const uint32_t cnt[256]) {
+    if(!out || !a || !rows || !cnt || n<0 || n>B4_MAX || step<1) return -1;
+    if(!n) return rows[0]?-1:0;
+    int count=1+(n-1)/step;
+    for(int i=0;i<count;i++) if(rows[i]<1 || rows[i]>n) return -1;
+    threads=threads<1?1:threads>MAX_TEAM?MAX_TEAM:threads;
+    if(n<INV_THREAD_MIN) threads=1;
+    Jobs j={.src=out,.out=out,.map=(uint32_t *)a,.rows=rows,.n=n,.step=step,.count=count,.tiles=SUB*threads};
+    uint32_t base=0;
+    int wide=0;
+    for(int c=0;c<256;c++) { j.starts[c]=base; base+=cnt[c]; if(cnt[c]>MOD) wide=1; }
+    if(base!=(uint32_t)n) return -1; /* cannot happen: pjm_dec_links() wrote n entries */
+    uint32_t p=(uint32_t)rows[0];
+    if(n>INV_COMPACT_MIN) {
+#if INV_KBITS==16
+        j.chk=(uint32_t *)a;
+        j.pk=(uint8_t *)a+inv_chk_bytes(n);
+        j.nblk=(int)(((uint32_t)n+1)>>INV_K)+1;
+        memset(j.pk+(size_t)p*3,0,3);
+        memset(j.pk+((size_t)n+1)*3,0,3+8);
+        uint32_t first[256];
+        for(int c=0;c<256;c++) first[c]=1+j.starts[c];
+        for(int b=0;b<j.nblk;b++) {
+            uint32_t *h=j.chk+(size_t)b*256;
+            for(int c=0;c<256;c++) h[c]+=first[c];
+        }
+        return INV_WALK(&j,threads);
+#else
+        return -1;
+#endif
+    }
+    uint32_t *map=j.map;
+    if(wide) {
+        for(uint32_t x=0;x<(uint32_t)n;x++) out[x]=(uint8_t)map[x+(x>=p)];
+        return b4_inverse(out,out,a,n,step,rows,threads);
+    }
+    /* above 2^24 rows the starts are added by the walk (j.lf, visit() mode 4) instead of by a pass over the n + 1
+     * entries: mode 1, which links()' entries need there, already loads starts[c] at each step and masks the rank, so
+     * mode 4 is the same load with less arithmetic, and the pass is saved. Up to 2^24 rows mode 0 adds no load on the
+     * walk's critical path; there mode 4 measured both ways under load (probes-d1/walkab.c, lanes/D1.md), so the pass
+     * stays. */
+    if(n>MOD) j.lf=1;
+    else {
+        uint32_t add[256];
+        for(int c=0;c<256;c++) add[c]=j.starts[c]<<8;
+        for(uint32_t r=0;r<=(uint32_t)n;r++) { uint32_t v=map[r]; map[r]=v+add[v&255]; }
+    }
+    map[p]=map[0];
+    return INV_WALK(&j,threads);
 }
