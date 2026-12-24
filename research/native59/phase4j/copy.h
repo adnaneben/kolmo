@@ -243,7 +243,17 @@ static unsigned reduce_until(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *di
 static unsigned reduce(const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap) {
     return reduce_until(x,n,z,dict,cap,UINT32_MAX);
 }
+/* CLAUDE 2026-12-24 (lane W): expand() is now a wrapper that charges the decoder's copy stage to the profiler's
+ * PS_EXPAND (prof.h; no code at all unless built with -DP4J_PROF). expand_body() is the decoder itself. */
+#include "prof.h"
+static int expand_body(const uint8_t *z,unsigned m,uint8_t *x,unsigned n,uint32_t *dict);
 static int expand(const uint8_t *z,unsigned m,uint8_t *x,unsigned n,uint32_t *dict) {
+    P4J_PROF_IN(PS_EXPAND);
+    int r=expand_body(z,m,x,n,dict);
+    P4J_PROF_OUT();
+    return r;
+}
+static int expand_body(const uint8_t *z,unsigned m,uint8_t *x,unsigned n,uint32_t *dict) {
     unsigned i=0;
     uint32_t a=0;
     int valid=0; /* CLAUDE 2026-12-17 C6: a == hash6(x+i-6) whenever valid */

@@ -13,15 +13,18 @@
  * difference to /usr/bin/time's total. One thread only: the stack is a plain global (measure with KW_THREADS=1). */
 #ifndef KOLMO_P4J_PROF_H
 #define KOLMO_P4J_PROF_H
+/* CLAUDE 2026-12-24 (lane W): PS_EXPAND added, the copy prefilter's DECODER (copy.h expand(), which charges itself:
+ * the decoder's other stages are not hooked and fall to PS_SHELL / PS_FRAME). Was: ... PS_TRIALSORT, PS_N. */
 enum { PS_SHELL, PS_FRAME, PS_TRIAL, PS_SORT, PS_MODEL, PS_TRIALRUN, PS_PREFILTER, PS_COPYTRIAL, PS_CRC, PS_MOVE,
-       PS_ALLOC, PS_LANE, PS_KRANS, PS_AUTO, PS_EXACT, PS_TRIALSORT, PS_N };
+       PS_ALLOC, PS_LANE, PS_KRANS, PS_AUTO, PS_EXACT, PS_TRIALSORT, PS_EXPAND, PS_N };
 #ifdef P4J_PROF
 #include <stdio.h>
 #include <stdint.h>
 #include <time.h>
 #include <sys/resource.h>
 static const char *const prof_name[PS_N]={"shell","frame","trial","sort","model","trialrun","prefilter","copytrial",
-                                          "crc","move","alloc","lane","krans","autocount","exacttrial","trialsort"};
+                                          "crc","move","alloc","lane","krans","autocount","exacttrial","trialsort",
+                                          "expand"}; /* CLAUDE 2026-12-24 (lane W): "expand" */
 static uint64_t prof_ns[PS_N],prof_flt[PS_N],prof_t,prof_f;
 static int prof_stack[16],prof_top,prof_cur;
 static void prof_tick(void) {
