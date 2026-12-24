@@ -2039,6 +2039,9 @@ int pjm_dec_links(const unsigned char *in, size_t z, size_t n, PjmLinks *K) {
     memset(K->cnt, 0, sizeof K->cnt);
     memset(K->loc, 0, sizeof K->loc);
     const int h = dec_head(in, z, n, &J);
+    /* CLAUDE 2026-12-24 (lane D1): an empty column (n = 0, h = 1): row 0 is the primary row and has no entry; compact
+     * links still give every block its (zero) counts. Found by the ASan build of pjlinks.c (malloc not zeroed). */
+    if (h > 0 && K->pk) memset(K->chk, 0, (size_t)K->nblk * 256 * sizeof *K->chk);
     if (h) return h > 0 ? 0 : -1;
     /* rows 0..n; the fast writers' room (links_event()): plain up to row n - 3 (+3 past it), compact up to row n */
     K->ev = K->pk ? (uint32_t)n + 1 : (n > 3 ? (uint32_t)n - 2 : 0);

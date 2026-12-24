@@ -6,6 +6,7 @@
 #   sh build.sh linkcli OUT [CFLAGS]  the command-line codec whose frame decoder checks every block it decodes through
 #                          the links against pjm_dec_t() + the column build (linkdiff.c); CFLAGS e.g. -DP4J_TEST_SCALE
 #   sh build.sh linkdiff OUT [CFLAGS] linkdiff.c's own program: boundary columns
+#   sh build.sh walkab OUT       walkab.c: step 3's walk A/B (the starts added by a pass, or by the walk)
 #   sh build.sh pjtest DIR       model/pjtest.c with pjlinks.c (every decode also through pjm_dec_links()): DIR/pjtest,
 #                          pjtest-san, pjtest-seg, pjtest-seg-san (model/build.sh's flags)
 set -eu
@@ -34,6 +35,10 @@ linkcli)
     cc $OPT $extra $INC -DP4J_CLI_POLICY=B4_PJM_MIX "$p/cli.c" "$tmp/frame.o" "$p/sort.c" "$here/linkdiff.c" \
         "$p/model/pjm.c" $LIBS -o "$out"
     rm -rf "$tmp"
+    ;;
+walkab)
+    out=$2
+    cc $OPT $INC "$here/walkab.c" "$p/sort.c" $LIBS -o "$out"
     ;;
 linkdiff)
     out=$2; extra=${3:-}

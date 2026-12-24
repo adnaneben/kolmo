@@ -2419,3 +2419,40 @@ cycles within -0.41% .. +0.41% (strong encode -0.31%, auto decode +0.41% with id
 under the 0.6% rule. Proofs: panel_cmp against p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360); diffgen 0-399
 and R4G-verify's vgen (28): 5,136 cases, frames identical to p4j-rf, decoded exactly; `build.sh equiv` (six builds,
 incl. ASan+UBSan): part 6 15,549,277 / 7,005,801, part 5 26,335,271, unchanged; model/test.sh 13 of 13 PASS.
+
+## Lane D1, 2026-12-24 (round 6): the model decoder writes the inverse's links at one thread (same frames)
+
+CLAUDE 2026-12-24 (lane D1). Report `.../native-perf-20261217/lanes/D1.md`; plan `plan/ROUND6.md` section 3 "Lane D1"
+and section 4 (function ownership). Base `claude/p4j-r6p0` 8cd0cc35. Frames byte-identical to the base; only the
+one-thread decoder changes. Background: the inverse BWT follows the LF mapping of Burrows and Wheeler ("A
+block-sorting lossless data compression algorithm", 1994): the next row of a row holding byte c is C[c] + Occ(c,
+row), with C[c] the number of bytes smaller than c (the "starts") and Occ the rank of this c among the earlier rows,
+the quantity that rank directories store in Jacobson ("Space-efficient static trees and graphs", FOCS 1989) and that
+the FM-index's backward search uses (Ferragina and Manzini, "Opportunistic data structures with applications", FOCS
+2000). The base built these links after the column was decoded, with two passes over it (histogram, then links); the
+model decoder emits the column as runs in row order, so it can write the ranks itself.
+
+1. **model/pjm.c, pjm.h**: `pjm_dec_links(in, z, n, PjmLinks *)`: pjm_dec_t()'s stream checks (shared `dec_head()`),
+   the segments in order on one thread, and every decoded run written by `dec_put_run()` straight into the inverse's
+   scratch as entries `occ << 8 | c` (plain, n <= 32 MiB), or the compact links' 24-bit local ranks plus the per-2^16-row
+   count table (n > 32 MiB), rows shifted past the primary row. Fast writers for runs that stay before the next event
+   (primary row, compact block boundary, end of the writers' room), one out-of-line slow path, a decoder specialised per
+   (preset, layout) (`dec_{lite,mix,fast,strong}_{lp,lc}`). The sink lives in `SegL`, a wrapper of Seg (Seg's layout is
+   unchanged: fields in Seg cost +1.5% decode instructions on every preset through register allocation). pjm_dec_t()'s
+   decoders and the encoders compile to the base's instructions (probes-d1/asmcmp.sh).
+2. **inverse.c, inverse.h**: `b4_inverse_links()` (same checks as b4_inverse(), in its order; then plain: map[p] =
+   map[0] and, up to 2^24 rows, starts[c] << 8 added; compact: chk += 1 + starts[c], the primary row's entry, row n + 1
+   and the slack zeroed; a byte of more than 2^24 rows: the column written out and b4_inverse() in place) and
+   `b4_inverse_chk_bytes()`. Above 2^24 rows the walk adds the starts itself: `Jobs.lf`, visit()/mw_visit() mode 4
+   (`starts[c] + occ + 1`, mode 1's load with less arithmetic; no pass). `INV_WALK` (default run_walk) is the link
+   differential's hook.
+3. **frame.c**: `j_fusable()`, `decode_col_links()`, `decode_inv()`/`invert_k()`, `j_links_pass()` (in j_two_pass(),
+   the release path) and decode_chain()'s one-thread branch; `j_phase1_heap()` + sizeof(PjmLinks). A PJM COLUMN /
+   DIFFERENCE / COPIED_COLUMN block at one thread is fused iff pjm_state_bytes() + sizeof(PjmLinks) + held <= m +
+   b4_inverse_heap(m, 1) (FORMAT.md lane D1 note): never a higher peak. Two or more threads: unchanged.
+4. **FORMAT.md**: the decoder-memory note (no format change; the bound gains 2,096 bytes per PJM column block).
+5. **probes-d1/**: stage-0 profile (mkprof.py, pjm_prof.c), the link differential (linkdiff.c: panel through the CLI
+   and boundary columns), pjlinks.c (model/test.sh's pjtest steps through pjm_dec_links()), walkab.c, ab.sh, asmcmp.sh,
+   threads.sh, d1diff.py, tests.sh, peaks_d1.py, mkjson.py; logs in probes-d1/logs.
+
+Results and proofs: lanes/D1.md.

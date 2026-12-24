@@ -9,7 +9,9 @@
  *   2. if both accept: the links' scratch, after b4_inverse_links()'s preparation (stopped before its walk), must
  *      equal byte for byte the scratch b4_inverse() builds from the column with histogram() + links() (n <=
  *      INV_COMPACT_MIN) or hist_c() + prefix + fill_c() (compact), stopped before its walk; the same primary row; and
- *      the counts K->cnt must equal the column's histogram.
+ *      the counts K->cnt must equal the column's histogram. Plain links without the starts (Jobs.lf: the walk adds
+ *      starts[c] at each step, visit() mode 4) get starts[c] << 8 added here first, from the stopped walk's starts:
+ *      mode 4's next row starts[c] + occ + 1 is then what modes 0 and 1 compute from the compared entries.
  * The block then goes on as in the real decoder. Totals are printed at exit (stderr: "LINKDIFF ...").
  *
  * With -DLINKDIFF_MAIN it is also a program (with model/pjm.c, krans.c, par.c) that makes boundary columns, encodes
@@ -22,15 +24,18 @@
 #include <stdlib.h>
 #include <string.h>
 static int probe_stop; /* 1: INV_WALK returns before the walk */
-#define INV_WALK(j, t) (probe_stop ? 0 : run_walk((j), (t)))
+static int probe_lf;   /* the stopped walk's Jobs.lf, and its starts */
+static uint32_t probe_starts[256];
+#define INV_WALK(j, t) \
+    (probe_stop ? (probe_lf = (j)->lf, memcpy(probe_starts, (j)->starts, sizeof probe_starts), 0) : run_walk((j), (t)))
 #include "../inverse.c"
 #include "model/pjm.h"
 
-static unsigned long long ld_blocks, ld_same, ld_diff, ld_verdict, ld_rejected, ld_plain, ld_compact, ld_wide;
+static unsigned long long ld_blocks, ld_same, ld_diff, ld_verdict, ld_rejected, ld_plain, ld_compact, ld_wide, ld_lf;
 static void ld_report(void) {
     fprintf(stderr, "LINKDIFF blocks %llu same %llu DIFFER %llu verdict-mismatch %llu both-rejected %llu plain %llu "
-                    "compact %llu wide %llu\n",
-            ld_blocks, ld_same, ld_diff, ld_verdict, ld_rejected, ld_plain, ld_compact, ld_wide);
+                    "compact %llu wide %llu startless %llu\n",
+            ld_blocks, ld_same, ld_diff, ld_verdict, ld_rejected, ld_plain, ld_compact, ld_wide, ld_lf);
 }
 int probe_dec_links(const unsigned char *in, size_t z, size_t n, PjmLinks *K);
 int probe_dec_links(const unsigned char *in, size_t z, size_t n, PjmLinks *K) {
@@ -60,10 +65,20 @@ int probe_dec_links(const unsigned char *in, size_t z, size_t n, PjmLinks *K) {
     int wide = 0;
     for (int c = 0; c < 256; c++) if (h[c] > MOD) wide = 1;
     probe_stop = 1;
+    probe_lf = 0;
     const int a1 = b4_inverse_links(o1, (int32_t *)(void *)fz, (int)n, (int)n, rows, 1, K->cnt);
+    const int lf = probe_lf; /* b4_inverse() below sets probe_lf again (to 0) */
+    uint32_t st[256];
+    memcpy(st, probe_starts, sizeof st);
     const int a2 = b4_inverse(col, o2, (int32_t *)(void *)rf, (int)n, (int)n, rows, 1);
     probe_stop = 0;
     if (a1 != a2) bad = 1;
+    if (lf) { /* links without the starts: add them as modes 0 and 1 read them */
+        if (K->pk || wide) bad = 1;
+        uint32_t *m = (uint32_t *)(void *)fz;
+        for (size_t r = 0; r <= n; r++) m[r] += st[m[r] & 255] << 8;
+        ld_lf++;
+    }
     /* the wide fallback writes the column into o1 and builds with b4_inverse(): compare it too */
     if (!K->pk && wide && memcmp(o1, col, n)) bad = 1;
     /* the plain build leaves the bytes of no row untouched; the compact build writes chk, rows 0..n+1 and the slack */
