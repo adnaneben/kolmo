@@ -40,6 +40,14 @@ size_t b4_pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int p
 int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget);
 size_t b4_pack(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads);
 int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads);
+/* CLAUDE 2026-12-24 (lane U): b4_unpack_ex(): b4_unpack_limited() plus the input release. With release == NULL it is
+ * b4_unpack_limited(). With a callback, release(ctx) is called at most once: for a frame that passes validation and
+ * the budget, after every block's phase 1 (the column decode; P4B1: after the whole decode) and before the scratch
+ * of phase 2 (the inverses) is allocated; from then on the decoder never reads src, so the caller may free or unmap
+ * the frame's bytes there (and must free them itself when release() was not called). The output bytes and the return
+ * value are those of b4_unpack_limited(); b4_decode_heap() bounds its heap too (it excludes src and out, as before). */
+int b4_unpack_ex(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget,
+                 void (*release)(void *),void *ctx);
 /* CLAUDE 2026-12-17 (lane F): P4J frames whose run-coded streams hold a run of 2^23-1 bytes or more are written
  * as version 3 (P4J1 layout, policy B4_P4J) or 4 (P4J2 layout, policies 8-12) with the run coder's long-run
  * escape (FORMAT.md, "Long runs"); every other frame keeps version 1 or 2 and its bytes. The decoder reads all

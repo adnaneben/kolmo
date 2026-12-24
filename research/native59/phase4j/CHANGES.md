@@ -1995,8 +1995,11 @@ path's rows are distinct and why the check walk follows the path (lanes/S-verify
 Measured (verify-sf/fallback_inputs.sh: 51 inputs built to make lane S fall back, policies 7 and 10, one thread,
 minimum of 7 decodes, against p4j-r4g): no inverse falls back; the placed-run, all-rows and ruler-cluster inputs
 decode 2.0 to 24% faster than p4j-r4g (lane S: up to +26%), the (7 i mod 256) period strings of 17-67 MB 6 to 45%
-faster (lane S +17 to +51%). Not done: that column kind at 8.9 MB (+9.1 to +22.4%) and period 128 at 3 MB (+2.7 to
-+2.9%). Those are not fallbacks but the 32-lane walk on a column that rotates through P regions of the links; fewer
+faster (lane S +17 to +51%). [Correction, lane U, 2026-12-24 (lanes/SF-verify.md finding 1, SF.md errata): "17-67
+MB 6 to 45% faster" holds at 17-18, 22, 26 and 33 MiB but not at 24 MiB (period 128: +13.1 to +15.3% SLOWER than
+p4j-r4g at one thread; period 64: +8.6 / +8.7%) nor at 28 MiB with period 128 (+3.9 to +9.8% slower in three of four
+runs, -4.1% in one); none of them is a fallback, the 32-lane walk itself is slower on these columns.] Not done: that
+column kind at 8.9 MB (+9.1 to +22.4%) and period 128 at 3 MB (+2.7 to +2.9%). Those are not fallbacks but the 32-lane walk on a column that rotates through P regions of the links; fewer
 lanes help there and hurt on larger columns (lanes/SF.md section 2).
 
 **SF3, inverse.c: less decode memory at one thread.** `MFrag` holds a 32-bit offset instead of a pointer (24 -> 16
@@ -2026,3 +2029,36 @@ Result (bench.py BENCH_REPS=3, 30 files, one thread, p4j-s against p4j-sf back t
 rows `bench/rows-p4j-sf.tsv`): decode cycles per byte runs 67.64 -> 67.23, lite 74.28 -> 74.30, mix 94.76 -> 95.19,
 fast 124.00 -> 123.79 (codec 18 124.44), strong 177.54 -> 177.07, auto 124.64 -> 124.77: all within the 0.6% noise
 limit (A/A -0.08%); same bytes; decode peak footprint per file -0.45 to +0.02 MiB (median -0.13).
+
+## Lane U, 2026-12-24 (round 5): decoder input release; the pair inverse tried and dropped (same frames)
+
+CLAUDE 2026-12-24 (lane U). Start p4j-sf (c7f28c23); result branch `claude/p4j-u` (local). Report:
+`native-perf-20261217/lanes/U.md`. Decoder, shell, tests and documents only: frames byte-identical to p4j-sf.
+
+**U1, frame.c `b4_unpack_ex()` and kwrap_p4j.h: the compressed input is released before the inverse.** New entry
+point `b4_unpack_ex(src, z, out, n, threads, budget, release, ctx)` (frame.h): `b4_unpack_limited()` with a callback
+that is called once, after every block's phase 1 (the column decode) and before phase 2's scratch (the inverse's
+links) is allocated; from then on the decoder never reads the frame (a COPIED_COLUMN block's length is kept in the
+new Block field `colm`; the version, stored CRC and header CRC are read before the call). With a callback the P4J
+decode runs as two passes (phase 1 of every block in parallel as before, then the inverses one block at a time on
+all threads) instead of `decode_chain()`'s overlap; without one, `b4_unpack_limited()` and `b4_unpack()` are exactly
+as before. The heap bound `b4_decode_heap()` (`j_decode_bound()`) is unchanged and holds for both (the two passes
+never hold phase 1's heaps and the scratch together). The command line (cli.c) now includes `kwrap_p4j.h`, a copy of
+`bench/wrappers/kwrap.h` whose decoder reads the file into an anonymous mapping and unmaps the whole pages up to the
+end of a segment's payload when the codec releases it (a cursor: a released range is never unmapped twice, since the
+system may reuse it for a later allocation); container bytes identical, compression unchanged. Codec 18's control
+binary (bench/wrappers/c18.c) still uses kwrap.h and holds its compressed input to the end. Decoder peak footprint
+(one thread, fast, max of 3): webster 167.69 -> 161.50 MiB, akiyo 155.31 -> 147.14, devstral gguf 142.41 -> 119.78; a
+170 MB two-segment input 385 -> 364 MiB (1T) and 391 -> 369 (4T), decoded exactly. webster stays above 160 MiB:
+output 39.5 + compact links 119.2 (3.016 n) + walk pool 1.15 + the shell's own 1.7 MiB.
+
+**U2, the pair walk (step 2 of the brief): NO-GO, not in the codec.** The super-alphabet inverse of Karkkainen, Kempa
+and Puglisi (DCC 2012; 6-byte entries, two output bytes per step) built on lane S's multi-start walk costs, as a whole
+`b4_inverse()` at one thread on webster prefixes, 1.06 to 1.32 times p4j-sf's inverse at 12-33 MB (the bar was 0.80):
+its three build passes (histogram, links, pair entries; 2.8 ns per byte) eat what the shorter walk saves. The
+prototype is kept as `probes-u/inverse_pair.c` (built only by probes-u/build.sh); inverse.c and inverse.h are
+unchanged. lanes/U.md section "Step 2" has the table.
+
+**U3, CHANGES.md:** lane SF's "17-67 MB 6 to 45% faster" corrected in place (SF-verify finding 1).
+
+Tests and the bench result: lanes/U.md.

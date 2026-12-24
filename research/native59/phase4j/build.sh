@@ -175,6 +175,8 @@ cli() {
     # CLAUDE 2026-12-18 (lane R4): the default list is now r4 alone (lanes N, P, M with its frame patch, and Q
     # merged; default policy B4_PJM_MIX). Was "r3 p": every name is built from the same merged sources, so r3 and p
     # would only be copies of r4; CLI_NAMES="r3 p r4" still builds them under those names.
+    # CLAUDE 2026-12-24 (lane U): cli.c now includes kwrap_p4j.h from this folder ($here, before $WRAP: the decoder
+    # releases the compressed input after phase 1); CLI_NAMES=u builds p4j-u. kwrap.h from $WRAP is no longer used.
     for v in ${CLI_NAMES:-r4}; do
         PV="-DP4J_CLI_POLICY=B4_PJM_MIX"; [ $v = b ] && PV="-DP4J_CLI_POLICY=6"; [ $v = c ] && PV=""
         run $CC $OPT -std=c11 -Wall -Wextra $PV -I"$WRAP" -I"$here" -I"$root/src" cli.c $J $LIBS -o "$d/p4j-$v"

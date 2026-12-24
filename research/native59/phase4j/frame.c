@@ -67,6 +67,10 @@ typedef struct {
     /* CLAUDE 2026-12-18 (lane P): encoder of a P4J block with more than one thread only: the copy prefilter's first
      * step, already run on a second thread while trial() ran (PreRun, encode(); P5). NULL otherwise. */
     void *pre;
+    /* CLAUDE 2026-12-24 (lane U): decoder of a P4J frame only. `colm`: a COPIED_COLUMN block's column length m, read
+     * from its payload by prepare_j(), so that phase 2 (decode_inv(), j_scratch_size()) never reads the frame again:
+     * b4_unpack_ex() may release the frame's bytes after phase 1. Not part of the frame format. */
+    unsigned colm;
 } Block;
 enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
 /* CLAUDE 2026-12-17 (lane C): P4J1 frame constants (FORMAT.md).
@@ -1134,7 +1138,7 @@ static void decode_inv(Block *b,uint8_t *s) {
          * stream it has read). Scratch: max(al16(4(m+1)), al16(m) + dict) (j_scratch_size()); lane L's layout was
          * al16(m) + max(4(m+1), dict): about m bytes less on large blocks (akiyo 25 MiB, feather 11 MiB), for one
          * m-byte memcpy. Same calls and checks, same bytes. */
-        unsigned m=read32(b->in);
+        unsigned m=b->colm; /* CLAUDE 2026-12-24 (lane U): was read32(b->in) (the frame may be released now) */
         int32_t *a=(int32_t *)(void *)s;
         if(invert(b,b->out,b->out,a,m)) { b->failed=1; return; }
         uint8_t *t=memcpy(s,b->out,m);
@@ -1164,7 +1168,8 @@ static size_t j_scratch_size(const Block *b) {
         /* CLAUDE 2026-12-18 (lane R3): the links, then the stream and the dictionary in their place (decode_inv());
          * was j_al16(m) + max(links, dict) (lane L) */
         /* CLAUDE 2026-12-18 (lane M): an m above n (a damaged entry, refused in phase 1) keeps the old size */
-        size_t m=read32(b->in),links=j_al16(m<=n?b4_inverse_scratch((int)m):4*(m+1)),after=j_al16(m)+dict;
+        /* CLAUDE 2026-12-24 (lane U): m from b->colm (was read32(b->in): the frame may be released by then) */
+        size_t m=b->colm,links=j_al16(m<=n?b4_inverse_scratch((int)m):4*(m+1)),after=j_al16(m)+dict;
         return links>after?links:after;
     }
     return 0;
@@ -1623,6 +1628,10 @@ static size_t j_phase1_heap(const Block *b) {
  * CLAUDE 2026-12-23 (lane SF): plus the inverse's own heap (inverse.h b4_inverse_heap()): the ruling set's on two or
  * more threads, the multi-start walk's on one (lane S), for the larger of the two thread counts a block's inverse
  * can be given (below). Was "plus the inverse's own heap on 2+ threads" (lane M), stale since lane S. */
+/* CLAUDE 2026-12-24 (lane U): the same bound holds for b4_unpack_ex() with a release: its phase 1 runs the blocks on
+ * `threads` threads with the same shares (the `threads` largest phase-1 heaps at most), and its phase 2 allocates the
+ * same scratch once, after phase 1's heaps are freed, with inverses on `threads` threads (counted below): so its peak
+ * is at most max(phase 1, scratch + own) <= the sum. */
 static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
     size_t scratch=0,need=0,largest[16]={0},own=0; /* CLAUDE 2026-12-18 (lane M): own */
     for(unsigned i=0;i<count;i++) {
@@ -1641,7 +1650,8 @@ static size_t j_decode_bound(Block *jobs,unsigned count,int threads) {
          * takes the multi-start walk (inverse.c mask_walk(), lane S) whose pool is larger than the ruling set's at
          * `threads`; was b4_inverse_heap(len, threads) alone, about 0.4 MB under the measured peak there. Every
          * inverse runs alone (phase 2 is one block at a time), so the largest over the blocks is enough. */
-        size_t len=jobs[i].method==COPIED_COLUMN?read32(jobs[i].in):jobs[i].n;
+        /* CLAUDE 2026-12-24 (lane U): colm (prepare_j()), was read32(jobs[i].in); same value */
+        size_t len=jobs[i].method==COPIED_COLUMN?jobs[i].colm:jobs[i].n;
         if(c) {
             size_t h=b4_inverse_heap((int)len,threads),h1=b4_inverse_heap((int)len,j_inner(threads,count));
             if(h1>h) h=h1;
@@ -1702,6 +1712,7 @@ static int prepare_j(const uint8_t *src,size_t z,size_t n,int threads,Block *job
             if(mode==COPIED_COLUMN) {
                 m=read32(b->in);
                 if(!m || m>raw || (uint64_t)m+4>raw*7/8) return -1;
+                b->colm=m; /* CLAUDE 2026-12-24 (lane U): for phase 2, which no longer reads the frame */
             }
             if(R!=j_rows(m)) return -1;
             unsigned step=(m+R-1)/R;
@@ -1783,6 +1794,7 @@ static int prepare_any(const uint8_t *src,size_t z,size_t n,int threads,Block *j
     if(j_magic(src,z)) return prepare_j(src,z,n,threads,jobs,need);
     return prepare(src,z,n,threads,jobs,need);
 }
+/* CLAUDE 2026-12-24 (lane U): also the bound of b4_unpack_ex() with a release (j_decode_bound()) */
 size_t b4_decode_heap(const uint8_t *src,size_t z,size_t n,int threads) {
     Block jobs[MAX_BLOCKS];
     size_t need;
@@ -1792,6 +1804,22 @@ int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads) {
     return b4_unpack_limited(src,z,out,n,threads,SIZE_MAX);
 }
 int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget) {
+    return b4_unpack_ex(src,z,out,n,threads,budget,NULL,NULL); /* CLAUDE 2026-12-24 (lane U): the body moved there */
+}
+/* CLAUDE 2026-12-24 (lane U): b4_unpack_ex() = b4_unpack_limited() plus the INPUT RELEASE (plan/ROUND5.md, lane U step
+ * 1, from the memory planner's MD). With release == NULL it is b4_unpack_limited() exactly, as before. With a release
+ * callback and a P4J frame, the decode runs in two passes over the blocks: phase 1 of every block (decode_col(), the
+ * blocks in parallel on `threads` threads as before, each with its share j_inner()), then release(ctx), then phase 2
+ * (decode_inv()) block after block, each inverse with all `threads` (as decode_chain() gives it once no block is in
+ * phase 1). Phase 2 never reads the frame: the rows are copied into the Block by prepare_j(), a COPIED_COLUMN length
+ * into b->colm, and the header's CRC, stored CRC and version are read before the release. So the caller may free the
+ * frame's bytes (`src`, z bytes) in release(): the decoder's peak then holds the output, the scratch and the inverse's
+ * heap but no longer the frame (webster: about 6 MiB less, the gguf about 23 MiB less). A P4B1 frame (one pass) calls release() after its blocks are decoded.
+ * release() is called once when the frame passes validation, never otherwise; the bytes written are those of
+ * b4_unpack_limited(). The difference in schedule from decode_chain(): a block's inverse no longer overlaps another
+ * block's phase 1 (2+ blocks at 2+ threads); every block still decodes the same bytes. */
+int b4_unpack_ex(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget,
+                 void (*release)(void *),void *ctx) {
     Block jobs[MAX_BLOCKS];
     size_t need;
     int count=prepare_any(src,z,n,threads,jobs,&need); /* CLAUDE 2026-12-17 (lane C): was prepare() */
@@ -1803,7 +1831,25 @@ int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int thre
      * order; see j_decode_bound()). Was: one kolmo_par_for of decode() over all blocks, inner = j_inner(threads,
      * count). P4B1 frames keep Codex's single pass (blocks of at most 4 MiB). */
     for(int i=0;i<count;i++) { jobs[i].out=cursor; cursor+=jobs[i].n; }
-    if(j_magic(src,z)) {
+    /* CLAUDE 2026-12-24 (lane U): what the end needs from the frame, read before a release */
+    const int jm=j_magic(src,z),escv=jm && j_escaped(src[3]);
+    const uint32_t want=read32(src+12),head=release?check(src,z):0;
+    if(jm && release) {
+        int inner=j_inner(threads,(unsigned)count);
+        for(int i=0;i<count;i++) jobs[i].inner=inner;
+        kolmo_par_for(threads,count,decode_col,jobs);
+        release(ctx);
+        size_t size=0;
+        for(int i=0;i<count;i++) if(j_scratch_size(jobs+i)>size) size=j_scratch_size(jobs+i);
+        uint8_t *s=NULL;
+        for(int i=0;i<count;i++) {
+            if(jobs[i].failed || !j_scratch_size(jobs+i)) continue;
+            jobs[i].inner=threads;
+            if(!s && !(s=malloc(size))) { jobs[i].failed=1; break; }
+            decode_inv(jobs+i,s);
+        }
+        free(s);
+    } else if(jm) {
         size_t size=0;
         for(int i=0;i<count;i++) if(j_scratch_size(jobs+i)>size) size=j_scratch_size(jobs+i);
         Chain chain={.busy=0,.threads=threads,.phase1=(unsigned)count,.scratch=NULL,.size=size};
@@ -1818,16 +1864,19 @@ int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int thre
         int inner=j_inner(threads,(unsigned)(count>0?count:0)); /* CLAUDE 2026-12-17 (lane R2): j_inner(), same value */
         for(int i=0;i<count;i++) jobs[i].inner=inner;
         kolmo_par_for(threads,count,decode,jobs);
+        if(release) release(ctx); /* CLAUDE 2026-12-24 (lane U) */
     }
     for(int i=0;i<count;i++) if(jobs[i].failed) return -1;
     /* CLAUDE 2026-12-17 (lane F): one representation per frame: version 3 or 4 is written only when a run-coded
      * stream of the frame uses the long-run escape, so a version 3/4 frame without any escape is refused (else
      * a version 1/2 frame relabelled 3/4, CRC recomputed, would also decode). */
     /* CLAUDE 2026-12-17 (lane R2): the escape versions are now 3 and 6 (j_escaped()); was src[3] > 2 */
-    if(j_magic(src,z) && j_escaped(src[3])) {
+    /* CLAUDE 2026-12-24 (lane U): escv, want and head were read before any release; same values */
+    if(escv) {
         unsigned esc=0;
         for(int i=0;i<count;i++) esc|=jobs[i].esc;
         if(!esc) return -1;
     }
-    return read32(src+12)==p4j_crc32c(check(src,z),out,n)?0:-1; /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
+    /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
+    return want==p4j_crc32c(release?head:check(src,z),out,n)?0:-1;
 }
