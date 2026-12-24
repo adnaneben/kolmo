@@ -2052,6 +2052,15 @@ binary (bench/wrappers/c18.c) still uses kwrap.h and holds its compressed input 
 170 MB two-segment input 385 -> 364 MiB (1T) and 391 -> 369 (4T), decoded exactly. webster stays above 160 MiB:
 output 39.5 + compact links 119.2 (3.016 n) + walk pool 1.15 + the shell's own 1.7 MiB.
 
+**U1b, small files (second commit).** The first version raised small-file decoder peaks by one to three 16 KiB pages
+(bench rows: +0.016 to +0.047 MiB on the files below 16 KB compressed), from three causes, all removed: `colm` at the
+end of Block made it 168 bytes instead of 160 (b4_unpack()'s 128-entry array on the stack, one more page), now in the
+4-byte hole before `chain`; decode_col() and decode_inv() were no longer inlined into decode_chain() once the two-pass
+path also called them, now always_inline, with the two-pass path out of line (`j_two_pass()`) so that b4_unpack_ex()'s
+frame is p4j-sf's b4_unpack_limited()'s (20,768 bytes); and kwrap_p4j.h's mapping took fresh pages where malloc reuses
+its small regions, so a compressed file below 1 MiB is read with kwrap.h's malloc again (no release). A 1000-byte, a
+16 KB and a 114-byte input now decode in exactly p4j-sf's peak footprint (max of 3).
+
 **U2, the pair walk (step 2 of the brief): NO-GO, not in the codec.** The super-alphabet inverse of Karkkainen, Kempa
 and Puglisi (DCC 2012; 6-byte entries, two output bytes per step) built on lane S's multi-start walk costs, as a whole
 `b4_inverse()` at one thread on webster prefixes, 1.06 to 1.32 times p4j-sf's inverse at 12-33 MB (the bar was 0.80):

@@ -62,15 +62,17 @@ typedef struct {
     /* CLAUDE 2026-12-17 (lane I): `wide` is now 0 (P4B1), 1 (P4J versions 3 and 4) or 2 (P4J versions 1 and 2, plain
      * mode that refuses a run of exactly 2^23-1 bytes); see col_dec() */
     int wide;
+    /* CLAUDE 2026-12-24 (lane U): decoder of a P4J frame only. `colm`: a COPIED_COLUMN block's column length m, read
+     * from its payload by prepare_j(), so that phase 2 (decode_inv(), j_scratch_size()) never reads the frame again:
+     * b4_unpack_ex() may release the frame's bytes after phase 1. Not part of the frame format. Placed in the 4-byte
+     * hole before `chain`, so that Block stays 160 bytes (at the end it made it 168, and b4_unpack()'s 128-entry Block
+     * array one 16 KiB stack page larger: small-file decoder peaks +16 KiB, lanes/U.md). */
+    unsigned colm;
     /* CLAUDE 2026-12-18 (lane L): decoder of a P4J frame only: the frame's shared Chain (decode_chain()). */
     void *chain;
     /* CLAUDE 2026-12-18 (lane P): encoder of a P4J block with more than one thread only: the copy prefilter's first
      * step, already run on a second thread while trial() ran (PreRun, encode(); P5). NULL otherwise. */
     void *pre;
-    /* CLAUDE 2026-12-24 (lane U): decoder of a P4J frame only. `colm`: a COPIED_COLUMN block's column length m, read
-     * from its payload by prepare_j(), so that phase 2 (decode_inv(), j_scratch_size()) never reads the frame again:
-     * b4_unpack_ex() may release the frame's bytes after phase 1. Not part of the frame format. */
-    unsigned colm;
 } Block;
 enum { HEADER=16, ENTRY=8, SMALL=1<<20, LARGE=1<<22, MAX_BLOCKS=B4_MAX/SMALL };
 /* CLAUDE 2026-12-17 (lane C): P4J1 frame constants (FORMAT.md).
@@ -1104,7 +1106,10 @@ static void decode(void *ctx,int id,int worker) {
  * for every mode without an inverse, and for the column modes decodes the column into the block's output region
  * (COPIED_COLUMN: its m bytes into the first m bytes of it); decode_inv() then inverts it. The checks are decode()'s,
  * in the same order within the block. P4B1 blocks still use decode(). */
-static void decode_col(void *ctx,int id,int worker) {
+/* CLAUDE 2026-12-24 (lane U): always_inline on decode_col() and decode_inv(): since b4_unpack_ex()'s two-pass path
+ * (j_two_pass()) also calls them, the compiler had stopped inlining them into decode_chain(), and the deeper chain made
+ * a 1000-byte decode touch one more 16 KiB stack page than p4j-sf (lanes/U.md). Same code. */
+static inline __attribute__((always_inline)) void decode_col(void *ctx,int id,int worker) {
     Block *b=(Block *)ctx+id;
     unsigned n=b->n;
     if(b->method==COPIED_COLUMN) {
@@ -1125,7 +1130,7 @@ static void decode_col(void *ctx,int id,int worker) {
  * prefilter's dictionary (zeroed here) takes once they are no longer needed. Was (decode()): malloc/free of the same
  * buffers per block. Same calls and checks, same bytes. */
 static size_t j_al16(size_t x) { return (x+15)&~(size_t)15; }
-static void decode_inv(Block *b,uint8_t *s) {
+static inline __attribute__((always_inline)) void decode_inv(Block *b,uint8_t *s) { /* lane U: always_inline */
     unsigned n=b->n;
     if(b->failed) return;
     if(b->method==COPIED_COLUMN) {
@@ -1818,6 +1823,24 @@ int b4_unpack_limited(const uint8_t *src,size_t z,uint8_t *out,size_t n,int thre
  * release() is called once when the frame passes validation, never otherwise; the bytes written are those of
  * b4_unpack_limited(). The difference in schedule from decode_chain(): a block's inverse no longer overlaps another
  * block's phase 1 (2+ blocks at 2+ threads); every block still decodes the same bytes. */
+/* CLAUDE 2026-12-24 (lane U): b4_unpack_ex()'s two passes with the release (see above), out of line so that the
+ * common path's stack frame stays p4j-sf's */
+static __attribute__((noinline)) void j_two_pass(Block *jobs,int count,int threads,void (*release)(void *),void *ctx) {
+    int inner=j_inner(threads,(unsigned)count);
+    for(int i=0;i<count;i++) jobs[i].inner=inner;
+    kolmo_par_for(threads,count,decode_col,jobs);
+    release(ctx);
+    size_t size=0;
+    for(int i=0;i<count;i++) if(j_scratch_size(jobs+i)>size) size=j_scratch_size(jobs+i);
+    uint8_t *s=NULL;
+    for(int i=0;i<count;i++) {
+        if(jobs[i].failed || !j_scratch_size(jobs+i)) continue;
+        jobs[i].inner=threads;
+        if(!s && !(s=malloc(size))) { jobs[i].failed=1; break; }
+        decode_inv(jobs+i,s);
+    }
+    free(s);
+}
 int b4_unpack_ex(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget,
                  void (*release)(void *),void *ctx) {
     Block jobs[MAX_BLOCKS];
@@ -1835,20 +1858,7 @@ int b4_unpack_ex(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,s
     const int jm=j_magic(src,z),escv=jm && j_escaped(src[3]);
     const uint32_t want=read32(src+12),head=release?check(src,z):0;
     if(jm && release) {
-        int inner=j_inner(threads,(unsigned)count);
-        for(int i=0;i<count;i++) jobs[i].inner=inner;
-        kolmo_par_for(threads,count,decode_col,jobs);
-        release(ctx);
-        size_t size=0;
-        for(int i=0;i<count;i++) if(j_scratch_size(jobs+i)>size) size=j_scratch_size(jobs+i);
-        uint8_t *s=NULL;
-        for(int i=0;i<count;i++) {
-            if(jobs[i].failed || !j_scratch_size(jobs+i)) continue;
-            jobs[i].inner=threads;
-            if(!s && !(s=malloc(size))) { jobs[i].failed=1; break; }
-            decode_inv(jobs+i,s);
-        }
-        free(s);
+        j_two_pass(jobs,count,threads,release,ctx); /* CLAUDE 2026-12-24 (lane U) */
     } else if(jm) {
         size_t size=0;
         for(int i=0;i<count;i++) if(j_scratch_size(jobs+i)>size) size=j_scratch_size(jobs+i);

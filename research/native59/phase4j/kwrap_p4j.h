@@ -2,10 +2,10 @@
  *
  * CLAUDE 2026-12-24 (lane U): kwrap_p4j.h, phase4j's copy of the coordinator's bench/wrappers/kwrap.h (Claude code,
  * 2026-12-17, copied at its state of 2026-12-24), with ONE change, on the decompression side only: the compressed
- * file is read into an anonymous mapping this shell owns (kw_load()), and the whole pages up to the end of each
- * segment's payload are unmapped as soon as the codec says it no longer reads that payload (kw_dec_rel() calls back
- * kw_release()). phase4j's decoder does
- * that after every block's column is decoded and before the inverse's scratch is allocated (frame.c b4_unpack_ex()),
+ * file (of 1 MiB or more; smaller ones as before) is read into an anonymous mapping this shell owns (kw_load()), and
+ * the whole pages up to the end of each segment's payload are unmapped as soon as the codec says it no longer reads
+ * that payload (kw_dec_rel() calls back kw_release()). phase4j's decoder does that after every block's column is
+ * decoded and before the inverse's scratch is allocated (frame.c b4_unpack_ex()),
  * so the compressed bytes no longer sit beside the inverse's scratch at the decoder's peak (plan/ROUND5.md, lane U
  * step 1). Everything else is kwrap.h's: the container ("KWB1") and its bytes are identical, compression is
  * unchanged, the CRC is checked the same way. The mapping is anonymous memory filled with read(), not a file mapping,
@@ -141,7 +141,11 @@ static int kw_dec_rel(const uint8_t *y, size_t z, uint8_t *x, size_t n, int thre
                       void *ctx);
 
 /* CLAUDE 2026-12-24 (lane U): the whole compressed file in an anonymous mapping of *len bytes (whole pages), filled
- * with read(); NULL on error. *n = the file's length. Was kw_slurp() (malloc) for the decoder. */
+ * with read(); NULL on error. *n = the file's length. Was kw_slurp() (malloc) for the decoder. A file below
+ * KW_MAP_MIN (1 MiB) is still read by kw_slurp() (*len = 0, no release): a fresh mapping costs whole new pages where
+ * malloc reuses its small regions, which made small-file decoder peaks 1 to 3 pages higher than kwrap.h's (lanes/U.md),
+ * and releasing less than 1 MiB is not worth it. */
+#define KW_MAP_MIN ((size_t)1 << 20)
 #include <sys/mman.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -152,6 +156,7 @@ static uint8_t *kw_load(const char *path, size_t *n, size_t *len) {
     if (fseeko(f, 0, SEEK_END)) { fclose(f); return NULL; }
     off_t sz = ftello(f);
     if (sz < 0 || fseeko(f, 0, SEEK_SET)) { fclose(f); return NULL; }
+    if ((uint64_t)sz < KW_MAP_MIN) { fclose(f); *len = 0; return kw_slurp(path, n); }
     size_t pg = kw_page();
     *len = ((size_t)sz + 1 + pg - 1) / pg * pg;
     void *p = mmap(NULL, *len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
@@ -171,6 +176,7 @@ static uint8_t *kw_load(const char *path, size_t *n, size_t *len) {
 typedef struct { uint8_t **map, *hi; } KwRel;
 static void kw_release(void *ctx) {
     KwRel *r = ctx;
+    if (!r->map) return; /* CLAUDE 2026-12-24 (lane U): a small file read by kw_slurp(): nothing to release */
     size_t pg = kw_page();
     uint8_t *b = (uint8_t *)((uintptr_t)r->hi / pg * pg);
     if (b > *r->map) { munmap(*r->map, (size_t)(b - *r->map)); *r->map = b; }
@@ -218,12 +224,13 @@ static int kw_compress(const char *in, const char *out, int threads, int verbose
     return bad ? kw_fail(2, "write error", out) : 0;
 }
 
-/* CLAUDE 2026-12-24 (lane U): y is kw_load()'s mapping (was kw_slurp()'s malloc); every free(y) below is ymap's
- * munmap, and each coded segment is decoded by kw_dec_rel() with kw_release() over its payload (was kw_dec()) */
+/* CLAUDE 2026-12-24 (lane U): y is kw_load()'s mapping (was kw_slurp()'s malloc; still that below KW_MAP_MIN, ylen 0);
+ * every free(y) below is free_y(): the munmap of what is still mapped from the cursor ymap on, or free(); each coded
+ * segment is decoded by kw_dec_rel() with kw_release() over its payload (was kw_dec()) */
 static int kw_decompress(const char *in, const char *out, int threads, int verbose) {
-    size_t z, ylen;
+    size_t z, ylen = 0;
     uint8_t *y = kw_load(in, &z, &ylen), *ymap = y; /* CLAUDE 2026-12-24 (lane U): ymap, kw_release()'s cursor */
-#define free_y(p) ((void)(p), munmap(ymap, (size_t)(y + ylen - ymap)))
+#define free_y(p) (ylen ? (void)munmap(ymap, (size_t)(y + ylen - ymap)) : free(p))
     if (!y) return kw_fail(2, "cannot read", in);
     if (z < 20 || memcmp(y, "KWB1", 4)) { free_y(y); return kw_fail(3, "not a KWB1 file", in); }
     uint64_t n64 = 0;
@@ -245,7 +252,7 @@ static int kw_decompress(const char *in, const char *out, int threads, int verbo
         size_t pz = word & 0x7fffffffu;
         pos += 4;
         if (pz > end - pos) { bad = 1; break; }
-        KwRel rel = { &ymap, y + pos + pz }; /* CLAUDE 2026-12-24 (lane U): this segment's payload ends at hi */
+        KwRel rel = { ylen ? &ymap : NULL, y + pos + pz }; /* CLAUDE 2026-12-24 (lane U): this segment's payload ends at hi */
         if (word >> 31) bad = pz >= len || kw_dec_rel(y + pos, pz, x + at, len, threads, kw_release, &rel) != 0;
         else if (pz != len) bad = 1;
         else memcpy(x + at, y + pos, len);
