@@ -2465,3 +2465,29 @@ lite 1T / 4T devstral 186.8 -> 142.2 / 194.0 -> 142.2; webster 144.5 -> 131.7 / 
 127.6 -> 117.0; mix 4T devstral 289.3 -> 229.6, webster 241.8 -> 217.5; frames identical. Ledger (`ledger-s4.log`):
 devstral lite 143.1 MiB at 1T and 4T (x 38.8 + y 23.3 + order 77.7 + 3.4 other). Proof: panel_cmp against p4j-rf,
 policies 7-12, threads 1 and 4: ALL SAME (360 cases, `probes-m1/logs/s23-panel_cmp.log`).
+
+**Step 4, bounds: unchanged.** sorter_heap() and encode_task() stay upper bounds; neither is lowered: the level arrays
+still fall back to calloc when the inherited region is too small, and the PJM parallel term (a Model per running
+segment), although slack in the normal build (K > 1 needs m >= 8 MiB; W models <= 0.63m; the area >= 2m - 64), stays
+reachable in test-scale builds and if Model grows. `build.sh heap` (mapped bytes counted) passes.
+
+**30 panel files, all presets, 1T and 4T** (`probes-m1/logs/p30-r6p0-m1-cmp.txt`, max of 3): lite max 188.4 -> 142.2
+(1T), 197.1 -> 142.3 (4T); mix/fast/strong/auto/runs 4T max 284-297 -> 229.5-230.2, 1T 235-236 -> 214.8-214.9; no
+file above its p4j-r6p0 peak by more than 0.5 MiB; frames identical in all 360 cells. mem4: four16 lite 255.7 -> 211.8
+(1T), 270.8 -> 214.9 (4T); wa-64M lite 228.6 -> 211.6 / 243.7 -> 213.7; decoder peaks unchanged.
+
+**Proofs at the final code** (`probes-m1/logs/`): panel_cmp 360 ALL SAME (twice); diffgen 0-399 + vgen (28), policies
+7-12, threads 1 and 4: 5,136 cases identical to p4j-rf and decoded (`m1diff.tsv`); `build.sh equiv` part 6 15,549,277 /
+7,005,801, part 5 26,335,271 in all six builds; suite and suite_scalar identical to Codex's evidence; ttest exhaustive
+and transform_big pass; `ttest big` aborts at `assert(a[rows[0]]==a[0])` as R5.md section 6 documents; damage under
+ASan+UBSan 60,279 damaged frames refused (37,878 + 22,401), damage_rows 0 accepted, no report; model/test.sh 13 of 13;
+heap, trial_heap (1, 2, 4 threads), two_blocks, exheap pass; vab check against p4j-rf's sorter at 1, 2, 4 and 8
+threads PASS (1,319 checks each); ThreadSanitizer: encoder (`probes-m1/tsan.sh`, 32 MiB + 1, 48 and 64 MiB, policies
+8-10, threads 2, 4, 8: 27 ok) and its test-scale twin (-DP4J_TEST_SCALE -DPJM_SEG_BYTES=4096: 18 ok), and vab_tsan
+(tiny windows) at 2, 4, 8 threads (972 checks each): no report.
+
+**Speed** (`probes-m1/bench_m1.sh`, bench.py BENCH_REPS=3, 1T, 30 files, two sessions in opposite orders, A/A arm;
+rows `bench/rows-p4j-m1.tsv`, `-rev.tsv`): same bytes; encode instructions +0.07% to +0.17% per preset (lite +0.17%),
+decode unchanged; pooled encode cycles -0.67% .. +1.02%, every session's difference inside that session's A/A spread
+except auto in one session, which the other contradicts. Load1 was 17-32 in both sessions: by the rules the cycle
+comparison is UNPROVEN; re-run in a quiet window.
