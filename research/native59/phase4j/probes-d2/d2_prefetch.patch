@@ -1,0 +1,140 @@
+diff --git a/research/native59/phase4j/model/pjm.c b/research/native59/phase4j/model/pjm.c
+index 2759f806..0cb27151 100644
+--- a/research/native59/phase4j/model/pjm.c
++++ b/research/native59/phase4j/model/pjm.c
+@@ -201,6 +201,32 @@ enum { LEAN_MAXD = 21 };
+ #ifndef PJM_DEC_LATE_APM
+ #define PJM_DEC_LATE_APM(preset) 0
+ #endif
++/* CLAUDE 2026-12-24 (lane D2): THE DECODER'S SOFTWARE PREFETCH (plan/ROUND6.md, lane D2). Three switches, each 1 for
++ * a preset = the decoder issues prefetch hints for cells it will read later; 0 = not. Nothing is computed ahead and
++ * no value changes: a prefetch only asks the memory system to bring a cache line closer, so every switch decodes
++ * the same bytes, and the encoder (dec = 0) never reaches them (its object code is unchanged).
++ *   PJM_D2_APT    fast: in lean_walk(), the final-map rows of the four grandchildren, one tree level before
++ *                 their predictions read them (see lean_walk()).
++ *   PJM_D2_NEXT   at lean_walk()'s return: the decoded symbol's rows that the next run reads first.
++ *   PJM_D2_LEN    in seg_run()'s exponent loop: the cells of the next exponent step and of the mantissa.
++ * The values chosen and their measurements are in lanes/D2.md and DESIGN.md section 7.4.
++ * Literature: software prefetching ahead of use, Mowry, Lam and Gupta, "Design and evaluation of a compiler
++ * algorithm for prefetching", ASPLOS 1992; prefetching in pointer-chasing loops, Chen, Ailamaki, Gibbons and
++ * Mowry, "Improving hash join performance through prefetching", ACM TODS 32(3), 2007. */
++#ifndef PJM_D2_APT
++#define PJM_D2_APT(preset) 0
++#endif
++#ifndef PJM_D2_NEXT
++#define PJM_D2_NEXT(preset) 0
++#endif
++#ifndef PJM_D2_LEN
++#define PJM_D2_LEN(preset) 0
++#endif
++#if defined(__GNUC__) || defined(__clang__)
++#define PJM_PREFETCH(p) __builtin_prefetch((const void *)(p), 0, 3)
++#else
++#define PJM_PREFETCH(p) ((void)(p))
++#endif
+ /* CLAUDE 2026-12-18 (lane J): the same choice for the ENCODER, whose bit is known early but whose skip test
+  * depends on the prediction: a branch on it is missed often. Measured on four block-sorted strings (model
+  * alone, lanes/J.md), mask against branch, encode cycles: mix -8%, fast -4%; strong within the noise (its update
+@@ -1077,11 +1103,75 @@ PJM_INLINE unsigned lean_walk(const Tables *S, Model *M, Coder *c, unsigned cur,
+             if (PJM_LEAN_GRAND(preset)) { g10 = M->nd[k1].child[0]; g11 = M->nd[k1].child[1]; }
+             lean_pred(S, M, s1row, k1, preset == PJM_FAST ? S->t90[U1 << 3 | Bn] : 0, &o1, preset);
+         }
++        /* CLAUDE 2026-12-24 (lane D2): PJM_D2_APT, the grandchildren's final-map rows. The next level predicts the two
++         * children of the child the bit selects; their rows are apt + 2430 g + t90[U' << 3 | B2] (lean_pred(), with
++         * U' carried down as above: child b of k_b' gets U_b' & ~Bn or U_b' & Bn, and B2 = its code bits one depth
++         * further). The row's knots are read only once the mixer's output is known, so on a cache miss the chain of
++         * that level waits for them; here all four rows are requested one level earlier. A 90-byte row spans two or
++         * three 64-byte lines; the first and last knots (byte 0 and byte 88) are prefetched (x is clamped often,
++         * where those knots are used). A leaf grandchild (id >= 256) or an absent one (id 0) prefetches a harmless
++         * row inside apt: (g & 255) keeps the address inside the table. Same values: nothing is computed ahead. */
++        if (PJM_D2_APT(preset) && preset == PJM_FAST) {
++            const unsigned B2 = (unsigned)((Zk >> 6) & 7);
++            const uint8_t *const ab = (const uint8_t *)M->apt;
++            const unsigned rowb = 27u * (unsigned)sizeof M->apt[0];
++            const uint8_t *const r00 = ab + (g00 & 255) * rowb + S->t90[(U0 & ~Bn) << 3 | B2];
++            const uint8_t *const r01 = ab + (g01 & 255) * rowb + S->t90[(U0 & Bn) << 3 | B2];
++            const uint8_t *const r10 = ab + (g10 & 255) * rowb + S->t90[(U1 & ~Bn) << 3 | B2];
++            const uint8_t *const r11 = ab + (g11 & 255) * rowb + S->t90[(U1 & Bn) << 3 | B2];
++            PJM_PREFETCH(r00);
++            PJM_PREFETCH(r01);
++            PJM_PREFETCH(r10);
++            PJM_PREFETCH(r11);
++#ifndef PJM_D2_APT1
++            PJM_PREFETCH(r00 + 88);
++            PJM_PREFETCH(r01 + 88);
++            PJM_PREFETCH(r10 + 88);
++            PJM_PREFETCH(r11 + 88);
++#endif
++        }
++#ifdef PJM_D2_GS1
++        /* D2 exploration: the grandchildren's stretch-cache cells s1row[g] (int16, 512 bytes per symbol) */
++        if (PJM_D2_GS1(preset)) {
++            PJM_PREFETCH(&s1row[g00 & 255]);
++            PJM_PREFETCH(&s1row[g01 & 255]);
++            PJM_PREFETCH(&s1row[g10 & 255]);
++            PJM_PREFETCH(&s1row[g11 & 255]);
++        }
++#endif
++#ifdef PJM_D2_KAPT
++        /* D2 exploration: the two children's rows at the start of the level (lead: the mixer's latency only) */
++        if (PJM_D2_KAPT(preset) && preset == PJM_FAST) {
++            const uint8_t *const ab = (const uint8_t *)M->apt;
++            const unsigned rowb = 27u * (unsigned)sizeof M->apt[0];
++            const uint8_t *const q0 = ab + (k0 & 255) * rowb + S->t90[U0 << 3 | Bn];
++            const uint8_t *const q1 = ab + (k1 & 255) * rowb + S->t90[U1 << 3 | Bn];
++            PJM_PREFETCH(q0);
++            PJM_PREFETCH(q1);
++            PJM_PREFETCH(q0 + 88);
++            PJM_PREFETCH(q1 + 88);
++        }
++#endif
+         const int bit = coder_dec_R(c, o.R);
+         lean_update(S, M, t1row, s1row, v, &o, bit, preset);
+         const uint32_t m = (uint32_t)0 - (uint32_t)bit;
+         const unsigned nx = sel32(m, k1, k0);
+-        if (nx >= 256) return nx - 256;
++        if (nx >= 256) {
++            /* CLAUDE 2026-12-24 (lane D2): PJM_D2_NEXT, the rows the next run reads first: its first exponent step
++             * (la[0][sym], and apl[0][sym] for fast) and the start of the rows the next walk reads (s1c[sym],
++             * t1[sym]; the low node ids, root first, sit at their start). */
++            if (PJM_D2_NEXT(preset)) {
++                const unsigned sy = nx - 256;
++                PJM_PREFETCH(M->la[0][sy]);
++                PJM_PREFETCH(M->s1c[sy]);
++                PJM_PREFETCH(M->t1[sy]);
++                if (preset == PJM_FAST) {
++                    PJM_PREFETCH(M->apl[0][sy]);
++                    PJM_PREFETCH((const uint8_t *)M->apl[0][sy] + 88);
++                }
++            }
++            return nx - 256;
++        }
+         o.R = bit ? o1.R : o0.R;
+         if (preset == PJM_FAST) {
+             o.kp = bit ? o1.kp : o0.kp;
+@@ -1317,6 +1407,25 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
+         for (;; e++) {
+             /* CLAUDE 2026-12-18 (lane J): the bound is the decoder's (the encoder stops at e_true <= 31) */
+             if (dec && e > 31) return -1;
++            /* CLAUDE 2026-12-24 (lane D2): PJM_D2_LEN, decoder only. While step e is decoded, the cells step e + 1
++             * reads if this bit is 1 (la[e+1][cur][ll]; mix and fast also lb[e+1][rcls][plc] and wl[e+1][rcls];
++             * fast apl[e+1][cur] for e + 1 < 8) and the mantissa's first two contexts if it is 0 (lm[e][0..1], 32
++             * bytes in one line) are requested. la's rows for e >= 1 lie 8 KiB apart and are rarely used, so they
++             * are often not in the first-level cache. e + 1 = 32 addresses one row past la/lb/wl/lm's last; it is
++             * only a hint, but the index is clamped (& 31) so that every address stays inside its table. */
++            if (dec && PJM_D2_LEN(preset)) {
++                const unsigned en = (e + 1) & 31;
++                PJM_PREFETCH(&M->la[en][cur][ll]);
++                PJM_PREFETCH(&M->lm[e][0][0]);
++                if (preset != PJM_LITE) {
++                    PJM_PREFETCH(&M->lb[en][g->rcls][g->plc]);
++                    PJM_PREFETCH(M->wl[en][g->rcls]);
++                    if (preset != PJM_MIX && en < 8) {
++                        PJM_PREFETCH(M->apl[en][cur]);
++                        PJM_PREFETCH((const uint8_t *)M->apl[en][cur] + 88);
++                    }
++                }
++            }
+             int bit;
+             PJ_CLS(e ? 2 : 1);
+             if (preset == PJM_LITE)

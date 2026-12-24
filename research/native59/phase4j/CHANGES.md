@@ -2530,3 +2530,81 @@ Measurement (load 12-49 all evening, so unproven by the brief's rule): 4T walls 
 three sessions; thread 0's one-thread byte-level sort time on 8 large files 296 -> 196 ms (min of 5, A/A 313), P5 join
 146 -> 128 ms (A/A 135); one thread: same bytes and peaks, cycles inside the A/A spread, instructions +0.04% to
 +0.06%. Late sessions at load 3.9-5.6: all three steps together 2.3-3.2% faster on fast and 2.7-4.2% on mix (4T, 30 files, three sessions in both orders, A/A 0.9-1.9%); E1a+E1b alone or E1c alone inside noise, so they are kept together. Indicative (load just above 4); about 4.28 s projected for quiet fast 4T (F2: 4.18 s, not reached). E1c can be switched off entirely by `pre_ring_on()` returning 0.
+
+## Lane D2, 2026-12-24 (round 6): decoder prefetch measured and dropped (no codec change); R6-LMS probe
+
+CLAUDE 2026-12-24 (lane D2). Plan: plan/ROUND6.md, lane D2 (model decoder latency by prefetch, same frames, 3-hour
+gate). Report: lanes/D2.md.
+
+**Codec: unchanged.** model/pjm.c, frame.c, sort.c and inverse.c are p4j-r6p0's byte for byte, so every frame and
+every build is p4j-r6p0's.
+
+**Step 0 (go/no-go): no-go.** Three kinds of software prefetch were tried in the decoder (no values computed ahead,
+same bytes):
+- (a) the grandchildren's final-map rows, one tree level ahead (fast);
+- (b) the decoded symbol's rows at lean_walk()'s return;
+- (c) the next exponent step's and the mantissa's cells.
+
+Measured with pjcyc on the 33 block-sorted strings, three alternated rounds with an A/A arm (A/A within 0.17%,
+1.39% for mix at load 6-10):
+
+| variant | fast decode cycles |
+|---|---:|
+| (a) | +20.8% |
+| (a), 4 prefetches per level | +9.9% |
+| the children's rows | +10.3% |
+| the grandchildren's s1c cells | +5.2% |
+| (b) | +0.85% |
+| (c) | +0.42% |
+
+In lite and mix, (b) and (c) moved by -0.1% to +1.5%. The go bar was -3%.
+
+The cause: the fast decoder runs at about 5 instructions per cycle and its tables hit the cache, so every prefetch
+costs about its own instructions in cycles. Section 7.4 of model/DESIGN.md has the numbers. The patch and the runs
+are kept in `probes-d2/` (d2_prefetch.patch, run_gate2.sh, mkcyc.sh, cycab.py, fncmp.sh, logs/).
+
+**R6-LMS probe (the plan's fallback for D2's slot): no-go.** `probes-r6l/r6l.c` includes sort.c and replaces the
+seeding, first induction and compaction of the byte level with a direct sort of the LMS substrings:
+- two-byte buckets, then multikey quicksort on 60-bit keys (Bentley and Sedgewick, SODA 1997);
+- then today's naming, reduced string and final induction.
+
+It has three arms:
+- the substring sort;
+- the same with a per-group key buffer (R6L_CACHE=1);
+- the plan's own route, sorting the LMS suffixes (Itoh and Tanaka, SPIRE 1999), as a lower bound: depth 96, no
+  deep-group sort, no final induction (R6L_SUFFIX=96).
+
+The suffix array equals b4_sa()'s on every check:
+- 393 checks native: the 30 panel files at 32 MiB plus three slices each, and the 13 generated kinds;
+- 349 checks under ASan+UBSan;
+- both substring arms.
+
+Six largest panel files at 32 MiB, cycles against today's whole sort:
+
+| arm | session 1 (load 36-48) | session 2 (quiet, load 2.3-2.6) | gate |
+|---|---:|---:|---:|
+| substring | 1.87x | 1.81x | 0.80x |
+| key buffer | 1.33x | 1.35x | 0.80x |
+| suffix bound, sort stage alone | 1.44x | 1.42x | 0.80x |
+
+Further results:
+- In the two substring arms no file is at or under 1.0x. The suffix bound's 0.93x on devstral leaves out the final
+  induction.
+- The key buffer needs up to 256 MiB on ab^n (outside today's sorter heap).
+- The suffix route takes 5-12x on Fibonacci, Thue-Morse, period 7 and ab^n.
+- Even with the sort free, the replaced stages are 34% of webster's sort (V.md), so 0.80x needs the buckets and sort
+  together at 0.14x. The sort stage alone is 0.50x (key buffer, quiet) to 0.82x.
+
+F4's encode gap is not reachable by this route. Report: lanes/D2.md, "R6-LMS probe".
+
+**Proofs at the lane's commits (lanes/D2.md, "Proofs").** Codec machine code: `otool -tv` of bench/bin/p4j-d2 is
+identical to p4j-r6p0's. All of the following hold:
+- panel_cmp against p4j-rf, policies 7-12, threads 1 and 4: ALL SAME, 360 cases;
+- diffgen 0-399 plus vgen (28): 5,136 cases, frames identical, decoded exactly;
+- equiv in six builds: part 6 15,549,277 / 7,005,801, part 5 26,335,271;
+- suite and ttest pass, and `ttest big` aborts as R5.md section 6 says;
+- heap at 1, 2 and 4 threads, with exheap;
+- damage under ASan+UBSan: 37,878 + 22,401 damaged frames refused, 0 accepted;
+- model/test.sh: 13 of 13;
+- panel_builds: ALL SAME, 180 cases;
+- bench in both orders with an A/A arm: bytes and peaks equal, instructions within 0.04%.

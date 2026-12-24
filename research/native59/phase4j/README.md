@@ -362,3 +362,14 @@ Lite on the 142 inputs of 32-64 MiB of the differential sets, one thread: p4j-sf
 p4j-rf -0.18% against p4j-sf. Targets against p4j-sf (bytes +1%, instructions +5%, no higher peaks) met on 134 of 142;
 the 8 others are webster and akiyo (cut as the panel requires), three webster-like texts, and three inputs on which
 a half's trial picks DIFFERENCE (CHANGES.md "Lane RF").
+
+## Lane D2 (round 6): decoder prefetch measured and dropped; R6-LMS probe
+
+CLAUDE 2026-12-24 (lane D2). Report `.../native-perf-20261217/lanes/D2.md`; change record `CHANGES.md`, section
+"Lane D2". **No codec change**: model/pjm.c, frame.c, sort.c and inverse.c are p4j-r6p0's, so every frame is.
+
+| file | status |
+|---|---|
+| `model/DESIGN.md` | section 7.4: software prefetch in the PJM decoder, measured (+0.4% to +20.8% on fast) and dropped |
+| `probes-d2/` | d2_prefetch.patch (the measured switches), mkcyc.sh, cycab.py (alternated pjcyc arms with an A/A arm), fncmp.sh (function-level otool comparison), run_gate2.sh; logs |
+| `probes-r6l/` | the R6-LMS probe (plan/ROUND6.md): r6l.c (LMS substrings sorted by multikey quicksort, then today's naming and final induction; a key-buffer arm; the plan's suffix route as a lower bound), build.sh, run.sh; logs. Verdict: no-go (lanes/D2.md) |
