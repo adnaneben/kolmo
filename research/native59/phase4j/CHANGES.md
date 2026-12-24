@@ -2174,3 +2174,62 @@ the 30 files (webster each time), max of 3: one thread 167.2-168.6 -> 160.5-162.
 holding the input), four threads 167.7-174.9 -> 160.9-168.7 (codec 18 230.6); small files no higher at one thread.
 The round-5 targets fast <= 122.5, lite <= 72.0, mix <= 93.2 and peak <= 160 MiB are not met (they rested on the pair
 walk).
+
+## Lane T, 2026-12-24 (round 5): lite blocks and the encoder memory ledger
+
+CLAUDE 2026-12-24 (lane T). Brief: ROUND5.md section 3, lane T. Start p4j-sf (c7f28c23); result branch `claude/p4j-t`
+(local). Report: `native-perf-20261217/lanes/T.md` (the ledger table first). Probes: `probes-t/`.
+
+**T0, the ledger (no codec change; probes-t/ledger.h, ledger.c, ledger.sh).** A measurement build that records every
+allocation with its call site and, whenever the task's lifetime peak footprint rises, which allocations were live and
+how much of each was resident. Main findings (lite, one thread; MiB): webster split in two 146.3, akiyo split 134.0,
+devstral (already two blocks) 197.1 = input 38.8 + output buffer touched 32.6 + sort order 77.6 + the sorter's
+level-1 bucket array 19.8 (sort.c sort_level(), `s.count`) + about 23 of memory the allocator kept resident after
+block 0 freed it (block 0's bucket array and bitmaps, which block 1 could not reuse: a different size) + 9.3 touched
+by the final payload move (pack_j()) + about 5 other. See lanes/T.md.
+
+**T1, frame.c `j_enc_split()`: lite (policy 8) codes every 32-64 MiB input as two equal blocks.** `policy` added
+(plan_encode() passes it). Every other policy, and lite outside 32-64 MiB, is unchanged. No format change (k = 2 is
+valid there since lane C). Panel: 356 of 360 frames identical to p4j-sf (policies 7-12, threads 1 and 4); the four
+that change are lite webster and akiyo at 1 and 4 threads: 6,678,158 -> 6,913,769 bytes (+3.53%) and 8,698,864 ->
+8,943,811 (+2.82%), lite's total 78,043,555 -> 78,524,113 (+0.62%, bsc default 78,935,358). Encoder peak at one
+thread (footprint): webster 234.0 -> 147.2 MiB, akiyo 194.3 -> 133.9; decoder peak webster 167.4 -> 127.5, akiyo
+154.7 -> 105.0. The new frames decode with the unmodified p4j-sf and p4j-r4g binaries.
+
+**T2, frame.c `pack_j()` (and `j_seq()`): blocks coded one after another are placed back to back.** With one thread
+block i's work area now starts right after the payloads of blocks 0..i-1, so the final payload move shifts every
+payload by tmax - table bytes and touches no new page of the output buffer (was: block i at base + i*block, moved down
+over untouched pages: +9.3 MiB on devstral, +3.3 on webster as two blocks, +9.7 on four16 as two). Frames identical to
+T1 (panel, policies 7-12, threads 1 and 4: 360 of 360). Encoder peak at one thread (ledger): devstral 197.1 -> 187.8
+MiB in every preset, lite webster 146.3 -> 144.8, lite four16 265.4 -> 256.0.
+Tried and dropped: returning the sorter's freed buffers to the system after each sort (malloc_zone_pressure_relief());
+on this macOS the allocator keeps freed large blocks resident and counted in the footprint, and the call released
+0 bytes (probe in lanes/T.md; with MallocLargeCache=0 in the environment a free returns them, so it is the allocator's
+large-block cache). That stale memory (devstral: block 0's 23.5 MiB of sorter buffers at block 1's sort) can only be
+removed where it is allocated, in sort.c (lane V's step 6).
+
+**T3, frame.c `j_seq()`, `plan_encode()`, `pack_limited()`, `pack_j()`: lite codes its blocks one after another at
+every thread count.** Policy 8 with two or more blocks: each block gets every thread (inner = threads) and the blocks
+run in order on the caller (T2's back-to-back placement), instead of at once with a share each. plan_encode()
+reserves one worker of inner = threads for these frames (the encoder bound is the largest single job); pack_j() gives
+no CRC thread then (every thread is busy). Other policies unchanged (mix and fast 4T encode untouched). Frames do not
+depend on the schedule: lite on the panel, four16 and wa at 1, 2, 3, 4, 8 and 16 threads, 192 of 192 identical to
+T2 and to each other. Encoder peak, lite, 4 threads (ledger, MiB): webster 252 -> 153.9, akiyo 202 -> 132.8,
+devstral 292 -> 195.9, four16 414 -> 273.1 (2 threads 154.0 / 130.4 / 197.1 / 274.0). Cost: lite's 4-thread encode
+wall on those inputs is 1.22-1.63x T2's (probes-t/logs/s3-walls-4t.txt; machine loaded, 12-20): the blocks no longer
+overlap, and a single block does not use four threads as well as two blocks use two each.
+trial_heap.c: two_blocks() also checks the encoder (every policy at 1, 2 and 4 threads: peak <= b4_encode_heap(), one
+byte less refused, same frame) and runs at a second size, 48 MiB (lite's new split; test scale 400,000). The
+two_blocks ok count in `build.sh heap` is 84 (was 24): 2 sizes x 6 policies x (3 encoder + 4 decoder lines).
+
+**Lane T proofs at 2e83de75 (logs in probes-t/logs/final-*).** Differential against p4j-sf (probes-t/tdiff.py),
+policies 7-12, threads 1 and 4, 443 inputs (panel, four16, wa, vgen, r4fv, diffgen 0-377): 5,316 cases, 5,192 frames
+identical; the 124 that change are all policy 8 (lite) on 32-64 MiB inputs, all decode with NEW, p4j-sf and p4j-r4g,
+and are identical between 1 and 4 threads. Lite on panel/four16/wa identical at 1, 2, 3, 4, 8, 16 threads. Shared
+content costs lite much (two blocks cannot see each other): diffgen's 33 changed frames +23.6%, worst +110% (an input
+of two equal halves); vgen +5.9%, r4fv +8.8%; four16 -1.7%. equiv in six builds: part 6 15,549,277 / 7,005,801,
+part 5 26,335,271 (unchanged); suite both, ttest pass; heap and trial_heap ok (two_blocks 84 lines); damage ASan+UBSan
+37,878 refused on the three files (+22,401 on the walk input), damage_rows 0 accepted, no sanitizer report;
+model/test.sh 13/13; TSan (probes-t/tsan.sh) 32 MiB+1, 48 MiB, 64 MiB at policies 8-10, 4 and 8 threads: 18 ok,
+0 warnings; mem4 (probes-r4/mem4.sh): lite four16 382.2/402.1 -> 254.4/272.0 MiB at 1T/4T, wa 385.0/399.5 ->
+230.0/243.0, devstral 195.5/290.5 -> 186.7/194.3; other policies unchanged except the one-thread devstral (T2, -9).

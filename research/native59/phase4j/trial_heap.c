@@ -82,22 +82,47 @@ enum { TWO_N=1000000 };
 #else
 enum { TWO_N=70<<20 };
 #endif
-static int two_blocks(void) {
+/* CLAUDE 2026-12-24 (lane T): two_blocks() now takes the size and also checks the ENCODER: every policy packed at 1, 2
+ * and 4 threads, peak <= b4_encode_heap(), one byte less refused, and the frame identical at every count (lane T's
+ * T3 codes lite's blocks one after another with every thread, so its bound changed form: one worker, inner =
+ * threads). Called with TWO_N (two blocks above 64 MiB) and TWO_L (lite's new split, 32-64 MiB; lane T's T1).
+ * Was: decode only, TWO_N only, packed at four threads. */
+#ifdef P4J_TEST_SCALE
+enum { TWO_L=400000 };
+#else
+enum { TWO_L=48<<20 };
+#endif
+static int two_blocks(size_t n) {
     static const char *w[]={"the ","of ","and ","a ","to ","in ","is ","you ","that ","it ","he ","was ","for ","on ",
                             "are ","as ","with ","his ","they ","I ","at ","be ","this ","have ","from ","or ","one ",
                             "had ","by ","word ","but ","not "};
-    size_t n=TWO_N,cap=b4_bound(n);
-    uint8_t *x=malloc(n),*f=malloc(cap),*back=malloc(n);
+    size_t cap=b4_bound(n); /* CLAUDE 2026-12-24 (lane T): n is the argument; was TWO_N */
+    uint8_t *x=malloc(n),*f=malloc(cap),*back=malloc(n),*ref=malloc(cap); /* ref: lane T, the frame at one thread */
     int bad=0;
-    if(!x || !f || !back) return 1;
+    if(!x || !f || !back || !ref) return 1;
     for(size_t i=0;i<n;) {
         const char *s=w[rnd()%32];
         for(;*s && i<n;s++) x[i++]=(uint8_t)*s;
         if(!(rnd()&15) && i<n) x[i++]=(uint8_t)(rnd()%10==0?'\n':'0'+rnd()%10);
     }
     for(int policy=B4_P4J;policy<=B4_PJM_AUTO && !bad;policy++) {
-        size_t z=b4_pack(x,n,f,cap,policy,4);
-        if(!z) { printf("two_blocks policy=%d: pack failed\n",policy); return 1; }
+        /* CLAUDE 2026-12-24 (lane T): the encoder at 1, 2 and 4 threads (see above); was one b4_pack() at 4 threads */
+        static const int team[]={1,2,4};
+        size_t z=0;
+        for(int q=0;q<3;q++) {
+            size_t bound=b4_encode_heap(x,n,policy,team[q]);
+            begin_probe();
+            size_t zt=b4_pack(x,n,f,cap,policy,team[q]);
+            size_t used=atomic_load(&peak)-initial;
+            int ok=zt && live==initial && used<=bound;
+            if(ok && q==0) { z=zt; memcpy(ref,f,z); }
+            else if(ok) ok=zt==z && !memcmp(f,ref,z);
+            if(ok && bound && b4_pack_limited(x,n,f,cap,policy,team[q],bound-1)) ok=0;
+            printf("two_blocks_enc policy=%d n=%zu threads=%d frame=%zu enc_peak=%zu enc_bound=%zu slack=%lld %s\n",
+                   policy,n,team[q],zt,used,bound,(long long)bound-(long long)used,ok?"ok":"FAIL");
+            if(!ok) { free(x); free(f); free(back); free(ref); return 1; }
+        }
+        memcpy(f,ref,z);
         for(int t=1;t<=4;t++) {
             size_t bound=b4_decode_heap(f,z,n,t);
             begin_probe();
@@ -110,7 +135,7 @@ static int two_blocks(void) {
             if(!ok) bad=1;
         }
     }
-    free(x); free(f); free(back);
+    free(x); free(f); free(back); free(ref);
     return bad;
 }
 int main(int argc,char **argv) {
@@ -120,11 +145,11 @@ int main(int argc,char **argv) {
     /* CLAUDE 2026-12-23 (lane SF): TRIAL_HEAP_TWO=only runs the two-block check alone (the test-scale twin) */
     const char *only=getenv("TRIAL_HEAP_TWO");
     if(only && !strcmp(only,"only")) {
-        bad=two_blocks();
-        printf("trial_heap: %s\n",bad?"FAIL":"every two-block frame decoded within b4_decode_heap (threads 1-4)");
+        bad=two_blocks(TWO_N) | two_blocks(TWO_L); /* CLAUDE 2026-12-24 (lane T): sizes passed, TWO_L added */
+        printf("trial_heap: %s\n",bad?"FAIL":"every two-block frame encoded within b4_encode_heap (threads 1, 2, 4; same frame) and decoded within b4_decode_heap (threads 1-4)");
         return bad;
     }
-    bad|=two_blocks(); /* CLAUDE 2026-12-23 (lane SF) */
+    bad|=two_blocks(TWO_N) | two_blocks(TWO_L); /* CLAUDE 2026-12-23 (lane SF); 2026-12-24 (lane T): sizes, TWO_L */
     uint8_t *x=malloc(5000000);
     for(unsigned s=0;s<sizeof sizes/sizeof *sizes;s++)
         for(int k=0;k<5;k++) {

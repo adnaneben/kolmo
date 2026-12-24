@@ -322,6 +322,10 @@ compatibility note under the table of "Versions 5 and 6").
   CLAUDE 2026-12-18 (lane P): and also when the input's two halves are unrelated (section "Lane P"): no sampled
   chunk of the first half has an order-0 byte histogram within L1 distance len/2 of any sampled chunk of the second.
   CLAUDE 2026-12-18 (lane R4G): that addition (P7) is disabled; lane L's rule above is the only one again.
+  CLAUDE 2026-12-24 (lane T): policy 8 (PJM lite) now cuts EVERY input of more than 32 MiB and at most 64 MiB into two
+  equal blocks, without lane L's measure (lite trades bytes for encoder memory and time: lanes/T.md). Policies 7 and
+  9-12 keep the rule above. The decoder is not involved (k = 2 is valid for 32-64 MiB since lane C), so every
+  decoder since lane L reads these frames; no version change.
 - **Auto** (policy 12): thresholds 0.24 and 0.98 runs per byte (see "Version 2"). Encoder choice only.
 
 ### Decoder memory, worst case

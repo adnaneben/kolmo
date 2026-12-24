@@ -1,0 +1,7 @@
+load before: 12.30 12.52 12.50
+webster A=0.87 B=1.17 B/A=1.345
+akiyo_cif.y4m A=0.59 B=0.96 B/A=1.627
+real_devstral_vblk0.gguf A=1.20 B=1.46 B/A=1.217
+four16 A=1.38 B=2.07 B/A=1.500
+wa A=1.75 B=2.38 B/A=1.360
+load after: 20.14 14.51 13.23

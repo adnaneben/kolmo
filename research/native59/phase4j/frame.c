@@ -444,9 +444,22 @@ static unsigned trial_sample_capped(unsigned n) {
  * rule depends only on the input's bytes (integer arithmetic), so frames stay the same at every thread count. Two
  * equal blocks of a 32-64 MiB input are a split every decoder since lane C accepts (count <= j_count(n) = 2, block
  * <= J_ONE), so the format does not change. Cost: one pass over n/64 bytes. */
-static unsigned j_enc_split(const uint8_t *x,size_t n) {
+/* CLAUDE 2026-12-24 (lane T): LITE CODES EVERY 32-64 MiB INPUT AS TWO EQUAL BLOCKS (ROUND5.md, lane T step 1).
+ * `policy` added. For policy B4_PJM_LITE (8) and J_BIG < n <= J_ONE the count is 2 without lane L's measure; every
+ * other policy, and lite outside that range, keeps the rule below unchanged (same frames as p4j-sf). Why: memory and
+ * encode time, for lite only. One 32-64 MiB block costs the encoder 4n for the sort order plus the sorter's buffers;
+ * two blocks halve that at one thread (lanes/T.md, the ledger: webster's encoder peak 234.0 -> 147.2 MiB, akiyo
+ * 194.3 -> 133.9 at one thread; decoder 167.4 -> 127.5 and 154.7 -> 105.0), and two half-size
+ * sorts are cheaper than one (lanes/I.md: webster x0.883, akiyo x0.948 encode with mix). The price is size where one
+ * block shares long repeats: webster +3.5%, akiyo +2.8% (ROUND5.md section 2), about +0.6% of lite's 30-file total,
+ * inside lite's lead over bsc default (lanes/T.md, step 0b and step 1). Lite is the preset that trades bytes for
+ * speed and memory; mix, fast and strong keep one block. No format change: two equal blocks of a 32-64 MiB input are
+ * a split every decoder since lane C accepts (j_valid_block(): count <= j_count(n) = 2, block <= J_ONE). The
+ * test-scale build has J_ONE = J_BIG, so the new branch never fires there. Was: lite followed lane L's rule. */
+static unsigned j_enc_split(const uint8_t *x,size_t n,int policy) {
     unsigned count=j_enc_count(n);
     if(count!=1 || n<=J_BIG) return count;
+    if(policy==B4_PJM_LITE) return 2; /* CLAUDE 2026-12-24 (lane T): step 1 */
     unsigned s=trial_sample((unsigned)n),k=TRIAL_CHUNKS,len=s/k;
     uint64_t e=0;
     for(unsigned c=0;c<k;c++) {
@@ -1320,6 +1333,23 @@ static size_t encode_task(const Block *b) {
     size_t extra=b->auto_mode>=2 && !b->lag && n>=1024 ? DICT*sizeof(uint32_t) : 0;
     return 5*n+(sorter>extra?sorter:extra);
 }
+/* CLAUDE 2026-12-24 (lane T): are a P4J frame's blocks coded one after another on the calling thread? Yes with one
+ * thread (kolmo_par_for() with one thread runs them in order on the caller too). pack_j() then places each block's
+ * payload right after the previous one (T2b).
+ * T3, LITE'S BLOCKS ONE AFTER ANOTHER ON SEVERAL THREADS: also for policy 8 (PJM lite) when the frame has two or more
+ * blocks, at any thread count. Then each block gets ALL the threads as its share (plan_encode(): inner = threads;
+ * the suffix sort's team, the PJM segments and lane P's P5 prefilter thread use them) instead of the blocks running
+ * at once with a share each. Why: two blocks sorted at once hold two sort orders (2 x 4b) and two sorters; the
+ * ledger measured lite at four threads: webster as two blocks 252 MiB, devstral 292, four16 414, against 147, 197
+ * and 265 at one thread (lanes/T.md). One after another, the encoder's peak at any thread count is the one-thread
+ * peak plus the thread team's buffers. Cost: the blocks no longer overlap; each block's sort and model run on all
+ * threads instead (lanes/T.md, step 3, measures the wall time). Lite only, so that mix's and fast's four-thread
+ * encode is unchanged (ROUND5.md's guard rail). The frame does not depend on the schedule: the bytes of a block do
+ * not depend on its thread share (lanes K, G, P: same suffix array, same PJM segments, same prefilter decision at any
+ * count), and the payloads are written in block order either way. Was (T2b): threads <= 1 only. */
+static int j_seq(int policy,int threads,unsigned count) {
+    return threads<=1 || (policy==B4_PJM_LITE && count>=2);
+}
 /* At most one job per worker. Keep the largest costs, including ties. */
 static void reserve(size_t largest[16],int threads,size_t cost) {
     for(int j=0;j<threads && cost;j++) if(cost>largest[j]) {
@@ -1340,17 +1370,22 @@ static size_t plan_encode(const uint8_t *src,size_t n,int policy,int threads,Blo
          * No staging buffer (see encode_task()), so the total is only the jobs' own heap. */
         /* CLAUDE 2026-12-18 (lane L): the count is j_enc_split() (content rule for 32-64 MiB inputs); was j_block(n)
          * and j_enc_count(n) */
-        unsigned count=j_enc_split(src,n);
+        unsigned count=j_enc_split(src,n,policy); /* CLAUDE 2026-12-24 (lane T): policy passed (lite's split) */
         block=count?(unsigned)((n+count-1)/count):0;
         if(count>MAX_BLOCKS) return SIZE_MAX; /* only reachable in the -DP4J_TEST_SCALE build */
+        /* CLAUDE 2026-12-24 (lane T): T3: blocks coded one after another (j_seq()) each get every thread as their share,
+         * and only one of them is live at a time, so the bound is the largest single job (one worker). Was: always
+         * j_inner(threads, count) and `threads` workers. With one thread both forms give the same figures. */
+        int seq=j_seq(policy,threads,count),inner=seq?threads:j_inner(threads,count),workers=seq?1:threads;
         for(unsigned i=0,at=0;at<n;i++,at+=block) {
             Block *b=jobs+i;
             /* CLAUDE 2026-12-17 (lane E): .coder = policy - B4_P4J: 0 run coder (B4_P4J), C_LITE .. C_AUTO */
             /* CLAUDE 2026-12-17 (lane R2): .inner = the block's thread share (j_inner()), used by the PJM coder's
              * segments (col_enc()) and counted by encode_task(); was 0 (unused in encoding) */
             *b=(Block){.in=src+at,.n=n-at<block?(unsigned)n-at:block,.auto_mode=3,.trial=1,.method=COLUMN,.j=1,
-                       .coder=(unsigned)(policy-B4_P4J),.inner=j_inner(threads,count)}; /* CLAUDE 2026-12-18 (lane L): count */
-            reserve(largest,threads,encode_task(b));
+                       .coder=(unsigned)(policy-B4_P4J),.inner=inner}; /* CLAUDE 2026-12-18 (lane L): count */
+            /* CLAUDE 2026-12-24 (lane T): T3: .inner = inner, reserve() over `workers`; was j_inner(threads, count), threads */
+            reserve(largest,workers,encode_task(b));
         }
         size_t total=0;
         for(int j=0;j<threads;j++) total+=largest[j];
@@ -1397,8 +1432,10 @@ static void *crc_main(void *arg) {
     c->raw=p4j_crc_raw(c->src,c->n);
     return NULL;
 }
+/* CLAUDE 2026-12-24 (lane T): `seq` added: 1 when the blocks are coded one after another on the calling thread (T2b
+ * above). pack_limited() passes j_seq(). */
 static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int threads,size_t budget,size_t need,
-                     Block *jobs,int version) {
+                     Block *jobs,int version,int seq) {
     /* CLAUDE 2026-12-18 (lane L): the blocks plan_encode() made (j_enc_split()): block = the first job's length, the
      * equal split. Was count = j_enc_count(n), block = j_block(n). */
     unsigned block=n?jobs[0].n:0,count=n?(unsigned)((n+block-1)/block):0;
@@ -1411,7 +1448,18 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
         if(!tmp) return 0;
         base=tmp;
     }
-    for(unsigned i=0;i<count;i++) jobs[i].out=base+(size_t)i*block;
+    /* CLAUDE 2026-12-24 (lane T): T2b, BLOCKS CODED ONE AFTER ANOTHER ARE PLACED BACK TO BACK. When the blocks run in
+     * order on one worker (`seq`: one thread), block i's work area now starts right after the payloads of blocks
+     * 0..i-1 (base + their z), instead of at base + i*block. Why: the payload move below then shifts every payload by
+     * the same small amount (tmax - table bytes) and touches no new page of the output buffer; before, block i's
+     * payload sat at base + i*block and was moved down over the (so far untouched) pages between the payloads, which
+     * added up to n - z bytes to the process's footprint at its very end (the ledger: devstral +9.3 MiB, webster as
+     * two blocks +3.3, four16 as two +9.7; lanes/T.md). The area still has the block's n_i bytes: sum of z_j (j < i)
+     * + n_i <= n, because every payload is at most its block's size, so it fits where the old layout fitted (cap >=
+     * tmax + n, or the n-byte staging buffer). Blocks only ever write inside their own n_i bytes, so nothing earlier
+     * is overwritten. With several workers the blocks run at once and keep the fixed layout. Same frame either way:
+     * the move below copies the same payloads in the same order. Was: always base + i*block. */
+    if(!seq) for(unsigned i=0;i<count;i++) jobs[i].out=base+(size_t)i*block;
     /* CLAUDE 2026-12-18 (lane P): P6, the input's CRC beside the encoder (at least three threads, n >= CRC_PAR bytes;
      * with two, the block's job and P5's prefilter thread already use both):
      * a second thread computes r(0, src) (crc.h p4j_crc_raw()) while the blocks are coded; the check value is then
@@ -1427,9 +1475,19 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
      * (lanes/R4-verify.md section 8); measured cost of the rule on the 12 larger panel files at four threads in
      * lanes/R4F.md. Same CRC value either way. Was:
      *     int crc_par=threads>2 && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc); */
-    int busy=(threads<(int)count?threads:(int)count)*j_inner(threads,count);
+    /* CLAUDE 2026-12-24 (lane T): T3: blocks coded one after another use one block's share at a time, which is every
+     * thread (plan_encode()), so no thread is free for the CRC; was always min(threads, count) * j_inner(). */
+    int busy=seq?jobs[0].inner:(threads<(int)count?threads:(int)count)*j_inner(threads,count);
     int crc_par=threads>2 && busy<threads && n>=CRC_PAR && !pthread_create(&crc.th,NULL,crc_main,&crc);
-    kolmo_par_for(threads,(int)count,encode,jobs);
+    if(seq) { /* CLAUDE 2026-12-24 (lane T): T2b, in block order, each placed after the previous payloads */
+        size_t at=0;
+        for(unsigned i=0;i<count;i++) {
+            jobs[i].out=base+at;
+            encode(jobs,(int)i,0);
+            if(jobs[i].failed) break; /* reported below */
+            at+=jobs[i].z;
+        }
+    } else kolmo_par_for(threads,(int)count,encode,jobs);
     if(crc_par) pthread_join(crc.th,NULL);
     size_t table=HEADER,z;
     for(unsigned i=0;i<count;i++) {
@@ -1487,7 +1545,10 @@ static size_t pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,i
     size_t need=plan_encode(src,n,policy,threads,jobs);
     if(!src || !out || cap<HEADER || need==SIZE_MAX || need>budget) return 0;
     /* CLAUDE 2026-12-17 (lane C); (lane E) PJM policies write version 2 */
-    if(policy>=B4_P4J) return pack_j(src,n,out,cap,threads,budget,need,jobs,policy==B4_P4J?1:2);
+    if(policy>=B4_P4J) { /* CLAUDE 2026-12-24 (lane T): the blocks' order of coding (j_seq(), T2b/T3), passed to pack_j() */
+        unsigned count=n?(unsigned)((n+jobs[0].n-1)/jobs[0].n):0;
+        return pack_j(src,n,out,cap,threads,budget,need,jobs,policy==B4_P4J?1:2,j_seq(policy,threads,count));
+    }
     unsigned block=policy==B4_SMALL?SMALL:LARGE;
     unsigned count=(unsigned)((n+block-1)/block);
     size_t start=HEADER+count*ENTRY;
