@@ -79,3 +79,7 @@ damage_rows: total 2126 decodes: refused 1063 at 1 thread, 1063 at 4; accepted 0
 damage_rows: policy 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-6/build/p4j/damage-walk-2600k n=2600000 z=1088721 blocks=1 rows=8: 410 damaged decodes
 damage_rows: total 410 decodes: refused 205 at 1 thread, 205 at 4; accepted 0
 + nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-6/build/p4j/damage_rows_san_ts -p 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-6/build/p4j/damage-walk-600k
+damage_rows: policy 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-6/build/p4j/damage-walk-600k n=600000 z=125994 blocks=3 rows=48: 2126 damaged decodes
+damage_rows: total 2126 decodes: refused 1063 at 1 thread, 1063 at 4; accepted 0
+phase4j build.sh: damage done
+damage rc=0

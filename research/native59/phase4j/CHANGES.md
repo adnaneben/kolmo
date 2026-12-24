@@ -2446,4 +2446,16 @@ where the split is better), M3 (lite encode +0.67%), N1-N3.
    related by a transform; rel_fastq_seqonly: estimate 4.6%, under 5.6%), 2 false keeps (logtmpl, rel_hubble_bgr:
    p4j-sf's frame where the split was as good).
 
-Status: guard frozen; differential, held-out report, proofs and bench in lanes/G2.md as they complete.
+5. **Differential** (`probes-g2/g2diff.py`, p4j-sf / p4j-r5 / p4j-rf / p4j-g2, lite, threads 1 and 4): tuning set
+   right on 178 of 186 (p4j-rf 160), lite bytes against p4j-sf +0.15% (p4j-rf +1.37%, p4j-r5 +8.44%); HELD-OUT set
+   (74, first used here) right on 68 (p4j-rf 54), bytes +1.43% (p4j-rf +3.36%, p4j-r5 +9.67%). Held-out false splits:
+   two halves related by a transform (+ constant) and one with deletions every 20 bytes. Every frame decoded; changed
+   frames also at 1-16 threads and by p4j-sf and p4j-r4g.
+6. **Proofs**: panel_cmp vs p4j-rf ALL SAME (360); base differential (diffgen 0-399 + vgen, policies 7-12, threads 1
+   and 4) 5,134 of 5,136 cases identical to p4j-rf, the 2 others lite on vgen:rel_fastq_seqonly_44M (the exception);
+   equiv pinned totals; suite; ttest; ttest big aborts as documented; heap; damage 37,878 / 22,401 / 0; model 13/13;
+   TSan 0 warnings (`probes-g2/tests_g2.sh`, `tsan_g2.sh`).
+7. **Bench** (two sessions, opposite orders, load 23-35: cycles unproven): panel bytes and peaks identical to the base
+   for every preset; lite encode instructions +0.12-0.14% against p4j-r6p0, +0.20-0.22% against p4j-r5; per file the
+   guard costs more than lane RF's on webster and akiyo (about 62 and 51 M instructions per run, two runs per encode),
+   nothing on devstral (lane L cuts first).
