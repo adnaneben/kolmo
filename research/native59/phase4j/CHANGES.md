@@ -2059,3 +2059,17 @@ on this macOS the allocator keeps freed large blocks resident and counted in the
 0 bytes (probe in lanes/T.md; with MallocLargeCache=0 in the environment a free returns them, so it is the allocator's
 large-block cache). That stale memory (devstral: block 0's 23.5 MiB of sorter buffers at block 1's sort) can only be
 removed where it is allocated, in sort.c (lane V's step 6).
+
+**T3, frame.c `j_seq()`, `plan_encode()`, `pack_limited()`, `pack_j()`: lite codes its blocks one after another at
+every thread count.** Policy 8 with two or more blocks: each block gets every thread (inner = threads) and the blocks
+run in order on the caller (T2's back-to-back placement), instead of at once with a share each. plan_encode()
+reserves one worker of inner = threads for these frames (the encoder bound is the largest single job); pack_j() gives
+no CRC thread then (every thread is busy). Other policies unchanged (mix and fast 4T encode untouched). Frames do not
+depend on the schedule: lite on the panel, four16 and wa at 1, 2, 3, 4, 8 and 16 threads, 192 of 192 identical to
+T2 and to each other. Encoder peak, lite, 4 threads (ledger, MiB): webster 252 -> 153.9, akiyo 202 -> 132.8,
+devstral 292 -> 195.9, four16 414 -> 273.1 (2 threads 154.0 / 130.4 / 197.1 / 274.0). Cost: lite's 4-thread encode
+wall on those inputs is 1.22-1.63x T2's (probes-t/logs/s3-walls-4t.txt; machine loaded, 12-20): the blocks no longer
+overlap, and a single block does not use four threads as well as two blocks use two each.
+trial_heap.c: two_blocks() also checks the encoder (every policy at 1, 2 and 4 threads: peak <= b4_encode_heap(), one
+byte less refused, same frame) and runs at a second size, 48 MiB (lite's new split; test scale 400,000). The
+two_blocks ok count in `build.sh heap` is 84 (was 24): 2 sizes x 6 policies x (3 encoder + 4 decoder lines).
