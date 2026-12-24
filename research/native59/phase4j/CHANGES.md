@@ -2076,4 +2076,19 @@ unchanged. lanes/U.md section "Step 2" has the table.
 
 **U3, CHANGES.md:** lane SF's "17-67 MB 6 to 45% faster" corrected in place (SF-verify finding 1).
 
-Tests and the bench result: lanes/U.md.
+Tests (at the final tree; lanes/U.md lists each): panel_cmp against p4j-sf, policies 7-12, threads 1 and 4: ALL
+SAME, 360 cases; the 30 files x policies 7-12 decoded at 1, 2, 3, 4, 8 and 16 threads: 1080 exact; R4F's differential
+set 1980 of 1980 and R4G-verify's 32-64 MiB inputs 168 of 168 same frames and exact; build.sh damage under
+ASan+UBSan (damage_test sends every other damaged frame through b4_unpack_ex() with a release that frees the frame):
+37,878 + 22,401 refused, damage_rows 0 of 7,608 accepted, no report; probes-u/heap_u.c (b4_unpack and
+b4_unpack_ex against b4_decode_heap(), threads 1-4): 480 / 384 / 384 (ASan) within the bound; build.sh equiv with the
+pinned totals, suite, ttest, heap, trial_heap; model/test.sh 13 of 13.
+
+Result (bench.py BENCH_REPS=3, 30 files, one thread, p4j-sf and p4j-u back to back, A/A arm, rows
+`bench/rows-p4j-u.tsv`): decode cycles per byte runs 67.19 -> 67.13, lite 74.35 -> 74.05, mix 95.09 -> 95.18, fast
+124.11 -> 124.27 (A/A +0.21%; codec 18 124.88, and without corpus-grp3.bzip2.zip 128.48 against codec 18's 122.04),
+strong 177.35 -> 177.51, auto 124.54 -> 124.85: all within noise, same bytes. Decoder peak footprint, maximum over
+the 30 files (webster each time), max of 3: one thread 167.2-168.6 -> 160.5-162.4 MiB (codec 18 220.1, its shell
+holding the input), four threads 167.7-174.9 -> 160.9-168.7 (codec 18 230.6); small files no higher at one thread.
+The round-5 targets fast <= 122.5, lite <= 72.0, mix <= 93.2 and peak <= 160 MiB are not met (they rested on the pair
+walk).
