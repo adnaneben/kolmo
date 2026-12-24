@@ -3,8 +3,11 @@
  * CLAUDE 2026-12-24 (lane U): kwrap_p4j.h, phase4j's copy of the coordinator's bench/wrappers/kwrap.h (Claude code,
  * 2026-12-17, copied at its state of 2026-12-24), with ONE change, on the decompression side only: the compressed
  * file (of 1 MiB or more; smaller ones as before) is read into an anonymous mapping this shell owns (kw_load()), and
- * the whole pages up to the end of each segment's payload are unmapped as soon as the codec says it no longer reads
- * that payload (kw_dec_rel() calls back kw_release()). phase4j's decoder does that after every block's column is
+ * for each segment whose payload is 1 MiB or more (KW_MAP_MIN), the whole pages up to the end of that payload are
+ * unmapped as soon as the codec says it no longer reads it (kw_dec_rel() calls back kw_release()); a payload below
+ * 1 MiB gets no release and is decoded exactly as kw_dec() does (lane U's step U1c; kw_decompress(), `rf`).
+ * [CLAUDE 2026-12-24 (lane RF): "1 MiB or more" added (R5-verify-review nit 6); was "each segment's payload".]
+ * phase4j's decoder calls the release after every block's column is
  * decoded and before the inverse's scratch is allocated (frame.c b4_unpack_ex()),
  * so the compressed bytes no longer sit beside the inverse's scratch at the decoder's peak (plan/ROUND5.md, lane U
  * step 1). Everything else is kwrap.h's: the container ("KWB1") and its bytes are identical, compression is

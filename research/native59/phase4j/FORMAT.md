@@ -326,6 +326,15 @@ compatibility note under the table of "Versions 5 and 6").
   equal blocks, without lane L's measure (lite trades bytes for encoder memory and time: lanes/T.md). Policies 7 and
   9-12 keep the rule above. The decoder is not involved (k = 2 is valid for 32-64 MiB since lane C), so every
   decoder since lane L reads these frames; no version change.
+  CLAUDE 2026-12-24 (lane RF): WHICH DECODERS READ LITE'S SPLIT FRAMES, stated once here (R5-verify-review nit 6;
+  frame.c and README.md point here): every decoder that reads lite's one-block frames of the same encoder. The split
+  adds nothing to the format: k = 2 with B = ceil(n/2) <= 32 MiB is valid in `j_valid_block()` since lane C, and
+  each block is coded exactly as the block of a one-block lite frame. Checked, not only argued: the unmodified
+  p4j-sf and p4j-r4g decode every changed lite frame of the differential sets (lanes/R5.md, lanes/RF.md). Was: "every
+  decoder since lane L" here and "every decoder since lane C accepts" in frame.c, two lanes for two different
+  claims. Lane RF also adds a guard: lite keeps lane L's rule (one block unless the input looks like noise) when its
+  halves share long repeats or the cut would lose the copy prefilter (`frame.c` `lite_keep_one()`); an encoder
+  choice, no format change.
 - **Auto** (policy 12): thresholds 0.24 and 0.98 runs per byte (see "Version 2"). Encoder choice only.
 
 ### Decoder memory, worst case

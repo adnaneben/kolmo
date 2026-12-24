@@ -105,6 +105,17 @@ typedef struct {
     const uint8_t *bytes;
     const int32_t *ids;
     uint64_t *types;   /* CLAUDE 2026-12-17 C4: 64-bit words instead of bytes */
+                       /* CLAUDE 2026-12-24 (lane RF): TWO MEANINGS, IN TURN (R5-verify-review nit N3/7). Until the
+                        * level's boundaries are named, bit p is the type of position p (1 = S, the classification).
+                        * From the naming on (sort_level(): pname() or the one-thread naming loop) the same words
+                        * are overwritten with the CLASS-HEAD bitmap: bit j set iff the j-th boundary in sorted
+                        * order starts a new class; that is what the child level reads as Level.heads, also after it
+                        * returns (the recount). A reader must therefore not use `types` as position types after
+                        * the naming has started (no reader does today: pcls_job() and the boundary pass run
+                        * before it; induce(), pind(), pmap_job(), sublen(), newclass(), equal() and try_ls() do not
+                        * read it), and must not write it while a child level may still read its heads. Kept as one
+                        * buffer because a separate heads bitmap would cost n/64 words more per level; no time or
+                        * memory is gained by a second name for the same words. */
     uint64_t *lms;     /* CLAUDE 2026-12-17 C2: bit p set iff p is a boundary (LMS position) */
     int n,alphabet;
     int32_t *count, *cursor;
@@ -1183,6 +1194,9 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         /* CLAUDE 2026-12-18 (lane K) K1: threaded naming, same names (pname()) */
         /* CLAUDE 2026-12-24 (lane V) V1: both namings also store their "new class" bits in s.types (bit j for the
          * j-th sorted boundary), which the integer level below reads as Level.heads; s.types is no longer read here */
+        /* CLAUDE 2026-12-24 (lane RF): from here on s.types holds CLASS HEADS, not position types (see Level.types):
+         * do not read it as types below this line, and do not reuse its words while sort_ids() (the child) runs or
+         * before the recount after it has read them. */
         if(s.par) classes=pname(&s,order,m,words,wide);
         else {
         uint64_t hw=0;

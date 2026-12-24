@@ -2172,6 +2172,9 @@ Result (bench.py BENCH_REPS=3, 30 files, one thread, p4j-sf and p4j-u back to ba
 strong 177.35 -> 177.51, auto 124.54 -> 124.85: all within noise, same bytes. Decoder peak footprint, maximum over
 the 30 files (webster each time), max of 3: one thread 167.2-168.6 -> 160.5-162.4 MiB (codec 18 220.1, its shell
 holding the input), four threads 167.7-174.9 -> 160.9-168.7 (codec 18 230.6); small files no higher at one thread.
+[CLAUDE 2026-12-24 (lane RF): these decoder peaks against codec 18's are not like for like: phase4j's shell
+(kwrap_p4j.h) releases the compressed input after phase 1, codec 18's shell (kwrap.h) holds it to the end. Whether to
+compare so is owner decision 3, still open.]
 The round-5 targets fast <= 122.5, lite <= 72.0, mix <= 93.2 and peak <= 160 MiB are not met (they rested on the pair
 walk).
 
@@ -2302,3 +2305,82 @@ decode, lite, mix, fast) rose by more than 0.1 MiB. Four threads, max over the p
 decoder 169.3 -> 163.1, fast decoder 171.0 -> 164.7 (webster). mem4: lite four16 384.3/404.7 -> 255.8/271.9 MiB
 encoder at 1T/4T (codec 18 376.3/395.5), decoder 275.6/278.3 -> 194.4/197.8; wa-64M encoder 383.8/399.5 ->
 228.3/241.4, decoder 271.0/273.5 -> 194.5/196.7.
+[CLAUDE 2026-12-24 (lane RF): wherever these decoder peaks are set beside codec 18's (161 against 220 MiB at one
+thread, lane U above), phase4j's shell releases the compressed input after phase 1 and codec 18's kwrap.h holds it;
+whether to compare so is owner decision 3, still open.]
+
+## Lane RF, 2026-12-24 (round 5 fix lane): lite's split guard, exheap in `build.sh heap`, documents
+
+CLAUDE 2026-12-24 (lane RF). Report `.../native-perf-20261217/lanes/RF.md`; probes and logs in `probes-rf/`.
+No format or stream change; no decoder change. Policies 7 and 9-12 write the same bytes as p4j-r5 and p4j-sf.
+
+**1. Lite's split guard (R5-verify-frames, major).** Lane T cut every 32-64 MiB lite input into two equal blocks.
+Where the halves share content, or where the copy prefilter of one whole block removes much that each half cannot
+remove alone, two blocks lose it: over the 142 lite inputs of 32-64 MiB below, p4j-r5 is +7.17% bytes against
+p4j-sf, up to +110% bytes and +371% encode instructions on one input (diffgen 353, 361). `frame.c` `lite_keep_one()`
+(new) decides, for lite in that range only, whether to keep lane L's rule (p4j-sf's block count, so p4j-sf's frame)
+instead of the cut. The signal is a sampled index of long repeats (Bentley and McIlroy's fingerprints of the windows
+at every S-th position, looked up at S consecutive positions: every repeat of at least L+S-1 bytes whose source
+window is indexed is found), at 4096 evenly spaced points, for (L, S) = (64, 128) and, only when needed, (32, 64).
+Five integer rules (the comment above `lite_keep_one()` gives each with its reason): content the second block loses
+X >= 3% (L 64) or X >= 6% (L 32) of the second half's points outside its first eighth; X at least a ninth of what
+the second half cannot cover itself; repeats at >= 61/64 of all points (little is left after the prefilter, so one
+block's sort is small); the whole input's head copy-reducible while the second half's head is not (copy.h's prefix
+test would give up on the second block). The thresholds come from `probes-rf/feat.c` over all 142 inputs
+(`probes-rf/logs/feat.tsv`); webster and akiyo keep lane T's split, as the panel requires. One table is live at a
+time, 2 MiB (L 64) or 4 MiB (L 32), in an anonymous mapping released at once, so no process peak rises (a first
+version with all four tables in malloc memory kept 12 MiB resident and raised run_zeros_marks_40M's encoder peak from
+46.4 to 56.3 MB). Cost on the panel (webster, akiyo and devstral only; the other 27 files are at most 32 MiB):
+31-45 million instructions and about 31 million cycles per file, +0.5% to +1.0% of each file's lite encode cycles.
+bench.py (BENCH_REPS=3, one thread, 30 files, p4j-r5 and p4j-rf back to back per preset, arms alternated file by file
+by probes-v/bench_alt.sh, A/A arms on lite and fast; load 2.2 at the start, 1.5 at the end; rows
+`bench/rows-p4j-rf.tsv`, totals by probes-rf/benchsum.py): lite encode 23,777 -> 23,901 million cycles (+0.52%, A/A
+-0.03%), inside the 0.6% rule but not free: about 0.4% of it is the guard on the three files, the rest is noise on the
+27 files whose code path is unchanged (+0.27% there, A/A +0.04%). Lite decode -0.15%. Every preset's bytes and both
+peaks (largest over the panel) equal to p4j-r5's; the other presets' encode and decode within 0.5% (same code).
+
+Differential (`probes-rf/rfdiff.py`, `probes-rf/logs/rfdiff.tsv`, summary and per-input table `rfdiff-sum.txt`):
+panel, four16, wa, R4F-verify's 6, R4G-verify's vgen (28), the frames verifier's own inputs (48), lane RF's share
+inputs (12: halves sharing 1, 10, 50, 100% at 33, 48, 64 MiB; `probes-rf/newgen.py`) and diffgen 0-377: 504 inputs,
+policies 7-12, threads 1 and 4, 6,048 cases.
+- Every case other than lite on 32-64 MiB (5,764) is byte-identical to p4j-r5 and to p4j-sf.
+- Every frame of p4j-rf decodes exactly at 1, 2, 4, 8 and 16 threads; frames are equal at 1 and 4 threads; the 94
+  frames that differ from p4j-sf's (all lite, 32-64 MiB) decode exactly with the unmodified p4j-sf and p4j-r4g.
+- Lite, 32-64 MiB, 142 inputs (same decisions at 1 and 4 threads): the guard keeps one block on 69, cuts 47, and 26
+  are cut by lane L's rule anyway. Bytes over the 142 at one thread: p4j-sf 1,217,035,483, p4j-r5 1,304,287,485
+  (+7.17%), p4j-rf 1,214,859,520 (-0.18% against p4j-sf, -6.86% against p4j-r5). No input on which p4j-r5 met the
+  targets and beat p4j-sf is reverted to p4j-sf's frame.
+- Targets against p4j-sf (bytes <= +1%, encode and decode instructions <= +5%, both peaks no higher): met on 134 of
+  the 142 inputs at both thread counts. Peaks are single runs on a loaded machine; those within 1 MB above p4j-sf's
+  are counted as met, and the six measured 1.1-2.0 MB above it were re-measured three times each on a quieter
+  machine: p4j-rf's peak equal to or below p4j-sf's in every run. Not met on 8 inputs:
+  - webster and akiyo (+3.53%, +2.82% bytes): the panel requires lane T's split there; the frames are p4j-r5's.
+  - wa (+1.16%), parts3_web_aki_npy_48M (+1.41%), edge_32M+1 (+3.62%): text whose halves share contexts but almost
+    no long repeats, like webster; the guard cannot tell them from webster (edge_32M+1: X 0.6% / 4.1% at L 64 / 32,
+    webster 0.9% / 3.7%).
+  - unrel_wav_xml_36M (+160% encode instructions), diffgen 334 (+50%), diffgen 341 (+45%, bytes +1.00%): one half's
+    trial picks DIFFERENCE where the whole input's trial picks COPIED_COLUMN, so that half is sorted at full size.
+    Their sampled repeats look like those of inputs where the cut wins (rel_npy_f64hi, rel_json_plus1, diffgen 364,
+    372); the cause is trial()'s choice on a half, not the cut, and is left open (lanes/RF.md).
+
+**2. `build.sh heap` runs exheap.c** (R5-verify-review finding 3; copied from claude/p4j-r5-review, unchanged but for
+a header note): `b4_unpack_ex()` with the input release stays within `b4_decode_heap()` at 1-4 threads, policies
+7-12, at normal scale (`exheap big`, 432 checks, with the 48 MiB word text, which the guard still cuts in two for
+lite: decoder heap peak 101.5 MB, one block 152.8 MB) and at test scale (384 checks).
+
+**3. Documents.** kwrap_p4j.h's header: only payloads of 1 MiB or more are released. Which decoders read lite's split
+frames is stated once, in FORMAT.md "Encoder block count" (every decoder that reads lite's one-block frames); frame.c
+and README.md point there. Beside every comparison of decoder peaks with codec 18 (161 against 220 MiB): phase4j's
+shell releases the compressed input, codec 18's kwrap.h holds it; owner decision 3 is open.
+
+**4. Provenance comments** on lane W's `copy_back()` (copy.h) and `choose_depths()`'s four count tables
+(model/pjm.c): lane W's own constructions, with why each is correct; no source is named. Comments only.
+
+**5. sort.c `Level.types`**: comment at the field and at the naming site: before the naming it holds position types,
+from the naming on lane V's class-head bitmap (read by the child level as `Level.heads`). No separate field: it would
+cost n/64 words per level and gain nothing. Comment only.
+
+Proofs (logs in `probes-rf/logs/`): `build.sh equiv` with the pinned totals (part 6 15,549,277 / 7,005,801 bytes,
+part 5 26,335,271), suite, ttest with transform_big, heap with trial_heap and exheap, damage under ASan+UBSan
+(policies 7-12, both scales), model/test.sh 13 of 13 PASS, TSan at 4 and 8 threads on both of the guard's answers
+(webster and wa-48M cut, share10_33M and share100_48M one block): no report.

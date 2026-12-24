@@ -321,7 +321,9 @@ CLAUDE 2026-12-24 (lane R5). Report `.../native-perf-20261217/lanes/R5.md`; chan
 "Lane S", "Lane SF" (the round's base, `claude/p4j-sf`), "Lane V", "Lane W", "Lane U", "Lane T", "Lane R5". No new
 frame or stream version. Frames: policies 7 and 9-12 byte-identical to p4j-sf on every input tested; lite (policy 8)
 now writes two equal blocks for every input of more than 32 MiB and at most 64 MiB (lane T), frames every decoder since
-lane L reads.
+lane L reads. [CLAUDE 2026-12-24 (lane RF): stated precisely once in FORMAT.md, "Encoder block count" (lane RF note):
+every decoder that reads lite's one-block frames reads them. Since lane RF lite cuts such an input only when the halves
+share no long repeats and the cut keeps the copy prefilter; see "Lane RF" below.]
 
 | file | status |
 |---|---|
@@ -336,4 +338,27 @@ One thread, 30 panel files, encode / decode cycles per input byte (development r
 A/A, CHANGES.md "Lane R5"): lite 92.67 / 74.55 -> 88.26 / 73.90 (bytes +0.62%, peaks 234 / 167 -> 186 / 121 MiB);
 mix 108.31 / 95.23 -> 106.22 / 95.49 (same bytes; decoder peak 167 -> 161); fast 122.12 / 124.11 -> 119.92 / 124.28
 (same bytes; decoder peak 168 -> 162); codec 18 124.16 / 125.08. Fast's decode against codec 18 is still a tie that
-rests on one file (5.2% slower without corpus-grp3.bzip2.zip).
+rests on one file (5.2% slower without corpus-grp3.bzip2.zip). [CLAUDE 2026-12-24 (lane RF): decoder peaks against
+codec 18 (161 against 220 MiB at one thread) are not like for like: phase4j's shell (kwrap_p4j.h, lane U) releases the
+compressed input after phase 1, codec 18's shell (kwrap.h) holds it to the end. Whether to compare so is owner decision
+3, still open.]
+
+## Round 5 fix lane RF: lite's split guard
+
+CLAUDE 2026-12-24 (lane RF). Report `.../native-perf-20261217/lanes/RF.md`; change record `CHANGES.md`, section
+"Lane RF". No new frame or stream version, no decoder change. Policies 7 and 9-12: same bytes as p4j-r5 and p4j-sf.
+Lite (policy 8) on 32-64 MiB inputs keeps lane L's rule (p4j-sf's frame) when the halves share long repeats or the cut
+would lose the copy prefilter, and is cut in two as in lane T otherwise; webster and akiyo are still cut.
+
+| file | status |
+|---|---|
+| `frame.c` | `lite_keep_one()` (new, called by `j_enc_split()` for lite on 32-64 MiB inputs): a sampled index of long repeats (Bentley-McIlroy fingerprints) at 4096 points, five integer rules; one table of 2 or 4 MiB at a time in an anonymous mapping. Comments: which decoders read lite's split frames (pointer to FORMAT.md) |
+| `FORMAT.md` | "Encoder block count": which decoders read lite's split frames, stated once; the guard (an encoder choice) |
+| `exheap.c` (new, R5-verify-review's test), `build.sh` | `build.sh heap` also runs exheap: `b4_unpack_ex()` with the input release within `b4_decode_heap()`, normal and test scale |
+| `kwrap_p4j.h`, `copy.h`, `model/pjm.c`, `sort.c` | comments only: release of payloads of 1 MiB or more; provenance of lane W's `copy_back()` and count tables; the two meanings of `Level.types` |
+| `probes-rf/` | feat.c (the guard's signals and the exact copy prefilter per input), newgen.py (share inputs), featrun.py, rfdiff.py (the differential against p4j-sf and p4j-r5), rfsum.py, tests.sh, tsan_rf.sh, bench_rf.sh; logs |
+
+Lite on the 142 inputs of 32-64 MiB of the differential sets, one thread: p4j-sf 1,217,035,483 bytes, p4j-r5 +7.17%,
+p4j-rf -0.18% against p4j-sf. Targets against p4j-sf (bytes +1%, instructions +5%, no higher peaks) met on 134 of 142;
+the 8 others are webster and akiyo (cut as the panel requires), three webster-like texts, and three inputs on which
+a half's trial picks DIFFERENCE (CHANGES.md "Lane RF").

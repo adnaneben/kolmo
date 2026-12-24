@@ -299,7 +299,15 @@ static inline void copy_back(uint8_t *dst,unsigned d,unsigned L) {
      * k reads dst[k-D .. k-D+16), which lies below dst+k (D >= 16, so the two ranges never overlap and memcpy is
      * defined) and at or above dst-d (k >= s), all final already; the value is right because k >= s. The last chunk
      * ends exactly at L (it may rewrite bytes with the same values), so nothing is written past dst+L and nothing is
-     * read before dst-d. The scalar build (-DP4J_SCALAR) keeps Codex's byte loop, so both forms are tested. */
+     * read before dst-d. The scalar build (-DP4J_SCALAR) keeps Codex's byte loop, so both forms are tested.
+     * CLAUDE 2026-12-24 (lane RF): PROVENANCE (R5-verify-review nit 5). This construction is lane W's own: it follows
+     * from the periodicity argument above and was written for this file; no published source and no library code was
+     * used (lanes/W.md: nothing on the provenance list was opened), and no published source is claimed for it.
+     * Why it is correct, in short: Codex's loop defines dst[k] = dst[k-d] for k = 0..L-1, so the output repeats with
+     * period d and therefore with any multiple D of d; with D >= 16 a 16-byte chunk at k reads only bytes at or below
+     * dst+k-D+15 < dst+k, which are final when the chunks go in increasing k, and its first s = D - d bytes, written
+     * singly, read only the d bytes before dst. R5-verify-review's copydiff.c compared it with Codex's loop on
+     * distances 1..40 and far (1,273,123 cases, 0 differences). */
 #ifdef P4J_SCALAR
     const uint8_t *src=dst-d;
     for(unsigned k=0;k<L;k++) dst[k]=src[k]; /* the byte loop */

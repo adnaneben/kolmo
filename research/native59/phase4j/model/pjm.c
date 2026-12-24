@@ -510,7 +510,15 @@ static int choose_depths(const uint8_t *x, size_t n, uint8_t *depth, uint64_t *r
      * value's count (x[0] counts 1, as prev = 256 did): w[c] = the number of i with x[i] = c and i = 0 or x[i] !=
      * x[i-1], which is lane D's count, and runs = the sum of w. Four tables used in turn (i mod 4 from i = 1) keep
      * the read-modify-writes of one value apart: inside a run every byte hits the same cell, and with one table each
-     * add would wait for the store before it. 4 KiB on the stack; a table counts at most n/4 + 1 < 2^31 heads. */
+     * add would wait for the store before it. 4 KiB on the stack; a table counts at most n/4 + 1 < 2^31 heads.
+     * CLAUDE 2026-12-24 (lane RF): PROVENANCE (R5-verify-review nit 5). Splitting one count table into several used
+     * in turn is lane W's own construction here, written from the store-to-load dependency argument above; no
+     * published source and no library code was used (lanes/W.md: nothing on the provenance list was opened), and no
+     * published source is claimed for it. Why it is correct: every position i >= 1 adds its 0 or 1 to exactly one
+     * table (q = (i - 1) mod 4 inside the unrolled loop, table 0 in the tail), x[0] adds 1 to table 0, and integer
+     * addition is associative and commutative, so t[0][c] + t[1][c] + t[2][c] + t[3][c] is lane D's single count of
+     * run heads of value c, whatever the order. model/test.sh and every PJM frame of the differentials are
+     * unchanged by it (lanes/W.md, R5-verify-review section 3). */
     {
         uint32_t t[4][256];
         memset(t, 0, sizeof t);

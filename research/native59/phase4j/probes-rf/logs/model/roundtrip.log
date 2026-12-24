@@ -1,0 +1,34 @@
+ok roundtrip SRR835775.fastq.b0 n 22877790 lite 4971243 mix 4894664 fast 4844492 strong 4803527 auto 4803527
+ok roundtrip akiyo_cif.y4m.b0 n 33554432 lite 6400078 mix 6345402 fast 6295614 strong 6284928 auto 6284928
+ok roundtrip akiyo_cif.y4m.b1 n 12066612 lite 2426219 mix 2407327 fast 2386887 strong 2382661 auto 2382661
+ok roundtrip audio__esc50-1-100032.b0 n 441044 lite 24056 mix 23250 fast 23003 strong 22878 auto 22878 +capacity
+ok roundtrip code__flac-c-16k.b0 n 16291 lite 4366 mix 4243 fast 4207 strong 4161 auto 4161 +capacity
+ok roundtrip container__kennedy-xls.b0 n 1029744 lite 69322 mix 61338 fast 59036 strong 54453 auto 54453 +capacity
+ok roundtrip corpus-grp3.bzip2.zip.b0 n 9044280 lite 9188637 mix 9055410 fast 9050706 strong 9049904 auto 9055410
+ok roundtrip csv__energy-130col-16k.b0 n 16054 lite 3513 mix 3508 fast 3471 strong 3442 auto 3442 +capacity
+ok roundtrip exe__ooffice-x86.b0 n 4194304 lite 1831733 mix 1816169 fast 1797549 strong 1790972 auto 1790972 +capacity
+ok roundtrip genomics__srr835775.b0 n 4194264 lite 905169 mix 891645 fast 882135 strong 873661 auto 873661 +capacity
+ok roundtrip img8__hubble.b0 n 2616016 lite 1308873 mix 1298687 fast 1290648 strong 1289239 auto 1298687 +capacity
+ok roundtrip kv_small_1k.db.b0 n 62464 lite 15698 mix 15240 fast 15001 strong 14742 auto 14742 +capacity
+ok roundtrip log__loghub-16k.b0 n 16297 lite 3142 mix 3035 fast 3017 strong 3004 auto 3004 +capacity
+ok roundtrip log__loghub-1m.b0 n 1048468 lite 112234 mix 110641 fast 109729 strong 108966 auto 108966 +capacity
+ok roundtrip loghub_all.log.b0 n 4458875 lite 367120 mix 361790 fast 357849 strong 354127 auto 354127 +capacity
+ok roundtrip numeric__population-i64.b0 n 151152 lite 69930 mix 67867 fast 67318 strong 67365 auto 67365 +capacity
+ok roundtrip ooffice.b0 n 6152192 lite 2600137 mix 2576314 fast 2547477 strong 2535286 auto 2535286 +capacity
+ok roundtrip owid_co2.db.b0 n 21450752 lite 3832267 mix 3758150 fast 3702173 strong 3637596 auto 3637596
+ok roundtrip owid_co2.uncompressed.feather.b0 n 32592538 lite 2571120 mix 2523632 fast 2482955 strong 2450081 auto 2450081
+ok roundtrip owid_energy.snappy_v2_nodict.parquet.b0 n 2963092 lite 2020791 mix 2001001 fast 1985726 strong 1980802 auto 2001001 +capacity
+ok roundtrip p07_ectl_search_loupe@2x.giflib.gif.b0 n 114 lite 116 mix 110 fast 110 strong 110 auto 110 +capacity
+ok roundtrip pdf_337e58bc_digital_govt_architecture_2022.12.cff.b0 n 478 lite 465 mix 446 fast 445 strong 446 auto 446 +capacity
+ok roundtrip pdf_4c38192a_hold_highway.7.ttf.b0 n 179320 lite 13855 mix 13508 fast 13419 strong 13417 auto 13417 +capacity
+ok roundtrip real-brew-test.mp3.b0 n 360 lite 53 mix 54 fast 54 strong 54 auto 54 +capacity
+ok roundtrip real_devstral_vblk0.gguf.b0 n 33554432 lite 19651753 mix 19415866 fast 19294767 strong 19245421 auto 19415866
+ok roundtrip real_devstral_vblk0.gguf.b1 n 7156512 lite 4841444 mix 4789825 fast 4770839 strong 4767645 auto 4789825 +capacity
+ok roundtrip sys_69071005_AppleGothic.ttf.ttf.b0 n 15253080 lite 4268740 mix 4226593 fast 4183729 strong 4164566 auto 4164566
+ok roundtrip tar__canterbury.b0 n 2846208 lite 482536 mix 467282 fast 458037 strong 449185 auto 449185 +capacity
+ok roundtrip users_noindex_16k.db.b0 n 4751360 lite 919672 mix 909103 fast 896676 strong 892762 auto 892762 +capacity
+ok roundtrip webster.b0 n 33554432 lite 5424704 mix 5352354 fast 5279975 strong 5247281 auto 5247281
+ok roundtrip webster.b1 n 7904271 lite 1427940 mix 1409376 fast 1387566 strong 1378070 auto 1378070 +capacity
+ok roundtrip weights__bf16-10mb.b0 n 4194304 lite 2852071 mix 2807080 fast 2796437 strong 2795262 auto 2807080 +capacity
+ok roundtrip xml__silesia-xml-1m.b0 n 1048571 lite 101910 mix 99981 fast 98431 strong 97018 auto 97018 +capacity
+PASS

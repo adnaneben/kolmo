@@ -24,6 +24,8 @@
 #               CLAUDE 2026-12-23 (lane SF): plus trial_heap.c's two_blocks: a 70 MiB word text (two blocks of 35
 #               MiB), policies 7-12, decoded at 1-4 threads, peak <= b4_decode_heap(); and its test-scale twin
 #               (four blocks of 256 KB). p4j-s failed it at 2 and 3 threads (lanes/SF.md)
+#               CLAUDE 2026-12-24 (lane RF): plus exheap.c: b4_unpack_ex() with the input release (lane U) within
+#               b4_decode_heap() at 1-4 threads, policies 7-12, 48 and 70 MiB two-block frames; and its test-scale twin
 #     cli       p4j-a (the bench command line, bench/wrappers/p4b1.c + kwrap.h, compiled against phase4j) in the
 #               native, scalar, x86-64 SSE2 and x86-64 scalar variants, plus the reference p4b1 from phase4b
 #               with the same flags, all into build/p4j/ (the bench copy is a separate, explicit cp);
@@ -150,6 +152,17 @@ heap() {
     run $CC $STD $OPT -DP4J_TEST_SCALE -Wno-unused-function $INC trial_heap.c $LIBS -o "$d/trial_heap_ts"
     TRIAL_HEAP_TWO=only run nice -n 10 "$d/trial_heap_ts" > "$d/trial_heap_ts.log"
     tail -n 1 "$d/trial_heap_ts.log"
+    # CLAUDE 2026-12-24 (lane RF): b4_unpack_ex() WITH the input release (lane U) against b4_decode_heap(), as
+    # b4_unpack() above: exheap.c (R5-verify-review's test, finding 3), normal scale with the 48 and 70 MiB two-block
+    # frames ("big"), and its P4J_TEST_SCALE twin (2-4 blocks of 256 KB). Every line must end in "ok".
+    run $CC $STD $OPT -Wno-unused-function $INC exheap.c $LIBS -o "$d/exheap"
+    run nice -n 10 "$d/exheap" big > "$d/exheap.log"
+    if grep -v ' ok$' "$d/exheap.log" | grep -v '^exheap:' >&2; then echo "exheap: FAIL" >&2; exit 1; fi
+    tail -n 1 "$d/exheap.log"
+    run $CC $STD $OPT -DP4J_TEST_SCALE -Wno-unused-function $INC exheap.c $LIBS -o "$d/exheap_ts"
+    run nice -n 10 "$d/exheap_ts" > "$d/exheap_ts.log"
+    if grep -v ' ok$' "$d/exheap_ts.log" | grep -v '^exheap:' >&2; then echo "exheap: FAIL" >&2; exit 1; fi
+    tail -n 1 "$d/exheap_ts.log"
 }
 cli() {
     W="$WRAP/p4b1.c"
