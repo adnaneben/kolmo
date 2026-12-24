@@ -442,6 +442,27 @@ One trap, found by bisection: setting `Node.aptoff` in `nodes_init()` for every 
 every decoder) changed the strong decoder's register allocation and cost it 5.6% more instructions; it is now set
 for the lean fast decoder only.
 
+### 7.3 Encoder counting pass and tried routes (lane W, CLAUDE 2026-12-24)
+
+`pjcyc` on the 33 block-sorted strings of `mkbwt.sh` (32 MiB blocks, 269,390,103 bytes), model alone, `-O3` as
+`build.sh`, minimum of three per string, whole-input totals, base (p4j-sf's model) and new back to back on a shared
+machine (load 3 to 7):
+
+| change | lite encode before | after | instructions/B |
+|---|---:|---:|---:|
+| `choose_depths()` counting pass without a branch per run (kept) | 43.21 c/B (11,639 Mc) | 41.90 (11,288 Mc) | 194.3 -> 193.5 |
+| `enc_code()` interval update by selects instead of the branch on the queued bit (dropped) | 42.43 | 47.39 | 193.6 -> 218.1 |
+
+The counting pass: lane D's loop branched once per run (`if (c != prev) ...`), which the predictor cannot know on
+block-sorted data (0.06 to 1 runs per byte). Every byte now adds (x[i] != x[i-1]) to its own value's cell, in four
+tables used in turn so that the adds inside a run do not wait on each other's stores; w[] and the run count are lane
+D's, so the trees and the bytes are unchanged (test.sh 13 of 13). Decode is untouched (62.5 c/B lite either way).
+
+The select form of the coder's interval update costs a dependent select on the coder's chain in every decision and
+more instructions; the branch it replaces is on a bit read from the queue 8 decisions after it was computed, and is
+cheaper even with its mispredictions. Coding two queued decisions per renormalisation check changes the bytes (the
+next step's range differs when a shift is postponed), so it was not tried.
+
 ## 8. Tests (`test.sh`, logs summarised in lanes/D.md)
 
 | Step | What | Normal build | AddressSanitizer + UBSan |
