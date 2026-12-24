@@ -2457,4 +2457,4 @@ pass. One-thread code: reduce_step() and encode_column_j() compile to the base's
 Measurement (load 12-49 all evening, so unproven by the brief's rule): 4T walls inside the A/A spread (2.2-4.8%) in
 three sessions; thread 0's one-thread byte-level sort time on 8 large files 296 -> 196 ms (min of 5, A/A 313), P5 join
 146 -> 128 ms (A/A 135); one thread: same bytes and peaks, cycles inside the A/A spread, instructions +0.04% to
-+0.06%. E1c can be switched off entirely by `pre_ring_on()` returning 0 if a quiet run shows it does not pay.
++0.06%. Late sessions at load 3.9-5.6: all three steps together 2.3-3.2% faster on fast and 2.7-4.2% on mix (4T, 30 files, three sessions in both orders, A/A 0.9-1.9%); E1a+E1b alone or E1c alone inside noise, so they are kept together. Indicative (load just above 4); about 4.28 s projected for quiet fast 4T (F2: 4.18 s, not reached). E1c can be switched off entirely by `pre_ring_on()` returning 0.
