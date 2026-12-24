@@ -132,6 +132,60 @@ typedef struct {
 } Level;
 
 #define INLINE static inline __attribute__((always_inline))
+/* CLAUDE 2026-12-24 (lane P0): ALLOCATION HELPERS OF THE SORTER, NO CHANGE OF BEHAVIOUR. Round 6 (plan/ROUND6.md,
+ * section 4) gives lane M1 the sorter's memory and lane E1 the threaded steps of sort_level(); both edit sort.c. So
+ * that neither has to touch the other's functions, every heap allocation of the sorter now goes through the helpers
+ * below, which call exactly what the code called before (calloc with the same total size, malloc, free):
+ *  - sx_alloc(bytes, zero) / sx_free(p, bytes): one buffer; zero = 1 is calloc(1, bytes), 0 is malloc(bytes). sx_free()
+ *    takes the buffer's byte count, unused today (free()), so that a later body (M1: mmap for large buffers) can
+ *    release it without a size table. Used for ls_sort()'s bucket starts `st` and par_new()'s window buffer `cw`.
+ *  - lvl_alloc(): a level's two bitmaps (types, lms) and its bucket array (count and cursor);
+ *  - lvl_count_drop() / lvl_count_again(): the integer levels free their bucket array while the child level sorts and
+ *    count it again afterwards (lane C's C8);
+ *  - lvl_free(): the three buffers at the end of sort_level();
+ *  - lvl_child_spare(): the free region handed to the child level (lane N's N1).
+ * Was: the same calls written out in sort_level(), ls_sort() and par_new()/par_free(). The helpers are always inlined;
+ * the sizes are those of the old calls (calloc(words, 8) is now calloc(1, 8 * words): the same bytes, zeroed; words
+ * <= 2^25 and alphabet < 2^31, so no product here can wrap a 64-bit size_t). M1 owns the helpers' bodies this round;
+ * their call sites stay where they are (ROUND6.md, "Rules common to all briefs"). */
+INLINE void *sx_alloc(size_t bytes,int zero) { return zero?calloc(1,bytes):malloc(bytes); }
+INLINE void sx_free(void *p,size_t bytes) { (void)bytes; free(p); }
+/* the bucket array's bytes: count and cursor, alphabet entries each (as calloc(alphabet, 2*sizeof(int32_t)) did) */
+INLINE size_t lvl_count_bytes(const Level *s) { return (size_t)s->alphabet*2*sizeof(int32_t); }
+INLINE size_t lvl_words(const Level *s) { return ((size_t)s->n+63)/64; }
+/* types, lms (words 64-bit words each, zeroed) and count (zeroed); the caller tests the three pointers (was
+ * sort_level(): s.types=calloc(words,...); s.lms=calloc(words,...); s.count=calloc(alphabet,8)) */
+INLINE void lvl_alloc(Level *s,size_t words) {
+    s->types=sx_alloc(words*sizeof *s->types,1);
+    s->lms=sx_alloc(words*sizeof *s->lms,1);
+    s->count=sx_alloc(lvl_count_bytes(s),1);
+}
+/* the integer level's bucket array is dropped while the child level sorts (was: free(s.count); s.count=NULL;
+ * s.cursor=NULL;) */
+INLINE void lvl_count_drop(Level *s) { sx_free(s->count,lvl_count_bytes(s)); s->count=NULL; s->cursor=NULL; }
+/* and allocated again, zeroed, for the recount; 0 when done, -1 when the allocation failed (was: s.count=calloc(...);
+ * if(!s.count) fail; s.cursor=s.count+s.alphabet;) */
+INLINE int lvl_count_again(Level *s) {
+    s->count=sx_alloc(lvl_count_bytes(s),1);
+    if(!s->count) return -1;
+    s->cursor=s->count+s->alphabet;
+    return 0;
+}
+/* the end of sort_level() (was: free(s.types); free(s.lms); free(s.count);); any of them may be NULL */
+INLINE void lvl_free(Level *s) {
+    size_t words=lvl_words(s);
+    sx_free(s->types,words*sizeof *s->types);
+    sx_free(s->lms,words*sizeof *s->lms);
+    sx_free(s->count,lvl_count_bytes(s));
+}
+/* the free region the child level inherits: this level's [m, n-m) of the order array when it is larger than the one
+ * this level inherited, else the inherited one (was in sort_level(): int32_t *csp=s.spare; size_t cns=s.nspare;
+ * if((size_t)(n-2*m)>cns) { csp=order+m; cns=(size_t)(n-2*m); }) */
+INLINE void lvl_child_spare(const Level *s,int32_t *order,int n,int m,int32_t **csp,size_t *cns) {
+    *csp=s->spare;
+    *cns=s->nspare;
+    if((size_t)(n-2*m)>*cns) { *csp=order+m; *cns=(size_t)(n-2*m); }
+}
 /* CLAUDE 2026-12-17 C5: wide is a literal at every call site after inlining. */
 INLINE int symbol(const Level *s,int i,const int wide) {
     return wide ? s->ids[i] : s->bytes[i];
@@ -387,7 +441,7 @@ size_t b4_sort_par_heap(int n,int threads) {
 static void par_free(Par *P) {
     if(!P) return;
     kolmo_crew_destroy(P->crew);
-    free(P->cw); free(P);
+    sx_free(P->cw,5*(size_t)P->win); free(P); /* CLAUDE 2026-12-24 (lane P0): was free(P->cw) */
 }
 /* NULL (one-thread sort) when threads < 2, n < K_MIN or anything cannot be allocated or started: the bytes are
  * the same either way. */
@@ -396,7 +450,7 @@ static Par *par_new(int n,int threads) {
     Par *P=calloc(1,sizeof *P);
     if(!P) return NULL;
     P->win=kwin(n);
-    P->cw=malloc(5*(size_t)P->win);
+    P->cw=sx_alloc(5*(size_t)P->win,0); /* CLAUDE 2026-12-24 (lane P0): was malloc(5*(size_t)P->win) */
     P->crew=kolmo_crew_create(threads<K_MAXT?threads:K_MAXT);
     if(!P->cw || !P->crew) { par_free(P); return NULL; }
     P->cx=(uint8_t *)(P->cw+P->win);
@@ -854,13 +908,14 @@ static int ls_sort(const int32_t *R,int m,int classes,int32_t *I,int32_t *V,uint
      * allocates nothing). The calloc stays only for a region too small. */
     int32_t *st;
     int own=N_LS_ST_CALLOC || (size_t)classes+1>2*nbig;
-    if(own) { st=calloc((size_t)classes+1,sizeof *st); if(!st) return 1; }
+    /* CLAUDE 2026-12-24 (lane P0): calloc and free of st through sx_alloc()/sx_free(), same size (was calloc(classes+1,4)) */
+    if(own) { st=sx_alloc(((size_t)classes+1)*sizeof *st,1); if(!st) return 1; }
     else { st=(int32_t *)(void *)big; memset(st,0,((size_t)classes+1)*sizeof *st); }
     /* bucket sort by the first symbol: st[c] = start of bucket c, then (after the placement) the start of c+1 */
     for(int i=0;i<m;i++) { if(i+H_PFN<m) __builtin_prefetch(&st[R[i+H_PFN]+1],1); st[R[i]+1]++; }
     int maxg=0;
     for(int c=0;c<classes;c++) { if(st[c+1]>maxg) maxg=st[c+1]; st[c+1]+=st[c]; }
-    if(maxg>N_BUF && (size_t)maxg>nbig) { if(own) free(st); return 1; }
+    if(maxg>N_BUF && (size_t)maxg>nbig) { if(own) sx_free(st,((size_t)classes+1)*sizeof *st); return 1; }
     for(int i=0;i<m;i++) {
         if(i+H_PFN<m) __builtin_prefetch(&st[R[i+H_PFN]]);
         I[st[R[i]]++]=i;
@@ -872,7 +927,7 @@ static int ls_sort(const int32_t *R,int m,int classes,int32_t *I,int32_t *V,uint
         V[i]=e-1;
         if(e-b==1) I[b]=-1;
     }
-    if(own) free(st);
+    if(own) sx_free(st,((size_t)classes+1)*sizeof *st);
     PROBE(P_CLASSIFY);
     uint64_t small[N_BUF];
     long long work=0,budget=(long long)N_LS_BUDGET*m;
@@ -1086,9 +1141,7 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
     if(n<=1) { if(n) order[0]=0; return 0; }
     /* CLAUDE 2026-12-17 C2/C4: two word bitmaps; frame.c encode_task() counts 2*8*ceil(n/64) bytes. */
     size_t words=((size_t)n+63)/64;
-    s.types=calloc(words,sizeof *s.types);
-    s.lms=calloc(words,sizeof *s.lms);
-    s.count=calloc((size_t)s.alphabet,2*sizeof(int32_t));
+    lvl_alloc(&s,words); /* CLAUDE 2026-12-24 (lane P0): was the three callocs of types, lms and count (see lvl_alloc()) */
     int result=-2;
     if(!s.types || !s.lms || !s.count) goto done;
     s.cursor=s.count+s.alphabet;
@@ -1235,23 +1288,22 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
              * order[0..m) with m <= n/2 <= N-n; so the buckets, and the suffix order, are the same as before
              * (equiv_test part 1 compares the suffix array with Codex's sorter). Cost: one pass over this
              * level's text (at most n/2 + n/4 + ... symbols in all). Byte level (alphabet 256): unchanged. */
-            if(wide) { free(s.count); s.count=NULL; s.cursor=NULL; }
+            if(wide) lvl_count_drop(&s); /* CLAUDE 2026-12-24 (lane P0): was free(s.count); s.count=NULL; s.cursor=NULL; */
             PROBE(P_REDUCED);
             /* CLAUDE 2026-12-18 (lane K) K1: the team goes down to the integer levels (.par) */
             /* CLAUDE 2026-12-18 (lane N) N1: prefix doubling instead of the recursion when R's symbols are nearly
              * unique (try_ls(); same suffix array). Otherwise the recursion as before, which now also inherits the
              * larger free region (this level's [m, n-m) or the inherited one) for the levels below it. */
-            int32_t *csp=s.spare;
-            size_t cns=s.nspare;
-            if((size_t)(n-2*m)>cns) { csp=order+m; cns=(size_t)(n-2*m); }
+            int32_t *csp;
+            size_t cns;
+            lvl_child_spare(&s,order,n,m,&csp,&cns); /* CLAUDE 2026-12-24 (lane P0): the same three lines, in a helper */
             int rc=try_ls(ids,m,classes,order,n,s.spare,s.nspare);
             /* CLAUDE 2026-12-24 (lane V) V1: .heads = this level's class bitmap (written by the naming above) */
             if(rc) rc=sort_ids((Level){.ids=ids,.n=m,.alphabet=classes,.par=s.par,.spare=csp,.nspare=cns,.heads=s.types},order);
             if(rc) { result=rc; goto done; }
             if(wide) {
-                s.count=calloc((size_t)s.alphabet,2*sizeof(int32_t));
-                if(!s.count) { result=-2; goto done; }
-                s.cursor=s.count+s.alphabet;
+                /* CLAUDE 2026-12-24 (lane P0): was s.count=calloc(...); if(!s.count) fail; s.cursor=s.count+s.alphabet; */
+                if(lvl_count_again(&s)) { result=-2; goto done; }
                 /* CLAUDE 2026-12-24 (lane V) V1: the recount reads the parent's class bitmap (counts_from_heads()), as
                  * the classification did; Codex's histogram of R stays for a level without it */
                 if(s.heads) counts_from_heads(s.heads,n,s.count,s.alphabet);
@@ -1317,9 +1369,7 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
     result=0;
 done:
     PROBE(P_FREE);
-    free(s.types);
-    free(s.lms);
-    free(s.count);
+    lvl_free(&s); /* CLAUDE 2026-12-24 (lane P0): was free(s.types); free(s.lms); free(s.count); */
     return result;
 }
 /* CLAUDE 2026-12-17 C5: the integer levels; the recursion goes through this out-of-line function so that

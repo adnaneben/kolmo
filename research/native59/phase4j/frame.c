@@ -31,6 +31,17 @@ static uint32_t read32(const uint8_t *p) {
 static void write32(uint8_t *p,uint32_t x) {
     for(int i=0;i<4;i++) p[i]=(uint8_t)(x>>(8*i));
 }
+/* CLAUDE 2026-12-24 (lane P0): ENCODER ALLOCATION HELPERS, NO CHANGE OF BEHAVIOUR. Every encoder-side allocation of
+ * variable size or of 1 MiB and more (the trials' buffers, the copy prefilter's dictionary, the sort-order buffer
+ * `big`/`order`, the KRANS scratch, P4B1's order and staging buffers, pack_j()'s and pack_limited()'s staging buffer
+ * and the self-check's copy) now goes through fz_alloc() / fz_calloc() / fz_free(), which call exactly malloc, calloc
+ * and free with the same arguments. fz_free() also takes the buffer's byte count (unused today) so that a later body
+ * can release large buffers by munmap without a size table (plan/ROUND6.md, lane M1 step 2: "no stale pages"). M1
+ * owns the bodies this round; the call sites stay where they are. Decoder allocations, the small fixed ones and lane
+ * RF's rg_alloc() (an mmap already) are not routed through them. Same bytes, same heap, same order of calls. */
+static inline __attribute__((always_inline)) void *fz_alloc(size_t size) { return malloc(size); }
+static inline __attribute__((always_inline)) void *fz_calloc(size_t count,size_t size) { return calloc(count,size); }
+static inline __attribute__((always_inline)) void fz_free(void *p,size_t size) { (void)size; free(p); }
 /* CLAUDE 2026-12-17 (lane B): two new fields. `trial` marks a block of policy B4_TRIAL: its mode is chosen by
  * trial() inside the encode job instead of by choose() in plan_encode(). `flat` is set by trial() when the
  * sample looked incompressible in every mode; such a block is then only offered to the long-copy prefilter and
@@ -654,9 +665,10 @@ static void trial_body(Block *b) {
     unsigned n=b->n;
     b->method=COLUMN; b->lag=0; b->flat=0;
     unsigned s=trial_sample_capped(n),k=TRIAL_CHUNKS,len=s/k; /* CLAUDE 2026-12-18 (lane P): P3; was trial_sample(n) */
-    uint8_t *buf=malloc(4*(size_t)s);
-    int32_t *order=malloc(4*(size_t)s+4);
-    if(!buf || !order) { free(buf); free(order); b->failed=1; return; }
+    /* CLAUDE 2026-12-24 (lane P0): fz_*, same sizes (was malloc/free) */
+    uint8_t *buf=fz_alloc(4*(size_t)s);
+    int32_t *order=fz_alloc(4*(size_t)s+4);
+    if(!buf || !order) { fz_free(buf,4*(size_t)s); fz_free(order,4*(size_t)s+4); b->failed=1; return; }
     uint8_t *smp=buf,*v=buf+s,*col=buf+2*(size_t)s,*dst=buf+3*(size_t)s;
     for(unsigned c=0;c<k;c++) {
         unsigned at=(unsigned)((uint64_t)(2*c+1)*n/(2*k))-len/2;
@@ -695,10 +707,10 @@ static void trial_body(Block *b) {
     else if(best==COLUMN && maybe_flat && (uint64_t)cost*32>=(uint64_t)s*31) b->flat=1;
 done:
     b->method=best; b->lag=lag;
-    free(buf); free(order);
+    fz_free(buf,4*(size_t)s); fz_free(order,4*(size_t)s+4);
     return;
 fail:
-    free(buf); free(order);
+    fz_free(buf,4*(size_t)s); fz_free(order,4*(size_t)s+4);
     b->failed=1;
 }
 /* CLAUDE 2026-12-17 B4 (lane B): the exact trial, for blocks of at most TRIAL_EXACT bytes. Each candidate is
@@ -730,7 +742,7 @@ static void exact_trial_body(Block *b) {
     if(n<64) { b->method=RAW; b->z=n; memcpy(b->out,b->in,n); return; } /* as choose(), then encode() */
     Stats st;
     stats(b->in,1,n,&st);
-    uint8_t *buf=malloc(2*(size_t)n);
+    uint8_t *buf=fz_alloc(2*(size_t)n); /* CLAUDE 2026-12-24 (lane P0): fz_* (was malloc/free) */
     if(!buf) { b->failed=1; return; }
     uint8_t *cur=buf,*alt=buf+n,*swap;
     Block best=attempt(b,COLUMN,0,n>=1024,cur),t;
@@ -757,10 +769,10 @@ static void exact_trial_body(Block *b) {
     b->coder=best.coder; /* CLAUDE 2026-12-17 (lane E): the coder the winner used (C_AUTO resolved) */
     b->esc=best.esc; /* CLAUDE 2026-12-17 (lane F): and its escapes (always 0 here: n <= TRIAL_EXACT) */
     memcpy(b->out,cur,best.z);
-    free(buf);
+    fz_free(buf,2*(size_t)n);
     return;
 fail:
-    free(buf);
+    fz_free(buf,2*(size_t)n);
     b->failed=1;
 }
 /* CLAUDE 2026-12-17 B2 (lane B): does the long-copy prefilter pay on this block? Codex's rule takes the reduced block
@@ -785,18 +797,19 @@ fail:
  * that the caller owns, used for red and dst (lane E's P4J2 path, copy_pays_j()). Same verdict either way. */
 static int copy_pays(const uint8_t *x,unsigned n,int32_t *order,uint8_t *col,uint8_t *scratch) {
     unsigned P=n<COPY_TRIAL?n:COPY_TRIAL;
-    uint32_t *dict=calloc(DICT,sizeof *dict);
-    uint8_t *red=scratch?scratch:malloc(P),*dst=scratch?scratch+P:malloc(P);
-    if(!dict || !red || !dst) { free(dict); if(!scratch) { free(red); free(dst); } return -1; }
+    /* CLAUDE 2026-12-24 (lane P0): fz_* (was calloc/malloc/free) */
+    uint32_t *dict=fz_calloc(DICT,sizeof *dict);
+    uint8_t *red=scratch?scratch:fz_alloc(P),*dst=scratch?scratch+P:fz_alloc(P);
+    if(!dict || !red || !dst) { fz_free(dict,DICT*sizeof *dict); if(!scratch) { fz_free(red,P); fz_free(dst,P); } return -1; }
     unsigned mp=reduce(x,P,red,dict,P);
-    free(dict);
+    fz_free(dict,DICT*sizeof *dict);
     int verdict=1;
     if(mp) {
         unsigned cp=column_cost(x,P,order,col,dst),cc=column_cost(red,mp,order,col,dst);
         if(!cp || !cc) verdict=-1;
         else verdict=(uint64_t)cc+cc/64+4<=cp;
     }
-    if(!scratch) { free(red); free(dst); }
+    if(!scratch) { fz_free(red,P); fz_free(dst,P); }
     return verdict;
 }
 /* ===== end of lane B's trial code; encode() below marks where it is used ===================================== */
@@ -836,10 +849,10 @@ static int copy_pays_j_body(const uint8_t *x,unsigned n,uint8_t *big) {
     /* copy_pays() with its own scratch (P4J1 has no 4n order buffer at this point; P is at most 128 KiB) */
     unsigned P=n<COPY_TRIAL?n:COPY_TRIAL;
     if(big) return copy_pays(x,n,(int32_t *)(void *)big,big+4*(size_t)P+4,big+5*(size_t)P+4);
-    int32_t *order=malloc(4*(size_t)P+4);
-    uint8_t *col=malloc(P);
+    int32_t *order=fz_alloc(4*(size_t)P+4); /* CLAUDE 2026-12-24 (lane P0): fz_* (was malloc/free) */
+    uint8_t *col=fz_alloc(P);
     int verdict=order && col?copy_pays(x,n,order,col,NULL):-1;
-    free(order); free(col);
+    fz_free(order,4*(size_t)P+4); fz_free(col,P);
     return verdict;
 }
 /* CLAUDE 2026-12-18 (lane P): P5, THE PREFILTER'S FIRST STEP OVERLAPS THE SAMPLED TRIAL (more than one thread only).
@@ -867,6 +880,11 @@ static void prefilter_args(const Block *b,unsigned *check,unsigned *cap,unsigned
     *at=(ReduceAt){.check=*check};
 }
 typedef struct { pthread_t th; Block *b; uint32_t *dict; ReduceAt at; unsigned cap,pause; int step; } PreRun;
+/* CLAUDE 2026-12-24 (lane P0): the heap of a prefilter ring that a later lane (plan/ROUND6.md, lane E1 step 2: the
+ * prefilter's hashes computed ahead on idle threads) may add to P5's pre-run; no such ring exists yet, so 0. It is
+ * already added once to encode_task()'s P5 term (the dictionary live during the trial) so that E1 changes only this
+ * body and encode_task() stays M1's alone. Same bound as before (+ 0). */
+static size_t pre_ring_heap(const Block *b) { (void)b; return 0; }
 static void *prerun_main(void *arg) {
     PreRun *p=(PreRun *)arg;
     p->step=reduce_step(&p->at,p->b->in,p->b->n,p->b->out,p->dict,p->cap,p->pause);
@@ -886,7 +904,7 @@ static void encode_column_j(Block *b) {
         bigsize=4*(size_t)n;
         if(((2*(size_t)n+63)&~(size_t)63)+pjm_state_bytes()>bigsize) bigsize=((2*(size_t)n+63)&~(size_t)63)+pjm_state_bytes();
         P4J_PROF_IN(PS_ALLOC);
-        big=malloc(bigsize);
+        big=fz_alloc(bigsize); /* CLAUDE 2026-12-24 (lane P0): fz_* (was malloc); every free of big below is fz_free(.., bigsize) */
         P4J_PROF_OUT();
         if(!big) { b->failed=1; return; }
     }
@@ -895,8 +913,8 @@ static void encode_column_j(Block *b) {
          * dictionary and state are taken over here. Was: always calloc and run below. */
         PreRun *pre=(PreRun *)b->pre;
         b->pre=NULL;
-        uint32_t *dict=pre?pre->dict:calloc(DICT,sizeof *dict);
-        if(!dict) { free(big); b->failed=1; return; }
+        uint32_t *dict=pre?pre->dict:fz_calloc(DICT,sizeof *dict); /* CLAUDE 2026-12-24 (lane P0): fz_*: pre->dict is fz_calloc'ed too (encode()) */
+        if(!dict) { fz_free(big,bigsize); b->failed=1; return; }
         /* as Codex's path: the frame's acceptance cap (C7) and, under the trial, lane B's prefix stop (B3) */
         /* CLAUDE 2026-12-18 (lane P): check, cap and pause now come from prefilter_args() (the same values) */
         unsigned check,cap,pause;
@@ -930,24 +948,24 @@ static void encode_column_j(Block *b) {
         if(step==0) { /* paused: B3 has passed; B2 decides whether the rest of the prefilter is worth running */
             pays=copy_pays_j(b->in,n,big);
             b2done=1;
-            if(pays<0) { free(dict); free(big); b->failed=1; return; }
+            if(pays<0) { fz_free(dict,DICT*sizeof *dict); fz_free(big,bigsize); b->failed=1; return; }
             P4J_PROF_IN(PS_PREFILTER);
             if(pays) step=reduce_step(&at,b->in,n,b->out,dict,cap,UINT32_MAX); /* CLAUDE 2026-12-18 (lane P): cap = n*7/8-4 */
             P4J_PROF_OUT();
         }
-        free(dict);
+        fz_free(dict,DICT*sizeof *dict);
         unsigned z=step==1?at.used:0;
         int take=pays && z && z+4<=n*7/8;
         /* lane B's B2 where it did not run above (no B3 below 256 KiB, or a copy that ended the block before n/8) */
         if(take && b2 && !b2done) {
             pays=copy_pays_j(b->in,n,big); /* CLAUDE 2026-12-17 (lane E): big added */
-            if(pays<0) { free(big); b->failed=1; return; }
+            if(pays<0) { fz_free(big,bigsize); b->failed=1; return; }
             take=pays;
         }
         if(take) {
             m=z; src=b->out; copied=1;
-            if(b->auto_mode>=3 && diffuse(src,m)) { free(big); b->method=COPIED; b->z=m; return; }
-        } else if(b->flat) { free(big); b->z=0; return; } /* lane B's B1: stored by the caller's RAW fallback */
+            if(b->auto_mode>=3 && diffuse(src,m)) { fz_free(big,bigsize); b->method=COPIED; b->z=m; return; }
+        } else if(b->flat) { fz_free(big,bigsize); b->z=0; return; } /* lane B's B1: stored by the caller's RAW fallback */
     }
     if(b->lag) { /* Codex's lane order, into b->out */
         P4J_PROF_IN(PS_LANE);
@@ -968,7 +986,9 @@ static void encode_column_j(Block *b) {
      * (C_RUNS) allocates exactly 4m bytes, as lane C. */
     size_t k=copied?2*(size_t)m:m,ws_at=(k+63)&~(size_t)63;
     /* with a PJM coder: big, max(4n, 2n_64 + state) >= max(4m, k_64 + state) bytes, allocated above */
-    int32_t *order=big?(int32_t *)(void *)big:malloc(4*(size_t)m);
+    /* CLAUDE 2026-12-24 (lane P0): fz_*: order is big (bigsize bytes) or its own 4m bytes (was malloc); ordersize is what fz_free() gets below */
+    size_t ordersize=big?bigsize:4*(size_t)m;
+    int32_t *order=big?(int32_t *)(void *)big:fz_alloc(4*(size_t)m);
     if(!order) { b->failed=1; return; }
     void *ws=b->coder?(void *)((uint8_t *)order+ws_at):NULL;
     unsigned R=j_rows(m),step=(m+R-1)/R;
@@ -978,7 +998,7 @@ static void encode_column_j(Block *b) {
     P4J_PROF_IN(PS_SORT);
     int sorted=b4_forward_col(src,order,(int)m,(int)step,b->rows,b->inner);
     P4J_PROF_OUT();
-    if(sorted) { free(order); b->failed=1; return; }
+    if(sorted) { fz_free(order,ordersize); b->failed=1; return; }
     uint8_t *col=(uint8_t *)order;
     /* CLAUDE 2026-12-17 (lane E): the column is coded by col_enc() with the block's coder (was runs_fast()); the
      * buffers, caps and fallbacks are unchanged; ws is the state's place in the order buffer (above). */
@@ -990,7 +1010,7 @@ static void encode_column_j(Block *b) {
         P4J_PROF_IN(PS_MODEL);
         unsigned coded=col_enc(col,m,coded_col,m,&b->coder,ws,&err,&esc,b->inner);
         P4J_PROF_OUT(); /* CLAUDE 2026-12-17 (lane R2): b->inner */
-        if(err) { free(order); b->failed=1; return; }
+        if(err) { fz_free(order,ordersize); b->failed=1; return; }
         if(coded && coded+4<m) {
             b->method=COPIED_COLUMN;
             write32(b->out,m);
@@ -1006,12 +1026,12 @@ static void encode_column_j(Block *b) {
         b->z=col_enc(col,m,b->out,m,&b->coder,ws,&err,&esc,b->inner); /* CLAUDE 2026-12-17 (lane R2): b->inner */
         P4J_PROF_OUT();
         b->esc=esc;
-        if(err) { free(order); b->failed=1; return; }
+        if(err) { fz_free(order,ordersize); b->failed=1; return; }
         b->nrows=R;
     }
     b->primary=b->nrows?(unsigned)b->rows[0]:0;
     P4J_PROF_IN(PS_ALLOC);
-    free(order);
+    fz_free(order,ordersize);
     P4J_PROF_OUT();
 }
 /* ===== end of lane C's encoder part =========================================================================== */
@@ -1040,19 +1060,19 @@ static void encode(void *ctx,int id,int worker) {
         if(b->j && b->inner>1 && b->auto_mode>=2) {
             unsigned check;
             prefilter_args(b,&check,&pre.cap,&pre.pause,&pre.at);
-            pre.dict=calloc(DICT,sizeof *pre.dict);
+            pre.dict=fz_calloc(DICT,sizeof *pre.dict); /* CLAUDE 2026-12-24 (lane P0): fz_* (was calloc/free) */
             started=pre.dict && !pthread_create(&pre.th,NULL,prerun_main,&pre);
-            if(!started) { free(pre.dict); pre.dict=NULL; }
+            if(!started) { fz_free(pre.dict,DICT*sizeof *pre.dict); pre.dict=NULL; }
         }
         trial(b);
         if(started) pthread_join(pre.th,NULL);
-        if(b->failed) { free(pre.dict); return; }
+        if(b->failed) { fz_free(pre.dict,DICT*sizeof *pre.dict); return; }
         if(started && b->j && !b->lag && (b->method==COLUMN || b->method==DIFFERENCE || b->method==COPIED_COLUMN))
             b->pre=&pre; /* taken over (and the dictionary freed) by encode_column_j() */
-        else if(started) { free(pre.dict); started=0; }
+        else if(started) { fz_free(pre.dict,DICT*sizeof *pre.dict); started=0; }
         if(started) {
             encode_after_trial(b);
-            if(b->pre) { free(pre.dict); b->pre=NULL; } /* not reached by encode_column_j() (a fallback path) */
+            if(b->pre) { fz_free(pre.dict,DICT*sizeof *pre.dict); b->pre=NULL; } /* not reached by encode_column_j() (a fallback path) */
             return;
         }
     }
@@ -1065,7 +1085,7 @@ static void encode_after_trial(Block *b) {
     if(b->method==STATIC || b->method==DELTA || b->method==MEAN) {
         P4J_PROF_IN(PS_KRANS);
         size_t bound=kolmo_krans_bound(n);
-        uint8_t *scratch=malloc(bound);
+        uint8_t *scratch=fz_alloc(bound); /* CLAUDE 2026-12-24 (lane P0): fz_* (was malloc/free) */
         if(!scratch) { b->failed=1; return; }
         const uint8_t *stream=b->in;
         if(b->method==MEAN) {
@@ -1079,7 +1099,7 @@ static void encode_after_trial(Block *b) {
         size_t wrote=kolmo_krans_compress(stream,n,scratch,bound);
         if(!wrote) b->failed=1;
         if(wrote<n) { memcpy(b->out,scratch,wrote); b->z=(unsigned)wrote; }
-        free(scratch);
+        fz_free(scratch,bound);
         P4J_PROF_OUT();
     } else if(b->method==DIRECT_RUN) {
         /* CLAUDE 2026-12-17: was runs(). CLAUDE 2026-12-17 (lane F): a P4J block codes in escape mode (runs.h),
@@ -1089,21 +1109,22 @@ static void encode_after_trial(Block *b) {
     } else if(b->method!=RAW) {
         /* CLAUDE 2026-12-17 (lane C): a P4J1 block takes the lower-memory column path with sampled rows */
         if(b->j) { encode_column_j(b); goto raw; }
-        int32_t *order=malloc(4*(size_t)n);
-        uint8_t *u=malloc(n);
-        if(!order || !u) { free(order); free(u); b->failed=1; return; }
+        /* CLAUDE 2026-12-24 (lane P0): fz_*: order (4n) and u (n), was malloc/free; every free below names its size */
+        int32_t *order=fz_alloc(4*(size_t)n);
+        uint8_t *u=fz_alloc(n);
+        if(!order || !u) { fz_free(order,4*(size_t)n); fz_free(u,n); b->failed=1; return; }
         const uint8_t *src=b->in;
         unsigned m=n;
         if(b->auto_mode>=2 && !b->lag && n>=1024) {
-            uint32_t *dict=calloc(DICT,sizeof *dict);
-            if(!dict) { b->failed=1; free(order); free(u); return; }
+            uint32_t *dict=fz_calloc(DICT,sizeof *dict);
+            if(!dict) { b->failed=1; fz_free(order,4*(size_t)n); fz_free(u,n); return; }
             /* CLAUDE 2026-12-17 C7: reduce() stops once its output can no longer pass the test below
              * (z+4<=n*7/8; n>=1024 here, so n*7/8-4 does not wrap); it then returns 0, as for "no gain".
              * CLAUDE 2026-12-17 B3 (lane B): under B4_TRIAL, blocks of at least 256 KiB also take the prefix
              * test at n/8 (copy.h, reduce_until()); other policies never do (check = UINT32_MAX). */
             unsigned check=b->trial && n>=(1u<<18)?n/8:UINT32_MAX;
             unsigned z=reduce_until(src,n,u,dict,n*7/8-4,check);
-            free(dict);
+            fz_free(dict,DICT*sizeof *dict);
             int take=z && z+4<=n*7/8;
             if(take) {
                 m=z;
@@ -1112,14 +1133,14 @@ static void encode_after_trial(Block *b) {
                  * the fair prefix trial says it pays (copy_pays(); order and u are free scratch here). */
                 if(b->trial && n<=COPY_TRIAL_MAX) {
                     int pays=copy_pays(b->in,n,order,u,NULL); /* CLAUDE 2026-12-17 (lane E): NULL added */
-                    if(pays<0) { b->failed=1; free(order); free(u); return; }
+                    if(pays<0) { b->failed=1; fz_free(order,4*(size_t)n); fz_free(u,n); return; }
                     if(!pays) { take=0; m=n; }
                 }
             }
             if(take) {
                 src=b->out;
                 if(b->auto_mode>=3 && diffuse(src,m)) {
-                    free(order); free(u);
+                    fz_free(order,4*(size_t)n); fz_free(u,n);
                     b->method=COPIED; b->z=m;
                     return;
                 }
@@ -1127,7 +1148,7 @@ static void encode_after_trial(Block *b) {
                 /* CLAUDE 2026-12-17 B1 (lane B): the trial found the block incompressible and the prefilter
                  * found no long repeats either: store it (RAW, by the fallback at the end of encode()) without
                  * sorting it. Policy 4 sorted and run-coded such blocks and then stored them anyway. */
-                free(order); free(u);
+                fz_free(order,4*(size_t)n); fz_free(u,n);
                 b->z=0;
                 goto raw;
             }
@@ -1140,12 +1161,12 @@ static void encode_after_trial(Block *b) {
         }
         int32_t primary=0;
         if(b4_forward(src,u,order,(int)m,LARGE,&primary,1)) b->failed=1;
-        free(order);
+        fz_free(order,4*(size_t)n);
         if(!b->failed && m!=n) {
             /* Keep the reduced bytes in out while trying the entropy stage
              * once in separate storage. The fallback never sorts again. */
-            uint8_t *alt=malloc(m);
-            if(!alt) { b->failed=1; free(u); return; }
+            uint8_t *alt=fz_alloc(m);
+            if(!alt) { b->failed=1; fz_free(u,n); return; }
             unsigned coded=(unsigned)runs_fast(u,NULL,m,alt,NULL,m); /* CLAUDE 2026-12-17: was runs() */
             if(coded && coded+4<m) {
                 b->method=COPIED_COLUMN;
@@ -1155,10 +1176,10 @@ static void encode_after_trial(Block *b) {
             } else {
                 b->method=COPIED; b->z=m; primary=0;
             }
-            free(alt);
+            fz_free(alt,m);
         } else if(!b->failed) b->z=(unsigned)runs_fast(u,NULL,n,b->out,NULL,n); /* CLAUDE 2026-12-17: was runs() */
         b->primary=(unsigned)primary;
-        free(u);
+        fz_free(u,n);
     }
 raw: /* CLAUDE 2026-12-17 (lane B): label for B1 above; the fallback itself is Codex's */
     /* CLAUDE 2026-12-17 (lane C): a P4J1 block's rows count against it (4 bytes each in its entry); P4B1 blocks
@@ -1421,7 +1442,7 @@ static size_t encode_task(const Block *b) {
         size_t s=trial_sample_capped((unsigned)n),sample=8*s+4+sorter_heap(s);
         /* CLAUDE 2026-12-18 (lane P): P5: with a thread share above 1 the prefilter's dictionary is live during the
          * trial (encode(), PreRun) */
-        if(b->inner>1) sample+=dict;
+        if(b->inner>1) sample+=dict+pre_ring_heap(b); /* CLAUDE 2026-12-24 (lane P0): + pre_ring_heap(b), 0 today */
         return sample>most?sample:most;
     }
     if(b->trial) {
@@ -1573,7 +1594,7 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
     if(cap>=tmax && cap-tmax>=n) base=out+tmax;
     else {
         if(need+n<need || need+n>budget) return 0;
-        tmp=malloc(n?n:1);
+        tmp=fz_alloc(n?n:1); /* CLAUDE 2026-12-24 (lane P0): fz_*: the staging buffer, n?n:1 bytes (was malloc/free) */
         if(!tmp) return 0;
         base=tmp;
     }
@@ -1620,18 +1641,18 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
     if(crc_par) pthread_join(crc.th,NULL);
     size_t table=HEADER,z;
     for(unsigned i=0;i<count;i++) {
-        if(jobs[i].failed) { free(tmp); return 0; }
+        if(jobs[i].failed) { fz_free(tmp,n?n:1); return 0; }
         table+=J_ENTRY+4*(size_t)jobs[i].nrows;
     }
     z=table;
     P4J_PROF_IN(PS_MOVE);
     for(unsigned i=0;i<count;i++) {
-        if(jobs[i].z>cap || z>cap-jobs[i].z) { free(tmp); P4J_PROF_OUT(); return 0; }
+        if(jobs[i].z>cap || z>cap-jobs[i].z) { fz_free(tmp,n?n:1); P4J_PROF_OUT(); return 0; }
         memmove(out+z,jobs[i].out,jobs[i].z);
         z+=jobs[i].z;
     }
     P4J_PROF_OUT();
-    free(tmp);
+    fz_free(tmp,n?n:1);
     /* CLAUDE 2026-12-17 (lane R2): the P4J2 layout is now written as version 5 (PJM stream version 2 columns,
      * j_magic()); was J_MAGIC2 (version 2) */
     /* CLAUDE 2026-12-18 (lane L): one representation per frame: a frame of policies 8-12 in which no block has a
@@ -1682,7 +1703,7 @@ static size_t pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,i
     unsigned count=(unsigned)((n+block-1)/block);
     size_t start=HEADER+count*ENTRY;
     if(cap<start) return 0;
-    uint8_t *tmp=malloc(n?n:1);
+    uint8_t *tmp=fz_alloc(n?n:1); /* CLAUDE 2026-12-24 (lane P0): fz_* (was malloc/free) */
     if(!tmp) return 0;
     for(unsigned i=0;i<count;i++) jobs[i].out=tmp+i*block;
     kolmo_par_for(threads,(int)count,encode,jobs);
@@ -1692,14 +1713,14 @@ static size_t pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,i
     write32(out+8,block);
     for(unsigned i=0;i<count;i++) {
         Block *b=jobs+i;
-        if(b->failed || b->z>cap-z) { free(tmp); return 0; }
+        if(b->failed || b->z>cap-z) { fz_free(tmp,n?n:1); return 0; }
         uint8_t *p=out+HEADER+i*ENTRY;
         write32(p,b->z|(b->method<<24));
         write32(p+4,b->primary|(b->lag<<24));
         memcpy(out+z,b->out,b->z);
         z+=b->z;
     }
-    free(tmp);
+    fz_free(tmp,n?n:1);
     write32(out+12,p4j_crc32c(check(out,z),src,n)); /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
     return z;
 }
@@ -1720,9 +1741,9 @@ size_t b4_pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int p
     P4J_PROF_OUT();
 #ifdef P4J_SELFCHECK
     if(z) {
-        uint8_t *back=malloc(n?n:1);
+        uint8_t *back=fz_alloc(n?n:1); /* CLAUDE 2026-12-24 (lane P0): fz_* (was malloc/free) */
         int bad=!back || b4_unpack(out,z,back,n,threads) || (n && memcmp(back,src,n));
-        free(back);
+        fz_free(back,n?n:1);
         if(bad) {
             fprintf(stderr,"P4J_SELFCHECK: the frame just written does not decode to its input (policy %d, threads %d, "
                     "n %zu, frame %zu bytes, magic %.3s version %u)\n",policy,threads,n,z,(const char *)out,out[3]);

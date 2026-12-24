@@ -2384,3 +2384,38 @@ Proofs (logs in `probes-rf/logs/`): `build.sh equiv` with the pinned totals (par
 part 5 26,335,271), suite, ttest with transform_big, heap with trial_heap and exheap, damage under ASan+UBSan
 (policies 7-12, both scales), model/test.sh 13 of 13 PASS, TSan at 4 and 8 threads on both of the guard's answers
 (webster and wa-48M cut, share10_33M and share100_48M one block): no report.
+
+## Lane P0, 2026-12-24 (round 6 prep commit): allocation helpers and dec_put_run() (same bytes, same code paths)
+
+CLAUDE 2026-12-24 (lane P0). Report `.../native-perf-20261217/lanes/P0.md`; plan `plan/ROUND6.md` section 3 "P0" and
+section 4 (function ownership). Base `claude/p4j-rf` ac4721c0. No behaviour change: every call is the one the code
+made before, at the same place, with the same sizes. Its purpose is that round 6's lanes M1, E1, D1 and D2 can each
+edit only their own functions.
+
+1. **sort.c**: static always-inlined helpers `sx_alloc(bytes, zero)` / `sx_free(p, bytes)` (calloc(1, bytes) or
+   malloc, and free; the byte count is unused today), `lvl_alloc()` (a level's types, lms and count), `lvl_count_drop()`
+   and `lvl_count_again()` (lane C's C8: the integer levels' bucket array freed during the child level, counted again
+   after it), `lvl_free()` (the end of sort_level()) and `lvl_child_spare()` (lane N's N1: the free region the child
+   inherits). sort_level(), ls_sort()'s `st` and par_new()/par_free()'s `cw` call them where they made the calls before.
+   Lane M1 owns the bodies this round; the call sites stay.
+2. **frame.c**: `fz_alloc()`, `fz_calloc()`, `fz_free(p, size)` (malloc, calloc, free) at every encoder-side
+   allocation of variable or >= 1 MiB size: trial_body(), exact_trial_body(), copy_pays(), copy_pays_j_body(),
+   encode_column_j() (`big`, the prefilter's dictionary, `order`, whose size is now kept in `ordersize`), encode()'s P5
+   dictionary, encode_after_trial() (KRANS scratch; P4B1's order, u, dictionary and alt), pack_j()'s and
+   pack_limited()'s staging buffer, the P4J_SELFCHECK copy. Every free names its allocation's byte count. Decoder
+   allocations, small fixed ones and lane RF's rg_alloc() are untouched. `pre_ring_heap(const Block *)` (returns 0,
+   lane E1's later prefilter ring) is added once to encode_task()'s P5 term: the bound is unchanged.
+3. **model/pjm.c**: seg_run()'s decoder run write (lane Q's 8-byte stores for lite, memset otherwise) moved byte for
+   byte (indentation only) into `PJM_INLINE dec_put_run(g, cur, L, preset)`, called from the same place (lane D1's
+   function this round; the rest of seg_run() is lane D2's).
+
+Object code (otool, addresses normalised): 112 of 117 functions of the bench binary identical to p4j-rf's; dec_lite,
+encode_after_trial, sort_bytes, sort_ids and try_ls differ in register allocation and argument set-up only (calloc(1,
+8w) instead of calloc(w, 8); in dec_lite the compiler forms the 8-byte store loop's bound differently once the write is
+its own function, which retires 0.29% fewer lite decode instructions). bench.py BENCH_REPS=3, one thread, 30 files, two
+sessions in opposite orders, A/A arm on every preset (rows `bench/rows-p4j-r6p0-s1.tsv`, `-s2.tsv`): same bytes and
+peaks for every preset; instructions -0.03% to -0.06% encode, -0.06% to +0.01% decode, except lite decode -0.29%;
+cycles within -0.41% .. +0.41% (strong encode -0.31%, auto decode +0.41% with identical decoder code: layout), all
+under the 0.6% rule. Proofs: panel_cmp against p4j-rf, policies 7-12, threads 1 and 4: ALL SAME (360); diffgen 0-399
+and R4G-verify's vgen (28): 5,136 cases, frames identical to p4j-rf, decoded exactly; `build.sh equiv` (six builds,
+incl. ASan+UBSan): part 6 15,549,277 / 7,005,801, part 5 26,335,271, unchanged; model/test.sh 13 of 13 PASS.

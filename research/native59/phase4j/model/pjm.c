@@ -1261,6 +1261,35 @@ PJM_INLINE int seg_begin(const Tables *S, Seg *g, const int preset, const int de
     return 0;
 }
 
+/* CLAUDE 2026-12-24 (lane P0): THE DECODER'S RUN WRITE, A FUNCTION OF ITS OWN. seg_run() wrote the decoded run
+ * (L copies of cur at g->x + g->at; L <= g->n - g->at was checked just before) inline; the same statements, byte for
+ * byte (only their indentation changed), now form this always-inlined function, called from the same place. Why:
+ * round 6 gives seg_run() to lane D2 and the run write to lane D1 (plan/ROUND6.md, section 4: D1 adds a sink here that
+ * also writes the inverse's links), and two lanes must not edit one function. No change of behaviour: PJM_INLINE is
+ * always_inline under GCC and Clang, so the decoder's loop is compiled from the same statements. */
+PJM_INLINE void dec_put_run(Seg *const g, const unsigned cur, const uint32_t L, const int preset) {
+    (void)preset; /* used by PJM_DEC_FILL8() below; PJM_DEC_FILL8 may be overridden (-D) by one that ignores it */
+    /* A constant-size 16-byte store for short runs was tried here and measured 1.5 instructions
+     * per byte WORSE in every preset on the development subset (DESIGN.md, "Rejected"). */
+    /* CLAUDE 2026-12-17 (lane G): two 8-byte stores for runs of at most 16 bytes instead of memset were
+     * measured again in cycles: within the noise (lite -2%, mix +2%, fast +1.5%); not kept. */
+    if (PJM_DEC_FILL8(preset)) {
+        /* CLAUDE 2026-12-18 (lane Q): the run is written by 8-byte stores of the repeated symbol, which may
+         * run past the run's end but never past the segment's (room): those bytes belong to later runs and
+         * are overwritten by them. The last few bytes of a segment are written one at a time. This replaces
+         * a call of memset() per run (a call, its size dispatch, and the spills around the call in this
+         * loop). Same bytes. */
+        uint8_t *const d = g->x + g->at;
+        const size_t room = g->n - g->at;
+        const uint64_t pat = (uint64_t)cur * 0x0101010101010101ull;
+        size_t i = 0;
+        for (; i < L && room - i >= 8; i += 8) memcpy(d + i, &pat, 8);
+        for (; i < L; i++) d[i] = (uint8_t)cur;
+    } else {
+        memset(g->x + g->at, (int)cur, L);
+    }
+}
+
 /* One run. Returns 0 when the segment goes on, 1 when it is covered, -1 for a malformed stream. */
 PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec) {
     /* CLAUDE 2026-12-17 (lane G): works on the caller's Seg directly. A copy here (lane G's first version) was
@@ -1307,25 +1336,8 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
         if (dec) {
             L = v;
             if (L > g->n - g->at) return -1;
-            /* A constant-size 16-byte store for short runs was tried here and measured 1.5 instructions
-             * per byte WORSE in every preset on the development subset (DESIGN.md, "Rejected"). */
-            /* CLAUDE 2026-12-17 (lane G): two 8-byte stores for runs of at most 16 bytes instead of memset were
-             * measured again in cycles: within the noise (lite -2%, mix +2%, fast +1.5%); not kept. */
-            if (PJM_DEC_FILL8(preset)) {
-                /* CLAUDE 2026-12-18 (lane Q): the run is written by 8-byte stores of the repeated symbol, which may
-                 * run past the run's end but never past the segment's (room): those bytes belong to later runs and
-                 * are overwritten by them. The last few bytes of a segment are written one at a time. This replaces
-                 * a call of memset() per run (a call, its size dispatch, and the spills around the call in this
-                 * loop). Same bytes. */
-                uint8_t *const d = g->x + g->at;
-                const size_t room = g->n - g->at;
-                const uint64_t pat = (uint64_t)cur * 0x0101010101010101ull;
-                size_t i = 0;
-                for (; i < L && room - i >= 8; i += 8) memcpy(d + i, &pat, 8);
-                for (; i < L; i++) d[i] = (uint8_t)cur;
-            } else {
-                memset(g->x + g->at, (int)cur, L);
-            }
+            /* CLAUDE 2026-12-24 (lane P0): the run's write moved, byte for byte, into dec_put_run() (above seg_run()) */
+            dec_put_run(g, cur, L, preset);
         }
     }
     const unsigned lcls = len_class(L);
