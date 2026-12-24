@@ -530,6 +530,11 @@ typedef struct Par {
     int64_t part[K_MAXT],base[K_MAXT];         /* per-thread counts and their exclusive prefix sums */
     int kind[K_MAXT],run[K_MAXT];              /* pclassify(): type at each chunk's end, end of the run there */
     int classes,m,bad;                         /* written by thread 0 between two barriers, read after */
+    /* CLAUDE 2026-12-24 (lane E1) E1b: the threaded compaction (pcomp_job()): slots per group of buckets, each thread's
+     * first group (gb[t] .. gb[t+1]-1 are thread t's), the start of its slot range (w0), and the wave in which it
+     * moves its boundaries down to their final place */
+    int64_t gsum[64],gstart[65],w0[K_MAXT];
+    int gb[K_MAXT+1],wave[K_MAXT],waves;
 } Par;
 INLINE int ksplit(int lo,int hi,int t,int T) { return lo+(int)((int64_t)(hi-lo)*t/T); }
 /* the largest window of a threaded sweep: n/64 slots, at least 64 Ki and at most 512 Ki (measured: windows of 64 Ki
@@ -925,6 +930,146 @@ static void pmap_job(void *ctx,int t,int T,kolmo_team *tm) {
 static void pmap(Level *s,int32_t *order,int m,size_t words,int mapback) {
     Map c={.s=s,.order=order,.m=m,.words=words,.mapback=mapback};
     kolmo_crew_run(s->par->crew,s->par->T,pmap_job,&c);
+}
+/* ---- CLAUDE 2026-12-24 (lane E1) E1a: the reduced text on the team (pred) ----
+ * Why: at four threads the reduced text (the names of the boundaries in text order, written to order[n-m..n) for the
+ * level below) was built by thread 0 alone while the team waited: 68 ms of the 30 panel files' fast encode at the byte
+ * level and 24 ms at the integer levels (timeline probe, lanes/E1.md step 0; machine under load). The one-thread code
+ * walks the boundary bitmap from the top and writes ids[--k] = order[m + i/2] in place: name slots (order[m..m+n/2))
+ * and the destination (order[n-m..n)) can overlap when m > n/4, and the descending order is what makes the in-place
+ * walk safe; split over threads it would not be. So two passes, with a barrier between them:
+ *  1. each thread takes a range of bitmap words, counts its boundaries (popcount), and after a prefix sum of the
+ *     per-thread counts (the boundaries' ranks, as pmap_job() does for the map-back) writes the name of its k-th
+ *     boundary to order[k]. order[0..m) is free at this point: it held the sorted boundaries, which only the naming
+ *     read, and the level below (or try_ls()) overwrites it with the reduced suffix array before reading it. Reads
+ *     (order[m..m+n/2)) and writes (order[0..m)) do not meet;
+ *  2. each thread copies its share of order[0..m) to order[n-m..n) (disjoint ranges: m <= n/2).
+ * Same reduced text, same values everywhere the level below or the map-back reads (order[0..m) is garbage either way
+ * when the child starts). Cost: m more 4-byte writes and reads than the one-thread walk, on T threads. The reduced
+ * text is SA-IS's (G. Nong, S. Zhang, W. H. Chan, "Two efficient algorithms for linear time suffix array
+ * construction", IEEE Trans. Computers 2011); the per-thread count and exclusive prefix sum is the usual parallel
+ * pack, as in lane K's pmap_job(). */
+typedef struct { Level *s; int32_t *order; int m; size_t words; } Red;
+static void pred_job(void *ctx,int t,int T,kolmo_team *tm) {
+    Red *c=ctx;
+    Level *s=c->s;
+    Par *P=s->par;
+    int32_t *order=c->order;
+    const int n=s->n,m=c->m,W=(int)c->words;
+    int wa=ksplit(0,W,t,T),wb=ksplit(0,W,t+1,T);
+    int64_t k=0;
+    for(int w=wa;w<wb;w++) k+=__builtin_popcountll(s->lms[w]);
+    P->part[t]=k;
+    kolmo_team_barrier(tm);
+    if(!t) { int64_t z=0; for(int u=0;u<T;u++) { P->base[u]=z; z+=P->part[u]; } }
+    kolmo_team_barrier(tm);
+    int kk=(int)P->base[t];
+    for(int w=wa;w<wb;w++) for(uint64_t b=s->lms[w];b;b&=b-1) {
+        int i=(w<<6)+__builtin_ctzll(b);
+        order[kk++]=order[m+i/2];
+    }
+    kolmo_team_barrier(tm);  /* every name is read before order[n-m..n) is written */
+    int ja=ksplit(0,m,t,T),jb=ksplit(0,m,t+1,T);
+    memcpy(order+n-m+ja,order+ja,(size_t)(jb-ja)*sizeof *order);
+}
+static void pred(Level *s,int32_t *order,int m,size_t words) {
+    Red c={.s=s,.order=order,.m=m,.words=words};
+    kolmo_crew_run(s->par->crew,s->par->T,pred_job,&c);
+}
+/* ---- CLAUDE 2026-12-24 (lane E1) E1b: the compaction after the first induction on the team (pcomp) ----
+ * Why: at four threads the compaction (C3/H4/N6: the small-type tail of every bucket is scanned and the boundaries,
+ * FLAG clear, are packed to order[0..m) in bucket order) ran on thread 0 alone: 28 ms of the 30 panel files' fast
+ * encode at the byte level and 39 ms at the integer levels (lanes/E1.md step 0, machine under load). The one-thread
+ * loop compacts in place (k <= i); cut into thread ranges, a thread's writes could land on slots that a thread with
+ * a lower range has not read yet. So:
+ *  0. the buckets are cut into G = 64 groups of equal bucket count; each thread sums the slots (count[c]) of its share
+ *     of the groups; thread 0 turns the sums into group starts and gives each thread a run of whole groups holding
+ *     about n/T slots (slot ranges [w0_t, w0_{t+1}) in bucket order);
+ *  1. each thread runs the one-thread loop on its own buckets, compacting into the start of its own range (k starts
+ *     at w0_t <= every slot it reads, so it never overtakes its reads, and it touches no other thread's slots), and
+ *     counts its boundaries cnt_t (and lc[c] per bucket at the byte level, as the one-thread loop);
+ *  2. thread 0 sets base_t = cnt_0 + .. + cnt_{t-1} (the final place of thread t's run; base_{t+1} <= w0_{t+1}, as
+ *     every boundary is a slot) and a WAVE per thread: wave_t = 1 + the largest wave of a lower thread u whose run
+ *     [w0_u, w0_u + cnt_u) meets thread t's destination [base_t, base_t + cnt_t), else 0. A higher thread's run never
+ *     meets it (it starts at or above base_{t+1}). The threads then move their runs down (memmove) wave by wave, with
+ *     a barrier after each wave: a run is read before any destination that meets it is written.
+ * Result: order[0..m) holds the same boundaries in the same order, lc[] the same counts, k == m is checked as before;
+ * the slots above m hold other garbage than the one-thread loop leaves there, which nothing reads (the naming writes
+ * the name slots, and order[m..n) is cleared before the final seeding). Typically only the first wave or two move
+ * anything (on text the first thread's run meets the second's destination). */
+typedef struct { Level *s; int32_t *order; int32_t *lc; int wide; } Cmp;
+static void pcomp_job(void *ctx,int t,int T,kolmo_team *tm) {
+    Cmp *c=ctx;
+    Level *s=c->s;
+    Par *P=s->par;
+    int32_t *order=c->order,*cnt=s->count,*cur=s->cursor,*lc=c->lc;
+    const int A=s->alphabet,G=64;
+    /* 0. slots per group, then the threads' group runs */
+    for(int g=ksplit(0,G,t,T);g<ksplit(0,G,t+1,T);g++) {
+        int64_t z=0;
+        for(int x=ksplit(0,A,g,G);x<ksplit(0,A,g+1,G);x++) z+=cnt[x];
+        P->gsum[g]=z;
+    }
+    kolmo_team_barrier(tm);
+    if(!t) {
+        int64_t z=0;
+        for(int g=0;g<G;g++) { P->gstart[g]=z; z+=P->gsum[g]; }
+        P->gstart[G]=z;
+        int g=0;
+        P->gb[0]=0;
+        for(int u=1;u<T;u++) {
+            int64_t want=z*u/T;
+            while(g<G && P->gstart[g]<want) g++;
+            P->gb[u]=g;
+        }
+        P->gb[T]=G;
+    }
+    kolmo_team_barrier(tm);
+    /* 1. the one-thread loop on this thread's buckets, compacting into the start of its own range */
+    int ca=ksplit(0,A,P->gb[t],G),cb=ksplit(0,A,P->gb[t+1],G);
+    int64_t w0=P->gstart[P->gb[t]];
+    int k=(int)w0,end=(int)w0;
+    for(int x=ca;x<cb;x++) {
+        end+=cnt[x];
+        int k0=k;
+        for(int i=cur[x];i<end;i++) {
+            int v=order[i];
+            order[k]=v;
+            k+=!(v&FLAG);
+        }
+        if(!c->wide) lc[x]=k-k0;
+    }
+    P->w0[t]=w0;
+    P->part[t]=k-w0;
+    kolmo_team_barrier(tm);
+    /* 2. destinations and waves */
+    if(!t) {
+        int64_t z=0;
+        P->waves=0;
+        for(int u=0;u<T;u++) {
+            P->base[u]=z;
+            int w=0;
+            for(int v=0;v<u;v++)
+                if(P->part[u] && P->part[v] && P->w0[v]<z+P->part[u] && z<P->w0[v]+P->part[v] && P->wave[v]+1>w)
+                    w=P->wave[v]+1;
+            P->wave[u]=w;
+            if(w+1>P->waves) P->waves=w+1;
+            z+=P->part[u];
+        }
+        P->m=(int)z;
+    }
+    kolmo_team_barrier(tm);
+    for(int w=0;w<P->waves;w++) {
+        if(P->wave[t]==w && P->part[t] && P->base[t]!=P->w0[t])
+            memmove(order+P->base[t],order+P->w0[t],(size_t)P->part[t]*sizeof *order);
+        kolmo_team_barrier(tm);
+    }
+}
+/* returns the number of boundaries found (the caller checks it against m) */
+static int pcomp(Level *s,int32_t *order,int32_t *lc,int wide) {
+    Cmp c={.s=s,.order=order,.lc=lc,.wide=wide};
+    kolmo_crew_run(s->par->crew,s->par->T,pcomp_job,&c);
+    return s->par->m;
 }
 /* CLAUDE 2026-12-18 (lane K) K1: end of the threaded section. */
 /* ====================================================================================================================
@@ -1323,6 +1468,10 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         /* CLAUDE 2026-12-18 (lane N) N2: lc[c] = number of boundaries whose first byte is c (byte level only), for
          * the block seeding of the final induction below */
         int32_t lc[256];
+        /* CLAUDE 2026-12-24 (lane E1) E1b: with a thread team the compaction runs on it (pcomp(): same boundaries in
+         * the same order in order[0..m), same lc[]); was always the one-thread loop below */
+        if(s.par) k=pcomp(&s,order,lc,wide);
+        else
         for(int c=0;c<s.alphabet;c++) {
             end+=s.count[c];
             if(!wide) lc[c]=k;
@@ -1378,6 +1527,10 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         PROBE(P_NAMING);
         if(classes<m) {
             int32_t *ids=order+n-m;
+            /* CLAUDE 2026-12-24 (lane E1) E1a: with a thread team the reduced text is built by pred() (two passes on
+             * the team, same text; see pred_job()). Was: always the one-thread walk below. */
+            if(s.par) { pred(&s,order,m,words); k=0; }
+            else {
             k=m;
             /* CLAUDE 2026-12-17 C2: descending bit walk, same reduced text as Codex's loop. */
             for(size_t w=words;w--;) for(uint64_t b=s.lms[w];b;) {
@@ -1386,6 +1539,7 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
                 int i=(int)(w<<6)+bit;
                 ids[--k]=order[m+i/2];
             }
+            } /* CLAUDE 2026-12-24 (lane E1): end of the one-thread walk */
             /* CLAUDE 2026-12-17 C8 (lane C): on the integer levels the bucket array (count and cursor, 8 bytes per
              * class) is freed while the next level sorts, and counted again afterwards. Before, every level's
              * array stayed live during all deeper levels, so the sorter's peak was the sum of them; now it is the

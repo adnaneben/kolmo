@@ -117,7 +117,85 @@ static inline uint32_t tag64(const uint8_t *p) {
     uint64_t v=(ld64(p)^ld64(p+MIN_COPY-8)*UINT64_C(0xff51afd7ed558ccd))*UINT64_C(0x9E3779B97F4A7C15);
     return (uint32_t)(v>>(64-(32-TAG_SHIFT)))<<TAG_SHIFT;
 }
+/* CLAUDE 2026-12-24 (lane E1) E1c: THE PREFILTER RING (ROUND6.md lane E1 step 2; same output). The copy prefilter is
+ * the context-hash prefilter of an LZP-like coder (C. Bloom, "LZP: a new data compression algorithm", DCC 1996): at
+ * every position the slot of the 6 bytes before it (hash6(), with the multiplicative hashing of slot_of(): Knuth,
+ * TAOCP vol. 3, section 6.4) and the tag of the 64 bytes at it (tag64()) are computed, then the slot is read and
+ * written. Slot and tag are pure functions of the input bytes; only the dictionary is sequential. At four threads
+ * P5 runs the prefilter's first step on its own thread during the trial, and on several panel files the trial ends
+ * long before it (AppleGothic: trial 0.5 ms, prefilter 22 ms), so thread 0 waits (lanes/E1.md step 0: 157 ms over
+ * the 30 files) while the other threads of the block's share are idle. Now helper threads (frame.c, encode(): up to
+ * two, and thread 0 after its trial) compute slot | tag for chunks of PRE_CHUNK positions ahead of the prefilter
+ * into a ring of PRE_CHUNKS chunks; reduce_step_ring() reads them instead of computing them (probes-e1/ring.c: that
+ * loop is 29-47% faster on the panel). An entry is slot_of(hash6(x+p-6)) | tag64(x+p): the slot (< 2^17 = DICT) in
+ * the low bits, the tag in bits 26-31, exactly the values the fast loop computes, so every slot read and write,
+ * every candidate and every output byte is the same.
+ * Protocol (C11 atomics; the consumer never waits):
+ *  - a helper claims chunk k (next, fetch-add; each chunk is claimed once), waits until the ring slot k % PRE_CHUNKS
+ *    is free (the chunk k - PRE_CHUNKS before it marked done, ready[s] == k - PRE_CHUNKS + 1, and the prefilter past
+ *    it, cur > k - PRE_CHUNKS), fills it unless the prefilter is already past chunk k, and marks it done:
+ *    ready[s] = k + 1 (release). Waits give up when stop is set;
+ *  - the prefilter, on entering chunk k, publishes cur = k (release: it reads no lower chunk again), and uses the
+ *    chunk only if ready[s] == k + 1 (acquire); otherwise it runs lane P's loop on that chunk as before, computing
+ *    the values itself. So a slow or absent helper costs nothing but the chunk-end exits, and no thread count can
+ *    change a value. A chunk marked done but skipped (the prefilter had passed it) is never read: cur only grows.
+ *  - frame.c sets stop when the prefilter step has returned, then joins the helpers and frees the ring. */
+#include <stdatomic.h>
+#include <sched.h>
+enum { PRE_CHUNK=4096, PRE_CHUNKS=32 };
+typedef struct {
+    const uint8_t *x;
+    unsigned n,fast_end;                /* positions p with 6 <= p < fast_end have entries (the fast loop's range) */
+    uint32_t *e;                        /* PRE_CHUNKS * PRE_CHUNK entries (frame.c, pre_ring_heap()) */
+    atomic_uint next,cur;               /* next chunk to claim; the prefilter's current chunk */
+    atomic_int stop;
+    atomic_uint ready[PRE_CHUNKS];      /* k + 1 once chunk k is done with ring slot k % PRE_CHUNKS; 0 at the start */
+} PreRing;
+static inline void pre_ring_init(PreRing *g,const uint8_t *x,unsigned n,uint32_t *e) {
+    g->x=x; g->n=n; g->fast_end=n>=MIN_COPY?n-MIN_COPY+1:0; g->e=e;
+    atomic_init(&g->next,0); atomic_init(&g->cur,0); atomic_init(&g->stop,0);
+    for(int s=0;s<PRE_CHUNKS;s++) atomic_init(&g->ready[s],0);
+}
+/* a helper: fill chunks until they run out or stop is set */
+static inline void pre_ring_help(PreRing *g) {
+    const uint8_t *x=g->x;
+    for(;;) {
+        unsigned k=atomic_fetch_add_explicit(&g->next,1,memory_order_relaxed);
+        if((uint64_t)k*PRE_CHUNK>=g->fast_end) return;
+        unsigned s=k%PRE_CHUNKS;
+        if(k>=PRE_CHUNKS) /* the slot's previous chunk done, and the prefilter past it */
+            while(atomic_load_explicit(&g->ready[s],memory_order_acquire)!=k-PRE_CHUNKS+1 ||
+                  atomic_load_explicit(&g->cur,memory_order_acquire)<=k-PRE_CHUNKS) {
+                if(atomic_load_explicit(&g->stop,memory_order_relaxed)) return;
+                sched_yield();
+            }
+        if(atomic_load_explicit(&g->stop,memory_order_relaxed)) return;
+        if(atomic_load_explicit(&g->cur,memory_order_relaxed)<=k) {
+            unsigned lo=k*PRE_CHUNK,hi=lo+PRE_CHUNK,off=lo;
+            if(hi>g->fast_end) hi=g->fast_end;
+            if(lo<6) lo=6;
+            uint32_t *pb=g->e+(size_t)s*PRE_CHUNK;
+            if(lo<hi) {
+                uint32_t a=hash6(x+lo-6);
+                for(unsigned p=lo;p<hi;p++) {
+                    pb[p-off]=slot_of(a)|tag64(x+p);
+                    a=roll6(a,x[p-6],x[p]);
+                }
+            }
+        }
+        atomic_store_explicit(&g->ready[s],k+1,memory_order_release);
+    }
+}
+/* CLAUDE 2026-12-24 (lane E1) E1c: reduce_step() is now reduce_step_ring() without a ring (ring = NULL: the code of
+ * the ring is not compiled into that copy); the prefilter thread of P5 passes its ring. */
+static inline __attribute__((always_inline)) int reduce_step_ring(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,
+                                                                  uint32_t *dict,unsigned cap,unsigned pause,PreRing *ring);
 static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32_t *dict,unsigned cap,unsigned pause) {
+    return reduce_step_ring(r,x,n,z,dict,cap,pause,NULL);
+}
+static inline __attribute__((always_inline)) int reduce_step_ring(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,
+                                                                  uint32_t *dict,unsigned cap,unsigned pause,PreRing *ring) {
+    unsigned rk=UINT32_MAX; /* CLAUDE 2026-12-24 (lane E1) E1c: the chunk last published as cur */
     unsigned i=r->i,used=r->used,check=r->check; /* CLAUDE 2026-12-18 (lane R4F): strict removed (P1, see ReduceAt) */
     uint32_t a=r->a;
     int valid=r->valid;
@@ -156,6 +234,54 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
              * runs its tests as before; the loop below handles every position the fast loop does not. */
             unsigned stop=fast_end<check?fast_end:check;
             if(stop>pause) stop=pause;
+            /* CLAUDE 2026-12-24 (lane E1) E1c: with a ring, one chunk at a time: publish the chunk, and if a helper
+             * has filled it, run the loop below with the slot and tag read from the ring (the same values); else
+             * lane P's loop runs to the chunk's end as before. Positions, outputs and exits as in lane P's loop. */
+            if(ring) {
+                unsigned k=i/PRE_CHUNK,ce=(k+1)*PRE_CHUNK;
+                if(k!=rk) { atomic_store_explicit(&ring->cur,k,memory_order_release); rk=k; }
+                if(stop>ce) stop=ce;
+                if(tags && i<stop && used<=lim &&
+                   atomic_load_explicit(&ring->ready[k%PRE_CHUNKS],memory_order_acquire)==k+1) {
+                    const uint32_t *pb=ring->e+(size_t)(k%PRE_CHUNKS)*PRE_CHUNK;
+                    const unsigned off=k*PRE_CHUNK;
+                    unsigned delta=used-i,end=stop-i<=lim-used?stop:i+(lim-used)+1;
+                    int copied=0;
+                    for(;;) {
+                        uint32_t en=pb[i-off];
+                        unsigned h=en&(DICT-1);
+                        uint32_t e=dict[h],t=en&~pmask;
+                        dict[h]=i|t;
+                        unsigned back=e&pmask;
+                        if(back && (e&~pmask)==t && ld64(x+back+MIN_COPY-8)==ld64(x+i+MIN_COPY-8) && x[back]==x[i]) {
+                            unsigned len=match_len(x+back,x+i,n-i);
+                            if(len>=MIN_COPY) {
+                                used=i+delta;
+                                z[used++]=ESCAPE;
+                                unsigned v=len-MIN_COPY+1;
+                                while(v>=128) { z[used++]=(uint8_t)(128|(v&127)); v>>=7; }
+                                z[used++]=(uint8_t)v;
+                                i+=len;
+                                copied=1;
+                                break;
+                            }
+                        }
+                        uint8_t c=x[i];
+                        z[i+delta]=c;
+                        i++;
+                        if(c==ESCAPE) {
+                            z[i+delta]=0;
+                            delta++;
+                            unsigned u=i+delta;
+                            end=u>lim?i:stop-i<=lim-u?stop:i+(lim-u)+1;
+                        }
+                        if(i>=end) break;
+                    }
+                    if(!copied) used=i+delta;
+                    valid=0; /* the rolling hash was not kept here: the top of the loop recomputes it */
+                    continue;
+                }
+            }
             if(tags && i<stop && used<=lim) {
                 /* CLAUDE 2026-12-24 (lane W): W2, FEWER INSTRUCTIONS PER LITERAL in lane P's loop (same slots, tags,
                  * candidates, copies and output bytes; same exits). Lane P's loop kept `used` and tested i < stop and

@@ -2491,3 +2491,42 @@ rows `bench/rows-p4j-m1.tsv`, `-rev.tsv`): same bytes; encode instructions +0.07
 decode unchanged; pooled encode cycles -0.67% .. +1.02%, every session's difference inside that session's A/A spread
 except auto in one session, which the other contradicts. Load1 was 17-32 in both sessions: by the rules the cycle
 comparison is UNPROVEN; re-run in a quiet window.
+
+## Lane E1, 2026-12-24 (round 6): the four-thread encode critical path (same frames)
+
+CLAUDE 2026-12-24 (lane E1). Report `.../native-perf-20261217/lanes/E1.md`; plan `plan/ROUND6.md` section 3 "Lane E1"
+and section 4 (ownership). Base `claude/p4j-r6p0` 8cd0cc35. Frames byte-identical to the base at every policy and
+thread count. The measured keep/drop decision of each step is in E1.md.
+
+0. **Step 0, probes only** (`probes-e1/`): a per-thread timeline of the four-thread encoder and decoder (tl.h, tl.c,
+   tl.sh, tl.py, step0.py: forced-include probe on scratch copies; no codec file edited), the integer levels' K1 window
+   lengths (winprobe.sh), the prefilter with precomputed slots and tags (ring.c). Decisions in E1.md: steps 1 and 2
+   go, step 3 (integer levels on the team) and step 4 no-go.
+1. **E1a, sort.c**: the reduced text on the team (`pred()`, `pred_job()`): per-thread popcounts of the boundary bitmap,
+   prefix sum, each thread writes its boundaries' names to order[k] (free at that point), barrier, parallel copy to
+   order[n-m..n). Was: thread 0's descending in-place bit walk. Same reduced text.
+2. **E1b, sort.c**: the compaction after the first induction on the team (`pcomp()`, `pcomp_job()`, Par fields gsum,
+   gstart, w0, gb, wave, waves): buckets cut into 64 groups, thread ranges of whole groups by slot count, each thread
+   compacts its own buckets into the start of its range (lc[] per bucket at the byte level), then the runs move down
+   to their final place in waves ordered so that no run is overwritten before it is read. Same boundaries, same
+   order, same lc[]. Was: thread 0's in-place loop.
+3. **E1c, copy.h and frame.c**: the prefilter ring (`PreRing`, `pre_ring_init()`, `pre_ring_help()`,
+   `reduce_step_ring()`; reduce_step() is now reduce_step_ring(.., NULL), the same code). During P5 up to two helper
+   threads (within the block's share), and thread 0 after its trial, compute slot | tag of 4096-position chunks ahead
+   of the prefilter into a 32-chunk ring (512 KiB, `pre_ring_heap()`, blocks of 2-64 MiB with a share above 1); the
+   prefilter reads a chunk's values when a helper has filled it, else computes them as before. C11 atomics; the
+   prefilter never waits. Same slots, tags, candidates and output bytes (copy.h comment before reduce_step()).
+   Published sources: C. Bloom, "LZP: a new data compression algorithm", DCC 1996 (the context-hash prefilter);
+   Knuth, TAOCP vol. 3, section 6.4 (multiplicative hashing).
+
+Proofs (code of d9449de8, logs in `probes-e1/logs/`): panel_cmp against p4j-rf, policies 7-12, threads 1, 2, 4, 8,
+16: ALL SAME (900); diffgen 0-399 + vgen (28), policies 7-12, threads 1 and 4: 5,136 cases, 0 failing; `build.sh
+equiv`: pinned totals in all six builds; damage: 37,878 refused, walk 22,401, damage_rows 0 accepted; model/test.sh 13
+of 13; suite, ttest, transform_big pass; Codex's `ttest big` aborts as R5.md section 6 documents; heap (trial_heap at
+1, 2, 4 threads, exheap) within bounds; vab_e1 check 1,319 checks at 1-16 threads, tiny/TSan/ASan pass; sa_par and
+sa_par_tiny pass; TSan on the encoder at 2, 4, 8 threads 36/36, no report; ringtest (also under TSan) and expcheck
+pass. One-thread code: reduce_step() and encode_column_j() compile to the base's code.
+Measurement (load 12-49 all evening, so unproven by the brief's rule): 4T walls inside the A/A spread (2.2-4.8%) in
+three sessions; thread 0's one-thread byte-level sort time on 8 large files 296 -> 196 ms (min of 5, A/A 313), P5 join
+146 -> 128 ms (A/A 135); one thread: same bytes and peaks, cycles inside the A/A spread, instructions +0.04% to
++0.06%. Late sessions at load 3.9-5.6: all three steps together 2.3-3.2% faster on fast and 2.7-4.2% on mix (4T, 30 files, three sessions in both orders, A/A 0.9-1.9%); E1a+E1b alone or E1c alone inside noise, so they are kept together. Indicative (load just above 4); about 4.28 s projected for quiet fast 4T (F2: 4.18 s, not reached). E1c can be switched off entirely by `pre_ring_on()` returning 0.
