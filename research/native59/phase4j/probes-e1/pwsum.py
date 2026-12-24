@@ -27,5 +27,7 @@ def cmp(a, b, label):
     same = all(by[a][f][ix["out"]] == by[b][f][ix["out"]] for f in files)
     print("   frame sizes equal: %s" % same)
 for p in ("lite", "mix", "fast", "strong", "auto", "auto12"):
-    if "p4j-r6p0-" + p in by and "p4j-e1-" + p in by: cmp("p4j-r6p0-" + p, "p4j-e1-" + p, p)
+    for c in sorted(by):
+        if c.endswith("-" + p) and c != "p4j-r6p0-" + p and c.startswith("p4j-") and "p4j-r6p0-" + p in by:
+            cmp("p4j-r6p0-" + p, c, p)
 if "p4j-r6p0-fast-aa" in by: cmp("p4j-r6p0-fast", "p4j-r6p0-fast-aa", "A/A")

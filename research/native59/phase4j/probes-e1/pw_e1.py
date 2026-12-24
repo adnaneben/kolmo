@@ -28,9 +28,14 @@ def kw(path, pol=None):
 
 CODECS = []
 for p in os.environ.get("PW_PRESETS", "9 10").split():
-    CODECS += [("p4j-r6p0-" + NAMES[p], *kw(BIN + "/p4j-r6p0", p)), ("p4j-e1-" + NAMES[p], *kw(E1, p))]
-CODECS += [("c18", *kw(BIN + "/c18"))]
+    CODECS += [("p4j-r6p0-" + NAMES[p], *kw(BIN + "/p4j-r6p0", p))]
+    # PW_ARMS: "name=path ..." (default e1=$E1BIN): one arm p4j-<name>-<preset> per binary
+    for a in os.environ.get("PW_ARMS", "e1=" + E1).split():
+        nm, path = a.split("=", 1)
+        CODECS += [("p4j-%s-%s" % (nm, NAMES[p]), *kw(path, p))]
+if os.environ.get("PW_C18", "1") == "1": CODECS += [("c18", *kw(BIN + "/c18"))]
 CODECS += [("p4j-r6p0-fast-aa", *kw(BIN + "/p4j-r6p0", "10"))]          # A/A arm: the noise floor of this run
+if os.environ.get("PW_REV") == "1": CODECS.reverse()   # session 2: the other order
 COLS = ["file", "codec", "threads", "in", "out"] + ["e%d" % (k + 1) for k in range(RUNS)] + \
        ["e_med", "e_cpu", "e_rss", "e_fp"] + ["d%d" % (k + 1) for k in range(RUNS)] + ["d_med", "d_cpu", "d_rss", "d_fp"]
 
