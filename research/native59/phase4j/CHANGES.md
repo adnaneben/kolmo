@@ -2468,19 +2468,32 @@ The suffix array equals b4_sa()'s on every check:
 - 349 checks under ASan+UBSan;
 - both substring arms.
 
-Six largest panel files at 32 MiB, cycles against today's whole sort (session 1, load 36-48):
+Six largest panel files at 32 MiB, cycles against today's whole sort:
 
-| arm | ratio | gate |
-|---|---:|---:|
-| substring | 1.87x | 0.80x |
-| key buffer | 1.33x | 0.80x |
-| suffix bound, sort stage alone | 1.44x | 0.80x |
+| arm | session 1 (load 36-48) | session 2 (quiet, load 2.3-2.6) | gate |
+|---|---:|---:|---:|
+| substring | 1.87x | 1.81x | 0.80x |
+| key buffer | 1.33x | 1.35x | 0.80x |
+| suffix bound, sort stage alone | 1.44x | 1.42x | 0.80x |
 
 Further results:
-- No file is at or under 1.0x.
+- In the two substring arms no file is at or under 1.0x. The suffix bound's 0.93x on devstral leaves out the final
+  induction.
 - The key buffer needs up to 256 MiB on ab^n (outside today's sorter heap).
 - The suffix route takes 5-12x on Fibonacci, Thue-Morse, period 7 and ab^n.
 - Even with the sort free, the replaced stages are 34% of webster's sort (V.md), so 0.80x needs the buckets and sort
-  together at 0.14x. The sort stage alone is 0.48x (key buffer) to 0.82x.
+  together at 0.14x. The sort stage alone is 0.50x (key buffer, quiet) to 0.82x.
 
 F4's encode gap is not reachable by this route. Report: lanes/D2.md, "R6-LMS probe".
+
+**Proofs at the lane's commits (lanes/D2.md, "Proofs").** Codec machine code: `otool -tv` of bench/bin/p4j-d2 is
+identical to p4j-r6p0's. All of the following hold:
+- panel_cmp against p4j-rf, policies 7-12, threads 1 and 4: ALL SAME, 360 cases;
+- diffgen 0-399 plus vgen (28): 5,136 cases, frames identical, decoded exactly;
+- equiv in six builds: part 6 15,549,277 / 7,005,801, part 5 26,335,271;
+- suite and ttest pass, and `ttest big` aborts as R5.md section 6 says;
+- heap at 1, 2 and 4 threads, with exheap;
+- damage under ASan+UBSan: 37,878 + 22,401 damaged frames refused, 0 accepted;
+- model/test.sh: 13 of 13;
+- panel_builds: ALL SAME, 180 cases;
+- bench in both orders with an A/A arm: bytes and peaks equal, instructions within 0.04%.
