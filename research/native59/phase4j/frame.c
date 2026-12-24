@@ -438,9 +438,22 @@ static unsigned trial_sample_capped(unsigned n) {
  * rule depends only on the input's bytes (integer arithmetic), so frames stay the same at every thread count. Two
  * equal blocks of a 32-64 MiB input are a split every decoder since lane C accepts (count <= j_count(n) = 2, block
  * <= J_ONE), so the format does not change. Cost: one pass over n/64 bytes. */
-static unsigned j_enc_split(const uint8_t *x,size_t n) {
+/* CLAUDE 2026-12-24 (lane T): LITE CODES EVERY 32-64 MiB INPUT AS TWO EQUAL BLOCKS (ROUND5.md, lane T step 1).
+ * `policy` added. For policy B4_PJM_LITE (8) and J_BIG < n <= J_ONE the count is 2 without lane L's measure; every
+ * other policy, and lite outside that range, keeps the rule below unchanged (same frames as p4j-sf). Why: memory and
+ * encode time, for lite only. One 32-64 MiB block costs the encoder 4n for the sort order plus the sorter's buffers;
+ * two blocks halve that at one thread (lanes/T.md, the ledger: webster's encoder peak 234.0 -> 147.2 MiB, akiyo
+ * 194.3 -> 133.9 at one thread; decoder 167.4 -> 127.5 and 154.7 -> 105.0), and two half-size
+ * sorts are cheaper than one (lanes/I.md: webster x0.883, akiyo x0.948 encode with mix). The price is size where one
+ * block shares long repeats: webster +3.5%, akiyo +2.8% (ROUND5.md section 2), about +0.6% of lite's 30-file total,
+ * inside lite's lead over bsc default (lanes/T.md, step 0b and step 1). Lite is the preset that trades bytes for
+ * speed and memory; mix, fast and strong keep one block. No format change: two equal blocks of a 32-64 MiB input are
+ * a split every decoder since lane C accepts (j_valid_block(): count <= j_count(n) = 2, block <= J_ONE). The
+ * test-scale build has J_ONE = J_BIG, so the new branch never fires there. Was: lite followed lane L's rule. */
+static unsigned j_enc_split(const uint8_t *x,size_t n,int policy) {
     unsigned count=j_enc_count(n);
     if(count!=1 || n<=J_BIG) return count;
+    if(policy==B4_PJM_LITE) return 2; /* CLAUDE 2026-12-24 (lane T): step 1 */
     unsigned s=trial_sample((unsigned)n),k=TRIAL_CHUNKS,len=s/k;
     uint64_t e=0;
     for(unsigned c=0;c<k;c++) {
@@ -1330,7 +1343,7 @@ static size_t plan_encode(const uint8_t *src,size_t n,int policy,int threads,Blo
          * No staging buffer (see encode_task()), so the total is only the jobs' own heap. */
         /* CLAUDE 2026-12-18 (lane L): the count is j_enc_split() (content rule for 32-64 MiB inputs); was j_block(n)
          * and j_enc_count(n) */
-        unsigned count=j_enc_split(src,n);
+        unsigned count=j_enc_split(src,n,policy); /* CLAUDE 2026-12-24 (lane T): policy passed (lite's split) */
         block=count?(unsigned)((n+count-1)/count):0;
         if(count>MAX_BLOCKS) return SIZE_MAX; /* only reachable in the -DP4J_TEST_SCALE build */
         for(unsigned i=0,at=0;at<n;i++,at+=block) {

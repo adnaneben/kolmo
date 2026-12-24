@@ -2026,3 +2026,24 @@ Result (bench.py BENCH_REPS=3, 30 files, one thread, p4j-s against p4j-sf back t
 rows `bench/rows-p4j-sf.tsv`): decode cycles per byte runs 67.64 -> 67.23, lite 74.28 -> 74.30, mix 94.76 -> 95.19,
 fast 124.00 -> 123.79 (codec 18 124.44), strong 177.54 -> 177.07, auto 124.64 -> 124.77: all within the 0.6% noise
 limit (A/A -0.08%); same bytes; decode peak footprint per file -0.45 to +0.02 MiB (median -0.13).
+
+## Lane T, 2026-12-24 (round 5): lite blocks and the encoder memory ledger
+
+CLAUDE 2026-12-24 (lane T). Brief: ROUND5.md section 3, lane T. Start p4j-sf (c7f28c23); result branch `claude/p4j-t`
+(local). Report: `native-perf-20261217/lanes/T.md` (the ledger table first). Probes: `probes-t/`.
+
+**T0, the ledger (no codec change; probes-t/ledger.h, ledger.c, ledger.sh).** A measurement build that records every
+allocation with its call site and, whenever the task's lifetime peak footprint rises, which allocations were live and
+how much of each was resident. Main findings (lite, one thread; MiB): webster split in two 146.3, akiyo split 134.0,
+devstral (already two blocks) 197.1 = input 38.8 + output buffer touched 32.6 + sort order 77.6 + the sorter's
+level-1 bucket array 19.8 (sort.c sort_level(), `s.count`) + about 23 of memory the allocator kept resident after
+block 0 freed it (block 0's bucket array and bitmaps, which block 1 could not reuse: a different size) + 9.3 touched
+by the final payload move (pack_j()) + about 5 other. See lanes/T.md.
+
+**T1, frame.c `j_enc_split()`: lite (policy 8) codes every 32-64 MiB input as two equal blocks.** `policy` added
+(plan_encode() passes it). Every other policy, and lite outside 32-64 MiB, is unchanged. No format change (k = 2 is
+valid there since lane C). Panel: 356 of 360 frames identical to p4j-sf (policies 7-12, threads 1 and 4); the four
+that change are lite webster and akiyo at 1 and 4 threads: 6,678,158 -> 6,913,769 bytes (+3.53%) and 8,698,864 ->
+8,943,811 (+2.82%), lite's total 78,043,555 -> 78,524,113 (+0.62%, bsc default 78,935,358). Encoder peak at one
+thread (footprint): webster 234.0 -> 147.2 MiB, akiyo 194.3 -> 133.9; decoder peak webster 167.4 -> 127.5, akiyo
+154.7 -> 105.0. The new frames decode with the unmodified p4j-sf and p4j-r4g binaries.
