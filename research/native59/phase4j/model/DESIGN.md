@@ -497,7 +497,11 @@ not suggest that row alignment would help either.
 
 The specialised decoders start on a 64-byte boundary (`PJM_DEC_ALIGN`, pjm.c above PJM_SPECIALISE). Before that,
 their placement depended on the size of everything linked before pjm.c, and identical machine code measured up to
-1-2% apart per file between builds (lanes/P0.md, D1.md, R6FIX-verify.md, DR.md).
+1-2% apart per file between builds (lanes/P0.md, D1.md, R6FIX-verify.md, DR.md). Measured on a quiet machine
+(two bench.py sessions, both orders, A/A arm) the alignment itself changes nothing: within +-0.2% of the unaligned
+build in every preset except auto (+0.5%, A/A +0.3%), all under the noise threshold. It is kept for the fixed
+placement, not for speed. The one-thread decode gap of mix and fast to p4j-rf (+0.5%, +0.6%) is on the files that
+take the fused links path (fewer instructions, more cycles).
 
 Per-run work of the decoder (lane DR's fit on the 33 block-sorted strings, lane Q's method; DR.md): lite spends 85%
 of its model decode cycles in head decisions (about 20.7 cycles each) and 15.5% in runs and length steps (12.6 per

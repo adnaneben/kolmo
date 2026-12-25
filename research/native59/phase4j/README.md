@@ -406,3 +406,12 @@ encode / decode cycles per input byte: lite 88.81 / 73.50 -> 88.91 / 72.52, mix 
 119.77 / 123.71 -> 119.77 / 124.48; same bytes; encoder footprint peaks lite 186 -> 142 MiB, mix and fast 234 -> 214 MiB.
 Four threads (sum of per-file medians): encode lite 3.54 -> 3.38 s, mix 4.00 -> 3.86 s, fast 4.45 -> 4.30 s (codec 18
 4.33 s); decode unchanged within 0.4%. The official numbers come from the quiet session that follows this lane.
+
+## Lane DR (round 7): decoder placement fixed; per-run work measured (CLAUDE 2026-12-25)
+
+The twelve specialised decoders in `model/pjm.c` now start on a 64-byte boundary (`PJM_DEC_ALIGN`;
+`-DPJM_DEC_ALIGN_BYTES=0` restores the old placement), so edits in frame.c, sort.c or inverse.c no longer move them.
+Same frames, same instructions; on a quiet machine no measurable change in cycles (within +-0.2% of p4j-r6fix,
+auto +0.5% with A/A +0.3%). The lane's own route (cheaper per-run work in the lite and fast decoders) stopped at its
+gate: runs and length steps are 15.5% of lite's model decode cycles. Tools, proofs and logs: `probes-dr/`; report
+`native-perf-20261217/lanes/DR.md`; CHANGES.md "Lane DR".

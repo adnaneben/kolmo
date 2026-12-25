@@ -2809,4 +2809,27 @@ dec_mix at 16 mod 64; p4j-r6fix: 4 and 20). Their machine code is the same instr
 p4j-d1 and p4j-r6fix, yet the one-thread decode of mix measured +0.97% and fast +0.41% against p4j-rf
 (R6FIX-verify), most of it on devstral, a file whose decode path did not change (mix +1.8% at +0.01% instructions).
 Object code: every function, encoders included, equals p4j-r6fix's apart from alignment padding. Frames: the same
-by construction. Cycles: DR.md, step 0.
+by construction. **Cycles: no measurable effect.** Two quiet bench.py sessions (both orders, A/A arm, load1 1.4-2.4,
+bench/rows-p4j-dr.tsv): p4j-dr vs p4j-r6fix lite +0.09%, mix +0.22%, fast +0.12%, strong -0.03%, auto +0.51%, runs
++0.04% (A/A +0.08 / +0.14 / +0.06 / -0.11 / +0.30 / -0.09%). The step's target (mix and fast within +0.2% of
+p4j-rf) is not met: +0.54% and +0.60% (r6fix +0.31%, +0.48% in the same sessions). What remains is on the files
+decoded through the fused links path (decode instructions -1% to -3%, cycles +1% to +2%), not placement. Kept for
+the fixed placement; dropping it changes nothing measurable.
+
+**DR's own route (per-run work): NO-GO at its gate, no codec change.** The fit (lane Q's method, 33 block-sorted
+strings) puts lite's runs and length steps at 15.5% of its model decode cycles (instructions 15.7%), below the
+gate's 20%; fast 17.6%, mix 31%. The candidates, measured in an in-process paired harness (probes-dr/pjpair.c) under
+load: lite's first-length-step counter copy -1.5% / -0.8% of the model, fast's select-based recency update -1.1% /
+-1.7%, the second mantissa bit's preload worse, fast's 8-byte run stores inconclusive. They stay in
+probes-dr/pjm_candidates.c with their switches off; pjm.c holds only step 0.
+
+**Proofs** (probes-dr/proofs_dr.sh, logs in probes-dr/logs): panel_cmp vs p4j-r6fix ALL SAME 360; every function
+equal apart from padding; diffgen 0-399 + vgen 5,136 cases and the lite sets 862 cases identical and exact; equiv
+(pinned totals), damage (ASan+UBSan), model 13/13, pjtest_links 12/12, suite, ttest, heap, panel_builds, the round-6
+review tests: all pass.
+
+| file | status |
+|---|---|
+| `model/pjm.c` | changed: PJM_DEC_ALIGN (step 0) |
+| `model/DESIGN.md` | section 7.6 |
+| `probes-dr/` (new) | README.md; measurement tools (dab.py, ana.py, pjpair.c, mkpair.sh, mkvar.sh, fit.py, stats.sh, perfile.py, bsum.py, fncmp2.sh, fshow.py, loops.py, session.sh, mkjson.py); proofs_dr.sh, drdiff.py; pjm_candidates.c (not built); logs/ |

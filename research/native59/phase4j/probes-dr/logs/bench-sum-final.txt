@@ -1,0 +1,156 @@
+== rows-p4j-dr-1.tsv vs p4j-rf
+rows not ok: 0
+p4j-dr-aa-auto         files  30 out    76569502 enc  120.62 dec  125.33 c/B  dec i/B  570.5   vs p4j-rf: enc +0.02% dec +0.72% (dec instr -0.847%)
+p4j-dr-aa-fast         files  30 out    76579400 enc  119.64 dec  124.44 c/B  dec i/B  567.8   vs p4j-rf: enc -0.19% dec +0.38% (dec instr -0.814%)
+p4j-dr-aa-lite         files  30 out    78524113 enc   89.24 dec   72.64 c/B  dec i/B  274.1   vs p4j-rf: enc +0.49% dec -1.47% (dec instr -0.137%)
+p4j-dr-aa-mix          files  30 out    77191058 enc  105.91 dec   95.47 c/B  dec i/B  416.6   vs p4j-rf: enc +0.02% dec +0.45% (dec instr -0.947%)
+p4j-dr-aa-runs         files  30 out    82040478 enc   96.84 dec   67.09 c/B  dec i/B  140.8   vs p4j-rf: enc -0.33% dec +0.06% (dec instr +0.084%)
+p4j-dr-aa-strong       files  30 out    76273071 enc  147.54 dec  174.44 c/B  dec i/B  864.5   vs p4j-rf: enc -0.20% dec -1.48% (dec instr -2.747%)
+p4j-dr-auto            files  30 out    76569502 enc  120.33 dec  125.35 c/B  dec i/B  570.6   vs p4j-rf: enc -0.22% dec +0.74% (dec instr -0.832%)
+p4j-dr-fast            files  30 out    76579400 enc  119.62 dec  124.75 c/B  dec i/B  567.8   vs p4j-rf: enc -0.21% dec +0.63% (dec instr -0.817%)
+p4j-dr-lite            files  30 out    78524113 enc   89.23 dec   72.71 c/B  dec i/B  274.1   vs p4j-rf: enc +0.48% dec -1.37% (dec instr -0.138%)
+p4j-dr-mix             files  30 out    77191058 enc  105.84 dec   95.34 c/B  dec i/B  416.6   vs p4j-rf: enc -0.05% dec +0.32% (dec instr -0.939%)
+p4j-dr-runs            files  30 out    82040478 enc   96.81 dec   67.16 c/B  dec i/B  140.9   vs p4j-rf: enc -0.36% dec +0.16% (dec instr +0.170%)
+p4j-dr-strong          files  30 out    76273071 enc  147.70 dec  174.74 c/B  dec i/B  864.5   vs p4j-rf: enc -0.10% dec -1.31% (dec instr -2.745%)
+p4j-r6fix-auto         files  30 out    76569502 enc  120.32 dec  124.78 c/B  dec i/B  570.5   vs p4j-rf: enc -0.23% dec +0.28% (dec instr -0.856%)
+p4j-r6fix-fast         files  30 out    76579400 enc  119.85 dec  124.51 c/B  dec i/B  567.8   vs p4j-rf: enc -0.01% dec +0.44% (dec instr -0.820%)
+p4j-r6fix-lite         files  30 out    78524113 enc   89.16 dec   72.65 c/B  dec i/B  274.1   vs p4j-rf: enc +0.39% dec -1.46% (dec instr -0.138%)
+p4j-r6fix-mix          files  30 out    77191058 enc  105.84 dec   95.32 c/B  dec i/B  416.6   vs p4j-rf: enc -0.04% dec +0.30% (dec instr -0.954%)
+p4j-r6fix-runs         files  30 out    82040478 enc   97.13 dec   67.15 c/B  dec i/B  140.9   vs p4j-rf: enc -0.03% dec +0.15% (dec instr +0.124%)
+p4j-r6fix-strong       files  30 out    76273071 enc  147.37 dec  174.72 c/B  dec i/B  864.6   vs p4j-rf: enc -0.32% dec -1.32% (dec instr -2.732%)
+p4j-rf-auto            files  30 out    76569502 enc  120.60 dec  124.43 c/B  dec i/B  575.4
+p4j-rf-fast            files  30 out    76579400 enc  119.86 dec  123.97 c/B  dec i/B  572.5
+p4j-rf-lite            files  30 out    78524113 enc   88.81 dec   73.72 c/B  dec i/B  274.5
+p4j-rf-mix             files  30 out    77191058 enc  105.88 dec   95.03 c/B  dec i/B  420.6
+p4j-rf-runs            files  30 out    82040478 enc   97.16 dec   67.05 c/B  dec i/B  140.7
+p4j-rf-strong          files  30 out    76273071 enc  147.84 dec  177.06 c/B  dec i/B  888.9
+== rows-p4j-dr-1.tsv vs p4j-r6fix
+rows not ok: 0
+p4j-dr-aa-auto         files  30 out    76569502 enc  120.62 dec  125.33 c/B  dec i/B  570.5   vs p4j-r6fix: enc +0.25% dec +0.44% (dec instr +0.009%)
+p4j-dr-aa-fast         files  30 out    76579400 enc  119.64 dec  124.44 c/B  dec i/B  567.8   vs p4j-r6fix: enc -0.18% dec -0.06% (dec instr +0.006%)
+p4j-dr-aa-lite         files  30 out    78524113 enc   89.24 dec   72.64 c/B  dec i/B  274.1   vs p4j-r6fix: enc +0.10% dec -0.01% (dec instr +0.001%)
+p4j-dr-aa-mix          files  30 out    77191058 enc  105.91 dec   95.47 c/B  dec i/B  416.6   vs p4j-r6fix: enc +0.06% dec +0.15% (dec instr +0.007%)
+p4j-dr-aa-runs         files  30 out    82040478 enc   96.84 dec   67.09 c/B  dec i/B  140.8   vs p4j-r6fix: enc -0.30% dec -0.09% (dec instr -0.040%)
+p4j-dr-aa-strong       files  30 out    76273071 enc  147.54 dec  174.44 c/B  dec i/B  864.5   vs p4j-r6fix: enc +0.12% dec -0.16% (dec instr -0.015%)
+p4j-dr-auto            files  30 out    76569502 enc  120.33 dec  125.35 c/B  dec i/B  570.6   vs p4j-r6fix: enc +0.01% dec +0.46% (dec instr +0.024%)
+p4j-dr-fast            files  30 out    76579400 enc  119.62 dec  124.75 c/B  dec i/B  567.8   vs p4j-r6fix: enc -0.19% dec +0.20% (dec instr +0.003%)
+p4j-dr-lite            files  30 out    78524113 enc   89.23 dec   72.71 c/B  dec i/B  274.1   vs p4j-r6fix: enc +0.09% dec +0.09% (dec instr -0.000%)
+p4j-dr-mix             files  30 out    77191058 enc  105.84 dec   95.34 c/B  dec i/B  416.6   vs p4j-r6fix: enc -0.01% dec +0.02% (dec instr +0.015%)
+p4j-dr-runs            files  30 out    82040478 enc   96.81 dec   67.16 c/B  dec i/B  140.9   vs p4j-r6fix: enc -0.33% dec +0.01% (dec instr +0.046%)
+p4j-dr-strong          files  30 out    76273071 enc  147.70 dec  174.74 c/B  dec i/B  864.5   vs p4j-r6fix: enc +0.22% dec +0.01% (dec instr -0.013%)
+p4j-r6fix-auto         files  30 out    76569502 enc  120.32 dec  124.78 c/B  dec i/B  570.5
+p4j-r6fix-fast         files  30 out    76579400 enc  119.85 dec  124.51 c/B  dec i/B  567.8
+p4j-r6fix-lite         files  30 out    78524113 enc   89.16 dec   72.65 c/B  dec i/B  274.1
+p4j-r6fix-mix          files  30 out    77191058 enc  105.84 dec   95.32 c/B  dec i/B  416.6
+p4j-r6fix-runs         files  30 out    82040478 enc   97.13 dec   67.15 c/B  dec i/B  140.9
+p4j-r6fix-strong       files  30 out    76273071 enc  147.37 dec  174.72 c/B  dec i/B  864.6
+p4j-rf-auto            files  30 out    76569502 enc  120.60 dec  124.43 c/B  dec i/B  575.4   vs p4j-r6fix: enc +0.23% dec -0.28% (dec instr +0.863%)
+p4j-rf-fast            files  30 out    76579400 enc  119.86 dec  123.97 c/B  dec i/B  572.5   vs p4j-r6fix: enc +0.01% dec -0.43% (dec instr +0.827%)
+p4j-rf-lite            files  30 out    78524113 enc   88.81 dec   73.72 c/B  dec i/B  274.5   vs p4j-r6fix: enc -0.39% dec +1.48% (dec instr +0.138%)
+p4j-rf-mix             files  30 out    77191058 enc  105.88 dec   95.03 c/B  dec i/B  420.6   vs p4j-r6fix: enc +0.04% dec -0.30% (dec instr +0.963%)
+p4j-rf-runs            files  30 out    82040478 enc   97.16 dec   67.05 c/B  dec i/B  140.7   vs p4j-r6fix: enc +0.03% dec -0.14% (dec instr -0.124%)
+p4j-rf-strong          files  30 out    76273071 enc  147.84 dec  177.06 c/B  dec i/B  888.9   vs p4j-r6fix: enc +0.32% dec +1.34% (dec instr +2.808%)
+== rows-p4j-dr-2.tsv vs p4j-rf
+rows not ok: 0
+p4j-dr-aa-auto         files  30 out    76569502 enc  120.38 dec  124.95 c/B  dec i/B  570.5   vs p4j-rf: enc -0.02% dec +0.32% (dec instr -0.843%)
+p4j-dr-aa-fast         files  30 out    76579400 enc  119.64 dec  124.76 c/B  dec i/B  567.9   vs p4j-rf: enc -0.07% dec +0.69% (dec instr -0.809%)
+p4j-dr-aa-lite         files  30 out    78524113 enc   89.28 dec   72.69 c/B  dec i/B  274.2   vs p4j-rf: enc +0.55% dec -1.36% (dec instr -0.120%)
+p4j-dr-aa-mix          files  30 out    77191058 enc  105.77 dec   95.37 c/B  dec i/B  416.6   vs p4j-rf: enc -0.17% dec +0.46% (dec instr -0.934%)
+p4j-dr-aa-runs         files  30 out    82040478 enc   96.86 dec   67.06 c/B  dec i/B  140.8   vs p4j-rf: enc -0.01% dec +0.11% (dec instr +0.046%)
+p4j-dr-aa-strong       files  30 out    76273071 enc  147.77 dec  174.49 c/B  dec i/B  864.4   vs p4j-rf: enc -0.01% dec -1.37% (dec instr -2.748%)
+p4j-dr-auto            files  30 out    76569502 enc  120.36 dec  125.45 c/B  dec i/B  570.5   vs p4j-rf: enc -0.04% dec +0.72% (dec instr -0.840%)
+p4j-dr-fast            files  30 out    76579400 enc  119.63 dec  124.60 c/B  dec i/B  567.8   vs p4j-rf: enc -0.07% dec +0.56% (dec instr -0.815%)
+p4j-dr-lite            files  30 out    78524113 enc   89.21 dec   72.64 c/B  dec i/B  274.1   vs p4j-rf: enc +0.47% dec -1.43% (dec instr -0.141%)
+p4j-dr-mix             files  30 out    77191058 enc  105.82 dec   95.65 c/B  dec i/B  416.7   vs p4j-rf: enc -0.13% dec +0.76% (dec instr -0.917%)
+p4j-dr-runs            files  30 out    82040478 enc   96.84 dec   67.17 c/B  dec i/B  140.9   vs p4j-rf: enc -0.03% dec +0.28% (dec instr +0.115%)
+p4j-dr-strong          files  30 out    76273071 enc  147.55 dec  174.49 c/B  dec i/B  864.5   vs p4j-rf: enc -0.15% dec -1.37% (dec instr -2.739%)
+p4j-r6fix-auto         files  30 out    76569502 enc  120.24 dec  124.76 c/B  dec i/B  570.5   vs p4j-rf: enc -0.14% dec +0.17% (dec instr -0.842%)
+p4j-r6fix-fast         files  30 out    76579400 enc  119.84 dec  124.55 c/B  dec i/B  567.9   vs p4j-rf: enc +0.10% dec +0.52% (dec instr -0.811%)
+p4j-r6fix-lite         files  30 out    78524113 enc   89.06 dec   72.57 c/B  dec i/B  274.1   vs p4j-rf: enc +0.30% dec -1.52% (dec instr -0.141%)
+p4j-r6fix-mix          files  30 out    77191058 enc  105.85 dec   95.24 c/B  dec i/B  416.6   vs p4j-rf: enc -0.10% dec +0.32% (dec instr -0.937%)
+p4j-r6fix-runs         files  30 out    82040478 enc   97.12 dec   67.13 c/B  dec i/B  140.9   vs p4j-rf: enc +0.27% dec +0.21% (dec instr +0.083%)
+p4j-r6fix-strong       files  30 out    76273071 enc  147.33 dec  174.62 c/B  dec i/B  864.5   vs p4j-rf: enc -0.30% dec -1.30% (dec instr -2.742%)
+p4j-rf-auto            files  30 out    76569502 enc  120.41 dec  124.55 c/B  dec i/B  575.3
+p4j-rf-fast            files  30 out    76579400 enc  119.72 dec  123.91 c/B  dec i/B  572.5
+p4j-rf-lite            files  30 out    78524113 enc   88.79 dec   73.69 c/B  dec i/B  274.5
+p4j-rf-mix             files  30 out    77191058 enc  105.95 dec   94.94 c/B  dec i/B  420.5
+p4j-rf-runs            files  30 out    82040478 enc   96.86 dec   66.99 c/B  dec i/B  140.8
+p4j-rf-strong          files  30 out    76273071 enc  147.78 dec  176.92 c/B  dec i/B  888.9
+== rows-p4j-dr-2.tsv vs p4j-r6fix
+rows not ok: 0
+p4j-dr-aa-auto         files  30 out    76569502 enc  120.38 dec  124.95 c/B  dec i/B  570.5   vs p4j-r6fix: enc +0.12% dec +0.15% (dec instr -0.001%)
+p4j-dr-aa-fast         files  30 out    76579400 enc  119.64 dec  124.76 c/B  dec i/B  567.9   vs p4j-r6fix: enc -0.16% dec +0.17% (dec instr +0.002%)
+p4j-dr-aa-lite         files  30 out    78524113 enc   89.28 dec   72.69 c/B  dec i/B  274.2   vs p4j-r6fix: enc +0.25% dec +0.17% (dec instr +0.021%)
+p4j-dr-aa-mix          files  30 out    77191058 enc  105.77 dec   95.37 c/B  dec i/B  416.6   vs p4j-r6fix: enc -0.07% dec +0.13% (dec instr +0.002%)
+p4j-dr-aa-runs         files  30 out    82040478 enc   96.86 dec   67.06 c/B  dec i/B  140.8   vs p4j-r6fix: enc -0.27% dec -0.10% (dec instr -0.037%)
+p4j-dr-aa-strong       files  30 out    76273071 enc  147.77 dec  174.49 c/B  dec i/B  864.4   vs p4j-r6fix: enc +0.30% dec -0.07% (dec instr -0.005%)
+p4j-dr-auto            files  30 out    76569502 enc  120.36 dec  125.45 c/B  dec i/B  570.5   vs p4j-r6fix: enc +0.10% dec +0.55% (dec instr +0.002%)
+p4j-dr-fast            files  30 out    76579400 enc  119.63 dec  124.60 c/B  dec i/B  567.8   vs p4j-r6fix: enc -0.17% dec +0.04% (dec instr -0.004%)
+p4j-dr-lite            files  30 out    78524113 enc   89.21 dec   72.64 c/B  dec i/B  274.1   vs p4j-r6fix: enc +0.17% dec +0.09% (dec instr +0.001%)
+p4j-dr-mix             files  30 out    77191058 enc  105.82 dec   95.65 c/B  dec i/B  416.7   vs p4j-r6fix: enc -0.03% dec +0.43% (dec instr +0.020%)
+p4j-dr-runs            files  30 out    82040478 enc   96.84 dec   67.17 c/B  dec i/B  140.9   vs p4j-r6fix: enc -0.29% dec +0.07% (dec instr +0.032%)
+p4j-dr-strong          files  30 out    76273071 enc  147.55 dec  174.49 c/B  dec i/B  864.5   vs p4j-r6fix: enc +0.15% dec -0.07% (dec instr +0.004%)
+p4j-r6fix-auto         files  30 out    76569502 enc  120.24 dec  124.76 c/B  dec i/B  570.5
+p4j-r6fix-fast         files  30 out    76579400 enc  119.84 dec  124.55 c/B  dec i/B  567.9
+p4j-r6fix-lite         files  30 out    78524113 enc   89.06 dec   72.57 c/B  dec i/B  274.1
+p4j-r6fix-mix          files  30 out    77191058 enc  105.85 dec   95.24 c/B  dec i/B  416.6
+p4j-r6fix-runs         files  30 out    82040478 enc   97.12 dec   67.13 c/B  dec i/B  140.9
+p4j-r6fix-strong       files  30 out    76273071 enc  147.33 dec  174.62 c/B  dec i/B  864.5
+p4j-rf-auto            files  30 out    76569502 enc  120.41 dec  124.55 c/B  dec i/B  575.3   vs p4j-r6fix: enc +0.14% dec -0.17% (dec instr +0.849%)
+p4j-rf-fast            files  30 out    76579400 enc  119.72 dec  123.91 c/B  dec i/B  572.5   vs p4j-r6fix: enc -0.10% dec -0.51% (dec instr +0.817%)
+p4j-rf-lite            files  30 out    78524113 enc   88.79 dec   73.69 c/B  dec i/B  274.5   vs p4j-r6fix: enc -0.30% dec +1.54% (dec instr +0.142%)
+p4j-rf-mix             files  30 out    77191058 enc  105.95 dec   94.94 c/B  dec i/B  420.5   vs p4j-r6fix: enc +0.10% dec -0.32% (dec instr +0.945%)
+p4j-rf-runs            files  30 out    82040478 enc   96.86 dec   66.99 c/B  dec i/B  140.8   vs p4j-r6fix: enc -0.26% dec -0.21% (dec instr -0.083%)
+p4j-rf-strong          files  30 out    76273071 enc  147.78 dec  176.92 c/B  dec i/B  888.9   vs p4j-r6fix: enc +0.30% dec +1.32% (dec instr +2.820%)
+== rows-p4j-dr.tsv vs p4j-rf
+rows not ok: 0
+p4j-dr-aa-auto         files  60 out   153139004 enc  120.50 dec  125.14 c/B  dec i/B  570.5   vs p4j-rf: enc -0.00% dec +0.52% (dec instr -0.845%)
+p4j-dr-aa-fast         files  60 out   153158800 enc  119.64 dec  124.60 c/B  dec i/B  567.9   vs p4j-rf: enc -0.13% dec +0.53% (dec instr -0.811%)
+p4j-dr-aa-lite         files  60 out   157048226 enc   89.26 dec   72.67 c/B  dec i/B  274.2   vs p4j-rf: enc +0.52% dec -1.41% (dec instr -0.129%)
+p4j-dr-aa-mix          files  60 out   154382116 enc  105.84 dec   95.42 c/B  dec i/B  416.6   vs p4j-rf: enc -0.08% dec +0.46% (dec instr -0.941%)
+p4j-dr-aa-runs         files  60 out   164080956 enc   96.85 dec   67.08 c/B  dec i/B  140.8   vs p4j-rf: enc -0.17% dec +0.08% (dec instr +0.065%)
+p4j-dr-aa-strong       files  60 out   152546142 enc  147.65 dec  174.47 c/B  dec i/B  864.5   vs p4j-rf: enc -0.11% dec -1.42% (dec instr -2.747%)
+p4j-dr-auto            files  60 out   153139004 enc  120.34 dec  125.40 c/B  dec i/B  570.6   vs p4j-rf: enc -0.13% dec +0.73% (dec instr -0.836%)
+p4j-dr-fast            files  60 out   153158800 enc  119.63 dec  124.68 c/B  dec i/B  567.8   vs p4j-rf: enc -0.14% dec +0.60% (dec instr -0.816%)
+p4j-dr-lite            files  60 out   157048226 enc   89.22 dec   72.68 c/B  dec i/B  274.1   vs p4j-rf: enc +0.48% dec -1.40% (dec instr -0.140%)
+p4j-dr-mix             files  60 out   154382116 enc  105.83 dec   95.49 c/B  dec i/B  416.7   vs p4j-rf: enc -0.09% dec +0.54% (dec instr -0.928%)
+p4j-dr-runs            files  60 out   164080956 enc   96.82 dec   67.17 c/B  dec i/B  140.9   vs p4j-rf: enc -0.19% dec +0.22% (dec instr +0.143%)
+p4j-dr-strong          files  60 out   152546142 enc  147.62 dec  174.62 c/B  dec i/B  864.5   vs p4j-rf: enc -0.13% dec -1.34% (dec instr -2.742%)
+p4j-r6fix-auto         files  60 out   153139004 enc  120.28 dec  124.77 c/B  dec i/B  570.5   vs p4j-rf: enc -0.18% dec +0.22% (dec instr -0.849%)
+p4j-r6fix-fast         files  60 out   153158800 enc  119.84 dec  124.53 c/B  dec i/B  567.8   vs p4j-rf: enc +0.04% dec +0.48% (dec instr -0.815%)
+p4j-r6fix-lite         files  60 out   157048226 enc   89.11 dec   72.61 c/B  dec i/B  274.1   vs p4j-rf: enc +0.35% dec -1.49% (dec instr -0.140%)
+p4j-r6fix-mix          files  60 out   154382116 enc  105.84 dec   95.28 c/B  dec i/B  416.6   vs p4j-rf: enc -0.07% dec +0.31% (dec instr -0.945%)
+p4j-r6fix-runs         files  60 out   164080956 enc   97.12 dec   67.14 c/B  dec i/B  140.9   vs p4j-rf: enc +0.12% dec +0.18% (dec instr +0.104%)
+p4j-r6fix-strong       files  60 out   152546142 enc  147.35 dec  174.67 c/B  dec i/B  864.5   vs p4j-rf: enc -0.31% dec -1.31% (dec instr -2.737%)
+p4j-rf-auto            files  60 out   153139004 enc  120.50 dec  124.49 c/B  dec i/B  575.4
+p4j-rf-fast            files  60 out   153158800 enc  119.79 dec  123.94 c/B  dec i/B  572.5
+p4j-rf-lite            files  60 out   157048226 enc   88.80 dec   73.71 c/B  dec i/B  274.5
+p4j-rf-mix             files  60 out   154382116 enc  105.92 dec   94.99 c/B  dec i/B  420.6
+p4j-rf-runs            files  60 out   164080956 enc   97.01 dec   67.02 c/B  dec i/B  140.7
+p4j-rf-strong          files  60 out   152546142 enc  147.81 dec  176.99 c/B  dec i/B  888.9
+== rows-p4j-dr.tsv vs p4j-r6fix
+rows not ok: 0
+p4j-dr-aa-auto         files  60 out   153139004 enc  120.50 dec  125.14 c/B  dec i/B  570.5   vs p4j-r6fix: enc +0.18% dec +0.30% (dec instr +0.004%)
+p4j-dr-aa-fast         files  60 out   153158800 enc  119.64 dec  124.60 c/B  dec i/B  567.9   vs p4j-r6fix: enc -0.17% dec +0.06% (dec instr +0.004%)
+p4j-dr-aa-lite         files  60 out   157048226 enc   89.26 dec   72.67 c/B  dec i/B  274.2   vs p4j-r6fix: enc +0.17% dec +0.08% (dec instr +0.011%)
+p4j-dr-aa-mix          files  60 out   154382116 enc  105.84 dec   95.42 c/B  dec i/B  416.6   vs p4j-r6fix: enc -0.01% dec +0.14% (dec instr +0.005%)
+p4j-dr-aa-runs         files  60 out   164080956 enc   96.85 dec   67.08 c/B  dec i/B  140.8   vs p4j-r6fix: enc -0.28% dec -0.09% (dec instr -0.038%)
+p4j-dr-aa-strong       files  60 out   152546142 enc  147.65 dec  174.47 c/B  dec i/B  864.5   vs p4j-r6fix: enc +0.21% dec -0.11% (dec instr -0.010%)
+p4j-dr-auto            files  60 out   153139004 enc  120.34 dec  125.40 c/B  dec i/B  570.6   vs p4j-r6fix: enc +0.05% dec +0.51% (dec instr +0.013%)
+p4j-dr-fast            files  60 out   153158800 enc  119.63 dec  124.68 c/B  dec i/B  567.8   vs p4j-r6fix: enc -0.18% dec +0.12% (dec instr -0.001%)
+p4j-dr-lite            files  60 out   157048226 enc   89.22 dec   72.68 c/B  dec i/B  274.1   vs p4j-r6fix: enc +0.13% dec +0.09% (dec instr +0.000%)
+p4j-dr-mix             files  60 out   154382116 enc  105.83 dec   95.49 c/B  dec i/B  416.7   vs p4j-r6fix: enc -0.02% dec +0.22% (dec instr +0.018%)
+p4j-dr-runs            files  60 out   164080956 enc   96.82 dec   67.17 c/B  dec i/B  140.9   vs p4j-r6fix: enc -0.31% dec +0.04% (dec instr +0.039%)
+p4j-dr-strong          files  60 out   152546142 enc  147.62 dec  174.62 c/B  dec i/B  864.5   vs p4j-r6fix: enc +0.19% dec -0.03% (dec instr -0.005%)
+p4j-r6fix-auto         files  60 out   153139004 enc  120.28 dec  124.77 c/B  dec i/B  570.5
+p4j-r6fix-fast         files  60 out   153158800 enc  119.84 dec  124.53 c/B  dec i/B  567.8
+p4j-r6fix-lite         files  60 out   157048226 enc   89.11 dec   72.61 c/B  dec i/B  274.1
+p4j-r6fix-mix          files  60 out   154382116 enc  105.84 dec   95.28 c/B  dec i/B  416.6
+p4j-r6fix-runs         files  60 out   164080956 enc   97.12 dec   67.14 c/B  dec i/B  140.9
+p4j-r6fix-strong       files  60 out   152546142 enc  147.35 dec  174.67 c/B  dec i/B  864.5
+p4j-rf-auto            files  60 out   153139004 enc  120.50 dec  124.49 c/B  dec i/B  575.4   vs p4j-r6fix: enc +0.18% dec -0.22% (dec instr +0.856%)
+p4j-rf-fast            files  60 out   153158800 enc  119.79 dec  123.94 c/B  dec i/B  572.5   vs p4j-r6fix: enc -0.04% dec -0.47% (dec instr +0.822%)
+p4j-rf-lite            files  60 out   157048226 enc   88.80 dec   73.71 c/B  dec i/B  274.5   vs p4j-r6fix: enc -0.34% dec +1.51% (dec instr +0.140%)
+p4j-rf-mix             files  60 out   154382116 enc  105.92 dec   94.99 c/B  dec i/B  420.6   vs p4j-r6fix: enc +0.07% dec -0.31% (dec instr +0.954%)
+p4j-rf-runs            files  60 out   164080956 enc   97.01 dec   67.02 c/B  dec i/B  140.7   vs p4j-r6fix: enc -0.12% dec -0.18% (dec instr -0.103%)
+p4j-rf-strong          files  60 out   152546142 enc  147.81 dec  176.99 c/B  dec i/B  888.9   vs p4j-r6fix: enc +0.31% dec +1.33% (dec instr +2.814%)
