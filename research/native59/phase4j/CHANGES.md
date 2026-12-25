@@ -2970,3 +2970,74 @@ sort -0.6% to -1.2%), v4 (v1's sweeps with v3's compaction: -1.2%), a branch-fre
 |---|---|
 | `sort.c` | changed (above) |
 | `probes-en/` (new) | build.sh, stage_ab.sh, tests.sh, session.sh, session4t.sh, pw_en.py, rowsum.py, memsum.py, pwsum.py, dropped_en_v1.patch, dropped_en_v3.patch, dropped_en_v4.patch, logs/ |
+
+## Lane DA, 2026-12-25 (round 7): the late final map in fast's lean head walk, measured and dropped (no codec change)
+
+CLAUDE 2026-12-25 (lane R7): this section is folded in from `claude/p4j-da dc904117` by the round-7 integration. Lane DA's
+step 0 was NO-GO and it changed no codec file, so the branch is **recorded, not merged**: the files named below
+(probes-da/, model/DESIGN.md section 7.5) are on that branch only, not in `claude/p4j-r7`.
+
+CLAUDE 2026-12-25 (lane DA). Plan: plan/ROUND7.md, lane DA (same frames, 3-hour gate). Report: lanes/DA.md.
+
+**Codec: unchanged.** model/pjm.c, frame.c, sort.c and inverse.c are p4j-r6fix's byte for byte; the CLI binary
+`bench/bin/p4j-da` has p4j-r6fix's machine code (`otool -tv` text identical; the files differ in LC_UUID and the
+signature only).
+
+**Step 0 (go/no-go): no-go.** In lean_walk(), for fast, the final map (knot load, interpolation, mean with pm) was
+applied to the chosen child only, after the decision, in three forms: (i) children to the mixer, knots late; (ii)
+knots loaded early, interpolation and mean late; (iii) either form below depth 1 only. Measured with pjcyc on the 33
+block-sorted strings, arms alternated with an A/A arm (probes-da/). Decode instructions per byte against the base's
+592.9: (i) +2.6%, (ii) +4.1%, (iii) with (i) -0.2%, (iii) with (ii) +2.6%. Decode cycles: every form slower in all
+six rounds of two sessions; in the two lowest-load rounds (load1 3.6-6.1; A/A -1.1%, -1.8%) by +5.1% to +8.9%
+(lanes/DA.md; the machine never stayed below load1 4, so the exact figures are unproven, the sign is not). The go
+bar was -2.0% beyond the A/A spread. Lite, mix and strong decoders and every
+encoder had the base's machine code in every arm. Why it loses: model/DESIGN.md section 7.5.
+
+| file | status |
+|---|---|
+| `model/DESIGN.md` | section 7.5 (new) |
+| `probes-da/` (new) | da_late.patch (the switch PJM_DA_LATE / PJM_DA_DEPTH1 in lean_walk()), run_gate.sh, rerun_gate.sh (pjcyc arms with probes-d2's mkcyc.sh, cycab.py, fncmp.sh), bench_da.sh (bench.py session under the shared lock), dadiff.py (differential against p4j-r6fix), proofs_da.sh; logs/ |
+
+## Lane EP, 2026-12-25 (round 7): one PJM segment encoded by several threads; step 0 probe, NO-GO (no codec change)
+
+CLAUDE 2026-12-25 (lane R7): this section is folded in from `claude/p4j-ep abfaf76e` by the round-7 integration. Lane EP's
+step 0 was NO-GO and it changed no codec file, so the branch is **recorded, not merged**: the files named below
+(probes-ep/) are on that branch only, not in `claude/p4j-r7`.
+
+CLAUDE 2026-12-25 (lane EP): plan/ROUND7.md section 3 "Lane EP". A column below 8 MiB is one PJM segment, so its
+model stage runs on one thread at 4T. Step 0 built the parallel encoder outside the codec and measured it; the gate
+(summed model-wall speed-up of at least 1.4x at 4 threads over the single-segment panel columns, no column of 1 MiB
+or more slower) was not met, so nothing in the codec changed (model/pjm.c, frame.c, build.sh untouched; frames
+identical by construction). Full numbers: lanes/EP.md in the review folder.
+
+The probe (`probes-ep/`, new):
+- `ep_core.inc`: `ep_encode_segment()`, encode_segment() with the decisions computed by up to three producer threads
+  and coded by the caller. The decisions are numbered in encode_segment()'s order; the model state is split by owner
+  (producer 0: the length state and head nodes [0, lo1); producer k: head nodes [lo_k, lo_k+1); node ids grow along
+  every path, so one symbol's path splits into ranges). Producers compute their decisions with recording copies of
+  direct_bit()/len_bit() (`ep_direct()`, `ep_len()`) and the encoder's own head_pred()/head_update(), and write
+  32-bit entries (p << 16 | bit) into their own rings at the decision's index; producer 0 also writes the owner map
+  and one 16-bit record per run (length class bits, next symbol) that the head producers follow instead of walking
+  the column. The consumer runs seg_begin() unchanged, then codes ring[map[i]][i] in order with `ep_code()`
+  (enc_code()'s arithmetic for a 32-bit entry). Release/acquire progress counters, spin then yield; the argument that
+  no slot is read before it is written or overwritten before it is read, and that nobody waits forever, is in the
+  comment at the top of the file. Not built into any binary.
+- `ep_probe.c`: `check` (bytes against encode_segment() at 2, 3, 4, 8 threads) and `time` (model walls at 1-4
+  threads, alternated, medians).
+- `eptest.c`: the entry-stream test: 10 generated inputs (all-equal, alternating, 256 symbols, a run of 2^24 + 5,
+  skewed runs, a deep tree, n = 2, 3, 100, 5000) plus named files, lite/mix/fast, 2-16 threads, five forced
+  ownership splits, bytes against encode_segment() and a pjm_dec() round trip. 930 cases ALL SAME with the 16K ring
+  and with a 512-entry ring; the 512-entry probe under ThreadSanitizer at 2-8 threads: 36/36 SAME, no report.
+- `build.sh`: builds ep_probe, ep_probe_tiny (512-entry ring), ep_probe_tsan, eptest, eptest_tiny, eptest_tsan into
+  build/p4j-ep/.
+
+Why NO-GO, in short: the consumer alone (the arithmetic coder over the recorded entries) costs about 40-50 % of a
+whole fast encode and about all of a lite one, so the ideal 4T model speed-up is about 1.9x (fast), 1.6x (mix), 1.0x
+(lite). Measured with the threads running together, each thread ran about twice as slowly as alone, and the 4T model
+walls were 0.85-0.98x of one thread (2T 1.09x) at the loads available (other lanes' work, load1 4-7). No quiet slot
+came within the step-0 window. The slot goes to lane EN.
+
+| file | status |
+|---|---|
+| `probes-ep/` (new) | ep_core.inc, ep_probe.c, eptest.c, build.sh |
+| everything else | unchanged |
