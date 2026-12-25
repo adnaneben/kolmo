@@ -1,0 +1,4 @@
+period1M_48M t=4 warn=0 exact=yes
+period1M_48M t=8 warn=0 exact=yes
+corpus t=4 warn=0 exact=yes
+corpus t=8 warn=0 exact=yes

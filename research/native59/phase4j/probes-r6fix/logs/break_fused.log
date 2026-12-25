@@ -1,0 +1,2 @@
+deliberate break: frame.c j_links_pass(), after decode_inv() of each fused block, out[n/2] ^= 1; build -DP4J_TEST_SCALE; equiv_ts 0 20261217 0 400 -> rc=1
+MISMATCH: P4J2 decode with release (kind empty, n=1215016)
