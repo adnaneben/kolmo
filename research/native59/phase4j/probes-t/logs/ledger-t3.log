@@ -1,0 +1,318 @@
+== webster policy 8 threads 1 split 0 n 41458703
+LEDGER peak_fp 143.94 maxrss 144.56 fp_at_snapshot 143.94 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 39.55 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 6.59 live 39.54 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 79.08 live 79.08 count 1
+LEDGER small 0.00
+LEDGER other 18.72
+        2.00 real         1.50 user         0.08 sys
+           151601152  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                9541  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                6090  involuntary context switches
+         14563944717  instructions retired
+          5420311608  cycles elapsed
+           150929936  peak memory footprint
+roundtrip ok 6913769
+== webster policy 8 threads 2 split 0 n 41458703
+LEDGER peak_fp 153.95 maxrss 154.56 fp_at_snapshot 153.95 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 39.55 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 10.52 live 39.54 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 79.08 live 79.08 count 1
+LEDGER small 0.00
+LEDGER other 24.81
+        1.58 real         2.02 user         0.17 sys
+           162086912  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               10193  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               16492  involuntary context switches
+         17936774671  instructions retired
+          7028991317  cycles elapsed
+           161432104  peak memory footprint
+roundtrip ok 6913769
+== webster policy 8 threads 4 split 0 n 41458703
+LEDGER peak_fp 153.92 maxrss 154.52 fp_at_snapshot 153.92 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 39.55 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 10.52 live 39.54 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 79.08 live 79.08 count 1
+LEDGER small 0.00
+LEDGER other 24.78
+        1.11 real         2.29 user         0.18 sys
+           162037760  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               10207  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               15883  involuntary context switches
+         18078533321  instructions retired
+          7836623043  cycles elapsed
+           161399360  peak memory footprint
+roundtrip ok 6913769
+== akiyo_cif.y4m policy 8 threads 1 split 0 n 45621044
+LEDGER peak_fp 127.55 maxrss 128.19 fp_at_snapshot 127.55 at -prefilter stages frame>prefilter>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 43.52 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 16.91 live 43.51 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 50.36 live 87.02 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:763 resident 0.50 live 0.50 count 1
+LEDGER small 0.00
+LEDGER other 16.27
+        1.22 real         1.10 user         0.07 sys
+           134430720  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                8493  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                4291  involuntary context switches
+         13078330246  instructions retired
+          3988947278  cycles elapsed
+           133743120  peak memory footprint
+roundtrip ok 8943811
+== akiyo_cif.y4m policy 8 threads 2 split 0 n 45621044
+LEDGER peak_fp 130.36 maxrss 130.97 fp_at_snapshot 130.33 at free stages frame>sort>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 43.52 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 16.91 live 43.51 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 50.36 live 87.02 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:379 resident 0.98 live 0.98 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:380 resident 0.64 live 0.79 count 1
+LEDGER small 0.03
+LEDGER other 17.89
+        1.05 real         1.35 user         0.11 sys
+           137330688  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                8681  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                6314  involuntary context switches
+         14715911773  instructions retired
+          4766890247  cycles elapsed
+           136692288  peak memory footprint
+roundtrip ok 8943811
+== akiyo_cif.y4m policy 8 threads 4 split 0 n 45621044
+LEDGER peak_fp 132.80 maxrss 133.41 fp_at_snapshot 132.70 at free stages frame>sort>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 43.52 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 16.91 live 43.51 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 50.36 live 87.02 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:379 resident 0.98 live 0.98 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:380 resident 0.80 live 0.79 count 1
+LEDGER small 0.03
+LEDGER other 20.11
+        0.90 real         1.43 user         0.16 sys
+           139886592  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                8846  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               16886  involuntary context switches
+         15112066788  instructions retired
+          5152512215  cycles elapsed
+           139248192  peak memory footprint
+roundtrip ok 8943811
+== real_devstral_vblk0.gguf policy 8 threads 1 split 0 n 40710944
+LEDGER peak_fp 187.78 maxrss 188.39 fp_at_snapshot 187.78 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 38.83 live 38.82 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 23.28 live 38.83 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 77.66 live 77.65 count 1
+LEDGER small 0.00
+LEDGER other 48.02
+        2.56 real         2.33 user         0.09 sys
+           197558272  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               12347  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   2  voluntary context switches
+               11088  involuntary context switches
+         25220248156  instructions retired
+          8310062789  cycles elapsed
+           196903464  peak memory footprint
+roundtrip ok 24412033
+== real_devstral_vblk0.gguf policy 8 threads 2 split 0 n 40710944
+LEDGER peak_fp 197.11 maxrss 197.70 fp_at_snapshot 197.11 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 38.83 live 38.82 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 26.62 live 38.83 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 77.66 live 77.65 count 1
+LEDGER small 0.00
+LEDGER other 54.00
+        2.43 real         2.90 user         0.27 sys
+           207323136  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               12955  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               50402  involuntary context switches
+         28802413769  instructions retired
+         10304739815  cycles elapsed
+           206684736  peak memory footprint
+roundtrip ok 24412033
+== real_devstral_vblk0.gguf policy 8 threads 4 split 0 n 40710944
+LEDGER peak_fp 195.89 maxrss 196.48 fp_at_snapshot 195.89 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 38.83 live 38.82 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 26.62 live 38.83 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 77.66 live 77.65 count 1
+LEDGER small 0.00
+LEDGER other 52.78
+        1.80 real         2.94 user         0.22 sys
+           206045184  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               12895  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               35314  involuntary context switches
+         28781476757  instructions retired
+         10324583923  cycles elapsed
+           205406784  peak memory footprint
+roundtrip ok 24412033
+== four16 policy 8 threads 1 split 0 n 67108864
+LEDGER peak_fp 255.72 maxrss 256.31 fp_at_snapshot 255.72 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 64.00 live 64.00 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 15.61 live 64.00 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 128.00 live 128.00 count 1
+LEDGER small 0.00
+LEDGER other 48.11
+        2.57 real         2.20 user         0.17 sys
+           268779520  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               16693  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               18030  involuntary context switches
+         25138610807  instructions retired
+          8225814594  cycles elapsed
+           268141144  peak memory footprint
+roundtrip ok 16364419
+== four16 policy 8 threads 2 split 0 n 67108864
+LEDGER peak_fp 274.03 maxrss 274.59 fp_at_snapshot 274.03 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 64.00 live 64.00 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 28.42 live 64.00 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 128.00 live 128.00 count 1
+LEDGER small 0.00
+LEDGER other 53.61
+        2.26 real         2.77 user         0.33 sys
+           287948800  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               17875  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               19922  involuntary context switches
+         29844126581  instructions retired
+         10241227714  cycles elapsed
+           287343240  peak memory footprint
+roundtrip ok 16364419
+== four16 policy 8 threads 4 split 0 n 67108864
+LEDGER peak_fp 273.05 maxrss 273.61 fp_at_snapshot 273.05 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 64.00 live 64.00 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 28.42 live 64.00 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:754 resident 128.00 live 128.00 count 1
+LEDGER small 0.00
+LEDGER other 52.63
+        1.61 real         2.83 user         0.36 sys
+           286916608  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               17828  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               22607  involuntary context switches
+         30307544250  instructions retired
+         10571843780  cycles elapsed
+           286311048  peak memory footprint
+roundtrip ok 16364419
+LEDGER RUN DONE

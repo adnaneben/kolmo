@@ -1,0 +1,1 @@
+probes-r6/proofs.sh: line 19: 88649 Abort trap: 6           "$@" >> "$log" 2>&1

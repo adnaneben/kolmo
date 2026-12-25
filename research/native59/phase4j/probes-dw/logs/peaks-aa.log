@@ -1,0 +1,441 @@
+d container__kennedy-xls       pol=7 T=1  p4j-r6fix rss 6.94 fp 6.25  p4j-r6fix-aa rss 6.94 fp 6.25
+d container__kennedy-xls       pol=8 T=1  p4j-r6fix rss 7.66 fp 6.92  p4j-r6fix-aa rss 7.66 fp 6.92
+d container__kennedy-xls       pol=9 T=1  p4j-r6fix rss 7.66 fp 6.91  p4j-r6fix-aa rss 7.66 fp 6.91
+d container__kennedy-xls       pol=10 T=1  p4j-r6fix rss 8.44 fp 7.69  p4j-r6fix-aa rss 8.44 fp 7.69
+d container__kennedy-xls       pol=11 T=1  p4j-r6fix rss 8.86 fp 8.09  p4j-r6fix-aa rss 8.86 fp 8.09
+d container__kennedy-xls       pol=12 T=1  p4j-r6fix rss 8.86 fp 8.09  p4j-r6fix-aa rss 8.86 fp 8.09
+d container__kennedy-xls       pol=7 T=4  p4j-r6fix rss 6.97 fp 6.30  p4j-r6fix-aa rss 6.97 fp 6.28
+d container__kennedy-xls       pol=8 T=4  p4j-r6fix rss 7.70 fp 6.97  p4j-r6fix-aa rss 7.69 fp 6.95
+d container__kennedy-xls       pol=9 T=4  p4j-r6fix rss 7.70 fp 6.97  p4j-r6fix-aa rss 7.69 fp 6.94
+d container__kennedy-xls       pol=10 T=4  p4j-r6fix rss 8.50 fp 7.77  p4j-r6fix-aa rss 8.47 fp 7.73
+d container__kennedy-xls       pol=11 T=4  p4j-r6fix rss 8.89 fp 8.14  p4j-r6fix-aa rss 8.89 fp 8.14
+d container__kennedy-xls       pol=12 T=4  p4j-r6fix rss 8.91 fp 8.14  p4j-r6fix-aa rss 8.89 fp 8.14
+d tar__canterbury              pol=7 T=1  p4j-r6fix rss 16.25 fp 15.56  p4j-r6fix-aa rss 16.23 fp 15.53
+d tar__canterbury              pol=8 T=1  p4j-r6fix rss 16.94 fp 16.19  p4j-r6fix-aa rss 16.94 fp 16.19
+d tar__canterbury              pol=9 T=1  p4j-r6fix rss 16.92 fp 16.17  p4j-r6fix-aa rss 16.94 fp 16.20
+ABOVE d tar__canterbury              pol=9 T=1  p4j-r6fix rss 16.92 fp 16.17  p4j-r6fix-aa rss 16.94 fp 16.20
+d tar__canterbury              pol=10 T=1  p4j-r6fix rss 17.70 fp 16.94  p4j-r6fix-aa rss 17.70 fp 16.95
+ABOVE d tar__canterbury              pol=10 T=1  p4j-r6fix rss 17.70 fp 16.94  p4j-r6fix-aa rss 17.70 fp 16.95
+d tar__canterbury              pol=11 T=1  p4j-r6fix rss 18.61 fp 17.84  p4j-r6fix-aa rss 18.61 fp 17.84
+d tar__canterbury              pol=12 T=1  p4j-r6fix rss 17.70 fp 16.94  p4j-r6fix-aa rss 17.70 fp 16.95
+ABOVE d tar__canterbury              pol=12 T=1  p4j-r6fix rss 17.70 fp 16.94  p4j-r6fix-aa rss 17.70 fp 16.95
+d tar__canterbury              pol=7 T=4  p4j-r6fix rss 16.73 fp 16.06  p4j-r6fix-aa rss 16.69 fp 16.02
+d tar__canterbury              pol=8 T=4  p4j-r6fix rss 17.39 fp 16.67  p4j-r6fix-aa rss 17.30 fp 16.58
+d tar__canterbury              pol=9 T=4  p4j-r6fix rss 17.44 fp 16.70  p4j-r6fix-aa rss 17.42 fp 16.69
+d tar__canterbury              pol=10 T=4  p4j-r6fix rss 18.20 fp 17.47  p4j-r6fix-aa rss 18.12 fp 17.39
+d tar__canterbury              pol=11 T=4  p4j-r6fix rss 19.09 fp 18.34  p4j-r6fix-aa rss 19.08 fp 18.33
+d tar__canterbury              pol=12 T=4  p4j-r6fix rss 18.16 fp 17.42  p4j-r6fix-aa rss 18.19 fp 17.45
+ABOVE d tar__canterbury              pol=12 T=4  p4j-r6fix rss 18.16 fp 17.42  p4j-r6fix-aa rss 18.19 fp 17.45
+d exe__ooffice-x86             pol=7 T=1  p4j-r6fix rss 22.09 fp 21.42  p4j-r6fix-aa rss 22.09 fp 21.42
+d exe__ooffice-x86             pol=8 T=1  p4j-r6fix rss 22.86 fp 22.13  p4j-r6fix-aa rss 22.86 fp 22.13
+d exe__ooffice-x86             pol=9 T=1  p4j-r6fix rss 22.86 fp 22.13  p4j-r6fix-aa rss 22.86 fp 22.13
+d exe__ooffice-x86             pol=10 T=1  p4j-r6fix rss 23.66 fp 22.91  p4j-r6fix-aa rss 23.66 fp 22.91
+d exe__ooffice-x86             pol=11 T=1  p4j-r6fix rss 24.56 fp 23.81  p4j-r6fix-aa rss 24.56 fp 23.81
+d exe__ooffice-x86             pol=12 T=1  p4j-r6fix rss 23.66 fp 22.91  p4j-r6fix-aa rss 23.66 fp 22.91
+d exe__ooffice-x86             pol=7 T=4  p4j-r6fix rss 22.55 fp 21.89  p4j-r6fix-aa rss 22.56 fp 21.91
+ABOVE d exe__ooffice-x86             pol=7 T=4  p4j-r6fix rss 22.55 fp 21.89  p4j-r6fix-aa rss 22.56 fp 21.91
+d exe__ooffice-x86             pol=8 T=4  p4j-r6fix rss 23.33 fp 22.63  p4j-r6fix-aa rss 23.30 fp 22.59
+d exe__ooffice-x86             pol=9 T=4  p4j-r6fix rss 23.28 fp 22.56  p4j-r6fix-aa rss 23.31 fp 22.59
+ABOVE d exe__ooffice-x86             pol=9 T=4  p4j-r6fix rss 23.28 fp 22.56  p4j-r6fix-aa rss 23.31 fp 22.59
+d exe__ooffice-x86             pol=10 T=4  p4j-r6fix rss 24.06 fp 23.34  p4j-r6fix-aa rss 24.08 fp 23.36
+ABOVE d exe__ooffice-x86             pol=10 T=4  p4j-r6fix rss 24.06 fp 23.34  p4j-r6fix-aa rss 24.08 fp 23.36
+d exe__ooffice-x86             pol=11 T=4  p4j-r6fix rss 24.98 fp 24.25  p4j-r6fix-aa rss 25.00 fp 24.27
+ABOVE d exe__ooffice-x86             pol=11 T=4  p4j-r6fix rss 24.98 fp 24.25  p4j-r6fix-aa rss 25.00 fp 24.27
+d exe__ooffice-x86             pol=12 T=4  p4j-r6fix rss 24.11 fp 23.39  p4j-r6fix-aa rss 24.05 fp 23.33
+d ooffice                      pol=7 T=1  p4j-r6fix rss 31.52 fp 30.86  p4j-r6fix-aa rss 31.52 fp 30.86
+d ooffice                      pol=8 T=1  p4j-r6fix rss 32.27 fp 31.55  p4j-r6fix-aa rss 32.28 fp 31.56
+ABOVE d ooffice                      pol=8 T=1  p4j-r6fix rss 32.27 fp 31.55  p4j-r6fix-aa rss 32.28 fp 31.56
+d ooffice                      pol=9 T=1  p4j-r6fix rss 32.28 fp 31.56  p4j-r6fix-aa rss 32.28 fp 31.56
+d ooffice                      pol=10 T=1  p4j-r6fix rss 33.08 fp 32.34  p4j-r6fix-aa rss 33.08 fp 32.34
+d ooffice                      pol=11 T=1  p4j-r6fix rss 33.98 fp 33.25  p4j-r6fix-aa rss 33.98 fp 33.25
+d ooffice                      pol=12 T=1  p4j-r6fix rss 33.09 fp 32.36  p4j-r6fix-aa rss 33.08 fp 32.34
+d ooffice                      pol=7 T=4  p4j-r6fix rss 31.86 fp 31.22  p4j-r6fix-aa rss 31.89 fp 31.25
+ABOVE d ooffice                      pol=7 T=4  p4j-r6fix rss 31.86 fp 31.22  p4j-r6fix-aa rss 31.89 fp 31.25
+d ooffice                      pol=8 T=4  p4j-r6fix rss 32.55 fp 31.86  p4j-r6fix-aa rss 32.64 fp 31.95
+ABOVE d ooffice                      pol=8 T=4  p4j-r6fix rss 32.55 fp 31.86  p4j-r6fix-aa rss 32.64 fp 31.95
+d ooffice                      pol=9 T=4  p4j-r6fix rss 32.62 fp 31.92  p4j-r6fix-aa rss 32.62 fp 31.92
+d ooffice                      pol=10 T=4  p4j-r6fix rss 33.41 fp 32.70  p4j-r6fix-aa rss 33.45 fp 32.75
+ABOVE d ooffice                      pol=10 T=4  p4j-r6fix rss 33.41 fp 32.70  p4j-r6fix-aa rss 33.45 fp 32.75
+d ooffice                      pol=11 T=4  p4j-r6fix rss 34.42 fp 33.70  p4j-r6fix-aa rss 34.36 fp 33.64
+d ooffice                      pol=12 T=4  p4j-r6fix rss 33.39 fp 32.69  p4j-r6fix-aa rss 33.44 fp 32.73
+ABOVE d ooffice                      pol=12 T=4  p4j-r6fix rss 33.39 fp 32.69  p4j-r6fix-aa rss 33.44 fp 32.73
+d kv_small_1k.db               pol=7 T=1  p4j-r6fix rss 2.25 fp 1.56  p4j-r6fix-aa rss 2.23 fp 1.55
+d kv_small_1k.db               pol=8 T=1  p4j-r6fix rss 2.98 fp 2.25  p4j-r6fix-aa rss 2.98 fp 2.25
+d kv_small_1k.db               pol=9 T=1  p4j-r6fix rss 3.00 fp 2.25  p4j-r6fix-aa rss 3.00 fp 2.25
+d kv_small_1k.db               pol=10 T=1  p4j-r6fix rss 3.78 fp 3.03  p4j-r6fix-aa rss 3.78 fp 3.03
+d kv_small_1k.db               pol=11 T=1  p4j-r6fix rss 3.95 fp 3.19  p4j-r6fix-aa rss 3.95 fp 3.19
+d kv_small_1k.db               pol=12 T=1  p4j-r6fix rss 3.78 fp 3.03  p4j-r6fix-aa rss 3.78 fp 3.03
+d kv_small_1k.db               pol=7 T=4  p4j-r6fix rss 2.25 fp 1.56  p4j-r6fix-aa rss 2.25 fp 1.56
+d kv_small_1k.db               pol=8 T=4  p4j-r6fix rss 2.98 fp 2.25  p4j-r6fix-aa rss 2.98 fp 2.25
+d kv_small_1k.db               pol=9 T=4  p4j-r6fix rss 3.00 fp 2.25  p4j-r6fix-aa rss 3.00 fp 2.25
+d kv_small_1k.db               pol=10 T=4  p4j-r6fix rss 3.78 fp 3.03  p4j-r6fix-aa rss 3.78 fp 3.03
+d kv_small_1k.db               pol=11 T=4  p4j-r6fix rss 3.95 fp 3.19  p4j-r6fix-aa rss 3.95 fp 3.19
+d kv_small_1k.db               pol=12 T=4  p4j-r6fix rss 3.78 fp 3.03  p4j-r6fix-aa rss 3.78 fp 3.03
+d users_noindex_16k.db         pol=7 T=1  p4j-r6fix rss 25.72 fp 25.02  p4j-r6fix-aa rss 25.72 fp 25.03
+ABOVE d users_noindex_16k.db         pol=7 T=1  p4j-r6fix rss 25.72 fp 25.02  p4j-r6fix-aa rss 25.72 fp 25.03
+d users_noindex_16k.db         pol=8 T=1  p4j-r6fix rss 26.42 fp 25.70  p4j-r6fix-aa rss 26.42 fp 25.69
+d users_noindex_16k.db         pol=9 T=1  p4j-r6fix rss 26.41 fp 25.69  p4j-r6fix-aa rss 26.42 fp 25.70
+ABOVE d users_noindex_16k.db         pol=9 T=1  p4j-r6fix rss 26.41 fp 25.69  p4j-r6fix-aa rss 26.42 fp 25.70
+d users_noindex_16k.db         pol=10 T=1  p4j-r6fix rss 27.19 fp 26.45  p4j-r6fix-aa rss 27.19 fp 26.44
+d users_noindex_16k.db         pol=11 T=1  p4j-r6fix rss 28.09 fp 27.36  p4j-r6fix-aa rss 28.09 fp 27.34
+d users_noindex_16k.db         pol=12 T=1  p4j-r6fix rss 27.19 fp 26.44  p4j-r6fix-aa rss 27.19 fp 26.44
+d users_noindex_16k.db         pol=7 T=4  p4j-r6fix rss 26.09 fp 25.42  p4j-r6fix-aa rss 26.22 fp 25.55
+ABOVE d users_noindex_16k.db         pol=7 T=4  p4j-r6fix rss 26.09 fp 25.42  p4j-r6fix-aa rss 26.22 fp 25.55
+d users_noindex_16k.db         pol=8 T=4  p4j-r6fix rss 26.83 fp 26.13  p4j-r6fix-aa rss 26.81 fp 26.11
+d users_noindex_16k.db         pol=9 T=4  p4j-r6fix rss 26.89 fp 26.17  p4j-r6fix-aa rss 26.86 fp 26.14
+d users_noindex_16k.db         pol=10 T=4  p4j-r6fix rss 27.59 fp 26.88  p4j-r6fix-aa rss 27.61 fp 26.89
+ABOVE d users_noindex_16k.db         pol=10 T=4  p4j-r6fix rss 27.59 fp 26.88  p4j-r6fix-aa rss 27.61 fp 26.89
+d users_noindex_16k.db         pol=11 T=4  p4j-r6fix rss 28.48 fp 27.75  p4j-r6fix-aa rss 28.58 fp 27.83
+ABOVE d users_noindex_16k.db         pol=11 T=4  p4j-r6fix rss 28.48 fp 27.75  p4j-r6fix-aa rss 28.58 fp 27.83
+d users_noindex_16k.db         pol=12 T=4  p4j-r6fix rss 27.67 fp 26.95  p4j-r6fix-aa rss 27.66 fp 26.94
+d owid_co2.db                  pol=7 T=1  p4j-r6fix rss 83.59 fp 82.94  p4j-r6fix-aa rss 83.59 fp 82.94
+d owid_co2.db                  pol=8 T=1  p4j-r6fix rss 84.36 fp 83.64  p4j-r6fix-aa rss 84.36 fp 83.64
+d owid_co2.db                  pol=9 T=1  p4j-r6fix rss 84.36 fp 83.64  p4j-r6fix-aa rss 84.36 fp 83.64
+d owid_co2.db                  pol=10 T=1  p4j-r6fix rss 85.16 fp 84.42  p4j-r6fix-aa rss 85.16 fp 84.42
+d owid_co2.db                  pol=11 T=1  p4j-r6fix rss 86.06 fp 85.33  p4j-r6fix-aa rss 86.06 fp 85.33
+d owid_co2.db                  pol=12 T=1  p4j-r6fix rss 85.16 fp 84.42  p4j-r6fix-aa rss 85.14 fp 84.41
+d owid_co2.db                  pol=7 T=4  p4j-r6fix rss 83.92 fp 83.28  p4j-r6fix-aa rss 83.92 fp 83.28
+d owid_co2.db                  pol=8 T=4  p4j-r6fix rss 86.08 fp 85.41  p4j-r6fix-aa rss 86.03 fp 85.36
+d owid_co2.db                  pol=9 T=4  p4j-r6fix rss 86.03 fp 85.34  p4j-r6fix-aa rss 86.05 fp 85.36
+ABOVE d owid_co2.db                  pol=9 T=4  p4j-r6fix rss 86.03 fp 85.34  p4j-r6fix-aa rss 86.05 fp 85.36
+d owid_co2.db                  pol=10 T=4  p4j-r6fix rss 88.41 fp 87.72  p4j-r6fix-aa rss 88.45 fp 87.77
+ABOVE d owid_co2.db                  pol=10 T=4  p4j-r6fix rss 88.41 fp 87.72  p4j-r6fix-aa rss 88.45 fp 87.77
+d owid_co2.db                  pol=11 T=4  p4j-r6fix rss 91.09 fp 90.39  p4j-r6fix-aa rss 91.16 fp 90.45
+ABOVE d owid_co2.db                  pol=11 T=4  p4j-r6fix rss 91.09 fp 90.39  p4j-r6fix-aa rss 91.16 fp 90.45
+d owid_co2.db                  pol=12 T=4  p4j-r6fix rss 88.44 fp 87.75  p4j-r6fix-aa rss 88.45 fp 87.77
+ABOVE d owid_co2.db                  pol=12 T=4  p4j-r6fix rss 88.44 fp 87.75  p4j-r6fix-aa rss 88.45 fp 87.77
+d pdf_337e58bc_digital_govt_ar pol=7 T=1  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d pdf_337e58bc_digital_govt_ar pol=8 T=1  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d pdf_337e58bc_digital_govt_ar pol=9 T=1  p4j-r6fix rss 2.62 fp 1.86  p4j-r6fix-aa rss 2.62 fp 1.86
+d pdf_337e58bc_digital_govt_ar pol=10 T=1  p4j-r6fix rss 3.41 fp 2.64  p4j-r6fix-aa rss 3.41 fp 2.64
+d pdf_337e58bc_digital_govt_ar pol=11 T=1  p4j-r6fix rss 3.58 fp 2.80  p4j-r6fix-aa rss 3.58 fp 2.80
+d pdf_337e58bc_digital_govt_ar pol=12 T=1  p4j-r6fix rss 3.41 fp 2.64  p4j-r6fix-aa rss 3.41 fp 2.64
+d pdf_337e58bc_digital_govt_ar pol=7 T=4  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d pdf_337e58bc_digital_govt_ar pol=8 T=4  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d pdf_337e58bc_digital_govt_ar pol=9 T=4  p4j-r6fix rss 2.62 fp 1.86  p4j-r6fix-aa rss 2.62 fp 1.86
+d pdf_337e58bc_digital_govt_ar pol=10 T=4  p4j-r6fix rss 3.41 fp 2.64  p4j-r6fix-aa rss 3.41 fp 2.64
+d pdf_337e58bc_digital_govt_ar pol=11 T=4  p4j-r6fix rss 3.58 fp 2.80  p4j-r6fix-aa rss 3.58 fp 2.80
+d pdf_337e58bc_digital_govt_ar pol=12 T=4  p4j-r6fix rss 3.41 fp 2.64  p4j-r6fix-aa rss 3.41 fp 2.64
+d pdf_4c38192a_hold_highway.7. pol=7 T=1  p4j-r6fix rss 2.67 fp 1.98  p4j-r6fix-aa rss 2.67 fp 1.98
+d pdf_4c38192a_hold_highway.7. pol=8 T=1  p4j-r6fix rss 3.42 fp 2.69  p4j-r6fix-aa rss 3.42 fp 2.69
+d pdf_4c38192a_hold_highway.7. pol=9 T=1  p4j-r6fix rss 3.44 fp 2.69  p4j-r6fix-aa rss 3.44 fp 2.69
+d pdf_4c38192a_hold_highway.7. pol=10 T=1  p4j-r6fix rss 4.22 fp 3.47  p4j-r6fix-aa rss 4.22 fp 3.47
+d pdf_4c38192a_hold_highway.7. pol=11 T=1  p4j-r6fix rss 4.39 fp 3.63  p4j-r6fix-aa rss 4.39 fp 3.63
+d pdf_4c38192a_hold_highway.7. pol=12 T=1  p4j-r6fix rss 4.22 fp 3.47  p4j-r6fix-aa rss 4.22 fp 3.47
+d pdf_4c38192a_hold_highway.7. pol=7 T=4  p4j-r6fix rss 2.67 fp 1.98  p4j-r6fix-aa rss 2.67 fp 1.98
+d pdf_4c38192a_hold_highway.7. pol=8 T=4  p4j-r6fix rss 3.42 fp 2.69  p4j-r6fix-aa rss 3.42 fp 2.69
+d pdf_4c38192a_hold_highway.7. pol=9 T=4  p4j-r6fix rss 3.44 fp 2.69  p4j-r6fix-aa rss 3.44 fp 2.69
+d pdf_4c38192a_hold_highway.7. pol=10 T=4  p4j-r6fix rss 4.22 fp 3.47  p4j-r6fix-aa rss 4.22 fp 3.47
+d pdf_4c38192a_hold_highway.7. pol=11 T=4  p4j-r6fix rss 4.39 fp 3.63  p4j-r6fix-aa rss 4.39 fp 3.63
+d pdf_4c38192a_hold_highway.7. pol=12 T=4  p4j-r6fix rss 4.22 fp 3.47  p4j-r6fix-aa rss 4.22 fp 3.47
+d sys_69071005_AppleGothic.ttf pol=7 T=1  p4j-r6fix rss 74.94 fp 74.30  p4j-r6fix-aa rss 74.94 fp 74.30
+d sys_69071005_AppleGothic.ttf pol=8 T=1  p4j-r6fix rss 75.70 fp 75.00  p4j-r6fix-aa rss 75.70 fp 75.00
+d sys_69071005_AppleGothic.ttf pol=9 T=1  p4j-r6fix rss 75.70 fp 75.00  p4j-r6fix-aa rss 75.70 fp 75.00
+d sys_69071005_AppleGothic.ttf pol=10 T=1  p4j-r6fix rss 76.50 fp 75.78  p4j-r6fix-aa rss 76.50 fp 75.80
+ABOVE d sys_69071005_AppleGothic.ttf pol=10 T=1  p4j-r6fix rss 76.50 fp 75.78  p4j-r6fix-aa rss 76.50 fp 75.80
+d sys_69071005_AppleGothic.ttf pol=11 T=1  p4j-r6fix rss 77.41 fp 76.69  p4j-r6fix-aa rss 77.41 fp 76.69
+d sys_69071005_AppleGothic.ttf pol=12 T=1  p4j-r6fix rss 76.50 fp 75.78  p4j-r6fix-aa rss 76.50 fp 75.78
+d sys_69071005_AppleGothic.ttf pol=7 T=4  p4j-r6fix rss 75.30 fp 74.67  p4j-r6fix-aa rss 75.31 fp 74.69
+ABOVE d sys_69071005_AppleGothic.ttf pol=7 T=4  p4j-r6fix rss 75.30 fp 74.67  p4j-r6fix-aa rss 75.31 fp 74.69
+d sys_69071005_AppleGothic.ttf pol=8 T=4  p4j-r6fix rss 77.48 fp 76.81  p4j-r6fix-aa rss 77.47 fp 76.80
+d sys_69071005_AppleGothic.ttf pol=9 T=4  p4j-r6fix rss 77.47 fp 76.78  p4j-r6fix-aa rss 77.50 fp 76.81
+ABOVE d sys_69071005_AppleGothic.ttf pol=9 T=4  p4j-r6fix rss 77.47 fp 76.78  p4j-r6fix-aa rss 77.50 fp 76.81
+d sys_69071005_AppleGothic.ttf pol=10 T=4  p4j-r6fix rss 79.91 fp 79.22  p4j-r6fix-aa rss 79.86 fp 79.17
+d sys_69071005_AppleGothic.ttf pol=11 T=4  p4j-r6fix rss 82.61 fp 81.91  p4j-r6fix-aa rss 82.64 fp 81.94
+ABOVE d sys_69071005_AppleGothic.ttf pol=11 T=4  p4j-r6fix rss 82.61 fp 81.91  p4j-r6fix-aa rss 82.64 fp 81.94
+d sys_69071005_AppleGothic.ttf pol=12 T=4  p4j-r6fix rss 79.80 fp 79.11  p4j-r6fix-aa rss 79.83 fp 79.14
+ABOVE d sys_69071005_AppleGothic.ttf pol=12 T=4  p4j-r6fix rss 79.80 fp 79.11  p4j-r6fix-aa rss 79.83 fp 79.14
+d genomics__srr835775          pol=7 T=1  p4j-r6fix rss 18.78 fp 18.09  p4j-r6fix-aa rss 18.78 fp 18.08
+d genomics__srr835775          pol=8 T=1  p4j-r6fix rss 19.27 fp 18.50  p4j-r6fix-aa rss 19.27 fp 18.48
+d genomics__srr835775          pol=9 T=1  p4j-r6fix rss 19.25 fp 18.47  p4j-r6fix-aa rss 19.25 fp 18.48
+ABOVE d genomics__srr835775          pol=9 T=1  p4j-r6fix rss 19.25 fp 18.47  p4j-r6fix-aa rss 19.25 fp 18.48
+d genomics__srr835775          pol=10 T=1  p4j-r6fix rss 19.64 fp 18.84  p4j-r6fix-aa rss 19.64 fp 18.84
+d genomics__srr835775          pol=11 T=1  p4j-r6fix rss 20.61 fp 19.83  p4j-r6fix-aa rss 20.61 fp 19.83
+d genomics__srr835775          pol=12 T=1  p4j-r6fix rss 19.64 fp 18.84  p4j-r6fix-aa rss 19.64 fp 18.86
+ABOVE d genomics__srr835775          pol=12 T=1  p4j-r6fix rss 19.64 fp 18.84  p4j-r6fix-aa rss 19.64 fp 18.86
+d genomics__srr835775          pol=7 T=4  p4j-r6fix rss 19.08 fp 18.41  p4j-r6fix-aa rss 19.11 fp 18.44
+ABOVE d genomics__srr835775          pol=7 T=4  p4j-r6fix rss 19.08 fp 18.41  p4j-r6fix-aa rss 19.11 fp 18.44
+d genomics__srr835775          pol=8 T=4  p4j-r6fix rss 19.55 fp 18.83  p4j-r6fix-aa rss 19.53 fp 18.80
+d genomics__srr835775          pol=9 T=4  p4j-r6fix rss 19.52 fp 18.77  p4j-r6fix-aa rss 19.53 fp 18.80
+ABOVE d genomics__srr835775          pol=9 T=4  p4j-r6fix rss 19.52 fp 18.77  p4j-r6fix-aa rss 19.53 fp 18.80
+d genomics__srr835775          pol=10 T=4  p4j-r6fix rss 19.91 fp 19.16  p4j-r6fix-aa rss 19.92 fp 19.17
+ABOVE d genomics__srr835775          pol=10 T=4  p4j-r6fix rss 19.91 fp 19.16  p4j-r6fix-aa rss 19.92 fp 19.17
+d genomics__srr835775          pol=11 T=4  p4j-r6fix rss 20.97 fp 20.22  p4j-r6fix-aa rss 20.89 fp 20.14
+d genomics__srr835775          pol=12 T=4  p4j-r6fix rss 19.94 fp 19.20  p4j-r6fix-aa rss 19.92 fp 19.17
+d SRR835775.fastq              pol=7 T=1  p4j-r6fix rss 90.25 fp 89.59  p4j-r6fix-aa rss 90.25 fp 89.59
+d SRR835775.fastq              pol=8 T=1  p4j-r6fix rss 90.80 fp 90.09  p4j-r6fix-aa rss 90.80 fp 90.09
+d SRR835775.fastq              pol=9 T=1  p4j-r6fix rss 90.80 fp 90.09  p4j-r6fix-aa rss 90.80 fp 90.09
+d SRR835775.fastq              pol=10 T=1  p4j-r6fix rss 91.19 fp 90.47  p4j-r6fix-aa rss 91.19 fp 90.47
+d SRR835775.fastq              pol=11 T=1  p4j-r6fix rss 92.17 fp 91.45  p4j-r6fix-aa rss 92.17 fp 91.45
+d SRR835775.fastq              pol=12 T=1  p4j-r6fix rss 91.19 fp 90.47  p4j-r6fix-aa rss 91.19 fp 90.47
+d SRR835775.fastq              pol=7 T=4  p4j-r6fix rss 90.67 fp 90.03  p4j-r6fix-aa rss 90.70 fp 90.06
+ABOVE d SRR835775.fastq              pol=7 T=4  p4j-r6fix rss 90.67 fp 90.03  p4j-r6fix-aa rss 90.70 fp 90.06
+d SRR835775.fastq              pol=8 T=4  p4j-r6fix rss 92.66 fp 91.98  p4j-r6fix-aa rss 92.66 fp 91.98
+d SRR835775.fastq              pol=9 T=4  p4j-r6fix rss 92.67 fp 91.98  p4j-r6fix-aa rss 92.66 fp 91.97
+d SRR835775.fastq              pol=10 T=4  p4j-r6fix rss 94.12 fp 93.44  p4j-r6fix-aa rss 94.14 fp 93.45
+ABOVE d SRR835775.fastq              pol=10 T=4  p4j-r6fix rss 94.12 fp 93.44  p4j-r6fix-aa rss 94.14 fp 93.45
+d SRR835775.fastq              pol=11 T=4  p4j-r6fix rss 98.16 fp 97.45  p4j-r6fix-aa rss 98.11 fp 97.41
+d SRR835775.fastq              pol=12 T=4  p4j-r6fix rss 94.17 fp 93.48  p4j-r6fix-aa rss 94.17 fp 93.48
+d p07_ectl_search_loupe@2x.gif pol=7 T=1  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=8 T=1  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=9 T=1  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=10 T=1  p4j-r6fix rss 1.66 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=11 T=1  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=12 T=1  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=7 T=4  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=8 T=4  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=9 T=4  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=10 T=4  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=11 T=4  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d p07_ectl_search_loupe@2x.gif pol=12 T=4  p4j-r6fix rss 1.64 fp 1.09  p4j-r6fix-aa rss 1.64 fp 1.09
+d img8__hubble                 pol=7 T=1  p4j-r6fix rss 14.59 fp 13.92  p4j-r6fix-aa rss 14.59 fp 13.92
+d img8__hubble                 pol=8 T=1  p4j-r6fix rss 15.36 fp 14.63  p4j-r6fix-aa rss 15.36 fp 14.63
+d img8__hubble                 pol=9 T=1  p4j-r6fix rss 15.38 fp 14.63  p4j-r6fix-aa rss 15.38 fp 14.63
+d img8__hubble                 pol=10 T=1  p4j-r6fix rss 16.16 fp 15.41  p4j-r6fix-aa rss 16.16 fp 15.41
+d img8__hubble                 pol=11 T=1  p4j-r6fix rss 17.08 fp 16.31  p4j-r6fix-aa rss 17.08 fp 16.31
+d img8__hubble                 pol=12 T=1  p4j-r6fix rss 16.16 fp 15.41  p4j-r6fix-aa rss 16.16 fp 15.41
+d img8__hubble                 pol=7 T=4  p4j-r6fix rss 14.94 fp 14.28  p4j-r6fix-aa rss 14.95 fp 14.30
+ABOVE d img8__hubble                 pol=7 T=4  p4j-r6fix rss 14.94 fp 14.28  p4j-r6fix-aa rss 14.95 fp 14.30
+d img8__hubble                 pol=8 T=4  p4j-r6fix rss 15.69 fp 14.98  p4j-r6fix-aa rss 15.72 fp 15.02
+ABOVE d img8__hubble                 pol=8 T=4  p4j-r6fix rss 15.69 fp 14.98  p4j-r6fix-aa rss 15.72 fp 15.02
+d img8__hubble                 pol=9 T=4  p4j-r6fix rss 15.73 fp 15.02  p4j-r6fix-aa rss 15.73 fp 15.02
+d img8__hubble                 pol=10 T=4  p4j-r6fix rss 16.52 fp 15.80  p4j-r6fix-aa rss 16.52 fp 15.80
+d img8__hubble                 pol=11 T=4  p4j-r6fix rss 17.47 fp 16.73  p4j-r6fix-aa rss 17.44 fp 16.70
+d img8__hubble                 pol=12 T=4  p4j-r6fix rss 16.56 fp 15.84  p4j-r6fix-aa rss 16.53 fp 15.81
+d corpus-grp3.bzip2.zip        pol=7 T=1  p4j-r6fix rss 18.94 fp 18.39  p4j-r6fix-aa rss 18.92 fp 18.38
+d corpus-grp3.bzip2.zip        pol=8 T=1  p4j-r6fix rss 18.92 fp 18.39  p4j-r6fix-aa rss 18.92 fp 18.39
+d corpus-grp3.bzip2.zip        pol=9 T=1  p4j-r6fix rss 18.92 fp 18.39  p4j-r6fix-aa rss 18.92 fp 18.39
+d corpus-grp3.bzip2.zip        pol=10 T=1  p4j-r6fix rss 18.92 fp 18.38  p4j-r6fix-aa rss 18.92 fp 18.38
+d corpus-grp3.bzip2.zip        pol=11 T=1  p4j-r6fix rss 18.92 fp 18.39  p4j-r6fix-aa rss 18.92 fp 18.38
+d corpus-grp3.bzip2.zip        pol=12 T=1  p4j-r6fix rss 18.92 fp 18.39  p4j-r6fix-aa rss 18.92 fp 18.39
+d corpus-grp3.bzip2.zip        pol=7 T=4  p4j-r6fix rss 18.92 fp 18.38  p4j-r6fix-aa rss 18.92 fp 18.39
+ABOVE d corpus-grp3.bzip2.zip        pol=7 T=4  p4j-r6fix rss 18.92 fp 18.38  p4j-r6fix-aa rss 18.92 fp 18.39
+d corpus-grp3.bzip2.zip        pol=8 T=4  p4j-r6fix rss 18.94 fp 18.41  p4j-r6fix-aa rss 18.92 fp 18.39
+d corpus-grp3.bzip2.zip        pol=9 T=4  p4j-r6fix rss 18.92 fp 18.39  p4j-r6fix-aa rss 18.92 fp 18.39
+d corpus-grp3.bzip2.zip        pol=10 T=4  p4j-r6fix rss 18.92 fp 18.39  p4j-r6fix-aa rss 18.92 fp 18.39
+d corpus-grp3.bzip2.zip        pol=11 T=4  p4j-r6fix rss 18.92 fp 18.39  p4j-r6fix-aa rss 18.92 fp 18.39
+d corpus-grp3.bzip2.zip        pol=12 T=4  p4j-r6fix rss 18.94 fp 18.41  p4j-r6fix-aa rss 18.92 fp 18.39
+d log__loghub-16k              pol=7 T=1  p4j-r6fix rss 2.42 fp 1.72  p4j-r6fix-aa rss 2.42 fp 1.72
+d log__loghub-16k              pol=8 T=1  p4j-r6fix rss 3.06 fp 2.31  p4j-r6fix-aa rss 3.06 fp 2.31
+d log__loghub-16k              pol=9 T=1  p4j-r6fix rss 3.08 fp 2.31  p4j-r6fix-aa rss 3.09 fp 2.33
+ABOVE d log__loghub-16k              pol=9 T=1  p4j-r6fix rss 3.08 fp 2.31  p4j-r6fix-aa rss 3.09 fp 2.33
+d log__loghub-16k              pol=10 T=1  p4j-r6fix rss 3.88 fp 3.11  p4j-r6fix-aa rss 3.86 fp 3.09
+d log__loghub-16k              pol=11 T=1  p4j-r6fix rss 4.06 fp 3.28  p4j-r6fix-aa rss 4.06 fp 3.28
+d log__loghub-16k              pol=12 T=1  p4j-r6fix rss 3.86 fp 3.09  p4j-r6fix-aa rss 3.86 fp 3.09
+d log__loghub-16k              pol=7 T=4  p4j-r6fix rss 2.42 fp 1.72  p4j-r6fix-aa rss 2.42 fp 1.72
+d log__loghub-16k              pol=8 T=4  p4j-r6fix rss 3.05 fp 2.30  p4j-r6fix-aa rss 3.06 fp 2.31
+ABOVE d log__loghub-16k              pol=8 T=4  p4j-r6fix rss 3.05 fp 2.30  p4j-r6fix-aa rss 3.06 fp 2.31
+d log__loghub-16k              pol=9 T=4  p4j-r6fix rss 3.08 fp 2.31  p4j-r6fix-aa rss 3.08 fp 2.31
+d log__loghub-16k              pol=10 T=4  p4j-r6fix rss 3.86 fp 3.09  p4j-r6fix-aa rss 3.88 fp 3.11
+ABOVE d log__loghub-16k              pol=10 T=4  p4j-r6fix rss 3.86 fp 3.09  p4j-r6fix-aa rss 3.88 fp 3.11
+d log__loghub-16k              pol=11 T=4  p4j-r6fix rss 4.06 fp 3.28  p4j-r6fix-aa rss 4.06 fp 3.28
+d log__loghub-16k              pol=12 T=4  p4j-r6fix rss 3.86 fp 3.09  p4j-r6fix-aa rss 3.86 fp 3.09
+d log__loghub-1m               pol=7 T=1  p4j-r6fix rss 7.02 fp 6.33  p4j-r6fix-aa rss 7.02 fp 6.33
+d log__loghub-1m               pol=8 T=1  p4j-r6fix rss 7.58 fp 6.84  p4j-r6fix-aa rss 7.58 fp 6.84
+d log__loghub-1m               pol=9 T=1  p4j-r6fix rss 7.59 fp 6.84  p4j-r6fix-aa rss 7.59 fp 6.84
+d log__loghub-1m               pol=10 T=1  p4j-r6fix rss 8.02 fp 7.27  p4j-r6fix-aa rss 8.02 fp 7.27
+d log__loghub-1m               pol=11 T=1  p4j-r6fix rss 8.52 fp 7.75  p4j-r6fix-aa rss 8.52 fp 7.75
+d log__loghub-1m               pol=12 T=1  p4j-r6fix rss 8.52 fp 7.75  p4j-r6fix-aa rss 8.52 fp 7.75
+d log__loghub-1m               pol=7 T=4  p4j-r6fix rss 7.05 fp 6.39  p4j-r6fix-aa rss 7.06 fp 6.39
+ABOVE d log__loghub-1m               pol=7 T=4  p4j-r6fix rss 7.05 fp 6.39  p4j-r6fix-aa rss 7.06 fp 6.39
+d log__loghub-1m               pol=8 T=4  p4j-r6fix rss 7.62 fp 6.89  p4j-r6fix-aa rss 7.61 fp 6.88
+d log__loghub-1m               pol=9 T=4  p4j-r6fix rss 7.62 fp 6.88  p4j-r6fix-aa rss 7.62 fp 6.88
+d log__loghub-1m               pol=10 T=4  p4j-r6fix rss 8.05 fp 7.31  p4j-r6fix-aa rss 8.05 fp 7.31
+d log__loghub-1m               pol=11 T=4  p4j-r6fix rss 8.55 fp 7.80  p4j-r6fix-aa rss 8.56 fp 7.80
+ABOVE d log__loghub-1m               pol=11 T=4  p4j-r6fix rss 8.55 fp 7.80  p4j-r6fix-aa rss 8.56 fp 7.80
+d log__loghub-1m               pol=12 T=4  p4j-r6fix rss 8.56 fp 7.80  p4j-r6fix-aa rss 8.56 fp 7.80
+d loghub_all.log               pol=7 T=1  p4j-r6fix rss 15.88 fp 15.19  p4j-r6fix-aa rss 15.88 fp 15.19
+d loghub_all.log               pol=8 T=1  p4j-r6fix rss 16.66 fp 15.89  p4j-r6fix-aa rss 16.66 fp 15.89
+d loghub_all.log               pol=9 T=1  p4j-r6fix rss 16.64 fp 15.86  p4j-r6fix-aa rss 16.64 fp 15.88
+ABOVE d loghub_all.log               pol=9 T=1  p4j-r6fix rss 16.64 fp 15.86  p4j-r6fix-aa rss 16.64 fp 15.88
+d loghub_all.log               pol=10 T=1  p4j-r6fix rss 17.41 fp 16.61  p4j-r6fix-aa rss 17.42 fp 16.64
+ABOVE d loghub_all.log               pol=10 T=1  p4j-r6fix rss 17.41 fp 16.61  p4j-r6fix-aa rss 17.42 fp 16.64
+d loghub_all.log               pol=11 T=1  p4j-r6fix rss 18.33 fp 17.53  p4j-r6fix-aa rss 18.33 fp 17.55
+ABOVE d loghub_all.log               pol=11 T=1  p4j-r6fix rss 18.33 fp 17.53  p4j-r6fix-aa rss 18.33 fp 17.55
+d loghub_all.log               pol=12 T=1  p4j-r6fix rss 18.33 fp 17.53  p4j-r6fix-aa rss 18.33 fp 17.53
+d loghub_all.log               pol=7 T=4  p4j-r6fix rss 16.20 fp 15.53  p4j-r6fix-aa rss 16.20 fp 15.53
+d loghub_all.log               pol=8 T=4  p4j-r6fix rss 17.00 fp 16.27  p4j-r6fix-aa rss 16.95 fp 16.23
+d loghub_all.log               pol=9 T=4  p4j-r6fix rss 16.95 fp 16.22  p4j-r6fix-aa rss 16.95 fp 16.22
+d loghub_all.log               pol=10 T=4  p4j-r6fix rss 17.73 fp 17.00  p4j-r6fix-aa rss 17.69 fp 16.94
+d loghub_all.log               pol=11 T=4  p4j-r6fix rss 18.64 fp 17.89  p4j-r6fix-aa rss 18.64 fp 17.89
+d loghub_all.log               pol=12 T=4  p4j-r6fix rss 18.64 fp 17.89  p4j-r6fix-aa rss 18.69 fp 17.94
+ABOVE d loghub_all.log               pol=12 T=4  p4j-r6fix rss 18.64 fp 17.89  p4j-r6fix-aa rss 18.69 fp 17.94
+d real-brew-test.mp3           pol=7 T=1  p4j-r6fix rss 1.86 fp 1.16  p4j-r6fix-aa rss 1.86 fp 1.16
+d real-brew-test.mp3           pol=8 T=1  p4j-r6fix rss 2.50 fp 1.75  p4j-r6fix-aa rss 2.50 fp 1.75
+d real-brew-test.mp3           pol=9 T=1  p4j-r6fix rss 2.52 fp 1.75  p4j-r6fix-aa rss 2.52 fp 1.75
+d real-brew-test.mp3           pol=10 T=1  p4j-r6fix rss 3.30 fp 2.53  p4j-r6fix-aa rss 3.30 fp 2.53
+d real-brew-test.mp3           pol=11 T=1  p4j-r6fix rss 3.48 fp 2.70  p4j-r6fix-aa rss 3.48 fp 2.70
+d real-brew-test.mp3           pol=12 T=1  p4j-r6fix rss 3.48 fp 2.70  p4j-r6fix-aa rss 3.48 fp 2.70
+d real-brew-test.mp3           pol=7 T=4  p4j-r6fix rss 1.86 fp 1.16  p4j-r6fix-aa rss 1.86 fp 1.16
+d real-brew-test.mp3           pol=8 T=4  p4j-r6fix rss 2.50 fp 1.75  p4j-r6fix-aa rss 2.50 fp 1.75
+d real-brew-test.mp3           pol=9 T=4  p4j-r6fix rss 2.52 fp 1.75  p4j-r6fix-aa rss 2.52 fp 1.75
+d real-brew-test.mp3           pol=10 T=4  p4j-r6fix rss 3.30 fp 2.53  p4j-r6fix-aa rss 3.30 fp 2.53
+d real-brew-test.mp3           pol=11 T=4  p4j-r6fix rss 3.50 fp 2.72  p4j-r6fix-aa rss 3.48 fp 2.70
+d real-brew-test.mp3           pol=12 T=4  p4j-r6fix rss 3.48 fp 2.70  p4j-r6fix-aa rss 3.48 fp 2.70
+d audio__esc50-1-100032        pol=7 T=1  p4j-r6fix rss 4.45 fp 3.75  p4j-r6fix-aa rss 4.47 fp 3.77
+ABOVE d audio__esc50-1-100032        pol=7 T=1  p4j-r6fix rss 4.45 fp 3.75  p4j-r6fix-aa rss 4.47 fp 3.77
+d audio__esc50-1-100032        pol=8 T=1  p4j-r6fix rss 4.67 fp 3.94  p4j-r6fix-aa rss 4.67 fp 3.94
+d audio__esc50-1-100032        pol=9 T=1  p4j-r6fix rss 4.69 fp 3.94  p4j-r6fix-aa rss 4.69 fp 3.94
+d audio__esc50-1-100032        pol=10 T=1  p4j-r6fix rss 4.69 fp 3.94  p4j-r6fix-aa rss 4.69 fp 3.94
+d audio__esc50-1-100032        pol=11 T=1  p4j-r6fix rss 4.56 fp 3.80  p4j-r6fix-aa rss 4.56 fp 3.80
+d audio__esc50-1-100032        pol=12 T=1  p4j-r6fix rss 4.56 fp 3.80  p4j-r6fix-aa rss 4.55 fp 3.78
+d audio__esc50-1-100032        pol=7 T=4  p4j-r6fix rss 4.53 fp 3.84  p4j-r6fix-aa rss 4.53 fp 3.84
+d audio__esc50-1-100032        pol=8 T=4  p4j-r6fix rss 4.73 fp 4.02  p4j-r6fix-aa rss 4.72 fp 4.00
+d audio__esc50-1-100032        pol=9 T=4  p4j-r6fix rss 4.75 fp 4.02  p4j-r6fix-aa rss 4.75 fp 4.02
+d audio__esc50-1-100032        pol=10 T=4  p4j-r6fix rss 4.77 fp 4.03  p4j-r6fix-aa rss 4.73 fp 4.00
+d audio__esc50-1-100032        pol=11 T=4  p4j-r6fix rss 4.62 fp 3.88  p4j-r6fix-aa rss 4.62 fp 3.88
+d audio__esc50-1-100032        pol=12 T=4  p4j-r6fix rss 4.61 fp 3.86  p4j-r6fix-aa rss 4.62 fp 3.88
+ABOVE d audio__esc50-1-100032        pol=12 T=4  p4j-r6fix rss 4.61 fp 3.86  p4j-r6fix-aa rss 4.62 fp 3.88
+d akiyo_cif.y4m                pol=7 T=1  p4j-r6fix rss 146.23 fp 145.61  p4j-r6fix-aa rss 146.23 fp 145.63
+ABOVE d akiyo_cif.y4m                pol=7 T=1  p4j-r6fix rss 146.23 fp 145.61  p4j-r6fix-aa rss 146.23 fp 145.63
+d akiyo_cif.y4m                pol=8 T=1  p4j-r6fix rss 97.09 fp 96.42  p4j-r6fix-aa rss 97.11 fp 96.42
+ABOVE d akiyo_cif.y4m                pol=8 T=1  p4j-r6fix rss 97.09 fp 96.42  p4j-r6fix-aa rss 97.11 fp 96.42
+d akiyo_cif.y4m                pol=9 T=1  p4j-r6fix rss 147.00 fp 146.31  p4j-r6fix-aa rss 147.00 fp 146.33
+ABOVE d akiyo_cif.y4m                pol=9 T=1  p4j-r6fix rss 147.00 fp 146.31  p4j-r6fix-aa rss 147.00 fp 146.33
+d akiyo_cif.y4m                pol=10 T=1  p4j-r6fix rss 147.80 fp 147.09  p4j-r6fix-aa rss 147.80 fp 147.11
+ABOVE d akiyo_cif.y4m                pol=10 T=1  p4j-r6fix rss 147.80 fp 147.09  p4j-r6fix-aa rss 147.80 fp 147.11
+d akiyo_cif.y4m                pol=11 T=1  p4j-r6fix rss 148.70 fp 148.00  p4j-r6fix-aa rss 148.70 fp 148.02
+ABOVE d akiyo_cif.y4m                pol=11 T=1  p4j-r6fix rss 148.70 fp 148.00  p4j-r6fix-aa rss 148.70 fp 148.02
+d akiyo_cif.y4m                pol=12 T=1  p4j-r6fix rss 147.80 fp 147.11  p4j-r6fix-aa rss 147.80 fp 147.11
+d akiyo_cif.y4m                pol=7 T=4  p4j-r6fix rss 146.66 fp 146.05  p4j-r6fix-aa rss 146.66 fp 146.06
+ABOVE d akiyo_cif.y4m                pol=7 T=4  p4j-r6fix rss 146.66 fp 146.05  p4j-r6fix-aa rss 146.66 fp 146.06
+d akiyo_cif.y4m                pol=8 T=4  p4j-r6fix rss 99.84 fp 99.19  p4j-r6fix-aa rss 99.92 fp 99.27
+ABOVE d akiyo_cif.y4m                pol=8 T=4  p4j-r6fix rss 99.84 fp 99.19  p4j-r6fix-aa rss 99.92 fp 99.27
+d akiyo_cif.y4m                pol=9 T=4  p4j-r6fix rss 149.52 fp 148.88  p4j-r6fix-aa rss 149.56 fp 148.94
+ABOVE d akiyo_cif.y4m                pol=9 T=4  p4j-r6fix rss 149.52 fp 148.88  p4j-r6fix-aa rss 149.56 fp 148.94
+d akiyo_cif.y4m                pol=10 T=4  p4j-r6fix rss 152.59 fp 151.95  p4j-r6fix-aa rss 152.59 fp 151.97
+ABOVE d akiyo_cif.y4m                pol=10 T=4  p4j-r6fix rss 152.59 fp 151.95  p4j-r6fix-aa rss 152.59 fp 151.97
+d akiyo_cif.y4m                pol=11 T=4  p4j-r6fix rss 156.23 fp 155.58  p4j-r6fix-aa rss 156.25 fp 155.61
+ABOVE d akiyo_cif.y4m                pol=11 T=4  p4j-r6fix rss 156.23 fp 155.58  p4j-r6fix-aa rss 156.25 fp 155.61
+d akiyo_cif.y4m                pol=12 T=4  p4j-r6fix rss 152.58 fp 151.95  p4j-r6fix-aa rss 152.56 fp 151.92
+d csv__energy-130col-16k       pol=7 T=1  p4j-r6fix rss 1.97 fp 1.27  p4j-r6fix-aa rss 1.97 fp 1.27
+d csv__energy-130col-16k       pol=8 T=1  p4j-r6fix rss 2.53 fp 1.78  p4j-r6fix-aa rss 2.53 fp 1.78
+d csv__energy-130col-16k       pol=9 T=1  p4j-r6fix rss 2.55 fp 1.78  p4j-r6fix-aa rss 2.55 fp 1.78
+d csv__energy-130col-16k       pol=10 T=1  p4j-r6fix rss 3.34 fp 2.58  p4j-r6fix-aa rss 3.34 fp 2.58
+d csv__energy-130col-16k       pol=11 T=1  p4j-r6fix rss 3.58 fp 2.80  p4j-r6fix-aa rss 3.58 fp 2.80
+d csv__energy-130col-16k       pol=12 T=1  p4j-r6fix rss 3.34 fp 2.58  p4j-r6fix-aa rss 3.34 fp 2.58
+d csv__energy-130col-16k       pol=7 T=4  p4j-r6fix rss 1.97 fp 1.27  p4j-r6fix-aa rss 1.97 fp 1.27
+d csv__energy-130col-16k       pol=8 T=4  p4j-r6fix rss 2.53 fp 1.78  p4j-r6fix-aa rss 2.55 fp 1.80
+ABOVE d csv__energy-130col-16k       pol=8 T=4  p4j-r6fix rss 2.53 fp 1.78  p4j-r6fix-aa rss 2.55 fp 1.80
+d csv__energy-130col-16k       pol=9 T=4  p4j-r6fix rss 2.55 fp 1.78  p4j-r6fix-aa rss 2.55 fp 1.78
+d csv__energy-130col-16k       pol=10 T=4  p4j-r6fix rss 3.34 fp 2.58  p4j-r6fix-aa rss 3.34 fp 2.58
+d csv__energy-130col-16k       pol=11 T=4  p4j-r6fix rss 3.58 fp 2.80  p4j-r6fix-aa rss 3.58 fp 2.80
+d csv__energy-130col-16k       pol=12 T=4  p4j-r6fix rss 3.34 fp 2.58  p4j-r6fix-aa rss 3.34 fp 2.58
+d owid_energy.snappy_v2_nodict pol=7 T=1  p4j-r6fix rss 16.27 fp 15.59  p4j-r6fix-aa rss 16.27 fp 15.59
+d owid_energy.snappy_v2_nodict pol=8 T=1  p4j-r6fix rss 17.03 fp 16.30  p4j-r6fix-aa rss 17.03 fp 16.30
+d owid_energy.snappy_v2_nodict pol=9 T=1  p4j-r6fix rss 17.05 fp 16.30  p4j-r6fix-aa rss 17.05 fp 16.30
+d owid_energy.snappy_v2_nodict pol=10 T=1  p4j-r6fix rss 17.83 fp 17.08  p4j-r6fix-aa rss 17.83 fp 17.08
+d owid_energy.snappy_v2_nodict pol=11 T=1  p4j-r6fix rss 18.75 fp 17.98  p4j-r6fix-aa rss 18.75 fp 17.98
+d owid_energy.snappy_v2_nodict pol=12 T=1  p4j-r6fix rss 17.83 fp 17.08  p4j-r6fix-aa rss 17.83 fp 17.08
+d owid_energy.snappy_v2_nodict pol=7 T=4  p4j-r6fix rss 16.78 fp 16.13  p4j-r6fix-aa rss 16.75 fp 16.09
+d owid_energy.snappy_v2_nodict pol=8 T=4  p4j-r6fix rss 17.48 fp 16.78  p4j-r6fix-aa rss 17.52 fp 16.81
+ABOVE d owid_energy.snappy_v2_nodict pol=8 T=4  p4j-r6fix rss 17.48 fp 16.78  p4j-r6fix-aa rss 17.52 fp 16.81
+d owid_energy.snappy_v2_nodict pol=9 T=4  p4j-r6fix rss 17.53 fp 16.81  p4j-r6fix-aa rss 17.53 fp 16.81
+d owid_energy.snappy_v2_nodict pol=10 T=4  p4j-r6fix rss 18.30 fp 17.58  p4j-r6fix-aa rss 18.28 fp 17.56
+d owid_energy.snappy_v2_nodict pol=11 T=4  p4j-r6fix rss 19.22 fp 18.48  p4j-r6fix-aa rss 19.22 fp 18.48
+d owid_energy.snappy_v2_nodict pol=12 T=4  p4j-r6fix rss 18.30 fp 17.58  p4j-r6fix-aa rss 18.31 fp 17.59
+ABOVE d owid_energy.snappy_v2_nodict pol=12 T=4  p4j-r6fix rss 18.30 fp 17.58  p4j-r6fix-aa rss 18.31 fp 17.59
+d owid_co2.uncompressed.feathe pol=7 T=1  p4j-r6fix rss 76.78 fp 76.13  p4j-r6fix-aa rss 76.78 fp 76.13
+d owid_co2.uncompressed.feathe pol=8 T=1  p4j-r6fix rss 77.55 fp 76.83  p4j-r6fix-aa rss 77.55 fp 76.83
+d owid_co2.uncompressed.feathe pol=9 T=1  p4j-r6fix rss 77.55 fp 76.83  p4j-r6fix-aa rss 77.55 fp 76.83
+d owid_co2.uncompressed.feathe pol=10 T=1  p4j-r6fix rss 78.34 fp 77.61  p4j-r6fix-aa rss 78.34 fp 77.61
+d owid_co2.uncompressed.feathe pol=11 T=1  p4j-r6fix rss 79.25 fp 78.52  p4j-r6fix-aa rss 79.25 fp 78.52
+d owid_co2.uncompressed.feathe pol=12 T=1  p4j-r6fix rss 78.34 fp 77.61  p4j-r6fix-aa rss 78.34 fp 77.61
+d owid_co2.uncompressed.feathe pol=7 T=4  p4j-r6fix rss 77.14 fp 76.50  p4j-r6fix-aa rss 77.14 fp 76.50
+d owid_co2.uncompressed.feathe pol=8 T=4  p4j-r6fix rss 78.69 fp 78.00  p4j-r6fix-aa rss 78.62 fp 77.94
+d owid_co2.uncompressed.feathe pol=9 T=4  p4j-r6fix rss 78.62 fp 77.92  p4j-r6fix-aa rss 78.64 fp 77.94
+ABOVE d owid_co2.uncompressed.feathe pol=9 T=4  p4j-r6fix rss 78.62 fp 77.92  p4j-r6fix-aa rss 78.64 fp 77.94
+d owid_co2.uncompressed.feathe pol=10 T=4  p4j-r6fix rss 80.20 fp 79.50  p4j-r6fix-aa rss 80.17 fp 79.47
+d owid_co2.uncompressed.feathe pol=11 T=4  p4j-r6fix rss 82.05 fp 81.33  p4j-r6fix-aa rss 82.02 fp 81.30
+d owid_co2.uncompressed.feathe pol=12 T=4  p4j-r6fix rss 80.20 fp 79.50  p4j-r6fix-aa rss 80.23 fp 79.53
+ABOVE d owid_co2.uncompressed.feathe pol=12 T=4  p4j-r6fix rss 80.20 fp 79.50  p4j-r6fix-aa rss 80.23 fp 79.53
+d code__flac-c-16k             pol=7 T=1  p4j-r6fix rss 2.42 fp 1.72  p4j-r6fix-aa rss 2.42 fp 1.72
+d code__flac-c-16k             pol=8 T=1  p4j-r6fix rss 3.03 fp 2.28  p4j-r6fix-aa rss 3.03 fp 2.28
+d code__flac-c-16k             pol=9 T=1  p4j-r6fix rss 3.05 fp 2.28  p4j-r6fix-aa rss 3.05 fp 2.28
+d code__flac-c-16k             pol=10 T=1  p4j-r6fix rss 3.83 fp 3.06  p4j-r6fix-aa rss 3.83 fp 3.06
+d code__flac-c-16k             pol=11 T=1  p4j-r6fix rss 4.05 fp 3.27  p4j-r6fix-aa rss 4.05 fp 3.27
+d code__flac-c-16k             pol=12 T=1  p4j-r6fix rss 3.83 fp 3.06  p4j-r6fix-aa rss 3.83 fp 3.06
+d code__flac-c-16k             pol=7 T=4  p4j-r6fix rss 2.42 fp 1.72  p4j-r6fix-aa rss 2.42 fp 1.72
+d code__flac-c-16k             pol=8 T=4  p4j-r6fix rss 3.03 fp 2.28  p4j-r6fix-aa rss 3.03 fp 2.28
+d code__flac-c-16k             pol=9 T=4  p4j-r6fix rss 3.05 fp 2.28  p4j-r6fix-aa rss 3.05 fp 2.28
+d code__flac-c-16k             pol=10 T=4  p4j-r6fix rss 3.84 fp 3.08  p4j-r6fix-aa rss 3.83 fp 3.06
+d code__flac-c-16k             pol=11 T=4  p4j-r6fix rss 4.05 fp 3.27  p4j-r6fix-aa rss 4.05 fp 3.27
+d code__flac-c-16k             pol=12 T=4  p4j-r6fix rss 3.83 fp 3.06  p4j-r6fix-aa rss 3.83 fp 3.06
+d xml__silesia-xml-1m          pol=7 T=1  p4j-r6fix rss 7.02 fp 6.33  p4j-r6fix-aa rss 7.02 fp 6.33
+d xml__silesia-xml-1m          pol=8 T=1  p4j-r6fix rss 7.59 fp 6.86  p4j-r6fix-aa rss 7.59 fp 6.86
+d xml__silesia-xml-1m          pol=9 T=1  p4j-r6fix rss 7.61 fp 6.86  p4j-r6fix-aa rss 7.62 fp 6.88
+ABOVE d xml__silesia-xml-1m          pol=9 T=1  p4j-r6fix rss 7.61 fp 6.86  p4j-r6fix-aa rss 7.62 fp 6.88
+d xml__silesia-xml-1m          pol=10 T=1  p4j-r6fix rss 8.02 fp 7.27  p4j-r6fix-aa rss 8.02 fp 7.27
+d xml__silesia-xml-1m          pol=11 T=1  p4j-r6fix rss 8.48 fp 7.72  p4j-r6fix-aa rss 8.48 fp 7.72
+d xml__silesia-xml-1m          pol=12 T=1  p4j-r6fix rss 8.50 fp 7.73  p4j-r6fix-aa rss 8.50 fp 7.73
+d xml__silesia-xml-1m          pol=7 T=4  p4j-r6fix rss 7.05 fp 6.38  p4j-r6fix-aa rss 7.05 fp 6.36
+d xml__silesia-xml-1m          pol=8 T=4  p4j-r6fix rss 7.64 fp 6.92  p4j-r6fix-aa rss 7.62 fp 6.89
+d xml__silesia-xml-1m          pol=9 T=4  p4j-r6fix rss 7.64 fp 6.91  p4j-r6fix-aa rss 7.66 fp 6.92
+ABOVE d xml__silesia-xml-1m          pol=9 T=4  p4j-r6fix rss 7.64 fp 6.91  p4j-r6fix-aa rss 7.66 fp 6.92
+d xml__silesia-xml-1m          pol=10 T=4  p4j-r6fix rss 8.06 fp 7.33  p4j-r6fix-aa rss 8.06 fp 7.33
+d xml__silesia-xml-1m          pol=11 T=4  p4j-r6fix rss 8.52 fp 7.77  p4j-r6fix-aa rss 8.52 fp 7.75
+d xml__silesia-xml-1m          pol=12 T=4  p4j-r6fix rss 8.53 fp 7.78  p4j-r6fix-aa rss 8.52 fp 7.77
+d webster                      pol=7 T=1  p4j-r6fix rss 161.09 fp 160.52  p4j-r6fix-aa rss 161.09 fp 160.50
+d webster                      pol=8 T=1  p4j-r6fix rss 121.36 fp 120.69  p4j-r6fix-aa rss 121.59 fp 120.92
+ABOVE d webster                      pol=8 T=1  p4j-r6fix rss 121.36 fp 120.69  p4j-r6fix-aa rss 121.59 fp 120.92
+d webster                      pol=9 T=1  p4j-r6fix rss 161.67 fp 161.03  p4j-r6fix-aa rss 161.67 fp 161.03
+d webster                      pol=10 T=1  p4j-r6fix rss 162.11 fp 161.44  p4j-r6fix-aa rss 162.11 fp 161.45
+ABOVE d webster                      pol=10 T=1  p4j-r6fix rss 162.11 fp 161.44  p4j-r6fix-aa rss 162.11 fp 161.45
+d webster                      pol=11 T=1  p4j-r6fix rss 163.09 fp 162.42  p4j-r6fix-aa rss 163.09 fp 162.42
+d webster                      pol=12 T=1  p4j-r6fix rss 162.11 fp 161.44  p4j-r6fix-aa rss 162.11 fp 161.44
+d webster                      pol=7 T=4  p4j-r6fix rss 161.58 fp 161.00  p4j-r6fix-aa rss 161.56 fp 160.98
+d webster                      pol=8 T=4  p4j-r6fix rss 124.00 fp 123.39  p4j-r6fix-aa rss 123.39 fp 122.77
+d webster                      pol=9 T=4  p4j-r6fix rss 163.70 fp 163.08  p4j-r6fix-aa rss 163.64 fp 163.02
+d webster                      pol=10 T=4  p4j-r6fix rss 165.33 fp 164.72  p4j-r6fix-aa rss 165.31 fp 164.69
+d webster                      pol=11 T=4  p4j-r6fix rss 169.38 fp 168.73  p4j-r6fix-aa rss 169.33 fp 168.69
+d webster                      pol=12 T=4  p4j-r6fix rss 165.42 fp 164.81  p4j-r6fix-aa rss 165.44 fp 164.81
+ABOVE d webster                      pol=12 T=4  p4j-r6fix rss 165.42 fp 164.81  p4j-r6fix-aa rss 165.44 fp 164.81
+d numeric__population-i64      pol=7 T=1  p4j-r6fix rss 2.83 fp 2.14  p4j-r6fix-aa rss 2.83 fp 2.14
+d numeric__population-i64      pol=8 T=1  p4j-r6fix rss 3.58 fp 2.84  p4j-r6fix-aa rss 3.58 fp 2.84
+d numeric__population-i64      pol=9 T=1  p4j-r6fix rss 3.61 fp 2.86  p4j-r6fix-aa rss 3.59 fp 2.84
+d numeric__population-i64      pol=10 T=1  p4j-r6fix rss 4.39 fp 3.64  p4j-r6fix-aa rss 4.38 fp 3.63
+d numeric__population-i64      pol=11 T=1  p4j-r6fix rss 4.56 fp 3.80  p4j-r6fix-aa rss 4.56 fp 3.80
+d numeric__population-i64      pol=12 T=1  p4j-r6fix rss 4.39 fp 3.64  p4j-r6fix-aa rss 4.39 fp 3.64
+d numeric__population-i64      pol=7 T=4  p4j-r6fix rss 2.88 fp 2.19  p4j-r6fix-aa rss 2.88 fp 2.19
+d numeric__population-i64      pol=8 T=4  p4j-r6fix rss 3.62 fp 2.89  p4j-r6fix-aa rss 3.61 fp 2.88
+d numeric__population-i64      pol=9 T=4  p4j-r6fix rss 3.62 fp 2.88  p4j-r6fix-aa rss 3.66 fp 2.91
+ABOVE d numeric__population-i64      pol=9 T=4  p4j-r6fix rss 3.62 fp 2.88  p4j-r6fix-aa rss 3.66 fp 2.91
+d numeric__population-i64      pol=10 T=4  p4j-r6fix rss 4.42 fp 3.67  p4j-r6fix-aa rss 4.41 fp 3.66
+d numeric__population-i64      pol=11 T=4  p4j-r6fix rss 4.59 fp 3.83  p4j-r6fix-aa rss 4.59 fp 3.83
+d numeric__population-i64      pol=12 T=4  p4j-r6fix rss 4.42 fp 3.67  p4j-r6fix-aa rss 4.42 fp 3.67
+d weights__bf16-10mb           pol=7 T=1  p4j-r6fix rss 22.09 fp 21.42  p4j-r6fix-aa rss 22.09 fp 21.42
+d weights__bf16-10mb           pol=8 T=1  p4j-r6fix rss 22.86 fp 22.13  p4j-r6fix-aa rss 22.86 fp 22.13
+d weights__bf16-10mb           pol=9 T=1  p4j-r6fix rss 22.88 fp 22.13  p4j-r6fix-aa rss 22.88 fp 22.13
+d weights__bf16-10mb           pol=10 T=1  p4j-r6fix rss 23.66 fp 22.91  p4j-r6fix-aa rss 23.66 fp 22.91
+d weights__bf16-10mb           pol=11 T=1  p4j-r6fix rss 24.58 fp 23.81  p4j-r6fix-aa rss 24.56 fp 23.80
+d weights__bf16-10mb           pol=12 T=1  p4j-r6fix rss 23.66 fp 22.91  p4j-r6fix-aa rss 23.66 fp 22.91
+d weights__bf16-10mb           pol=7 T=4  p4j-r6fix rss 22.53 fp 21.88  p4j-r6fix-aa rss 22.58 fp 21.92
+ABOVE d weights__bf16-10mb           pol=7 T=4  p4j-r6fix rss 22.53 fp 21.88  p4j-r6fix-aa rss 22.58 fp 21.92
+d weights__bf16-10mb           pol=8 T=4  p4j-r6fix rss 23.30 fp 22.59  p4j-r6fix-aa rss 23.34 fp 22.64
+ABOVE d weights__bf16-10mb           pol=8 T=4  p4j-r6fix rss 23.30 fp 22.59  p4j-r6fix-aa rss 23.34 fp 22.64
+d weights__bf16-10mb           pol=9 T=4  p4j-r6fix rss 23.28 fp 22.56  p4j-r6fix-aa rss 23.33 fp 22.61
+ABOVE d weights__bf16-10mb           pol=9 T=4  p4j-r6fix rss 23.28 fp 22.56  p4j-r6fix-aa rss 23.33 fp 22.61
+d weights__bf16-10mb           pol=10 T=4  p4j-r6fix rss 24.03 fp 23.31  p4j-r6fix-aa rss 24.05 fp 23.33
+ABOVE d weights__bf16-10mb           pol=10 T=4  p4j-r6fix rss 24.03 fp 23.31  p4j-r6fix-aa rss 24.05 fp 23.33
+d weights__bf16-10mb           pol=11 T=4  p4j-r6fix rss 24.97 fp 24.23  p4j-r6fix-aa rss 24.98 fp 24.25
+ABOVE d weights__bf16-10mb           pol=11 T=4  p4j-r6fix rss 24.97 fp 24.23  p4j-r6fix-aa rss 24.98 fp 24.25
+d weights__bf16-10mb           pol=12 T=4  p4j-r6fix rss 24.06 fp 23.34  p4j-r6fix-aa rss 24.09 fp 23.38
+ABOVE d weights__bf16-10mb           pol=12 T=4  p4j-r6fix rss 24.06 fp 23.34  p4j-r6fix-aa rss 24.09 fp 23.38
+d real_devstral_vblk0.gguf     pol=7 T=1  p4j-r6fix rss 118.64 fp 118.05  p4j-r6fix-aa rss 118.84 fp 118.23
+ABOVE d real_devstral_vblk0.gguf     pol=7 T=1  p4j-r6fix rss 118.64 fp 118.05  p4j-r6fix-aa rss 118.84 fp 118.23
+d real_devstral_vblk0.gguf     pol=8 T=1  p4j-r6fix rss 119.64 fp 118.98  p4j-r6fix-aa rss 119.64 fp 118.98
+d real_devstral_vblk0.gguf     pol=9 T=1  p4j-r6fix rss 119.66 fp 118.98  p4j-r6fix-aa rss 119.66 fp 118.98
+d real_devstral_vblk0.gguf     pol=10 T=1  p4j-r6fix rss 120.42 fp 119.75  p4j-r6fix-aa rss 120.44 fp 119.77
+ABOVE d real_devstral_vblk0.gguf     pol=10 T=1  p4j-r6fix rss 120.42 fp 119.75  p4j-r6fix-aa rss 120.44 fp 119.77
+d real_devstral_vblk0.gguf     pol=11 T=1  p4j-r6fix rss 121.36 fp 120.67  p4j-r6fix-aa rss 121.36 fp 120.67
+d real_devstral_vblk0.gguf     pol=12 T=1  p4j-r6fix rss 120.44 fp 119.77  p4j-r6fix-aa rss 120.20 fp 119.53
+d real_devstral_vblk0.gguf     pol=7 T=4  p4j-r6fix rss 119.83 fp 119.23  p4j-r6fix-aa rss 119.14 fp 118.56
+d real_devstral_vblk0.gguf     pol=8 T=4  p4j-r6fix rss 122.00 fp 121.39  p4j-r6fix-aa rss 122.59 fp 121.98
+ABOVE d real_devstral_vblk0.gguf     pol=8 T=4  p4j-r6fix rss 122.00 fp 121.39  p4j-r6fix-aa rss 122.59 fp 121.98
+d real_devstral_vblk0.gguf     pol=9 T=4  p4j-r6fix rss 122.61 fp 121.98  p4j-r6fix-aa rss 124.75 fp 124.11
+ABOVE d real_devstral_vblk0.gguf     pol=9 T=4  p4j-r6fix rss 122.61 fp 121.98  p4j-r6fix-aa rss 124.75 fp 124.11
+d real_devstral_vblk0.gguf     pol=10 T=4  p4j-r6fix rss 125.17 fp 124.55  p4j-r6fix-aa rss 125.84 fp 125.22
+ABOVE d real_devstral_vblk0.gguf     pol=10 T=4  p4j-r6fix rss 125.17 fp 124.55  p4j-r6fix-aa rss 125.84 fp 125.22
+d real_devstral_vblk0.gguf     pol=11 T=4  p4j-r6fix rss 129.39 fp 128.75  p4j-r6fix-aa rss 129.38 fp 128.73
+d real_devstral_vblk0.gguf     pol=12 T=4  p4j-r6fix rss 125.73 fp 125.11  p4j-r6fix-aa rss 125.12 fp 124.50
+PEAKS DONE cases 360 above 80

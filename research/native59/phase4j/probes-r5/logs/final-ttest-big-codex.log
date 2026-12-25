@@ -1,0 +1,3 @@
+Assertion failed: (a[rows[0]]==a[0]), function large, file transform_test.c, line 48.
+fixture,bytes,threads,checks,result
+exhaustive_binary,0-15,all,65535,pass

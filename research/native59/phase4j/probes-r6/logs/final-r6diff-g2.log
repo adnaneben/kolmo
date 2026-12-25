@@ -1,0 +1,27 @@
+start 2026-12-24T21:31:38Z load 3.22 3.17 2.67: env JOBS=2 TMP=/private/tmp/claude-501/s/022577916842/scratchpad/r6/diffg python3 -I /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-r6/r6diff.py /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-r6/logs/final-r6diff-g2.tsv held tune
+FAIL tune:four16	67108864	12	1	same	-	FAIL	ok	-	16245809	16245809
+FAIL tune:four16	67108864	12	4	DIFF	-	FAIL	FAIL-thread-dependent	sf=FAIL,r4g=FAIL	-1	16245809
+Traceback (most recent call last):
+  File "/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-r6/r6diff.py", line 133, in <module>
+    for rows in ex.map(one, allc):
+                ~~~~~~^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/concurrent/futures/_base.py", line 672, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/concurrent/futures/_base.py", line 312, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-r6/r6diff.py", line 108, in one
+    if k == 0: os.replace(fn, first); fn2 = first; thr = "ok"
+               ~~~~~~~~~~^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/private/tmp/claude-501/s/022577916842/scratchpad/r6/diffg/tune_my_alt300_48M/new' -> '/private/tmp/claude-501/s/022577916842/scratchpad/r6/diffg/tune_my_alt300_48M/first'
+rc=1 end 2026-12-24T22:35:55Z load 10.73 12.78 15.75

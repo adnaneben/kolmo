@@ -1,0 +1,15 @@
+start 2026-12-24T22:53:29Z load 11.50 8.92 10.83: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-g2/tsan_g2.sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-r6/logs/final-tsan-g2.out
+tsan cli in=webster policy=8 threads=4 frame=6913769 ok
+tsan cli in=webster policy=8 threads=8 frame=6913769 ok
+tsan guard in=webster threads=4 spare=0 ok
+tsan guard in=webster threads=4 spare=1 ok
+tsan cli in=my_rshare1.5_33M policy=8 threads=4 frame=6108497 ok
+tsan cli in=my_rshare1.5_33M policy=8 threads=8 frame=6108497 ok
+tsan guard in=my_rshare1.5_33M threads=4 spare=0 ok
+tsan guard in=my_rshare1.5_33M threads=4 spare=1 ok
+tsan cli in=ab_ABA_51M policy=8 threads=4 frame=6522281 ok
+tsan cli in=ab_ABA_51M policy=8 threads=8 frame=6522281 ok
+tsan guard in=ab_ABA_51M threads=4 spare=0 ok
+tsan guard in=ab_ABA_51M threads=4 spare=1 ok
+ThreadSanitizer warnings: 0
+rc=0 end 2026-12-24T22:57:49Z load 14.21 11.81 11.64

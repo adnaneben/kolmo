@@ -1,0 +1,22 @@
++ cc -std=c11 -Wall -Wextra -Werror -O3 -mcpu=native -ffp-contract=off -DP4J_SELFCHECK -DP4J_TEST_HOOKS -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/src -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/tests/independence longrun_test.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j/frame.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j/sort.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j/inverse.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j/model/pjm.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/src/algo/krans.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/src/algo/par.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/longrun
++ cc -std=c11 -Wall -Wextra -Werror -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DP4J_SELFCHECK -DP4J_TEST_HOOKS -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/src -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/tests/independence longrun_test.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j/frame.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j/sort.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j/inverse.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j/model/pjm.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/src/algo/krans.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/src/algo/par.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/longrun_san
++ python3 -I /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j/longrun_inputs.py /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/longrun-inputs
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/longrun frames /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/longrun-inputs/dr-b /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/longrun-inputs/motif-40M
+U1 wide number coder: 4019 values (1 .. 2^32-1) in 10474 bytes, exact
+U2 run coder: 69 streams, 58 escapes; length n+1 accepted by the run decoder alone on 54 streams (as Codex's coder; the frame refuses it); 2 streams with a final run of exactly 2^23-1 identical in both modes
+U3 hand-built escape streams: equal to the encoder's (16 bytes), 3 of 3 overlong runs refused
+  COLUMN         10|0 0|10 0|10 0|10 0|10 0|10
+  DIRECT_RUN     6|0 6|0 6|0 6|0 6|0 6|0
+  DIFFERENCE     7|0 0|7 0|7 0|7 0|7 0|7
+  COPIED_COLUMN  10|0 0|10 0|10 0|10 0|10 0|10
+longrun_test frames: 402 frame cases (63 with escapes, 2010 damaged frames refused; 0 version 3/4 frames accepted when relabelled 1/2, must be 0), 5511 checks, 0 failures
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/longrun_san frames /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/longrun-inputs/dr-b /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/longrun-inputs/motif-40M
+U1 wide number coder: 4019 values (1 .. 2^32-1) in 10474 bytes, exact
+U2 run coder: 69 streams, 58 escapes; length n+1 accepted by the run decoder alone on 54 streams (as Codex's coder; the frame refuses it); 2 streams with a final run of exactly 2^23-1 identical in both modes
+U3 hand-built escape streams: equal to the encoder's (16 bytes), 3 of 3 overlong runs refused
+  COLUMN         10|0 0|10 0|10 0|10 0|10 0|10
+  DIRECT_RUN     6|0 6|0 6|0 6|0 6|0 6|0
+  DIFFERENCE     7|0 0|7 0|7 0|7 0|7 0|7
+  COPIED_COLUMN  10|0 0|10 0|10 0|10 0|10 0|10
+longrun_test frames: 402 frame cases (63 with escapes, 2010 damaged frames refused; 0 version 3/4 frames accepted when relabelled 1/2, must be 0), 5511 checks, 0 failures [ASan+UBSan build]
+phase4j build.sh: longrun done

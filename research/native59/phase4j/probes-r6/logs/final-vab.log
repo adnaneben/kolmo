@@ -1,0 +1,6 @@
+start 2026-12-24T22:55:06Z load 14.52 10.54 11.25: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-e1/vabproofs.sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/probes-r6/logs/vab
+check done
+tiny done
+tsan done
+asan done
+rc=0 end 2026-12-24T23:39:59Z load 3.63 4.93 7.05

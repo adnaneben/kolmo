@@ -1,0 +1,32 @@
+# Codex's phase4b/runs.h (unmodified) on the 29 block-sorted strings of the 26 target files, 32 MiB blocks,
+# measured 2026-12-17 by lane D with experiments/runs_baseline.c; every block round-tripped.
+# block	n	bytes	enc_instr_per_byte	dec_instr_per_byte
+SRR835775.fastq.b0	22877790	5338157	148.3	145.2
+akiyo_cif.y4m.b0	33554432	7044031	129.1	115.7
+akiyo_cif.y4m.b1	12066612	2660945	133.8	119.8
+audio__esc50-1-100032.b0	441044	25252	55.5	30.0
+code__flac-c-16k.b0	16291	4266	126.7	115.5
+container__kennedy-xls.b0	1029744	100155	196.6	104.9
+csv__energy-130col-16k.b0	16054	3660	127.5	122.6
+exe__ooffice-x86.b0	4194304	1959831	290.8	227.3
+genomics__srr835775.b0	4194264	970649	145.1	141.6
+img8__hubble.b0	2616016	1403316	328.2	299.5
+kv_small_1k.db.b0	62464	17021	194.1	149.4
+log__loghub-16k.b0	16297	3100	93.2	82.7
+log__loghub-1m.b0	1048468	114225	66.2	60.3
+loghub_all.log.b0	4458875	375367	50.9	44.8
+numeric__population-i64.b0	151152	72552	417.9	246.0
+ooffice.b0	6152192	2776772	283.5	218.8
+owid_co2.db.b0	21450752	4151877	145.2	100.3
+owid_co2.uncompressed.feather.b0	32592538	2717686	69.1	43.7
+owid_energy.snappy_v2_nodict.parquet.b0	2963092	2129044	529.8	364.9
+pdf_4c38192a_hold_highway.7.ttf.b0	179320	14621	52.7	41.6
+real_devstral_vblk0.gguf.b0	33554432	20387798	424.6	352.5
+real_devstral_vblk0.gguf.b1	7156512	5001048	470.0	413.1
+sys_69071005_AppleGothic.ttf.ttf.b0	15253080	4538775	192.2	142.3
+tar__canterbury.b0	2846208	525999	153.7	116.2
+users_noindex_16k.db.b0	4751360	970046	152.9	120.9
+webster.b0	33554432	5670537	98.6	94.5
+webster.b1	7904271	1482151	107.1	103.1
+weights__bf16-10mb.b0	4194304	2940762	618.3	398.1
+xml__silesia-xml-1m.b0	1048571	102029	57.6	52.0

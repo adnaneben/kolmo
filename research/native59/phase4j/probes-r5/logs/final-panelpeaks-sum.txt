@@ -1,0 +1,115 @@
+op pol thr binary | max RSS MiB (file) | max footprint MiB (file)
+c pol=10 T=4 p4j-r5  |  292.55 (real_devstral_vblk0.gguf) |  292.00 (real_devstral_vblk0.gguf)
+c pol=10 T=4 p4j-sf  |  294.17 (real_devstral_vblk0.gguf) |  293.61 (real_devstral_vblk0.gguf)
+c pol=8 T=1 p4j-r5  |  188.38 (real_devstral_vblk0.gguf) |  187.77 (real_devstral_vblk0.gguf)
+c pol=8 T=1 p4j-sf  |  235.50 (webster) |  234.92 (webster)
+c pol=8 T=1 p4j-t   |  188.38 (real_devstral_vblk0.gguf) |  187.75 (real_devstral_vblk0.gguf)
+c pol=8 T=4 p4j-r5  |  195.56 (real_devstral_vblk0.gguf) |  194.97 (real_devstral_vblk0.gguf)
+c pol=8 T=4 p4j-sf  |  291.11 (real_devstral_vblk0.gguf) |  290.53 (real_devstral_vblk0.gguf)
+c pol=8 T=4 p4j-t   |  196.44 (real_devstral_vblk0.gguf) |  195.84 (real_devstral_vblk0.gguf)
+c pol=9 T=4 p4j-r5  |  289.33 (real_devstral_vblk0.gguf) |  288.77 (real_devstral_vblk0.gguf)
+c pol=9 T=4 p4j-sf  |  290.89 (real_devstral_vblk0.gguf) |  290.31 (real_devstral_vblk0.gguf)
+d pol=10 T=4 p4j-r5  |  165.33 (webster) |  164.73 (webster)
+d pol=10 T=4 p4j-sf  |  171.61 (webster) |  171.00 (webster)
+d pol=8 T=1 p4j-r5  |  121.59 (webster) |  120.95 (webster)
+d pol=8 T=1 p4j-sf  |  168.06 (webster) |  167.44 (webster)
+d pol=8 T=1 p4j-t   |  142.91 (real_devstral_vblk0.gguf) |  142.27 (real_devstral_vblk0.gguf)
+d pol=8 T=4 p4j-r5  |  124.05 (webster) |  123.44 (webster)
+d pol=8 T=4 p4j-sf  |  170.08 (webster) |  169.48 (webster)
+d pol=8 T=4 p4j-t   |  145.70 (real_devstral_vblk0.gguf) |  145.13 (real_devstral_vblk0.gguf)
+d pol=9 T=4 p4j-r5  |  163.70 (webster) |  163.11 (webster)
+d pol=9 T=4 p4j-sf  |  169.92 (webster) |  169.33 (webster)
+
+files where p4j-r5's footprint differs from p4j-sf's by more than 0.25 MiB:
+c pol=9 T=4 container__kennedy-xls: fp sf 7.17 -> r5 7.67 (+0.50)
+c pol=10 T=4 container__kennedy-xls: fp sf 7.17 -> r5 7.66 (+0.49)
+c pol=8 T=1 tar__canterbury: fp sf 16.55 -> r5 16.97 (+0.42)  t 16.94
+d pol=8 T=1 exe__ooffice-x86: fp sf 23.88 -> r5 22.14 (-1.74)  t 23.89
+c pol=8 T=4 exe__ooffice-x86: fp sf 28.70 -> r5 28.28 (-0.42)  t 28.48
+d pol=8 T=4 exe__ooffice-x86: fp sf 24.34 -> r5 22.58 (-1.76)  t 24.38
+d pol=9 T=4 exe__ooffice-x86: fp sf 24.31 -> r5 22.63 (-1.68)
+d pol=10 T=4 exe__ooffice-x86: fp sf 25.03 -> r5 23.36 (-1.67)
+c pol=8 T=1 users_noindex_16k.db: fp sf 33.19 -> r5 32.53 (-0.66)  t 33.19
+c pol=8 T=4 users_noindex_16k.db: fp sf 34.27 -> r5 32.42 (-1.85)  t 33.69
+c pol=10 T=4 users_noindex_16k.db: fp sf 34.97 -> r5 33.03 (-1.94)
+c pol=8 T=4 pdf_4c38192a_hold_highway.7.: fp sf 3.11 -> r5 3.59 (+0.48)  t 3.58
+c pol=8 T=1 genomics__srr835775: fp sf 23.69 -> r5 22.75 (-0.94)  t 22.73
+c pol=8 T=4 genomics__srr835775: fp sf 24.33 -> r5 22.70 (-1.63)  t 24.31
+c pol=9 T=4 genomics__srr835775: fp sf 22.88 -> r5 23.23 (+0.35)
+c pol=10 T=4 genomics__srr835775: fp sf 24.23 -> r5 22.69 (-1.54)
+d pol=8 T=1 img8__hubble: fp sf 15.89 -> r5 14.64 (-1.25)  t 15.89
+c pol=8 T=4 img8__hubble: fp sf 19.16 -> r5 18.39 (-0.77)  t 18.48
+d pol=8 T=4 img8__hubble: fp sf 16.25 -> r5 15.03 (-1.22)  t 16.23
+d pol=9 T=4 img8__hubble: fp sf 16.28 -> r5 15.03 (-1.25)
+d pol=10 T=4 img8__hubble: fp sf 17.03 -> r5 15.78 (-1.25)
+c pol=9 T=4 log__loghub-1m: fp sf 7.59 -> r5 8.25 (+0.66)
+c pol=10 T=4 log__loghub-1m: fp sf 8.30 -> r5 7.66 (-0.64)
+c pol=10 T=4 loghub_all.log: fp sf 19.86 -> r5 19.47 (-0.39)
+c pol=8 T=1 owid_energy.snappy_v2_nodict: fp sf 21.84 -> r5 22.13 (+0.29)  t 21.84
+d pol=8 T=1 owid_energy.snappy_v2_nodict: fp sf 18.23 -> r5 16.31 (-1.92)  t 18.23
+d pol=8 T=4 owid_energy.snappy_v2_nodict: fp sf 18.72 -> r5 16.80 (-1.92)  t 18.56
+d pol=9 T=4 owid_energy.snappy_v2_nodict: fp sf 18.69 -> r5 16.80 (-1.89)
+c pol=10 T=4 owid_energy.snappy_v2_nodict: fp sf 22.36 -> r5 22.73 (+0.37)
+d pol=10 T=4 owid_energy.snappy_v2_nodict: fp sf 19.41 -> r5 17.56 (-1.85)
+d pol=8 T=1 weights__bf16-10mb: fp sf 24.88 -> r5 22.14 (-2.74)  t 24.88
+c pol=8 T=4 weights__bf16-10mb: fp sf 32.58 -> r5 31.86 (-0.72)  t 32.03
+d pol=8 T=4 weights__bf16-10mb: fp sf 25.33 -> r5 22.58 (-2.75)  t 25.30
+d pol=9 T=4 weights__bf16-10mb: fp sf 25.27 -> r5 22.58 (-2.69)
+c pol=10 T=4 weights__bf16-10mb: fp sf 31.97 -> r5 32.36 (+0.39)
+d pol=10 T=4 weights__bf16-10mb: fp sf 26.05 -> r5 23.34 (-2.71)
+d pol=8 T=1 ooffice: fp sf 34.05 -> r5 31.58 (-2.47)  t 34.05
+c pol=8 T=4 ooffice: fp sf 40.70 -> r5 41.13 (+0.43)  t 40.69
+d pol=8 T=4 ooffice: fp sf 34.41 -> r5 31.97 (-2.44)  t 34.47
+d pol=9 T=4 ooffice: fp sf 34.38 -> r5 32.00 (-2.38)
+d pol=10 T=4 ooffice: fp sf 35.14 -> r5 32.73 (-2.41)
+d pol=8 T=1 owid_co2.db: fp sf 87.41 -> r5 83.70 (-3.71)  t 87.41
+d pol=8 T=4 owid_co2.db: fp sf 89.14 -> r5 85.41 (-3.73)  t 89.08
+d pol=9 T=4 owid_co2.db: fp sf 89.03 -> r5 85.41 (-3.62)
+c pol=10 T=4 owid_co2.db: fp sf 114.34 -> r5 113.83 (-0.51)
+d pol=10 T=4 owid_co2.db: fp sf 91.39 -> r5 87.77 (-3.62)
+d pol=8 T=1 sys_69071005_AppleGothic.ttf: fp sf 79.11 -> r5 75.05 (-4.06)  t 79.11
+c pol=8 T=4 sys_69071005_AppleGothic.ttf: fp sf 106.56 -> r5 106.27 (-0.29)  t 106.56
+d pol=8 T=4 sys_69071005_AppleGothic.ttf: fp sf 80.94 -> r5 76.83 (-4.11)  t 80.86
+c pol=9 T=4 sys_69071005_AppleGothic.ttf: fp sf 106.56 -> r5 105.95 (-0.61)
+d pol=9 T=4 sys_69071005_AppleGothic.ttf: fp sf 80.88 -> r5 76.84 (-4.04)
+c pol=10 T=4 sys_69071005_AppleGothic.ttf: fp sf 108.22 -> r5 107.63 (-0.59)
+d pol=10 T=4 sys_69071005_AppleGothic.ttf: fp sf 83.16 -> r5 79.11 (-4.05)
+c pol=8 T=1 SRR835775.fastq: fp sf 116.59 -> r5 117.11 (+0.52)  t 117.09
+d pol=8 T=1 SRR835775.fastq: fp sf 94.73 -> r5 90.14 (-4.59)  t 94.73
+c pol=8 T=4 SRR835775.fastq: fp sf 120.17 -> r5 119.67 (-0.50)  t 120.19
+d pol=8 T=4 SRR835775.fastq: fp sf 96.59 -> r5 92.05 (-4.54)  t 96.59
+c pol=9 T=4 SRR835775.fastq: fp sf 120.17 -> r5 119.69 (-0.48)
+d pol=9 T=4 SRR835775.fastq: fp sf 96.53 -> r5 92.00 (-4.53)
+c pol=10 T=4 SRR835775.fastq: fp sf 121.83 -> r5 121.33 (-0.50)
+d pol=10 T=4 SRR835775.fastq: fp sf 97.97 -> r5 93.45 (-4.52)
+c pol=8 T=1 akiyo_cif.y4m: fp sf 195.30 -> r5 126.17 (-69.13)  t 127.89
+d pol=8 T=1 akiyo_cif.y4m: fp sf 154.66 -> r5 96.44 (-58.22)  t 104.95
+c pol=8 T=4 akiyo_cif.y4m: fp sf 198.41 -> r5 131.20 (-67.21)  t 132.53
+d pol=8 T=4 akiyo_cif.y4m: fp sf 157.22 -> r5 99.25 (-57.97)  t 107.61
+c pol=9 T=4 akiyo_cif.y4m: fp sf 199.61 -> r5 198.97 (-0.64)
+d pol=9 T=4 akiyo_cif.y4m: fp sf 157.16 -> r5 148.92 (-8.24)
+c pol=10 T=4 akiyo_cif.y4m: fp sf 200.00 -> r5 198.22 (-1.78)
+d pol=10 T=4 akiyo_cif.y4m: fp sf 160.11 -> r5 152.02 (-8.09)
+d pol=8 T=1 owid_co2.uncompressed.feathe: fp sf 79.33 -> r5 76.88 (-2.45)  t 79.33
+c pol=8 T=4 owid_co2.uncompressed.feathe: fp sf 98.08 -> r5 98.53 (+0.45)  t 96.67
+d pol=8 T=4 owid_co2.uncompressed.feathe: fp sf 80.36 -> r5 78.00 (-2.36)  t 80.41
+c pol=9 T=4 owid_co2.uncompressed.feathe: fp sf 98.08 -> r5 97.70 (-0.38)
+d pol=9 T=4 owid_co2.uncompressed.feathe: fp sf 80.36 -> r5 77.97 (-2.39)
+c pol=10 T=4 owid_co2.uncompressed.feathe: fp sf 99.83 -> r5 98.47 (-1.36)
+d pol=10 T=4 owid_co2.uncompressed.feathe: fp sf 81.88 -> r5 79.50 (-2.38)
+c pol=8 T=1 webster: fp sf 234.92 -> r5 143.92 (-91.00)  t 143.91
+d pol=8 T=1 webster: fp sf 167.44 -> r5 120.95 (-46.49)  t 127.30
+c pol=8 T=4 webster: fp sf 244.31 -> r5 151.84 (-92.47)  t 152.56
+d pol=8 T=4 webster: fp sf 169.48 -> r5 123.44 (-46.04)  t 129.55
+c pol=9 T=4 webster: fp sf 243.64 -> r5 242.61 (-1.03)
+d pol=9 T=4 webster: fp sf 169.33 -> r5 163.11 (-6.22)
+c pol=10 T=4 webster: fp sf 244.47 -> r5 242.20 (-2.27)
+d pol=10 T=4 webster: fp sf 171.00 -> r5 164.73 (-6.27)
+c pol=8 T=1 real_devstral_vblk0.gguf: fp sf 197.02 -> r5 187.77 (-9.25)  t 187.75
+d pol=8 T=1 real_devstral_vblk0.gguf: fp sf 142.25 -> r5 118.77 (-23.48)  t 142.27
+c pol=8 T=4 real_devstral_vblk0.gguf: fp sf 290.53 -> r5 194.97 (-95.56)  t 195.84
+d pol=8 T=4 real_devstral_vblk0.gguf: fp sf 145.11 -> r5 122.00 (-23.11)  t 145.13
+c pol=9 T=4 real_devstral_vblk0.gguf: fp sf 290.31 -> r5 288.77 (-1.54)
+d pol=9 T=4 real_devstral_vblk0.gguf: fp sf 144.89 -> r5 121.44 (-23.45)
+c pol=10 T=4 real_devstral_vblk0.gguf: fp sf 293.61 -> r5 292.00 (-1.61)
+d pol=10 T=4 real_devstral_vblk0.gguf: fp sf 147.83 -> r5 125.19 (-22.64)

@@ -1,0 +1,8 @@
+suite: frame rows identical to phase4b/evidence/final-threads.csv
+suite_scalar: frame rows identical to phase4b/evidence/final-threads.csv
+transform_big: all pass
+heap: every frame within its bound (143 probes); frames identical to Codex's evidence
+trial_heap: every B4_TRIAL, B4_P4J and PJM-policy frame within b4_encode_heap (threads 1, 2, 4), one byte less refused; every B4_P4J and PJM-policy frame decoded within b4_decode_heap
+trial_heap: every two-block frame encoded within b4_encode_heap (threads 1, 2, 4; same frame) and decoded within b4_decode_heap (threads 1-4)
+exheap: 432 checks, every b4_unpack_ex() with a release within b4_decode_heap()
+exheap: 384 checks, every b4_unpack_ex() with a release within b4_decode_heap()

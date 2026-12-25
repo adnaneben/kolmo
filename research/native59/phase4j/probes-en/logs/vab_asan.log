@@ -1,0 +1,4 @@
+VAB PASS 1319 checks (threads 1)
+asan T1 rc=0
+VAB PASS 1319 checks (threads 4)
+asan T4 rc=0

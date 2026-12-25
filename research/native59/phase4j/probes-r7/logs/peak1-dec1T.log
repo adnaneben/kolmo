@@ -1,0 +1,21 @@
+# corpus-grp3.bzip2.zip p7 T=1 K=3 load { 2.11 2.06 2.81 }
+p4j-r6fix      rss 19376 KiB fp 18832 KiB ok ok ok ok ok
+p4j-r6fix-aa   rss 19376 KiB fp 18832 KiB ok ok ok ok ok
+p4j-r7         rss 19392 KiB fp 18848 KiB ok ok ok ok ok
+p4j-r7-s1      rss 19376 KiB fp 18832 KiB ok ok ok ok ok
+p4j-r7-s2      rss 19392 KiB fp 18848 KiB ok ok ok ok ok
+p4j-r7-s3      rss 19392 KiB fp 18832 KiB ok ok ok ok ok
+# container__kennedy-xls p7 T=1 K=3 load { 2.11 2.06 2.81 }
+p4j-r6fix      rss 7104 KiB fp 6400 KiB ok ok ok ok ok
+p4j-r6fix-aa   rss 7104 KiB fp 6400 KiB ok ok ok ok ok
+p4j-r7         rss 7072 KiB fp 6416 KiB ok ok ok ok ok
+p4j-r7-s1      rss 7056 KiB fp 6400 KiB ok ok ok ok ok
+p4j-r7-s2      rss 7072 KiB fp 6416 KiB ok ok ok ok ok
+p4j-r7-s3      rss 7072 KiB fp 6416 KiB ok ok ok ok ok
+# pdf_337e58bc_digital_govt_architecture_2022.12.cff p8 T=1 K=3 load { 2.11 2.06 2.81 }
+p4j-r6fix      rss 1680 KiB fp 1120 KiB ok ok ok ok ok
+p4j-r6fix-aa   rss 1680 KiB fp 1120 KiB ok ok ok ok ok
+p4j-r7         rss 1696 KiB fp 1120 KiB ok ok ok ok ok
+p4j-r7-s1      rss 1680 KiB fp 1120 KiB ok ok ok ok ok
+p4j-r7-s2      rss 1696 KiB fp 1136 KiB ok ok ok ok ok
+p4j-r7-s3      rss 1696 KiB fp 1136 KiB ok ok ok ok ok

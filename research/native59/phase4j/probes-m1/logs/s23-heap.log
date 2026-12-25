@@ -1,0 +1,9 @@
+heap: every frame within its bound (143 probes); frames identical to Codex's evidence
+team round trips 142, short-capacity refusals 62, changed frames refused 4960, mode mask 1ff
+two_blocks (normal scale): ok lines: 84
+trial_heap: every B4_TRIAL, B4_P4J and PJM-policy frame within b4_encode_heap (threads 1, 2, 4), one byte less refused; every B4_P4J and PJM-policy frame decoded within b4_decode_heap
+trial_heap: every two-block frame encoded within b4_encode_heap (threads 1, 2, 4; same frame) and decoded within b4_decode_heap (threads 1-4)
+exheap: 432 checks, every b4_unpack_ex() with a release within b4_decode_heap()
+exheap: 384 checks, every b4_unpack_ex() with a release within b4_decode_heap()
+phase4j build.sh: heap done
+rc=0

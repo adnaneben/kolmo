@@ -1,0 +1,3 @@
+start 2026-12-24T22:52:24Z load 7.55 7.73 10.58: re-run of held+tune inputs not proven by the first run (it stopped at 22:35:55Z after bench/bin/p4j-r6 was overwritten in place)
+R6DIFF DONE 131 inputs, 0 failing cases
+rc=0 end 2026-12-24T23:22:59Z

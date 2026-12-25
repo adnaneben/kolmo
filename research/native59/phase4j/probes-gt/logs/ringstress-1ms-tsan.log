@@ -1,0 +1,4 @@
+RINGSTRESS PASS 1200 runs; kinds 185 170 178 171 164 179 153; helpers 0-15: 78 75 86 76 68 67 81 68 89 55 68 77 81 84 76 71; cond waits 131584, ended by the 1 ms timeout 76401, of them owed 64
+rc=0
+RINGSTRESS PASS 1200 runs; kinds 155 162 191 177 185 177 153; helpers 0-15: 57 88 76 74 82 68 70 88 77 64 95 88 75 66 64 68; cond waits 106771, ended by the 1 ms timeout 62336, of them owed 66
+rc=0

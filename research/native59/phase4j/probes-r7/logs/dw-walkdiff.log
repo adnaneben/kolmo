@@ -1,0 +1,275 @@
+start 2026-12-25T13:47:06Z load 2.54 3.46 3.31: sh -c sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/research/native59/phase4j/probes-dw/build.sh' walkdiff-o2 -O2 && nice -n 10 '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/build/p4j-dw/walkdiff-o2'
+ok col n=1 kind=0 p=1 t=1 base=0 new=0
+ok col n=1 kind=0 p=1 t=4 base=0 new=0
+ok col n=1 kind=1 p=1 t=1 base=0 new=0
+ok col n=1 kind=1 p=1 t=4 base=0 new=0
+ok col n=1 kind=2 p=1 t=1 base=0 new=0
+ok col n=1 kind=2 p=1 t=4 base=0 new=0
+size n=1 done: cases 6 accepted 6 refused 0 fails 0
+ok col n=2 kind=0 p=2 t=1 base=0 new=0
+ok col n=2 kind=0 p=2 t=4 base=0 new=0
+ok links n=2 kind=0 p=2 t=1 base=0 new=0
+ok col n=2 kind=1 p=1 t=1 base=0 new=0
+ok col n=2 kind=1 p=1 t=4 base=0 new=0
+ok links n=2 kind=1 p=1 t=1 base=0 new=0
+ok col n=2 kind=2 p=2 t=1 base=0 new=0
+ok col n=2 kind=2 p=2 t=4 base=0 new=0
+ok links n=2 kind=2 p=2 t=1 base=0 new=0
+size n=2 done: cases 39 accepted 39 refused 0 fails 0
+ok col n=3 kind=0 p=3 t=1 base=0 new=0
+ok col n=3 kind=0 p=3 t=4 base=0 new=0
+ok links n=3 kind=0 p=3 t=1 base=0 new=0
+ok col n=3 kind=1 p=3 t=1 base=0 new=0
+ok col n=3 kind=1 p=3 t=4 base=0 new=0
+ok links n=3 kind=1 p=3 t=1 base=0 new=0
+ok col n=3 kind=2 p=3 t=1 base=0 new=0
+ok col n=3 kind=2 p=3 t=4 base=0 new=0
+ok links n=3 kind=2 p=3 t=1 base=0 new=0
+size n=3 done: cases 78 accepted 66 refused 12 fails 0
+ok col n=4 kind=0 p=4 t=1 base=0 new=0
+ok col n=4 kind=0 p=4 t=4 base=0 new=0
+ok links n=4 kind=0 p=4 t=1 base=0 new=0
+ok col n=4 kind=1 p=2 t=1 base=0 new=0
+ok col n=4 kind=1 p=2 t=4 base=0 new=0
+ok links n=4 kind=1 p=2 t=1 base=0 new=0
+ok col n=4 kind=2 p=4 t=1 base=0 new=0
+ok col n=4 kind=2 p=4 t=4 base=0 new=0
+ok links n=4 kind=2 p=4 t=1 base=0 new=0
+size n=4 done: cases 123 accepted 101 refused 22 fails 0
+ok col n=5 kind=0 p=5 t=1 base=0 new=0
+ok col n=5 kind=0 p=5 t=4 base=0 new=0
+ok links n=5 kind=0 p=5 t=1 base=0 new=0
+ok col n=5 kind=1 p=3 t=1 base=0 new=0
+ok col n=5 kind=1 p=3 t=4 base=0 new=0
+ok links n=5 kind=1 p=3 t=1 base=0 new=0
+ok col n=5 kind=2 p=5 t=1 base=0 new=0
+ok col n=5 kind=2 p=5 t=4 base=0 new=0
+ok links n=5 kind=2 p=5 t=1 base=0 new=0
+size n=5 done: cases 170 accepted 127 refused 43 fails 0
+ok col n=7 kind=0 p=7 t=1 base=0 new=0
+ok col n=7 kind=0 p=7 t=4 base=0 new=0
+ok links n=7 kind=0 p=7 t=1 base=0 new=0
+ok col n=7 kind=1 p=6 t=1 base=0 new=0
+ok col n=7 kind=1 p=6 t=4 base=0 new=0
+ok links n=7 kind=1 p=6 t=1 base=0 new=0
+ok col n=7 kind=2 p=7 t=1 base=0 new=0
+ok col n=7 kind=2 p=7 t=4 base=0 new=0
+ok links n=7 kind=2 p=7 t=1 base=0 new=0
+size n=7 done: cases 221 accepted 152 refused 69 fails 0
+ok col n=100 kind=0 p=15 t=1 base=0 new=0
+ok col n=100 kind=0 p=15 t=4 base=0 new=0
+ok links n=100 kind=0 p=15 t=1 base=0 new=0
+ok col n=100 kind=1 p=37 t=1 base=0 new=0
+ok col n=100 kind=1 p=37 t=4 base=0 new=0
+ok links n=100 kind=1 p=37 t=1 base=0 new=0
+ok col n=100 kind=2 p=100 t=1 base=0 new=0
+ok col n=100 kind=2 p=100 t=4 base=0 new=0
+ok links n=100 kind=2 p=100 t=1 base=0 new=0
+size n=100 done: cases 276 accepted 172 refused 104 fails 0
+ok col n=4095 kind=0 p=1804 t=1 base=0 new=0
+ok col n=4095 kind=0 p=1804 t=4 base=0 new=0
+ok links n=4095 kind=0 p=1804 t=1 base=0 new=0
+ok col n=4095 kind=1 p=764 t=1 base=0 new=0
+ok col n=4095 kind=1 p=764 t=4 base=0 new=0
+ok links n=4095 kind=1 p=764 t=1 base=0 new=0
+ok col n=4095 kind=2 p=4092 t=1 base=0 new=0
+ok col n=4095 kind=2 p=4092 t=4 base=0 new=0
+ok links n=4095 kind=2 p=4092 t=1 base=0 new=0
+size n=4095 done: cases 333 accepted 184 refused 149 fails 0
+ok col n=4096 kind=0 p=1099 t=1 base=0 new=0
+ok col n=4096 kind=0 p=1099 t=4 base=0 new=0
+ok links n=4096 kind=0 p=1099 t=1 base=0 new=0
+ok col n=4096 kind=1 p=1215 t=1 base=0 new=0
+ok col n=4096 kind=1 p=1215 t=4 base=0 new=0
+ok links n=4096 kind=1 p=1215 t=1 base=0 new=0
+ok col n=4096 kind=2 p=4094 t=1 base=0 new=0
+ok col n=4096 kind=2 p=4094 t=4 base=0 new=0
+ok links n=4096 kind=2 p=4094 t=1 base=0 new=0
+size n=4096 done: cases 390 accepted 199 refused 191 fails 0
+ok col n=4097 kind=0 p=1226 t=1 base=0 new=0
+ok col n=4097 kind=0 p=1226 t=4 base=0 new=0
+ok links n=4097 kind=0 p=1226 t=1 base=0 new=0
+ok col n=4097 kind=1 p=2534 t=1 base=0 new=0
+ok col n=4097 kind=1 p=2534 t=4 base=0 new=0
+ok links n=4097 kind=1 p=2534 t=1 base=0 new=0
+ok col n=4097 kind=2 p=4097 t=1 base=0 new=0
+ok col n=4097 kind=2 p=4097 t=4 base=0 new=0
+ok links n=4097 kind=2 p=4097 t=1 base=0 new=0
+size n=4097 done: cases 445 accepted 211 refused 234 fails 0
+ok col n=65535 kind=0 p=25417 t=1 base=0 new=0
+ok col n=65535 kind=0 p=25417 t=4 base=0 new=0
+ok links n=65535 kind=0 p=25417 t=1 base=0 new=0
+ok col n=65535 kind=1 p=44399 t=1 base=0 new=0
+ok col n=65535 kind=1 p=44399 t=4 base=0 new=0
+ok links n=65535 kind=1 p=44399 t=1 base=0 new=0
+ok col n=65535 kind=2 p=65484 t=1 base=0 new=0
+ok col n=65535 kind=2 p=65484 t=4 base=0 new=0
+ok links n=65535 kind=2 p=65484 t=1 base=0 new=0
+size n=65535 done: cases 502 accepted 222 refused 280 fails 0
+ok col n=65536 kind=0 p=27870 t=1 base=0 new=0
+ok col n=65536 kind=0 p=27870 t=4 base=0 new=0
+ok links n=65536 kind=0 p=27870 t=1 base=0 new=0
+ok col n=65536 kind=1 p=59352 t=1 base=0 new=0
+ok col n=65536 kind=1 p=59352 t=4 base=0 new=0
+ok links n=65536 kind=1 p=59352 t=1 base=0 new=0
+ok col n=65536 kind=2 p=65479 t=1 base=0 new=0
+ok col n=65536 kind=2 p=65479 t=4 base=0 new=0
+ok links n=65536 kind=2 p=65479 t=1 base=0 new=0
+size n=65536 done: cases 559 accepted 231 refused 328 fails 0
+ok col n=65537 kind=0 p=20968 t=1 base=0 new=0
+ok col n=65537 kind=0 p=20968 t=4 base=0 new=0
+ok links n=65537 kind=0 p=20968 t=1 base=0 new=0
+ok col n=65537 kind=1 p=7526 t=1 base=0 new=0
+ok col n=65537 kind=1 p=7526 t=4 base=0 new=0
+ok links n=65537 kind=1 p=7526 t=1 base=0 new=0
+ok col n=65537 kind=2 p=65518 t=1 base=0 new=0
+ok col n=65537 kind=2 p=65518 t=4 base=0 new=0
+ok links n=65537 kind=2 p=65518 t=1 base=0 new=0
+size n=65537 done: cases 622 accepted 240 refused 382 fails 0
+ok col n=131071 kind=0 p=22180 t=1 base=0 new=0
+ok col n=131071 kind=0 p=22180 t=4 base=0 new=0
+ok links n=131071 kind=0 p=22180 t=1 base=0 new=0
+ok col n=131071 kind=1 p=87135 t=1 base=0 new=0
+ok col n=131071 kind=1 p=87135 t=4 base=0 new=0
+ok links n=131071 kind=1 p=87135 t=1 base=0 new=0
+ok col n=131071 kind=2 p=131071 t=1 base=0 new=0
+ok col n=131071 kind=2 p=131071 t=4 base=0 new=0
+ok links n=131071 kind=2 p=131071 t=1 base=0 new=0
+size n=131071 done: cases 689 accepted 249 refused 440 fails 0
+ok col n=131072 kind=0 p=15276 t=1 base=0 new=0
+ok col n=131072 kind=0 p=15276 t=4 base=0 new=0
+ok links n=131072 kind=0 p=15276 t=1 base=0 new=0
+ok col n=131072 kind=1 p=117788 t=1 base=0 new=0
+ok col n=131072 kind=1 p=117788 t=4 base=0 new=0
+ok links n=131072 kind=1 p=117788 t=1 base=0 new=0
+ok col n=131072 kind=2 p=131019 t=1 base=0 new=0
+ok col n=131072 kind=2 p=131019 t=4 base=0 new=0
+ok links n=131072 kind=2 p=131019 t=1 base=0 new=0
+size n=131072 done: cases 758 accepted 258 refused 500 fails 0
+ok col n=131073 kind=0 p=110721 t=1 base=0 new=0
+ok col n=131073 kind=0 p=110721 t=4 base=0 new=0
+ok links n=131073 kind=0 p=110721 t=1 base=0 new=0
+ok col n=131073 kind=1 p=115240 t=1 base=0 new=0
+ok col n=131073 kind=1 p=115240 t=4 base=0 new=0
+ok links n=131073 kind=1 p=115240 t=1 base=0 new=0
+ok col n=131073 kind=2 p=130979 t=1 base=0 new=0
+ok col n=131073 kind=2 p=130979 t=4 base=0 new=0
+ok links n=131073 kind=2 p=130979 t=1 base=0 new=0
+size n=131073 done: cases 827 accepted 267 refused 560 fails 0
+ok col n=300000 kind=0 p=281436 t=1 base=0 new=0
+ok col n=300000 kind=0 p=281436 t=4 base=0 new=0
+ok links n=300000 kind=0 p=281436 t=1 base=0 new=0
+ok col n=300000 kind=1 p=61087 t=1 base=0 new=0
+ok col n=300000 kind=1 p=61087 t=4 base=0 new=0
+ok links n=300000 kind=1 p=61087 t=1 base=0 new=0
+ok col n=300000 kind=2 p=299741 t=1 base=0 new=0
+ok col n=300000 kind=2 p=299741 t=4 base=0 new=0
+ok links n=300000 kind=2 p=299741 t=1 base=0 new=0
+size n=300000 done: cases 914 accepted 276 refused 638 fails 0
+ok col n=2097151 kind=0 p=1933241 t=1 base=0 new=0
+ok col n=2097151 kind=0 p=1933241 t=4 base=0 new=0
+ok links n=2097151 kind=0 p=1933241 t=1 base=0 new=0
+ok col n=2097151 kind=1 p=524667 t=1 base=0 new=0
+ok col n=2097151 kind=1 p=524667 t=4 base=0 new=0
+ok links n=2097151 kind=1 p=524667 t=1 base=0 new=0
+ok col n=2097151 kind=2 p=2095156 t=1 base=0 new=0
+ok col n=2097151 kind=2 p=2095156 t=4 base=0 new=0
+ok links n=2097151 kind=2 p=2095156 t=1 base=0 new=0
+size n=2097151 done: cases 1001 accepted 285 refused 716 fails 0
+ok col n=2097152 kind=0 p=824492 t=1 base=0 new=0
+ok col n=2097152 kind=0 p=824492 t=4 base=0 new=0
+ok links n=2097152 kind=0 p=824492 t=1 base=0 new=0
+ok col n=2097152 kind=1 p=38636 t=1 base=0 new=0
+ok col n=2097152 kind=1 p=38636 t=4 base=0 new=0
+ok links n=2097152 kind=1 p=38636 t=1 base=0 new=0
+ok col n=2097152 kind=2 p=2095257 t=1 base=0 new=0
+ok col n=2097152 kind=2 p=2095257 t=4 base=0 new=0
+ok links n=2097152 kind=2 p=2095257 t=1 base=0 new=0
+size n=2097152 done: cases 1088 accepted 294 refused 794 fails 0
+ok col n=2097153 kind=0 p=1450286 t=1 base=0 new=0
+ok col n=2097153 kind=0 p=1450286 t=4 base=0 new=0
+ok links n=2097153 kind=0 p=1450286 t=1 base=0 new=0
+ok col n=2097153 kind=1 p=1979994 t=1 base=0 new=0
+ok col n=2097153 kind=1 p=1979994 t=4 base=0 new=0
+ok links n=2097153 kind=1 p=1979994 t=1 base=0 new=0
+ok col n=2097153 kind=2 p=2096599 t=1 base=0 new=0
+ok col n=2097153 kind=2 p=2096599 t=4 base=0 new=0
+ok links n=2097153 kind=2 p=2096599 t=1 base=0 new=0
+size n=2097153 done: cases 1175 accepted 303 refused 872 fails 0
+ok col n=16777215 kind=0 p=15452836 t=1 base=0 new=0
+ok col n=16777215 kind=0 p=15452836 t=4 base=0 new=0
+ok links n=16777215 kind=0 p=15452836 t=1 base=0 new=0
+ok col n=16777215 kind=1 p=1964978 t=1 base=0 new=0
+ok col n=16777215 kind=1 p=1964978 t=4 base=0 new=0
+ok links n=16777215 kind=1 p=1964978 t=1 base=0 new=0
+ok col n=16777215 kind=2 p=16760823 t=1 base=0 new=0
+ok col n=16777215 kind=2 p=16760823 t=4 base=0 new=0
+ok links n=16777215 kind=2 p=16760823 t=1 base=0 new=0
+size n=16777215 done: cases 1262 accepted 312 refused 950 fails 0
+ok col n=16777216 kind=0 p=9621080 t=1 base=0 new=0
+ok col n=16777216 kind=0 p=9621080 t=4 base=0 new=0
+ok links n=16777216 kind=0 p=9621080 t=1 base=0 new=0
+ok col n=16777216 kind=1 p=6154158 t=1 base=0 new=0
+ok col n=16777216 kind=1 p=6154158 t=4 base=0 new=0
+ok links n=16777216 kind=1 p=6154158 t=1 base=0 new=0
+ok col n=16777216 kind=2 p=16773828 t=1 base=0 new=0
+ok col n=16777216 kind=2 p=16773828 t=4 base=0 new=0
+ok links n=16777216 kind=2 p=16773828 t=1 base=0 new=0
+size n=16777216 done: cases 1349 accepted 321 refused 1028 fails 0
+ok col n=16777217 kind=0 p=9659459 t=1 base=0 new=0
+ok col n=16777217 kind=0 p=9659459 t=4 base=0 new=0
+ok links n=16777217 kind=0 p=9659459 t=1 base=0 new=0
+ok col n=16777217 kind=1 p=14849254 t=1 base=0 new=0
+ok col n=16777217 kind=1 p=14849254 t=4 base=0 new=0
+ok links n=16777217 kind=1 p=14849254 t=1 base=0 new=0
+ok col n=16777217 kind=2 p=16768554 t=1 base=0 new=0
+ok col n=16777217 kind=2 p=16768554 t=4 base=0 new=0
+ok links n=16777217 kind=2 p=16768554 t=1 base=0 new=0
+size n=16777217 done: cases 1436 accepted 330 refused 1106 fails 0
+ok col n=22369621 kind=0 p=20784677 t=1 base=0 new=0
+ok col n=22369621 kind=0 p=20784677 t=4 base=0 new=0
+ok links n=22369621 kind=0 p=20784677 t=1 base=0 new=0
+ok col n=22369621 kind=2 p=22364228 t=1 base=0 new=0
+ok col n=22369621 kind=2 p=22364228 t=4 base=0 new=0
+ok links n=22369621 kind=2 p=22364228 t=1 base=0 new=0
+size n=22369621 done: cases 1494 accepted 336 refused 1158 fails 0
+ok col n=33554431 kind=0 p=6910170 t=1 base=0 new=0
+ok col n=33554431 kind=0 p=6910170 t=4 base=0 new=0
+ok links n=33554431 kind=0 p=6910170 t=1 base=0 new=0
+ok col n=33554431 kind=2 p=33538934 t=1 base=0 new=0
+ok col n=33554431 kind=2 p=33538934 t=4 base=0 new=0
+ok links n=33554431 kind=2 p=33538934 t=1 base=0 new=0
+size n=33554431 done: cases 1552 accepted 342 refused 1210 fails 0
+ok col n=33554432 kind=0 p=7689329 t=1 base=0 new=0
+ok col n=33554432 kind=0 p=7689329 t=4 base=0 new=0
+ok links n=33554432 kind=0 p=7689329 t=1 base=0 new=0
+ok col n=33554432 kind=2 p=33524337 t=1 base=0 new=0
+ok col n=33554432 kind=2 p=33524337 t=4 base=0 new=0
+ok links n=33554432 kind=2 p=33524337 t=1 base=0 new=0
+size n=33554432 done: cases 1610 accepted 348 refused 1262 fails 0
+ok col n=33554433 kind=0 p=30126860 t=1 base=0 new=0
+ok col n=33554433 kind=0 p=30126860 t=4 base=0 new=0
+ok links n=33554433 kind=0 p=30126860 t=1 base=0 new=0
+ok col n=33554433 kind=1 p=13648953 t=1 base=0 new=0
+ok col n=33554433 kind=1 p=13648953 t=4 base=0 new=0
+ok links n=33554433 kind=1 p=13648953 t=1 base=0 new=0
+ok col n=33554433 kind=2 p=33539638 t=1 base=0 new=0
+ok col n=33554433 kind=2 p=33539638 t=4 base=0 new=0
+ok links n=33554433 kind=2 p=33539638 t=1 base=0 new=0
+size n=33554433 done: cases 1697 accepted 363 refused 1334 fails 0
+ok col n=33619971 kind=0 p=3698382 t=1 base=0 new=0
+ok col n=33619971 kind=0 p=3698382 t=4 base=0 new=0
+ok links n=33619971 kind=0 p=3698382 t=1 base=0 new=0
+ok col n=33619971 kind=2 p=33589841 t=1 base=0 new=0
+ok col n=33619971 kind=2 p=33589841 t=4 base=0 new=0
+ok links n=33619971 kind=2 p=33589841 t=1 base=0 new=0
+size n=33619971 done: cases 1755 accepted 373 refused 1382 fails 0
+ok col n=41943040 kind=0 p=29973980 t=1 base=0 new=0
+ok col n=41943040 kind=0 p=29973980 t=4 base=0 new=0
+ok links n=41943040 kind=0 p=29973980 t=1 base=0 new=0
+ok col n=41943040 kind=2 p=41909161 t=1 base=0 new=0
+ok col n=41943040 kind=2 p=41909161 t=4 base=0 new=0
+ok links n=41943040 kind=2 p=41909161 t=1 base=0 new=0
+size n=41943040 done: cases 1813 accepted 383 refused 1430 fails 0
+WALKDIFF PASS cases 1813 accepted 383 refused 1430 fails 0
+rc=0 end 2026-12-25T15:04:00Z load 9.39 10.71 11.69

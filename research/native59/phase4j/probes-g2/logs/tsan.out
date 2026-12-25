@@ -1,0 +1,13 @@
+tsan cli in=webster policy=8 threads=4 frame=6913769 ok
+tsan cli in=webster policy=8 threads=8 frame=6913769 ok
+tsan guard in=webster threads=4 spare=0 ok
+tsan guard in=webster threads=4 spare=1 ok
+tsan cli in=my_rshare1.5_33M policy=8 threads=4 frame=6108497 ok
+tsan cli in=my_rshare1.5_33M policy=8 threads=8 frame=6108497 ok
+tsan guard in=my_rshare1.5_33M threads=4 spare=0 ok
+tsan guard in=my_rshare1.5_33M threads=4 spare=1 ok
+tsan cli in=ab_ABA_51M policy=8 threads=4 frame=6522281 ok
+tsan cli in=ab_ABA_51M policy=8 threads=8 frame=6522281 ok
+tsan guard in=ab_ABA_51M threads=4 spare=0 ok
+tsan guard in=ab_ABA_51M threads=4 spare=1 ok
+ThreadSanitizer warnings: 0

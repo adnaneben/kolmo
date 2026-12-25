@@ -1,0 +1,3 @@
+PJLINKS calls 130990 checked 5000 (compact 2500) rejected-both 125990
+ok segments: 200 inputs, by K: 1:35 2:15 3:26 4:18 5:15 6:16 7:20 8:55, 59165 damaged tables refused, lengths moved by one byte: 7660 refused, 0 decoded without damage
+PASS

@@ -1,0 +1,19 @@
+tsan n=33554433 policy=8 threads=4 frame=5621310 ok
+tsan n=33554433 policy=8 threads=8 frame=5621310 ok
+tsan n=33554433 policy=9 threads=4 frame=5352465 ok
+tsan n=33554433 policy=9 threads=8 frame=5352465 ok
+tsan n=33554433 policy=10 threads=4 frame=5280087 ok
+tsan n=33554433 policy=10 threads=8 frame=5280087 ok
+tsan n=50331648 policy=8 threads=4 frame=8781053 ok
+tsan n=50331648 policy=8 threads=8 frame=8781053 ok
+tsan n=50331648 policy=9 threads=4 frame=8461528 ok
+tsan n=50331648 policy=9 threads=8 frame=8461528 ok
+tsan n=50331648 policy=10 threads=4 frame=8353310 ok
+tsan n=50331648 policy=10 threads=8 frame=8353310 ok
+tsan n=67108864 policy=8 threads=4 frame=11889841 ok
+tsan n=67108864 policy=8 threads=8 frame=11889841 ok
+tsan n=67108864 policy=9 threads=4 frame=11624406 ok
+tsan n=67108864 policy=9 threads=8 frame=11624406 ok
+tsan n=67108864 policy=10 threads=4 frame=11486440 ok
+tsan n=67108864 policy=10 threads=8 frame=11486440 ok
+ThreadSanitizer warnings: 0

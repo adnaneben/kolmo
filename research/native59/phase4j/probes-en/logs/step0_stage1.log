@@ -1,0 +1,25 @@
+# round 1 load 4.50 2.87 2.36
+# round 2 load 4.86 3.09 2.46
+# round 3 load 4.46 3.14 2.50
+file                   arm             indL    indS compact  naming      L0    sort
+owid_co2.db            stage_en0       0.93    1.45    0.17    0.99    8.37   11.82
+owid_co2.db            stage_ennt      0.99    1.57    0.18    0.62    8.47   12.07
+owid_co2.db            stage_en        1.15    1.79    0.18    0.41    8.74   12.41
+sys_69071005_AppleGoth stage_en0       1.02    1.37    0.15    1.05    8.51   14.36
+sys_69071005_AppleGoth stage_ennt      1.08    1.47    0.16    0.73    8.64   14.70
+sys_69071005_AppleGoth stage_en        1.30    1.78    0.17    0.40    9.04   15.32
+SRR835775.fastq        stage_en0       1.41    1.82    0.13    1.14    9.51   13.60
+SRR835775.fastq        stage_ennt      1.55    1.98    0.14    0.69    9.84   14.15
+SRR835775.fastq        stage_en        1.84    2.41    0.14    0.45   10.43   14.88
+akiyo_cif.y4m          stage_en0       1.28    1.56    0.13    0.82    8.45   11.28
+akiyo_cif.y4m          stage_ennt      1.37    1.72    0.14    0.47    8.53   11.44
+akiyo_cif.y4m          stage_en        1.60    2.01    0.14    0.25    8.99   12.01
+webster                stage_en0       1.31    1.62    0.13    1.75   10.46   16.06
+webster                stage_ennt      1.37    1.74    0.14    1.03   10.26   16.17
+webster                stage_en        1.58    1.90    0.14    0.87   10.55   16.42
+real_devstral_vblk0.gg stage_en0       1.33    1.79    0.15    1.58   10.45   17.32
+real_devstral_vblk0.gg stage_ennt      1.40    1.92    0.15    0.88   10.20   16.79
+real_devstral_vblk0.gg stage_en        1.66    2.28    0.16    0.72   10.86   18.14
+MEAN                   stage_en0       1.21    1.60    0.14    1.22    9.29   14.07
+MEAN                   stage_ennt      1.29    1.73    0.15    0.74    9.32   14.22
+MEAN                   stage_en        1.52    2.03    0.15    0.52    9.77   14.86

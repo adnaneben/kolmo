@@ -1,0 +1,20 @@
+== p4j-rf -> p4j-r6p0: FNCMP 117 functions, 5 differ or missing
+dec_lite encode_after_trial sort_bytes sort_ids try_ls 
+== p4j-r6p0 -> p4j-r6-s1: FNCMP 118 functions, 15 differ or missing
+b4_pack_limited copy_pays copy_pays_j enc_task encode encode_after_trial pjm_enc pjm_enc_ex pjm_enc_preset pjm_enc_t pjm_enc_tx pjm_enc_ws sort_bytes sort_ids try_ls 
+== p4j-r6-s1 -> p4j-r6-s2: FNCMP 123 functions, 10 differ or missing
+encode encode_task pcomp pcomp_job pre_ring_help pre_ring_main pred_job prerun_main sort_bytes sort_ids 
+== p4j-r6-s2 -> p4j-r6-s4: FNCMP 138 functions, 24 differ or missing
+b4_inverse_chk_bytes b4_inverse_links b4_unpack_ex dec_fast_lc dec_fast_lp dec_head dec_lite_lc dec_lite_lp dec_mix_lc dec_mix_lp dec_strong_lc dec_strong_lp decode_chain j_decode_bound j_links_pass j_two_pass links_seek links_slow mask_walk pjm_dec pjm_dec_links pjm_dec_t rule_task walk 
+== p4j-r6-s4 -> p4j-r6: FNCMP 139 functions, 3 differ or missing
+g2_keep plan_encode rg_measure 
+== p4j-m1 -> p4j-r6-s1: FNCMP 118 functions, 0 differ or missing
+
+== p4j-e1 -> p4j-r6-s2: FNCMP 123 functions, 15 differ or missing
+b4_pack_limited copy_pays copy_pays_j enc_task encode encode_after_trial pjm_enc pjm_enc_ex pjm_enc_preset pjm_enc_t pjm_enc_tx pjm_enc_ws sort_bytes sort_ids try_ls 
+== p4j-d2 -> p4j-r6p0: FNCMP 117 functions, 0 differ or missing
+
+== p4j-d1 -> p4j-r6-s4: FNCMP 138 functions, 22 differ or missing
+b4_pack_limited copy_pays copy_pays_j enc_task encode encode_after_trial encode_task pcomp pcomp_job pjm_enc pjm_enc_ex pjm_enc_preset pjm_enc_t pjm_enc_tx pjm_enc_ws pre_ring_help pre_ring_main pred_job prerun_main sort_bytes sort_ids try_ls 
+== p4j-g2 -> p4j-r6: FNCMP 138 functions, 46 differ or missing
+b4_inverse_chk_bytes b4_inverse_links b4_pack_limited b4_unpack_ex copy_pays copy_pays_j dec_fast_lc dec_fast_lp dec_head dec_lite_lc dec_lite_lp dec_mix_lc dec_mix_lp dec_strong_lc dec_strong_lp decode_chain enc_task encode encode_after_trial encode_task j_decode_bound j_links_pass j_two_pass links_seek links_slow mask_walk pcomp pcomp_job pjm_dec pjm_dec_links pjm_dec_t pjm_enc pjm_enc_ex pjm_enc_preset pjm_enc_t pjm_enc_tx pjm_enc_ws pre_ring_help pre_ring_main pred_job prerun_main rule_task sort_bytes sort_ids try_ls walk 

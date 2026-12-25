@@ -1,0 +1,5 @@
+start 2026-12-24T22:43:30Z load 6.61 10.27 13.55: nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/../../../build/p4j/ttest big
+Assertion failed: (a[rows[0]]==a[0]), function large, file transform_test.c, line 48.
+fixture,bytes,threads,checks,result
+exhaustive_binary,0-15,all,65535,pass
+rc=134 end 2026-12-24T22:43:31Z load 6.61 10.27 13.55

@@ -1,0 +1,13 @@
+webster lite t=4 warn=0 exact=yes
+webster lite t=8 warn=0 exact=yes
+webster lite t=16 warn=0 exact=yes
+akiyo_cif.y4m lite t=4 warn=0 exact=yes
+akiyo_cif.y4m lite t=8 warn=0 exact=yes
+akiyo_cif.y4m lite t=16 warn=0 exact=yes
+period1M_48M lite t=4 warn=0 exact=yes
+period1M_48M lite t=8 warn=0 exact=yes
+period1M_48M lite t=16 warn=0 exact=yes
+pf_e_rand_40M lite t=4 warn=0 exact=yes
+pf_e_rand_40M lite t=8 warn=0 exact=yes
+pf_e_rand_40M lite t=16 warn=0 exact=yes
+pf_e_rand_40M mix t=4 warn=0

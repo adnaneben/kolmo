@@ -1,0 +1,10 @@
+start 2026-12-25T10:48:16Z load { 6.28 7.29 11.45 }
+links rc=0
+sa rc=0
+ring rc=0
+guard rc=0
+fuzz default rc=0 modes agree
+fuzz compact rc=0 modes agree
+fuzz ts rc=0 modes agree
+rc=0
+end 2026-12-25T10:56:31Z

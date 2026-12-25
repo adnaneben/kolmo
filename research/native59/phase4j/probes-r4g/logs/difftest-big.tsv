@@ -1,0 +1,144 @@
+330	33554433	big-related fq2fa at=6952441	p8	r3=3890610	r4=4571233	new=3890610	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=16777217 COPIED_COLUMN/c1/K3:16777217,COPIED_COLUMN/c1/K1:16777216
+330	33554433	big-related fq2fa at=6952441	p9	r3=3811890	r4=4487035	new=3811890	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=16777217 COPIED_COLUMN/c2/K3:16777217,COPIED_COLUMN/c2/K1:16777216
+330	33554433	big-related fq2fa at=6952441	p10	r3=3773920	r4=4439923	new=3773920	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=16777217 COPIED_COLUMN/c3/K3:16777217,COPIED_COLUMN/c3/K1:16777216
+331	33554433	big-unrelated a=energy_test.csv(P=16384,d=0) b=loghub_all.log(P=256,d=0)	p8	r3=1576361	r4=2075787	new=1576361	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=16777217 COLUMN/c1/K4:16777217,COPIED_COLUMN/c1/K1:16777216
+331	33554433	big-unrelated a=energy_test.csv(P=16384,d=0) b=loghub_all.log(P=256,d=0)	p9	r3=1556849	r4=2052584	new=1556849	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=16777217 COLUMN/c2/K4:16777217,COPIED_COLUMN/c2/K1:16777216
+331	33554433	big-unrelated a=energy_test.csv(P=16384,d=0) b=loghub_all.log(P=256,d=0)	p10	r3=1544979	r4=2040647	new=1544979	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=16777217 COLUMN/c3/K4:16777217,COPIED_COLUMN/c3/K1:16777216
+332	33554433	big-mixed share=0.8 a=x-ray b=xml P=16384	p8	r3=5282042	r4=5282042	new=5282042	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+332	33554433	big-mixed share=0.8 a=x-ray b=xml P=16384	p9	r3=5207452	r4=5207452	new=5207452	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+332	33554433	big-mixed share=0.8 a=x-ray b=xml P=16384	p10	r3=5171184	r4=5171184	new=5171184	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+333	67108864	big-related fq2fa at=9168474	p8	r3=6320871	r4=7122021	new=6320871	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33554432 COPIED_COLUMN/c1/K6:33554432,COPIED_COLUMN/c1/K1:33554432
+333	67108864	big-related fq2fa at=9168474	p9	r3=6218882	r4=7005939	new=6218882	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33554432 COPIED_COLUMN/c2/K6:33554432,COPIED_COLUMN/c2/K1:33554432
+333	67108864	big-related fq2fa at=9168474	p10	r3=6167445	r4=6933643	new=6167445	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33554432 COPIED_COLUMN/c3/K6:33554432,COPIED_COLUMN/c3/K1:33554432
+334	67108864	big-unrelated a=ooffice(P=4096,d=0.1) b=esc50-1-100032-A-0.wav(P=256,d=0.4)	p8	r3=3651058	r4=3861502	new=3651058	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33554432 COLUMN/c1/K8:33554432,DIFFERENCE/c1/K8:33554432
+334	67108864	big-unrelated a=ooffice(P=4096,d=0.1) b=esc50-1-100032-A-0.wav(P=256,d=0.4)	p9	r3=3593435	r4=3784798	new=3593435	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33554432 COLUMN/c2/K8:33554432,DIFFERENCE/c2/K8:33554432
+334	67108864	big-unrelated a=ooffice(P=4096,d=0.1) b=esc50-1-100032-A-0.wav(P=256,d=0.4)	p10	r3=3562748	r4=3751735	new=3562748	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33554432 COLUMN/c3/K8:33554432,DIFFERENCE/c3/K8:33554432
+335	67108864	big-mixed share=0.8 a=api.json b=akiyo_cif.y4m P=16384	p8	r3=1710368	r4=1710368	new=1710368	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+335	67108864	big-mixed share=0.8 a=api.json b=akiyo_cif.y4m P=16384	p9	r3=1691050	r4=1691050	new=1691050	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+335	67108864	big-mixed share=0.8 a=api.json b=akiyo_cif.y4m P=16384	p10	r3=1673656	r4=1673656	new=1673656	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+336	54776034	big-related interleave a=llm_bf16_10mb.safetensors other=energy_test.csv P=256	p8	r3=17689976	r4=17689976	new=17689976	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+336	54776034	big-related interleave a=llm_bf16_10mb.safetensors other=energy_test.csv P=256	p9	r3=17435614	r4=17435614	new=17435614	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+336	54776034	big-related interleave a=llm_bf16_10mb.safetensors other=energy_test.csv P=256	p10	r3=17379792	r4=17379792	new=17379792	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+337	37738084	big-unrelated a=xml(P=256,d=0) b=noise(P=256,d=0.1)	p8	r3=19279052	r4=19279052	new=19279052	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+337	37738084	big-unrelated a=xml(P=256,d=0) b=noise(P=256,d=0.1)	p9	r3=19272734	r4=19272734	new=19272734	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+337	37738084	big-unrelated a=xml(P=256,d=0) b=noise(P=256,d=0.1)	p10	r3=19265467	r4=19265467	new=19265467	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+338	45924002	big-mixed share=0.8 a=ooffice b=noise P=16384	p8	r3=11099855	r4=11099855	new=11099855	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+338	45924002	big-mixed share=0.8 a=ooffice b=noise P=16384	p9	r3=10864441	r4=10864441	new=10864441	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+338	45924002	big-mixed share=0.8 a=ooffice b=noise P=16384	p10	r3=10790993	r4=10790993	new=10790993	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+339	55731102	big-related fq2fa at=4173068	p8	r3=5916869	r4=6736855	new=5916869	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=27865551 COPIED_COLUMN/c1/K5:27865551,COPIED_COLUMN/c1/K1:27865551
+339	55731102	big-related fq2fa at=4173068	p9	r3=5823281	r4=6624542	new=5823281	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=27865551 COPIED_COLUMN/c2/K5:27865551,COPIED_COLUMN/c2/K1:27865551
+339	55731102	big-related fq2fa at=4173068	p10	r3=5769873	r4=6551710	new=5769873	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=27865551 COPIED_COLUMN/c3/K5:27865551,COPIED_COLUMN/c3/K1:27865551
+340	61001127	big-unrelated a=ooffice(P=16384,d=0.1) b=noise(P=16384,d=0.1)	p8	r3=33725956	r4=34044488	new=33725956	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=30500564 COLUMN/c1/K7:30500564,RAW:30500563
+340	61001127	big-unrelated a=ooffice(P=16384,d=0.1) b=noise(P=16384,d=0.1)	p9	r3=33681042	r4=33980961	new=33681042	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=30500564 COLUMN/c2/K7:30500564,RAW:30500563
+340	61001127	big-unrelated a=ooffice(P=16384,d=0.1) b=noise(P=16384,d=0.1)	p10	r3=33652636	r4=33952408	new=33652636	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=30500564 COLUMN/c3/K7:30500564,RAW:30500563
+341	45857701	big-mixed share=0.2 a=esc50-1-100032-A-0.wav b=webster P=1024	p8	r3=3105784	r4=3136972	new=3105784	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=22928851 DIFFERENCE/c1/K5:22928851,COPIED_COLUMN/c1/K4:22928850
+341	45857701	big-mixed share=0.2 a=esc50-1-100032-A-0.wav b=webster P=1024	p9	r3=3062507	r4=3092581	new=3062507	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=22928851 DIFFERENCE/c2/K5:22928851,COPIED_COLUMN/c2/K4:22928850
+341	45857701	big-mixed share=0.2 a=esc50-1-100032-A-0.wav b=webster P=1024	p10	r3=3018046	r4=3047950	new=3018046	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=22928851 DIFFERENCE/c3/K5:22928851,COPIED_COLUMN/c3/K4:22928850
+342	34913042	big-related again a=magika.onnx	p8	r3=7875056	r4=7875056	new=7875056	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+342	34913042	big-related again a=magika.onnx	p9	r3=7769482	r4=7769482	new=7769482	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+342	34913042	big-related again a=magika.onnx	p10	r3=7747674	r4=7747674	new=7747674	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+343	61590873	big-unrelated a=retina.ppm(P=4096,d=0.1) b=noise(P=256,d=0.1)	p8	r3=32300391	r4=32300391	new=32300391	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+343	61590873	big-unrelated a=retina.ppm(P=4096,d=0.1) b=noise(P=256,d=0.1)	p9	r3=32283285	r4=32283285	new=32283285	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+343	61590873	big-unrelated a=retina.ppm(P=4096,d=0.1) b=noise(P=256,d=0.1)	p10	r3=32267531	r4=32267531	new=32267531	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+344	62605790	big-mixed share=0.05 a=hubble_deep_field.ppm b=loghub_all.log P=4096	p8	r3=2034599	r4=2520876	new=2034599	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=31302895 COPIED_COLUMN/c1/K1:31302895,COPIED_COLUMN/c1/K1:31302895
+344	62605790	big-mixed share=0.05 a=hubble_deep_field.ppm b=loghub_all.log P=4096	p9	r3=2017131	r4=2499014	new=2017131	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=31302895 COPIED_COLUMN/c2/K1:31302895,COPIED_COLUMN/c2/K1:31302895
+344	62605790	big-mixed share=0.05 a=hubble_deep_field.ppm b=loghub_all.log P=4096	p10	r3=2002317	r4=2482265	new=2002317	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=31302895 COPIED_COLUMN/c3/K1:31302895,COPIED_COLUMN/c3/K1:31302895
+345	45717770	big-related interleave a=retina.ppm other=noise P=1024	p8	r3=14666150	r4=14666150	new=14666150	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+345	45717770	big-related interleave a=retina.ppm other=noise P=1024	p9	r3=14390203	r4=14390203	new=14390203	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+345	45717770	big-related interleave a=retina.ppm other=noise P=1024	p10	r3=14306585	r4=14306585	new=14306585	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+346	56207406	big-unrelated a=loghub_all.log(P=16384,d=0) b=noise(P=16384,d=0)	p8	r3=28461811	r4=28461811	new=28461811	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+346	56207406	big-unrelated a=loghub_all.log(P=16384,d=0) b=noise(P=16384,d=0)	p9	r3=28457351	r4=28457351	new=28457351	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+346	56207406	big-unrelated a=loghub_all.log(P=16384,d=0) b=noise(P=16384,d=0)	p10	r3=28453414	r4=28453414	new=28453414	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+347	47795577	big-mixed share=0.8 a=hubble_deep_field.ppm b=noise P=16384	p8	r3=6714314	r4=6714314	new=6714314	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+347	47795577	big-mixed share=0.8 a=hubble_deep_field.ppm b=noise P=16384	p9	r3=6599008	r4=6599008	new=6599008	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+347	47795577	big-mixed share=0.8 a=hubble_deep_field.ppm b=noise P=16384	p10	r3=6585168	r4=6585168	new=6585168	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+348	43710501	big-related fq2fa at=8822583	p8	r3=5015662	r4=5834405	new=5015662	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=21855251 COPIED_COLUMN/c1/K3:21855251,COPIED_COLUMN/c1/K1:21855250
+348	43710501	big-related fq2fa at=8822583	p9	r3=4925190	r4=5735493	new=4925190	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=21855251 COPIED_COLUMN/c2/K3:21855251,COPIED_COLUMN/c2/K1:21855250
+348	43710501	big-related fq2fa at=8822583	p10	r3=4873306	r4=5668443	new=4873306	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=21855251 COPIED_COLUMN/c3/K3:21855251,COPIED_COLUMN/c3/K1:21855250
+349	48482400	big-unrelated a=xml(P=16384,d=0.1) b=noise(P=4096,d=0.4)	p8	r3=24632752	r4=24632752	new=24632752	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+349	48482400	big-unrelated a=xml(P=16384,d=0.1) b=noise(P=4096,d=0.4)	p9	r3=24626828	r4=24626828	new=24626828	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+349	48482400	big-unrelated a=xml(P=16384,d=0.1) b=noise(P=4096,d=0.4)	p10	r3=24620007	r4=24620007	new=24620007	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+350	47832838	big-mixed ABA a=ooffice b=akiyo_cif.y4m again=1.0	p8	r3=6241386	r4=6375970	new=6241386	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=47832838 COLUMN/c1/K8:47832838
+350	47832838	big-mixed ABA a=ooffice b=akiyo_cif.y4m again=1.0	p9	r3=6128384	r4=6251857	new=6128384	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=47832838 COLUMN/c2/K8:47832838
+350	47832838	big-mixed ABA a=ooffice b=akiyo_cif.y4m again=1.0	p10	r3=6068631	r4=6192541	new=6068631	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=47832838 COLUMN/c3/K8:47832838
+351	53598582	big-related fq2fa at=10389401	p8	r3=5816981	r4=6641352	new=5816981	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=26799291 COPIED_COLUMN/c1/K4:26799291,COPIED_COLUMN/c1/K1:26799291
+351	53598582	big-related fq2fa at=10389401	p9	r3=5718113	r4=6532097	new=5718113	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=26799291 COPIED_COLUMN/c2/K4:26799291,COPIED_COLUMN/c2/K1:26799291
+351	53598582	big-related fq2fa at=10389401	p10	r3=5664498	r4=6457884	new=5664498	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=26799291 COPIED_COLUMN/c3/K4:26799291,COPIED_COLUMN/c3/K1:26799291
+352	55689250	big-unrelated a=population.i64(P=256,d=0) b=noise(P=4096,d=0.1)	p8	r3=27951547	r4=27951547	new=27951547	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+352	55689250	big-unrelated a=population.i64(P=256,d=0) b=noise(P=4096,d=0.1)	p9	r3=27946413	r4=27946413	new=27946413	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+352	55689250	big-unrelated a=population.i64(P=256,d=0) b=noise(P=4096,d=0.1)	p10	r3=27946055	r4=27946055	new=27946055	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+353	60759225	big-mixed ABA a=retina.ppm b=esc50-1-100032-A-0.wav again=0.25	p8	r3=1438689	r4=1438689	new=1438689	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+353	60759225	big-mixed ABA a=retina.ppm b=esc50-1-100032-A-0.wav again=0.25	p9	r3=1411657	r4=1411657	new=1411657	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+353	60759225	big-mixed ABA a=retina.ppm b=esc50-1-100032-A-0.wav again=0.25	p10	r3=1373960	r4=1373960	new=1373960	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+354	56979236	big-related suffix src=loghub_all.log suffix=count	p8	r3=974042	r4=974042	new=974042	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+354	56979236	big-related suffix src=loghub_all.log suffix=count	p9	r3=941178	r4=941178	new=941178	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+354	56979236	big-related suffix src=loghub_all.log suffix=count	p10	r3=923148	r4=923148	new=923148	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+355	40674520	big-unrelated a=dickens(P=256,d=0.4) b=noise(P=16384,d=0)	p8	r3=23440385	r4=23440385	new=23440385	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+355	40674520	big-unrelated a=dickens(P=256,d=0.4) b=noise(P=16384,d=0)	p9	r3=23400299	r4=23400299	new=23400299	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+355	40674520	big-unrelated a=dickens(P=256,d=0.4) b=noise(P=16384,d=0)	p10	r3=23366597	r4=23366597	new=23366597	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+356	65528859	big-mixed share=0.5 a=loghub_all.log b=webster P=16384	p8	r3=3322902	r4=3322902	new=3322902	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+356	65528859	big-mixed share=0.5 a=loghub_all.log b=webster P=16384	p9	r3=3278002	r4=3278002	new=3278002	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+356	65528859	big-mixed share=0.5 a=loghub_all.log b=webster P=16384	p10	r3=3231639	r4=3231639	new=3231639	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+357	66705100	big-related suffix src=dickens suffix=sha	p8	r3=5585041	r4=7177679	new=5585041	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33352550 COLUMN/c1/K7:33352550,COLUMN/c1/K7:33352550
+357	66705100	big-related suffix src=dickens suffix=sha	p9	r3=5480705	r4=7107901	new=5480705	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33352550 COLUMN/c2/K7:33352550,COLUMN/c2/K7:33352550
+357	66705100	big-related suffix src=dickens suffix=sha	p10	r3=5441446	r4=7054893	new=5441446	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33352550 COLUMN/c3/K7:33352550,COLUMN/c3/K7:33352550
+358	57582301	big-unrelated a=webster(P=256,d=0.4) b=noise(P=4096,d=0.4)	p8	r3=32571238	r4=32571238	new=32571238	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+358	57582301	big-unrelated a=webster(P=256,d=0.4) b=noise(P=4096,d=0.4)	p9	r3=32524455	r4=32524455	new=32524455	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+358	57582301	big-unrelated a=webster(P=256,d=0.4) b=noise(P=4096,d=0.4)	p10	r3=32474341	r4=32474341	new=32474341	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+359	63061495	big-mixed share=0.5 a=akiyo_cif.y4m b=ooffice P=16384	p8	r3=10562740	r4=10562740	new=10562740	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+359	63061495	big-mixed share=0.5 a=akiyo_cif.y4m b=ooffice P=16384	p9	r3=10448170	r4=10448170	new=10448170	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+359	63061495	big-mixed share=0.5 a=akiyo_cif.y4m b=ooffice P=16384	p10	r3=10361796	r4=10361796	new=10361796	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+360	48342539	big-related suffix src=wide_test.csv suffix=count	p8	r3=2013035	r4=2013035	new=2013035	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+360	48342539	big-related suffix src=wide_test.csv suffix=count	p9	r3=1976807	r4=1976807	new=1976807	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+360	48342539	big-related suffix src=wide_test.csv suffix=count	p10	r3=1962890	r4=1962890	new=1962890	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+361	34317733	big-unrelated a=population.i64(P=4096,d=0.4) b=api.json(P=16384,d=0)	p8	r3=308360	r4=398117	new=308360	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=17158867 DIFFERENCE/c1/K4:17158867,COPIED_COLUMN/c1/K1:17158866
+361	34317733	big-unrelated a=population.i64(P=4096,d=0.4) b=api.json(P=16384,d=0)	p9	r3=302757	r4=387782	new=302757	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=17158867 DIFFERENCE/c2/K4:17158867,COPIED_COLUMN/c2/K1:17158866
+361	34317733	big-unrelated a=population.i64(P=4096,d=0.4) b=api.json(P=16384,d=0)	p10	r3=298007	r4=381319	new=298007	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=17158867 DIFFERENCE/c3/K4:17158867,COPIED_COLUMN/c3/K1:17158866
+362	64907822	big-mixed ABA a=energy_test.csv b=ooffice again=0.25	p8	r3=4476164	r4=4476164	new=4476164	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+362	64907822	big-mixed ABA a=energy_test.csv b=ooffice again=0.25	p9	r3=4413492	r4=4413492	new=4413492	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+362	64907822	big-mixed ABA a=energy_test.csv b=ooffice again=0.25	p10	r3=4375146	r4=4375146	new=4375146	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+363	65457453	big-related again a=loghub_all.log	p8	r3=351094	r4=351094	new=351094	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+363	65457453	big-related again a=loghub_all.log	p9	r3=346684	r4=346684	new=346684	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+363	65457453	big-related again a=loghub_all.log	p10	r3=342834	r4=342834	new=342834	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+364	38656137	big-unrelated a=SRR835775.fastq(P=4096,d=0.4) b=api.json(P=4096,d=0)	p8	r3=2975052	r4=2969075	new=2975052	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=19328069 COPIED_COLUMN/c1/K2:19328069,COPIED_COLUMN/c1/K1:19328068
+364	38656137	big-unrelated a=SRR835775.fastq(P=4096,d=0.4) b=api.json(P=4096,d=0)	p9	r3=2929220	r4=2923314	new=2929220	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=19328069 COPIED_COLUMN/c2/K2:19328069,COPIED_COLUMN/c2/K1:19328068
+364	38656137	big-unrelated a=SRR835775.fastq(P=4096,d=0.4) b=api.json(P=4096,d=0)	p10	r3=2902085	r4=2896842	new=2902085	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=19328069 COPIED_COLUMN/c3/K2:19328069,COPIED_COLUMN/c3/K1:19328068
+365	51566409	big-mixed share=0.5 a=dickens b=SRR835775.fastq P=4096	p8	r3=6347467	r4=7856855	new=6347467	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=25783205 COLUMN/c1/K6:25783205,COPIED_COLUMN/c1/K4:25783204
+365	51566409	big-mixed share=0.5 a=dickens b=SRR835775.fastq P=4096	p9	r3=6271003	r4=7752628	new=6271003	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=25783205 COLUMN/c2/K6:25783205,COPIED_COLUMN/c2/K4:25783204
+365	51566409	big-mixed share=0.5 a=dickens b=SRR835775.fastq P=4096	p10	r3=6213765	r4=7677047	new=6213765	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=25783205 COLUMN/c3/K6:25783205,COPIED_COLUMN/c3/K4:25783204
+366	39647654	big-related fq2fa at=2509511	p8	r3=4515565	r4=5215020	new=4515565	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=19823827 COPIED_COLUMN/c1/K3:19823827,COPIED_COLUMN/c1/K1:19823827
+366	39647654	big-related fq2fa at=2509511	p9	r3=4428968	r4=5119228	new=4428968	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=19823827 COPIED_COLUMN/c2/K3:19823827,COPIED_COLUMN/c2/K1:19823827
+366	39647654	big-related fq2fa at=2509511	p10	r3=4385701	r4=5065647	new=4385701	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=19823827 COPIED_COLUMN/c3/K3:19823827,COPIED_COLUMN/c3/K1:19823827
+367	36622447	big-unrelated a=owid_energy_f64.npy(P=4096,d=0.4) b=llm_bf16_10mb.safetensors(P=256,d=0.1)	p8	r3=8587760	r4=8607828	new=8587760	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=18311224 COPIED_COLUMN/c1/K1:18311224,COLUMN/c1/K4:18311223
+367	36622447	big-unrelated a=owid_energy_f64.npy(P=4096,d=0.4) b=llm_bf16_10mb.safetensors(P=256,d=0.1)	p9	r3=8460719	r4=8482886	new=8460719	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=18311224 COPIED_COLUMN/c2/K1:18311224,COLUMN/c2/K4:18311223
+367	36622447	big-unrelated a=owid_energy_f64.npy(P=4096,d=0.4) b=llm_bf16_10mb.safetensors(P=256,d=0.1)	p10	r3=8425150	r4=8448337	new=8425150	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=18311224 COPIED_COLUMN/c3/K1:18311224,COLUMN/c3/K4:18311223
+368	39917841	big-mixed share=0.5 a=dickens b=noise P=1024	p8	r3=14355800	r4=14355800	new=14355800	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+368	39917841	big-mixed share=0.5 a=dickens b=noise P=1024	p9	r3=14146129	r4=14146129	new=14146129	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+368	39917841	big-mixed share=0.5 a=dickens b=noise P=1024	p10	r3=14083534	r4=14083534	new=14083534	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+369	47612538	big-related suffix src=wide_test.csv suffix=sha	p8	r3=1739632	r4=1739632	new=1739632	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+369	47612538	big-related suffix src=wide_test.csv suffix=sha	p9	r3=1708027	r4=1708027	new=1708027	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+369	47612538	big-related suffix src=wide_test.csv suffix=sha	p10	r3=1698831	r4=1698831	new=1698831	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+370	55961698	big-unrelated a=loghub_all.log(P=16384,d=0) b=noise(P=256,d=0.1)	p8	r3=28338150	r4=28338150	new=28338150	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+370	55961698	big-unrelated a=loghub_all.log(P=16384,d=0) b=noise(P=256,d=0.1)	p9	r3=28333679	r4=28333679	new=28333679	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+370	55961698	big-unrelated a=loghub_all.log(P=16384,d=0) b=noise(P=256,d=0.1)	p10	r3=28329757	r4=28329757	new=28329757	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+371	40383854	big-mixed ABA a=owid_energy_f64.npy b=webster again=1.0	p8	r3=3402043	r4=3402043	new=3402043	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+371	40383854	big-mixed ABA a=owid_energy_f64.npy b=webster again=1.0	p9	r3=3345531	r4=3345531	new=3345531	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+371	40383854	big-mixed ABA a=owid_energy_f64.npy b=webster again=1.0	p10	r3=3297814	r4=3297814	new=3297814	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+372	37106747	big-related csv2json src=wide_test.csv	p8	r3=744536	r4=741904	new=744536	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=18553374 COPIED_COLUMN/c1/K1:18553374,COPIED_COLUMN/c1/K1:18553373
+372	37106747	big-related csv2json src=wide_test.csv	p9	r3=731649	r4=728820	new=731649	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=18553374 COPIED_COLUMN/c2/K1:18553374,COPIED_COLUMN/c2/K1:18553373
+372	37106747	big-related csv2json src=wide_test.csv	p10	r3=727221	r4=724457	new=727221	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=18553374 COPIED_COLUMN/c3/K1:18553374,COPIED_COLUMN/c3/K1:18553373
+373	58341962	big-unrelated a=xml(P=16384,d=0.4) b=energy_test.csv(P=16384,d=0.1)	p8	r3=2037377	r4=2024777	new=2037377	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=29170981 COPIED_COLUMN/c1/K1:29170981,COPIED_COLUMN/c1/K1:29170981
+373	58341962	big-unrelated a=xml(P=16384,d=0.4) b=energy_test.csv(P=16384,d=0.1)	p9	r3=2011653	r4=1998609	new=2011653	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=29170981 COPIED_COLUMN/c2/K1:29170981,COPIED_COLUMN/c2/K1:29170981
+373	58341962	big-unrelated a=xml(P=16384,d=0.4) b=energy_test.csv(P=16384,d=0.1)	p10	r3=1993999	r4=1981814	new=1993999	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=29170981 COPIED_COLUMN/c3/K1:29170981,COPIED_COLUMN/c3/K1:29170981
+374	65958506	big-mixed ABA a=akiyo_cif.y4m b=akiyo_cif.y4m again=0.5	p8	r3=8257863	r4=8257863	new=8257863	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+374	65958506	big-mixed ABA a=akiyo_cif.y4m b=akiyo_cif.y4m again=0.5	p9	r3=8200413	r4=8200413	new=8200413	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+374	65958506	big-mixed ABA a=akiyo_cif.y4m b=akiyo_cif.y4m again=0.5	p10	r3=8146863	r4=8146863	new=8146863	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+375	56654522	big-related again a=api.json	p8	r3=208688	r4=208688	new=208688	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+375	56654522	big-related again a=api.json	p9	r3=205185	r4=205185	new=205185	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+375	56654522	big-related again a=api.json	p10	r3=201663	r4=201663	new=201663	new_vs_r3=SAME	new_vs_r4=SAME	rt=ok
+376	66991745	big-unrelated a=dickens(P=256,d=0.4) b=wide_test.csv(P=256,d=0)	p8	r3=4932963	r4=4933019	new=4932963	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33495873 COPIED_COLUMN/c1/K6:33495873,COPIED_COLUMN/c1/K1:33495872
+376	66991745	big-unrelated a=dickens(P=256,d=0.4) b=wide_test.csv(P=256,d=0)	p9	r3=4865278	r4=4864010	new=4865278	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33495873 COPIED_COLUMN/c2/K6:33495873,COPIED_COLUMN/c2/K1:33495872
+376	66991745	big-unrelated a=dickens(P=256,d=0.4) b=wide_test.csv(P=256,d=0)	p10	r3=4822087	r4=4820886	new=4822087	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=33495873 COPIED_COLUMN/c3/K6:33495873,COPIED_COLUMN/c3/K1:33495872
+377	64132547	big-mixed share=0.5 a=SRR835775.fastq b=wide_test.csv P=1024	p8	r3=6571937	r4=8204975	new=6571937	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=32066274 COPIED_COLUMN/c1/K5:32066274,COPIED_COLUMN/c1/K5:32066273
+377	64132547	big-mixed share=0.5 a=SRR835775.fastq b=wide_test.csv P=1024	p9	r3=6492989	r4=8086538	new=6492989	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=32066274 COPIED_COLUMN/c2/K5:32066274,COPIED_COLUMN/c2/K5:32066273
+377	64132547	big-mixed share=0.5 a=SRR835775.fastq b=wide_test.csv P=1024	p10	r3=6448495	r4=8028694	new=6448495	new_vs_r3=SAME	new_vs_r4=DIFF	rt=ok	r4: v5 B=32066274 COPIED_COLUMN/c3/K5:32066274,COPIED_COLUMN/c3/K5:32066273
