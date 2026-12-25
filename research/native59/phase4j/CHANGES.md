@@ -2795,3 +2795,47 @@ of the fused path is caught.
 |---|---|
 | `frame.c`, `frame.h`, `copy.h`, `equiv_test.c` | changed (above) |
 | `probes-r6fix/` (new) | hogen.py, hodigests.py, hogen.sha256 (held-out); inputs3.py, featrun.py, feat3.c, feat4.c, guard3.c, modes.c, build_probe.sh (probes); oracle3.py, fit3.py, ana4.py, eval4.py, eval5.py, score.py (analysis); r6fdiff.py (differential); ringcount.c (ring counters, -DP4J_RING_COUNT); logs/ |
+
+## Lane GT, 2026-12-25 (round 7): the guard's trials on the thread team, the ring's slot hand-off, records
+
+Report: `lanes/GT.md`; brief `plan/ROUND7.md` section 8.1. Every change carries a comment `CLAUDE 2026-12-25 (lane GT)`.
+No frame changes: every policy writes p4j-r6fix's bytes at every thread count tested (1, 2, 3, 4, 8, 16).
+
+**Lite's split guard, same answers, less work and on the team** (frame.c: lite_keep_one_pre_t(), gt_rules(),
+gt_may_diff(), the GtWt pieces of trial_body(), g2_pos() / g2_scan_from() / g2_rules16() / g2_decide() (g2_scan()
+and g2_keep() split, same arithmetic), g2_scan8_t(); j_enc_split_t(); plan_encode()'s call and its guard heap term).
+Version 3.2's rule 8 keeps one block only when the whole's trial takes DIFFERENCE, and trial_body() can take
+DIFFERENCE only when its try_diff test holds. So:
+
+- when the whole's try_diff fails (gt_may_diff(): the trial's own sample and stats(), nothing sorted), rule 8 cannot
+  keep: split, and no trial runs in the guard; the blocks run their own trials in encode() (beside the prefilter at
+  4 threads, as in p4j-r6);
+- when the whole's trial is not DIFFERENCE: split, without the halves' trials;
+- only when it is DIFFERENCE do the halves' trials run (two at once when threads > 1), and rule 8 decides as before.
+
+At threads > 1, rules 1-6 (g2_rules16()) and rule 7 (g2_scan8_t(), on a table of its own) run as two tasks of
+kolmo_par_for(), and when try_diff holds the whole's trial runs beside them with its two sorts as two more tasks
+(gt_wt_prep() / gt_wt_col() / gt_wt_dif() / gt_wt_end(): trial_body() statement for statement). The answer and the
+trial results handed to the blocks are functions of the bytes; probes-gt/gtcheck.c compares the block count and every
+handed result with version 3.2 as lane R6FIX wrote it, at 1, 2, 3, 4, 8 and 16 threads.
+
+**The ring's slot hand-off** (copy.h pre_ring_help()): the helper's mark of ready[s] is now a sequentially consistent
+store (was release), so that it and the following load of slotwait form a Dekker pair with pre_ring_wait()'s
+increment of slotwait and load of ready[s]. The "No lost wake-up" comment is corrected (it held for the cur and lazy
+hand-offs only).
+
+**Records**: lite_keep_one_pre()'s case list (version 3's rule 8 wording, now 3.2's); copy.h's "lazy" measure is
+output bytes, not literals.
+
+**Proofs** (logs in probes-gt/logs/): guard sets (446 inputs) lite frames identical to p4j-r6fix at 1, 4, 16 threads
+and block counts at 1-16 threads; panel_cmp against p4j-r6fix, policies 7-12, threads 1, 2, 4, 8, 16: ALL SAME, 900
+cases; diffgen 0-399 and vgen (28), policies 7-12, threads 1 and 4: 5,136 cases, 0 different; build.sh equiv (pinned
+totals unchanged), suite, ttest, heap, damage (37,878 refused, walk 22,401, damage_rows 0 accepted), model/test.sh
+13/13; panel_builds (scalar, x86-64, x86-64 scalar) ALL SAME 180; the R6 review tests; ringstress, TSan. Decoder
+functions (dec_*, *_lp, *_lc, pjm_dec_*) compile to the same machine code as p4j-r6fix's; on arm64 the ring's
+seq_cst store compiles to the same instruction as the release store (STLR), so the ring's code is unchanged there.
+
+| file | status |
+|---|---|
+| `frame.c`, `copy.h` | changed (above) |
+| `probes-gt/` (new) | gtime.c (guard stage times), gtcheck.c (guard against version 3.2 at 1-16 threads), gtdiff.py (guard sets differential), ringstress.c (verify:R6FIX's, with the timed waits classified), ringvar.sh and x4.sh (ring knobs, 4T instructions), pw4gt.py (4T walls), base_proofs.sh; logs/ |

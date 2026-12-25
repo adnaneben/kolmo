@@ -1,0 +1,19 @@
+PASS compact:     9000 decodes identical (r6 vs base); accepted 576
+PASS default:    11016 decodes identical (r6 vs base); accepted 864
+PASS ts:    10656 decodes identical (r6 vs base); accepted 576
+fdec: 2250 files, heap failures 0, double releases 0, slow 0
+fdec: 2664 files, heap failures 0, double releases 0, slow 0
+fdec: 2754 files, heap failures 0, double releases 0, slow 0
+fuzz compact rc=0
+fuzz default rc=0
+fuzz ts rc=0
+guard_check tsan: 4 threads x 3 calls, failures 0
+guard_check: failures 0
+links_diff: 1517 cases (650 accepted by both), 1277 mutated streams, walk modes 0:1271 1:0 2:0 3:246 4:0, failures 0
+links_diff: 1517 cases (650 accepted by both), 1277 mutated streams, walk modes 0:1517 1:0 2:0 3:0 4:0, failures 0
+links_diff: 7 cases (2 accepted by both), 0 mutated streams, walk modes 0:0 1:0 2:1 3:3 4:3, failures 0
+ring_check: 220 cases, 1540 ring runs compared, failures 0
+sa_diff big: 32 inputs, 96 sorts compared, failures 0
+sa_diff full: 1513 inputs, 9078 sorts compared, failures 0
+sa_diff quick: 353 inputs, 1215 sorts compared, failures 0
+verify rc=0

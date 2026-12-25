@@ -406,3 +406,18 @@ encode / decode cycles per input byte: lite 88.81 / 73.50 -> 88.91 / 72.52, mix 
 119.77 / 123.71 -> 119.77 / 124.48; same bytes; encoder footprint peaks lite 186 -> 142 MiB, mix and fast 234 -> 214 MiB.
 Four threads (sum of per-file medians): encode lite 3.54 -> 3.38 s, mix 4.00 -> 3.86 s, fast 4.45 -> 4.30 s (codec 18
 4.33 s); decode unchanged within 0.4%. The official numbers come from the quiet session that follows this lane.
+
+## Round 7 lane GT: the guard's trials on the thread team, the ring's slot hand-off
+
+CLAUDE 2026-12-25 (lane GT). Report `.../native-perf-20261217/lanes/GT.md`; change record `CHANGES.md`, section "Lane
+GT"; brief `plan/ROUND7.md` section 8.1. No frame change: every policy writes p4j-r6fix's bytes at every thread count.
+Lite's split guard (version 3.2, 32-64 MiB inputs) gives the same answers with less work: no trial when the whole
+cannot take DIFFERENCE, no halves' trials unless the whole takes it, and at threads > 1 rules 1-7 and the whole's
+trial run on the thread team. The prefilter ring's slot hand-off now uses a sequentially consistent store (a correct
+Dekker pair on every ISA).
+
+| file | status |
+|---|---|
+| `frame.c` | lite_keep_one_pre_t(), gt_rules(), gt_may_diff(), the GtWt pieces of trial_body(); g2_scan()/g2_keep() split into parts; j_enc_split_t(); plan_encode()'s call and guard heap term |
+| `copy.h` | pre_ring_help()'s store of ready[s]; comments corrected |
+| `probes-gt/` | gtime.c, gtcheck.c, gtdiff.py, ringstress.c, ringvar.sh, x4.sh, pw4gt.py, base_proofs.sh; logs |
