@@ -263,3 +263,11 @@ ok col n=33619971 kind=2 p=33589841 t=1 base=0 new=0
 ok col n=33619971 kind=2 p=33589841 t=4 base=0 new=0
 ok links n=33619971 kind=2 p=33589841 t=1 base=0 new=0
 size n=33619971 done: cases 1755 accepted 373 refused 1382 fails 0
+ok col n=41943040 kind=0 p=29973980 t=1 base=0 new=0
+ok col n=41943040 kind=0 p=29973980 t=4 base=0 new=0
+ok links n=41943040 kind=0 p=29973980 t=1 base=0 new=0
+ok col n=41943040 kind=2 p=41909161 t=1 base=0 new=0
+ok col n=41943040 kind=2 p=41909161 t=4 base=0 new=0
+ok links n=41943040 kind=2 p=41909161 t=1 base=0 new=0
+size n=41943040 done: cases 1813 accepted 383 refused 1430 fails 0
+WALKDIFF PASS cases 1813 accepted 383 refused 1430 fails 0

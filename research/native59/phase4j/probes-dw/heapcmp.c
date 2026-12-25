@@ -37,5 +37,10 @@ int main(void) {
     for(int n=1<<21;n<=B4_MAX;n*=2)
         printf("n=%d heap new %zu old %zu (%+ld)\n",n,b4_inverse_heap(n,1),old_b4_inverse_heap(n,1),
                (long)b4_inverse_heap(n,1)-(long)old_b4_inverse_heap(n,1));
+    /* CLAUDE 2026-12-25 (lane DW): two or more threads must be unchanged (the ruling-set walk is not touched) */
+    long tdiff=0,tcases=0;
+    for(int t=2;t<=MAX_TEAM+1;t++)
+        for(int n=1;n<=B4_MAX;n+=n/251+1) { tcases++; if(b4_inverse_heap(n,t)!=old_b4_inverse_heap(n,t)) tdiff++; }
+    printf("b4_inverse_heap(n,T), T = 2..%d: %ld cases, %ld differ\n",MAX_TEAM+1,tcases,tdiff);
     return 0;
 }
