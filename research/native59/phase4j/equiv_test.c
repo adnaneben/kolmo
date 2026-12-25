@@ -60,6 +60,11 @@ static uint64_t rnd(void) { /* splitmix64 */
 static unsigned below(unsigned k) { return k?(unsigned)(rnd()%k):0; }
 static unsigned long sorts,columns,streams,damaged,accepted,inputs_bytes,reduced,copy_damaged,copy_accepted;
 static const char *kind_name;
+/* CLAUDE 2026-12-25 (lane R6FIX): b4_unpack_ex()'s release callback for part 6: counts the calls */
+static void eq_release(void *c) { (*(int *)c)++; }
+#ifdef P4J_TEST_SCALE
+extern unsigned long p4j_test_fused; /* frame.c: fused blocks decoded (test-scale build only) */
+#endif
 static void fail(const char *what,unsigned n) {
     fprintf(stderr,"MISMATCH: %s (kind %s, n=%u)\n",what,kind_name,n);
     exit(1);
@@ -527,6 +532,14 @@ static void framer6(const uint8_t *x,unsigned n,int policy,int hurt) {
         if(n) memset(back,0,n);
         if(b4_unpack(f1,z1,back,n,t) || memcmp(back,x,n)) fail("P4J2 decode",n);
     }
+    /* CLAUDE 2026-12-25 (lane R6FIX): also through b4_unpack_ex() with a release at one thread, the CLI's path, where
+     * lane D1's fused decode runs (frame.c j_links_pass(); at test scale for every column block, j_fusable()) */
+    {
+        int rel=0;
+        if(n) memset(back,0,n);
+        if(b4_unpack_ex(f1,z1,back,n,1,SIZE_MAX,eq_release,&rel) || memcmp(back,x,n)) fail("P4J2 decode with release",n);
+        if(rel>1) fail("P4J2 release called twice",n);
+    }
     if(!b4_unpack(f1,z1,back,n+1,1)) fail("P4J2 frame accepted with length n+1",n);
     if(n && !b4_unpack(f1,z1,back,n-1,1)) fail("P4J2 frame accepted with length n-1",n);
     if(b4_decode_heap(f1,z1,n,1)==SIZE_MAX) fail("P4J2 decode heap",n);
@@ -738,6 +751,11 @@ int main(int argc,char **argv) {
 #endif
            jframes,jin,jout,jblocks,jmulti,jrows[1],jrows[8],jrows[16],jmodes[0],jmodes[1],jmodes[2],jmodes[3],
            jmodes[4],jmodes[5],jmodes[6],jmodes[7],jmodes[8],jflips,jcuts,jtransforms,jchains);
+#ifdef P4J_TEST_SCALE
+    /* CLAUDE 2026-12-25 (lane R6FIX): the fused decode must have run */
+    if(!p4j_test_fused) fail("part 6: no fused block decoded (b4_unpack_ex at one thread)",0);
+    printf("equiv_test part 6: %lu fused blocks decoded through b4_unpack_ex() (lane D1's path)\n",p4j_test_fused);
+#endif
     printf("equiv_test part 6 (P4J2 frames%s): %lu frames (policies lite/mix/fast/strong/auto %lu/%lu/%lu/%lu/%lu), "
            "%lu -> %lu bytes, equal at 1 and 3 threads, decoded at 1, 2 and 4 threads, within b4_encode_heap, staging "
            "path equal; %lu blocks: column coded by runs/lite/mix/fast/strong %lu/%lu/%lu/%lu/%lu, no column %lu; "

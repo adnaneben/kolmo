@@ -45,7 +45,12 @@ int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads);
  * the budget, after every block's phase 1 (the column decode; P4B1: after the whole decode) and before the scratch
  * of phase 2 (the inverses) is allocated; from then on the decoder never reads src, so the caller may free or unmap
  * the frame's bytes there (and must free them itself when release() was not called). The output bytes and the return
- * value are those of b4_unpack_limited(); b4_decode_heap() bounds its heap too (it excludes src and out, as before). */
+ * value are those of b4_unpack_limited(); b4_decode_heap() bounds its heap too (it excludes src and out, as before).
+ * [CLAUDE 2026-12-25 (lane R6FIX): stale since lane D1 (frame.c j_links_pass()): at one thread, when a P4J frame has
+ * blocks whose links the model decoder writes (fused), release(ctx) comes right after the LAST fused block's phase 1:
+ * after the phase 1 of every other block and after phase 2 of the fused blocks before it, and the scratch of phase 2
+ * is allocated before it. What holds in every case: release() is called at most once, only for a frame that passed
+ * validation and the budget, and the decoder never reads src after it.] */
 int b4_unpack_ex(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget,
                  void (*release)(void *),void *ctx);
 /* CLAUDE 2026-12-17 (lane F): P4J frames whose run-coded streams hold a run of 2^23-1 bytes or more are written

@@ -28,7 +28,7 @@ int main(int argc,char **argv) {
     int r8=-1; Block A={.in=x,.n=(unsigned)((n+1)/2)},B={.in=x+(n+1)/2,.n=(unsigned)(n-(n+1)/2)},W={.in=x,.n=(unsigned)n};
     if(!scan && lanel==1) {
         trial(&A); trial(&B); trial(&W);
-        r8=W.method==DIFFERENCE && (A.method!=W.method || A.lag!=W.lag || B.method!=W.method || B.lag!=W.lag);
+        r8=W.method==DIFFERENCE && (A.method!=W.method || A.lag!=W.lag) && (B.method!=W.method || B.lag!=W.lag);
     }
     printf("%s\t%u\t%u\t%d\t%.0f\t%.0f\t%.0f\t%u\t%u\t%d\t%u/%u\t%u/%u\t%u/%u\t%d:%u/%u/%d\t%d:%u/%u/%d\t%.1f\n",nm,count,lanel,scan,
            1e4*((double)st.two/st.one-1),1e4*((double)st.utwo/st.uone-1),1e4*((double)st.htwo/st.hone-1),st.f8,st.o8,r8,

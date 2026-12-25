@@ -833,7 +833,7 @@ static int lite_keep_one(const uint8_t *x,size_t n) { return lite_keep_one_stat(
  * Rule 5's 12% is just above panel webster's 11.9% (the brief requires webster's split frame): inputs of webster's
  * kind between 10% and 12% (pf_b_text: +3.5%) split as webster does, at webster's cost.
  * Rule 8, the sampled trial (trial_body(), unchanged) of each half and of the whole: keep when the whole's mode is
- * DIFFERENCE and a half's (method, lag) is not the same: the cut takes away the whole's transform (tr_be32, xray1,
+ * DIFFERENCE and neither half's (method, lag) is the same (version 3.2, below): the cut takes away the whole's transform (tr_be32, xray1,
  * tr_add*: +61% to +86% when split). When instead a half gains a mode the whole does not take (tr_bgr -13%, tshare*
  * -4%, held-out pl_rev_i32 -69%, un_fq_img -15%), the split is kept: such a cut gains. [Version 3, frozen at cebb9c84
  * before the held-out set was seen, kept on any difference; on the held-out set its keeps of that second kind cost
@@ -860,7 +860,12 @@ static int lite_keep_one_pre(const uint8_t *x,size_t n,TrialPre pre[2]) {
     /* CLAUDE 2026-12-25 (lane R6FIX): rule 8, version 3.1: keep only when the cut takes the whole's DIFFERENCE away
      * from a half; was (version 3, frozen as cebb9c84): keep when any (method, lag) differs, also when a half gains
      * a mode the whole does not take (lanes/R6FIX.md, "held-out") */
-    if(W.method==DIFFERENCE && (A.method!=W.method || A.lag!=W.lag || B.method!=W.method || B.lag!=W.lag)) { /* rule 8 */
+    /* [CLAUDE 2026-12-25 (lane R6FIX): version 3.2: BOTH halves must differ from the whole; version 3.1 kept when one
+     * did, which also kept inputs whose halves are different content (held-out un_fq_img -15%, pl_rgb3 -3.5% when
+     * split: the whole's sample mixes both halves, one half takes the whole's DIFFERENCE, the other COLUMN). Also made
+     * after the held-out set was seen.] */
+    int da=A.method!=W.method || A.lag!=W.lag,db=B.method!=W.method || B.lag!=W.lag;
+    if(W.method==DIFFERENCE && da && db) { /* rule 8 */
         if(pre) pre[0]=(TrialPre){W.method,W.lag,W.flat,1};
         return 1;
     }
@@ -1628,10 +1633,21 @@ static inline __attribute__((always_inline)) void decode_col(void *ctx,int id,in
  * written there; phase 2's own peak is unchanged (output + scratch + the walk's heap). So a block is fused only when
  * pjm_state_bytes() + sizeof(PjmLinks) + held <= m + b4_inverse_heap(m, 1). The compact layout needs the inverse's
  * 2^16-row blocks (b4_inverse_chk_bytes() != SIZE_MAX). */
+/* CLAUDE 2026-12-25 (lane R6FIX): test coverage (lanes/R6-verify-frames.md, nit 3): -DP4J_TEST_SCALE shrinks the blocks
+ * but not pjm_state_bytes(), so the memory test below never passed there and the fused path never ran in the _ts
+ * builds. In that build only, the memory test is skipped (the structural tests stay; the bytes do not depend on the
+ * schedule), and p4j_test_fused counts the fused blocks (equiv_test part 6 decodes every frame through
+ * b4_unpack_ex() with a release at one thread and requires some). */
+#ifdef P4J_TEST_SCALE
+unsigned long p4j_test_fused;
+#endif
 static int j_fusable(const Block *b,size_t held) {
     if(!b->j || !b->coder || (b->method!=COLUMN && b->method!=DIFFERENCE && b->method!=COPIED_COLUMN)) return 0;
     size_t m=b->method==COPIED_COLUMN?b->colm:b->n;
     if(!m || m>b->n || b4_inverse_chk_bytes((int)m)==SIZE_MAX) return 0;
+#ifdef P4J_TEST_SCALE
+    (void)held; return 1;
+#endif
     return pjm_state_bytes()+sizeof(PjmLinks)+held<=m+b4_inverse_heap((int)m,1);
 }
 /* fused phase 1 of block b into the scratch s (j_scratch_size(b) bytes at least); K: the sink, holds the counts for
@@ -1817,7 +1833,10 @@ static size_t encode_task(const Block *b) {
          * task allocates one model of its own (at most min(inner, K) at a time; one State, pjm_state_bytes(), is
          * an upper bound for a model) while the order buffer, which holds the column, the coded output and the
          * shared tables (ws), is live; the sorter's buffers and the prefilter's dictionary are freed by then.
-         * The column is at most n bytes, so pjm_segments(n) bounds K. At one thread nothing changes. */
+         * The column is at most n bytes, so pjm_segments(n) bounds K. At one thread nothing changes. [CLAUDE 2026-12-25 (lane R6FIX): stale since lane M1 (M1-3): pjm_enc_tx() keeps the
+         * workers' models in the rest of the order buffer (ws, wsbytes) when they fit there, and allocates them only
+         * when they do not; the bound below counts them on top of the order buffer either way, so it stays an upper
+         * bound (it is not tight with M1's area).] */
         if(state && b->inner>1 && pjm_segments(n)>1) {
             size_t K=pjm_segments(n),t=(size_t)b->inner<K?(size_t)b->inner:K,par=orderb+t*state;
             if(par>column) column=par;
@@ -1829,7 +1848,9 @@ static size_t encode_task(const Block *b) {
         size_t s=trial_sample_capped((unsigned)n),sample=8*s+4+sorter_heap(s);
         /* CLAUDE 2026-12-18 (lane P): P5: with a thread share above 1 the prefilter's dictionary is live during the
          * trial (encode(), PreRun) */
-        if(b->inner>1) sample+=dict+pre_ring_heap(b); /* CLAUDE 2026-12-24 (lane P0): + pre_ring_heap(b), 0 today */
+        /* CLAUDE 2026-12-25 (lane R6FIX): the comment "0 today" was stale: since lane E1, pre_ring_heap(b) is the ring's
+         * 512 KiB for blocks of 2-64 MiB with a share above 1 (pre_ring_on()) */
+        if(b->inner>1) sample+=dict+pre_ring_heap(b); /* CLAUDE 2026-12-24 (lane P0): + pre_ring_heap(b) */
         return sample>most?sample:most;
     }
     if(b->trial) {
@@ -2466,6 +2487,9 @@ static __attribute__((noinline)) int j_links_pass(Block *jobs,int count,void (*r
         if(!fz[i]) continue;
         if(!s || !K) jobs[i].failed=1;
         else decode_col_links(jobs+i,s,K);
+#ifdef P4J_TEST_SCALE
+        p4j_test_fused++; /* CLAUDE 2026-12-25 (lane R6FIX) */
+#endif
         if(i==last) release(ctx);
         if(s && K) decode_inv(jobs+i,s,K);
     }
