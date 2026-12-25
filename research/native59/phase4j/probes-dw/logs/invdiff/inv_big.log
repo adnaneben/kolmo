@@ -102,3 +102,23 @@ SUMMARY n=20971520 kind=4 count=16 any: 4 cases, both refuse 4, both accept same
 TIME n=20971520 kind=4 worst lane-S/r4g ratio 1.96, cases over 3x: 0
 RESULT PASS
 rc=0
+VALID n=33554441 kind=2 count=16 step=2097153 s=12 p=18683332 t=1 lane-S ok mask 908.33 ms, r4g ok 1435.70 ms
+VALID n=33554441 kind=2 count=16 step=2097153 s=12 p=18683332 t=2 lane-S ok  2019.28 ms, r4g ok 1911.28 ms
+SUMMARY n=33554441 kind=2 count=16 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=2 count=16 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=2 count=16 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=2 count=16 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=2 count=16 any: 4 cases, both refuse 0, both accept same 4 (lane S by mask_walk 4), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=33554441 kind=2 worst lane-S/r4g ratio 1.40, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=33554441 kind=7 count=16 step=2097153 s=12 p=2552292 t=1 lane-S ok mask 565.29 ms, r4g ok 661.05 ms
+VALID n=33554441 kind=7 count=16 step=2097153 s=12 p=2552292 t=2 lane-S ok  757.39 ms, r4g ok 687.75 ms
+SUMMARY n=33554441 kind=7 count=16 col: 5 cases, both refuse 4, both accept same 1 (lane S by mask_walk 1), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=7 count=16 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=7 count=16 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=7 count=16 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=7 count=16 any: 4 cases, both refuse 0, both accept same 4 (lane S by mask_walk 4), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=33554441 kind=7 worst lane-S/r4g ratio 1.20, cases over 3x: 0
+RESULT PASS
+rc=0

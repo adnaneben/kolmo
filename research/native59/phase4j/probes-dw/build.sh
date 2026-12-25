@@ -25,6 +25,19 @@ if [ "$name" = heapcmp ]; then
         "$d/old_inverse.o" "$root/src/algo/par.c" -lpthread -o "$d/heapcmp"
     exit 0
 fi
+# walkdiff-VARIANT: walkdiff.c (this tree's inverse.c against the base's, b56dd3a4) with the given flags; e.g.
+#   sh build.sh walkdiff-o2 -O2      sh build.sh walkdiff-san -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all
+case $name in walkdiff-*)
+    git -C "$root" show b56dd3a4:research/native59/phase4j/inverse.c > "$d/old_inverse.c"
+    R="-Db4_inverse=old_b4_inverse -Db4_inverse_heap=old_b4_inverse_heap -Db4_inverse_scratch=old_b4_inverse_scratch"
+    R="$R -Db4_inverse_links=old_b4_inverse_links -Db4_inverse_chk_bytes=old_b4_inverse_chk_bytes"
+    # shellcheck disable=SC2086
+    $CC -std=c11 "$@" $R -I"$here" -I"$root/src" -c "$d/old_inverse.c" -o "$d/old_inverse-$name.o"
+    $CC -std=c11 -Wall -Wextra -Wno-unused-function "$@" -I"$here" -I"$root/src" "$here/probes-dw/walkdiff.c" \
+        "$here/inverse.c" "$here/sort.c" "$here/model/pjm.c" "$d/old_inverse-$name.o" "$root/src/algo/krans.c" \
+        "$root/src/algo/par.c" -lpthread -o "$d/$name"
+    exit 0 ;;
+esac
 echo "+ $CC -std=c11 $OPT $* dwbench.c -> $d/dwbench-$name" >&2
 $CC -std=c11 -Wall -Wextra -Wno-unused-function $OPT "$@" -I"$here" -I"$root/src" "$here/probes-dw/dwbench.c" \
     "$here/sort.c" "$root/src/algo/par.c" -lpthread -o "$d/dwbench-$name"

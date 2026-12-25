@@ -1,0 +1,19 @@
++ cc -std=c11 -O2 -DP4J_TEST_SCALE -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j/verify-r6-review/gen.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j/frame.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j/sort.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j/inverse.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j/model/pjm.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src/algo/krans.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src/algo/par.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/gen
++ cc -std=c11 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DP4J_TEST_SCALE -Wno-unused-function -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j/verify-r6-review/fdec.c -DR6_COVER /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src/algo/krans.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src/algo/par.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/fdec_r6
++ cc -std=c11 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DP4J_TEST_SCALE -Wno-unused-function -I/private/tmp/claude-501/s/022577916842/scratchpad/dw/basetree/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j/verify-r6-review/fdec.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src/algo/krans.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src/algo/par.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/fdec_base
++ rm -f '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/frames/f*.bin'
++ /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/gen /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/frames 20261225 20 3000 40000 300000 700000
+gen: 144 seed frames, 2520 mutated frames in /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/frames
++ p1=71926
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/fdec_r6 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/frames
++ p2=71927
++ r1=0
++ r2=0
++ wait 71926
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/fdec_base /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ts/frames
++ wait 71927
++ set +x
+fdec: 2664 files, heap failures 0, double releases 0, slow 0
+fdec: 2664 files, heap failures 0, double releases 0, slow 0
+PASS ts:    10656 decodes identical (r6 vs base); accepted 576
+modes agree

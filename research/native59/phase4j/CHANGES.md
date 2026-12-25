@@ -2795,3 +2795,34 @@ of the fused path is caught.
 |---|---|
 | `frame.c`, `frame.h`, `copy.h`, `equiv_test.c` | changed (above) |
 | `probes-r6fix/` (new) | hogen.py, hodigests.py, hogen.sha256 (held-out); inputs3.py, featrun.py, feat3.c, feat4.c, guard3.c, modes.c, build_probe.sh (probes); oracle3.py, fit3.py, ana4.py, eval4.py, eval5.py, score.py (analysis); r6fdiff.py (differential); ringcount.c (ring counters, -DP4J_RING_COUNT); logs/ |
+
+## Lane DW, 2026-12-25 (round 7): the one-thread walk prefetches the next row's entry (same frames)
+
+CLAUDE 2026-12-25 (lane DW). Report `.../native-perf-20261217/lanes/DW.md`; plan `plan/ROUND7.md` section 3 "Lane DW"
+and section 4 (column DW). Base `claude/p4j-r6fix` b56dd3a4; branch `claude/p4j-dw`. Frames byte-identical to the
+base; only the one-thread inverse walk (lane S's mask_walk(), lane SF's no-fallback pool) changes. Background: the
+walk steps 32 independent LF chains (Burrows and Wheeler 1994) round-robin, each step one dependent load of a row's
+link entry, a pointer chase over the whole column; lane S's walk saturates at 32 lanes because the out-of-order
+window, not the lane count, bounds the misses in flight. A software prefetch of each chain's next element one round
+ahead is the group / software-pipelined prefetching of Chen, Ailamaki, Gibbons and Mowry ("Improving hash join
+performance through prefetching", ACM TODS 2007) and the interleaved chains of Kocberber, Falsafi and Grot
+("Asynchronous memory access chaining", VLDB 2015), applied to the ruling-set walk of Karkkainen, Kempa and Puglisi
+(DCC 2012) and Reid-Miller (SPAA 1994).
+
+1. **inverse.c** (only): `mw_pf()` (new) and mw_run()'s full-width round (MW_ROUND): after a lane computes its next
+   row r, a prefetch of r's link entry (32-bit links: map + r; compact links: byte 3r of the packed entries; the wide
+   mode is not prefetched); the lane loads it one round (MW_LANES steps) later. `MW_LANES` 32 -> 64, `MW_C` 16 KiB +
+   128 -> 8 KiB + 256 (the pool, MW_LANES + 2 chunks, keeps its bytes), `MW_OFF` 12 -> 11 and `MW_SMAX` 12 -> 13
+   (rulers twice as far apart: half the piece records), `MW_ST` = 16 (new; mw_steal()'s smallest room and its share of
+   mw_size()'s fragment table, was the literal 32). Rows visited, output and verdicts are lane S / SF's (a prefetch
+   never faults and changes no value; the walk's argument in the code comment is unchanged). b4_inverse_heap(n, 1)
+   is at or below the base's for every n (61,920 bytes less at the least; 2 MiB 670,772 vs 746,276 bytes); two or
+   more threads: unchanged (b4_inverse_heap(n, T > 1) and the ruling-set walk of lane R4 are not touched).
+2. **probes-dw/** (new): step 0 (dw_walk.h: the walk with knobs; dwbench.c: base and variant on the same links;
+   step0.sh), heapcmp.c, walkdiff.c (the walk differential on lane D1's boundary columns), build.sh, tests.sh,
+   threads.sh, dwdiff.py, lite_sets.sh, lcpanel.sh, review_tests.sh, peaks.sh / peaks_dw.py, bench_dw.sh,
+   benchsum_dw.py, mkjson.py; logs in probes-dw/logs.
+3. Cross-block overlap (ROUND7 (b)) not built: block k's walk heap beside block k+1's model state would raise the
+   one-thread decoder peak of lite webster (the panel's lite maximum) above the base + 16 KiB (lanes/DW.md).
+
+Proofs and bench: lanes/DW.md sections "Proofs" and "Bench" (kept current; summary below when complete).
