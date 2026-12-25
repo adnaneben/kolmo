@@ -2795,3 +2795,50 @@ of the fused path is caught.
 |---|---|
 | `frame.c`, `frame.h`, `copy.h`, `equiv_test.c` | changed (above) |
 | `probes-r6fix/` (new) | hogen.py, hodigests.py, hogen.sha256 (held-out); inputs3.py, featrun.py, feat3.c, feat4.c, guard3.c, modes.c, build_probe.sh (probes); oracle3.py, fit3.py, ana4.py, eval4.py, eval5.py, score.py (analysis); r6fdiff.py (differential); ringcount.c (ring counters, -DP4J_RING_COUNT); logs/ |
+
+## Lane EN, 2026-12-25 (round 7): LMS-substring naming fused into the first induction, one thread (same frames)
+
+Report: `lanes/EN.md`. Every change carries a comment `CLAUDE 2026-12-25 (lane EN)`. Base `claude/p4j-r6fix` (b56dd3a4).
+
+**EN1** (sort.c: new `induce_name()`, the one-thread byte-level naming loop of `sort_level()`; same suffix arrays,
+same names, same frames). At the byte level on one thread (`s->par == NULL`: one-thread sorts, levels below K_MIN of
+threaded sorts, the P->bad retry), the first induction records, per slot, whether its LMS-substring key differs from
+its bucket neighbour's (difference-bit naming during induced sorting, after eSAIS: Bingmann, Fischer and Osipov,
+"Inducing suffix and LCP arrays in external memory", ALENEX 2013 / ACM JEA 21, 2016; SA-IS: Nong, Zhang and Chan,
+2009/2011). Bits 29 (difference) and 28 (S entry) of the slots carry it; positions stay below 2^27. The naming loop
+reads one bit per boundary instead of the boundary bitmap and two random text reads (`sublen()`, `newclass()`,
+`equal()` are no longer called there). The threaded path (`pind()`, `pcomp()`, `pname()`), the integer levels, the
+compaction and every other function are unchanged; `EN_CHECK` builds compare every bit with the old test and abort.
+
+Object code (D2's `fncmp.sh`, all 139 functions of p4j-r6fix): only `sort_bytes` differs; every `dec_*`, `pjm_dec_*`
+and `enc_*` function identical.
+
+Numbers (lanes/EN.md):
+
+- step 0 ceiling (naming without the text read, six files, 32 MiB prefixes): 0.48 / 0.58 / 0.56 / 0.55 ns/B in four
+  sessions at load1 3.7-5.1: GO (gate 0.5);
+- stage tables (same six files, minimum over 4-5 alternated rounds, A/A arm 0.4-0.6%): the byte level's naming 1.27
+  -> 0.51 ns/B, first induction +0.17 (L) +0.34 (S) ns/B; whole one-thread sort -1.8% (session 5, load 3.7-4.4: every
+  file faster, -0.5% to -3.3%) and -2.5% (session 6, load 4.3-6.3; -2.2% against the mean of both base arms): the -2.5%
+  target is reached in one session of two, so it is not claimed;
+- instructions retired: the sort +12.8 i/B (+6%), the 1T lite encode +2.5%;
+- bench.py, 30 files, BENCH_REPS=3, alternated, two sessions in opposite orders at load1 2.8-3.8, A/A arm: 1T encode
+  cycles lite -1.75% / -1.09% (A/A +0.81% / +0.51%), runs -1.1% / -1.1%, fast -1.2% / -1.3%, mix -0.2% / -0.9%, strong
+  -0.4% / -0.8%, auto -0.4% / -0.8%; decode within 1%; bytes identical; maximum peaks unchanged;
+- 4T walls (pw.py, median of 3): within the A/A spread (lanes/EN.md).
+
+Proofs at the final commit: vab check (suffix arrays against the base sorter, 30 panel files, 1, 2, 3, 4, 8, 16
+threads, and the 4 MiB SB_CAP build at 2-16 threads; ASan+UBSan at 1 and 4 threads), names (EN_CHECK) on the 30
+files; panel_cmp against p4j-r6fix (30 files x policies 7-12 x threads 1 and 4: ALL SAME, 360); differential against
+p4j-r6fix: probes-r4f diffgen 0-399 (4800 cases), R4G-verify vgen (336), R6FIX held-out hogen (390, plus 65 at 4T
+lite), R6-frames oosgen (306, plus 51): 0 different; build.sh equiv (pinned totals unchanged), suite, ttest with
+transform_big, heap, damage (ASan+UBSan), model/test.sh 13/13, panel_builds (-scalar, -x86, -x86-scalar: ALL SAME
+180); the R6 review tests (sa_diff, links_diff, ring_check, guard_check, fuzz default/compact/ts): failures 0.
+
+Tried and dropped (patches in probes-en/): v3 ("differs from the right" bits, names finished in the compaction:
+sort -0.6% to -1.2%), v4 (v1's sweeps with v3's compaction: -1.2%), a branch-free LMS store (within noise).
+
+| file | status |
+|---|---|
+| `sort.c` | changed (above) |
+| `probes-en/` (new) | build.sh, stage_ab.sh, tests.sh, session.sh, session4t.sh, pw_en.py, rowsum.py, memsum.py, pwsum.py, dropped_en_v1.patch, dropped_en_v3.patch, dropped_en_v4.patch, logs/ |

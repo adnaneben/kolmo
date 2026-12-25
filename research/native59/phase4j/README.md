@@ -406,3 +406,12 @@ encode / decode cycles per input byte: lite 88.81 / 73.50 -> 88.91 / 72.52, mix 
 119.77 / 123.71 -> 119.77 / 124.48; same bytes; encoder footprint peaks lite 186 -> 142 MiB, mix and fast 234 -> 214 MiB.
 Four threads (sum of per-file medians): encode lite 3.54 -> 3.38 s, mix 4.00 -> 3.86 s, fast 4.45 -> 4.30 s (codec 18
 4.33 s); decode unchanged within 0.4%. The official numbers come from the quiet session that follows this lane.
+
+## Round 7 lane EN: LMS-substring naming fused into the first induction (one thread, same frames)
+
+CLAUDE 2026-12-25 (lane EN). Report `.../native-perf-20261217/lanes/EN.md`; change record `CHANGES.md`, section "Lane
+EN". sort.c only: on one thread the byte level's first induction marks where neighbouring LMS substrings differ
+(difference bits, after eSAIS: Bingmann, Fischer and Osipov 2013/2016), and the naming loop reads those bits instead
+of the text. Same suffix arrays, same names, same frames (policies 7-12 at 1 and 4 threads); only `sort_bytes`'s
+object code changes. One-thread sort about -2% on six large files; 1T lite encode cycles -1.75% / -1.09% in two
+bench.py sessions (A/A +0.81% / +0.51%). Development rows, not timing.

@@ -8,3 +8,29 @@ rc=0
 VAB PASS 1319 checks (threads 2)
 rc=0
 == vab check T=3
+VAB PASS 1319 checks (threads 3)
+rc=0
+== vab check T=4
+VAB PASS 1319 checks (threads 4)
+rc=0
+== vab check T=8
+VAB PASS 1319 checks (threads 8)
+rc=0
+== vab check T=16
+VAB PASS 1319 checks (threads 16)
+rc=0
+== vab_tiny check T=2 (SB_CAP 4 MiB)
+VAB PASS 1315 checks (threads 2)
+rc=0
+== vab_tiny check T=3 (SB_CAP 4 MiB)
+VAB PASS 1315 checks (threads 3)
+rc=0
+== vab_tiny check T=4 (SB_CAP 4 MiB)
+VAB PASS 1315 checks (threads 4)
+rc=0
+== vab_tiny check T=8 (SB_CAP 4 MiB)
+VAB PASS 1315 checks (threads 8)
+rc=0
+== vab_tiny check T=16 (SB_CAP 4 MiB)
+VAB PASS 1315 checks (threads 16)
+rc=0
