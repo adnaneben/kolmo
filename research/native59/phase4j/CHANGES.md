@@ -3149,8 +3149,14 @@ mode 1 accepted for every policy (and mode 4 on the unreleased 1T decode for 8-1
 4T, and 23 damaged frames per policy refused, mode 1 among the refusals. No test-scale frame can reach mode 1 (it needs
 more than 2^24 rows, and J_BIG and the 2^24 modulus are not scaled), so the test runs at normal scale.
 
-**Proofs** (probes-r7c/proofs_r7c.sh; logs in probes-r7c/logs/): listed in R7C.md section "Proofs" and in the
-follow-up commit that adds their logs.
+**Proofs** (probes-r7c/proofs_r7c.sh on bc355147; logs in probes-r7c/logs/; every step rc=0): panel_cmp p4j-r7 ->
+p4j-r7c, policies 7-12 at 1, 2, 4, 8, 16 threads, ALL SAME 900; equiv pinned totals 15,549,277 / 7,005,801 / 26,335,271
+in every build; suite; ttest with transform_big; heap with exheap, guard mappings counted (15) and trial_heap_trip
+failing as required; damage under ASan+UBSan 37,878 + 22,401 refused (R7's numbers), damage_rows 0 accepted; walk1;
+model/test.sh 13 of 13; pjtest_links 12 of 12; the R7 review's tests (claude/p4j-r7-review: guard, sa, ring, encheap,
+fuzz ts / lanes / compact / default / big) and DW's walkdiff (1,813 cases, 0 fails) on this tree; vab_r7.sh re-run,
+all PASS. The rebuilt command line equals bench/bin/p4j-r7c byte for byte (sha256 3958cae3...). Machine code differs
+from p4j-r7 in gt_wt_free and plan_encode only. Speed against p4j-r7 (two 1T sessions, one 4T): within the A/A spread.
 
 | file | status |
 |---|---|
