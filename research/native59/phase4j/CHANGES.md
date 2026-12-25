@@ -2825,4 +2825,18 @@ performance through prefetching", ACM TODS 2007) and the interleaved chains of K
 3. Cross-block overlap (ROUND7 (b)) not built: block k's walk heap beside block k+1's model state would raise the
    one-thread decoder peak of lite webster (the panel's lite maximum) above the base + 16 KiB (lanes/DW.md).
 
-Proofs and bench: lanes/DW.md sections "Proofs" and "Bench" (kept current; summary below when complete).
+Proofs (logs in probes-dw/logs; details in lanes/DW.md): panel_cmp vs p4j-r6fix, policies 7-12, threads 1 and 4: ALL
+SAME (360); diffgen 0-399 + vgen (28): 5,136 cases, frames identical, decoded exactly; lite's oos (51) and held-out (65)
+sets: frames equal to R6FIX's rows (232/232), same at 1 and 4 threads, exact; equiv part 6 15,549,277 / 7,005,801, part
+5 26,335,271; suite, ttest (transform_big), heap (trial_heap 1/2/4, exheap) pass; damage under ASan+UBSan line for
+line lane D1's (37,878 + 22,401 walk input refused, damage_rows 0 accepted); model/test.sh 13/13; pjtest_links 12/12;
+round-6 review tests (links, sa, ring, guard, fuzz default/compact/ts) pass; walk differential on lane D1's boundary
+columns (walkdiff.c, 1,813 cases at full size, 1,175 + 1,175 under ASan+UBSan) and S review's inv_diff (497 runs): 0
+differences in verdict or output; panel link differential: 62 fused blocks in both trees, logs identical; exact
+decodes at 1, 2, 3, 4, 8, 16 threads of p4j-r6fix / r4g / sf frames (3,240); every function but mask_walk and
+b4_inverse_heap compiles to the base's instructions (4T decoder unchanged); decoder peaks within the A/A spread, walk
+heap below the base's for every n and row count.
+Bench (bench.py BENCH_REPS=3, two sessions, both orders, A/A arm; load1 7-35, NOT quiet): one-thread decode lite
+85.26 -> 79.20 c/B (-7.1%, A/A +1.4%), fast 153.14 -> 145.70 (-4.9%, A/A +0.6%), mix -6.7%, strong -3.9%, auto -5.9%,
+runs -9.2%; -1,631 Mc lite and -2,004 Mc fast over the 30 files (targets -390 / -335); same bytes; encode unchanged
+within A/A. The figure at quiet load is left to the official timing.
