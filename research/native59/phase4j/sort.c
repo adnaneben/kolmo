@@ -466,34 +466,41 @@ INLINE void induce(Level *s,int32_t *order,const int wide,const int stage,const 
  * sort and sort_bytes()'s one-thread retry); the threaded path (pind(), pcomp(), pname()) and the integer levels
  * (newclass() on names) are unchanged. ROUND7.md lane EN; numbers in lanes/EN.md.
  * ==================================================================================================================== */
-enum { EN_CB=1<<29, EN_SB=1<<28, EN_KEEP=~(FLAG|EN_CB|EN_SB) };
+enum { EN_CB=1<<29, EN_KEEP=~(FLAG|EN_CB) };
 INLINE void induce_name(Level *s,int32_t *order) {
     const int n=s->n,D=H_DIST;
     const uint8_t *X=s->bytes;
     int32_t *cur=s->cursor,last[256];
-    /* the seeding (sort_level) left cursor[c] at bucket c's lowest seed, or at the bucket's end if it has none */
-    { int k=0; for(int c=0;c<256;c++) { k+=s->count[c]; if(cur[c]<k) order[cur[c]]|=EN_CB; last[c]=-1; } }
+    /* the seeds of a bucket share one key: CB only on the topmost (the bucket's last slot; the seeding left cursor[c]
+     * below the bucket's end iff it has seeds) */
+    { int k=0; for(int c=0;c<256;c++) { k+=s->count[c]; if(cur[c]<k) order[k-1]|=EN_CB; last[c]=-1; } }
     buckets(s,0);
     { int x=X[n-1]; order[cur[x]++]=(n-1)|predflag(s,n-1,x,0,0)|EN_CB; last[x]=-2; }
-    int cid=0;
+    int cid=0,pb=0;   /* pb: CB of the last filled slot scanned */
     for(int j=0;j<n;j++) {
         int a=j+D<n?j+D:n-1;
         int pa=(order[a]&EN_KEEP)-1;   /* -1 keeps its sign bit: pa < 0, clamped */
         __builtin_prefetch(&X[clamp0(pa)]);
         int v=order[j];
         if(v<0) continue;
-        cid+=(v>>29)&1;                /* CB of a filled slot */
+        cid+=pb;
+        pb=(v>>29)&1;
         if(v&FLAG) continue;
         int p=(v&EN_KEEP)-1,x=X[p];
         int h=last[x]!=cid;
         last[x]=cid;
+        int k=cur[x]++;
+        /* equal to the previous insertion into bucket x (slot k-1): clear that slot's CB; h = 1: t = k, a no-op on the
+         * slot written just below. t == j: the slot being scanned, whose CB is in pb */
+        int t=k-1+h;
+        order[t]&=~((h^1)<<29);
+        pb&=t!=j;
         prefetch_w(order,cur[x]+H_PW);
-        order[cur[x]++]=p|predflag(s,p,x,0,0)|(h<<29);
+        order[k]=p|predflag(s,p,x,0,0)|EN_CB;
     }
     PROBE(P_IND_L);
     buckets(s,1);
     for(int c=0;c<256;c++) last[c]=-1;
-    int ps=1,pb=1,lm=-1;  /* the previous scanned slot: small?, its CB; the cid of the previous boundary */
     cid=0;
     for(int j=n-1;j>=0;j--) {
         int a=j-D>=0?j-D:0;
@@ -501,27 +508,15 @@ INLINE void induce_name(Level *s,int32_t *order) {
         __builtin_prefetch(&X[clamp0(pa)]);
         int v=order[j];
         if(v<0) continue;              /* not reached: every slot is filled when this sweep reads it (as induce()) */
-        int is=(v>>28)&1,b=(v>>29)&1;
-        cid+=ps?(b|!is):pb;
-        ps=is; pb=b;
-        if(!(v&FLAG)) {
-            /* a large entry with a large predecessor (nothing to induce), or a boundary (small, predecessor large) */
-#ifdef EN_LMS_BRANCH
-            if(is) { order[j]=(v&~EN_CB)|((cid!=lm)<<29); lm=cid; }
-#else
-            /* branch-free: a large entry is stored unchanged (its bits are not read again) */
-            order[j]=is?(v&~EN_CB)|((cid!=lm)<<29):v;
-            lm=is?cid:lm;
-#endif
-            continue;
-        }
+        cid+=(v>>29)&1;                /* the key changes between j and j+1 */
+        if(!(v&FLAG)) continue;
         int q=v&EN_KEEP;
         if(!q) continue;
         int p=q-1,x=X[p];
         int h=last[x]!=cid;
         last[x]=cid;
         prefetch_w(order,cur[x]-H_PW);
-        order[--cur[x]]=p|predflag(s,p,x,0,1)|EN_SB|(h<<29);
+        order[--cur[x]]=p|predflag(s,p,x,0,1)|(h<<29);
     }
     PROBE(P_IND_S);
 }
@@ -1591,6 +1586,24 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         /* CLAUDE 2026-12-24 (lane E1) E1b: with a thread team the compaction runs on it (pcomp(): same boundaries in
          * the same order in order[0..m), same lc[]); was always the one-thread loop below */
         if(s.par) k=pcomp(&s,order,lc,wide);
+        /* CLAUDE 2026-12-25 (lane EN) EN1: the byte level on one thread also finishes the naming bits of
+         * induce_name(): every slot's CB says "my key differs from the slot to my right"; a boundary starts a new
+         * class iff some CB is set from the previous boundary of the same bucket tail up to the slot before it, or it
+         * is the first boundary of its tail (another first byte). The result goes into the boundary's own CB. Same
+         * slots, same order, same lc[] as the loop below. */
+        else if(!wide)
+        for(int c=0;c<256;c++) {
+            end+=s.count[c];
+            lc[c]=k;
+            int pend=1;
+            for(int i=s.cursor[c];i<end;i++) {
+                int v=order[i],b=!(v&FLAG);
+                order[k]=(v&~EN_CB)|(pend<<29);
+                k+=b;
+                pend=(pend&!b)|((v>>29)&1);
+            }
+            lc[c]=k-lc[c];
+        }
         else
         for(int c=0;c<s.alphabet;c++) {
             end+=s.count[c];
@@ -1630,18 +1643,17 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         if(s.par) classes=pname(&s,order,m,words,wide);
         else if(!wide) {
         /* CLAUDE 2026-12-25 (lane EN) EN1: the byte level on one thread takes "new class" from the bits that
-         * induce_name() left on the boundaries (see there): the k-th boundary in sorted order starts a class iff the
-         * (k-1)-th one's d bit (EN_CB) is set; the first one always does. No sublen(), no text read. The same names
-         * and head bits as the loop below (which the integer levels keep); the bits are stripped from order[j]. */
+         * induce_name() and the compaction left on the boundaries: the boundary's CB is its "new class" bit. No
+         * sublen(), no text read. The same names and head bits as the loop below (which the integer levels keep); the
+         * bit is stripped from order[j]. */
         uint64_t hw=0;
-        int nc=1;
 #ifdef EN_CHECK
         /* probes-en: the old test beside the new bits, abort on the first boundary whose "new class" differs */
         int ck_prev=0,ck_len=0;
 #endif
         for(int j=0;j<m;j++) {
             if(j+H_PFN<m) prefetch_w(order,m+(order[j+H_PFN]&EN_KEEP)/2);
-            int v=order[j],y=v&EN_KEEP;
+            int v=order[j],y=v&EN_KEEP,nc=(v>>29)&1;
 #ifdef EN_CHECK
             { int len=sublen(&s,y,words); if(nc!=(!j || newclass(&s,ck_prev,ck_len,y,len,0))) abort(); ck_prev=y; ck_len=len; }
 #endif
@@ -1650,7 +1662,6 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
             hw|=(uint64_t)nc<<(j&63);
             if((j&63)==63) { s.types[j>>6]=hw; hw=0; }
             order[m+y/2]=classes-1;
-            nc=(v>>29)&1;
         }
         if(m&63) s.types[(m-1)>>6]=hw;
         }
