@@ -1,0 +1,21 @@
+== vab_nt vs base (load 47.56 41.72 34.74)
+owid_co2.db                        n= 21450752 T=1 base   72.43 new   65.15 c/B (-10.0%)  [5 rounds]
+sys_69071005_AppleGothic.ttf.ttf   n= 15253080 T=1 base   84.61 new   78.69 c/B (-7.0%)  [5 rounds]
+SRR835775.fastq                    n= 22877790 T=1 base   90.30 new   79.35 c/B (-12.1%)  [5 rounds]
+akiyo_cif.y4m                      n= 33554432 T=1 base   66.15 new   64.29 c/B (-2.8%)  [5 rounds]
+webster                            n= 33554432 T=1 base  103.75 new   99.67 c/B (-3.9%)  [5 rounds]
+real_devstral_vblk0.gguf           n= 33554432 T=1 base  119.95 new  110.55 c/B (-7.8%)  [5 rounds]
+== vab_v1 vs base (load 35.68 39.46 34.58)
+owid_co2.db                        n= 21450752 T=1 base   65.29 new   70.75 c/B (+8.4%)  [5 rounds]
+sys_69071005_AppleGothic.ttf.ttf   n= 15253080 T=1 base   79.29 new   78.26 c/B (-1.3%)  [5 rounds]
+SRR835775.fastq                    n= 22877790 T=1 base   88.59 new   87.45 c/B (-1.3%)  [5 rounds]
+akiyo_cif.y4m                      n= 33554432 T=1 base   62.20 new   64.74 c/B (+4.1%)  [5 rounds]
+webster                            n= 33554432 T=1 base  111.52 new  102.38 c/B (-8.2%)  [5 rounds]
+real_devstral_vblk0.gguf           n= 33554432 T=1 base  116.87 new  109.76 c/B (-6.1%)  [5 rounds]
+== vab vs base (load 31.74 37.36 34.27)
+owid_co2.db                        n= 21450752 T=1 base   68.01 new   71.87 c/B (+5.7%)  [5 rounds]
+sys_69071005_AppleGothic.ttf.ttf   n= 15253080 T=1 base   82.19 new   78.09 c/B (-5.0%)  [5 rounds]
+SRR835775.fastq                    n= 22877790 T=1 base   87.62 new   82.19 c/B (-6.2%)  [5 rounds]
+akiyo_cif.y4m                      n= 33554432 T=1 base   66.27 new   68.55 c/B (+3.4%)  [5 rounds]
+webster                            n= 33554432 T=1 base  108.81 new   98.48 c/B (-9.5%)  [5 rounds]
+real_devstral_vblk0.gguf           n= 33554432 T=1 base  112.55 new  114.55 c/B (+1.8%)  [5 rounds]

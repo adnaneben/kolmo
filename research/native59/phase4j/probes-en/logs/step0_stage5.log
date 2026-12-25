@@ -1,0 +1,34 @@
+# round 1 load 4.42 5.02 7.88
+# round 2 load 4.40 4.95 7.75
+# round 3 load 3.92 4.78 7.59
+# round 4 load 3.73 4.66 7.45
+# round 5 load 3.69 4.56 7.31
+file                   arm             indL    indS compact  naming      L0    sort
+owid_co2.db            stage_en0       0.97    1.52    0.18    1.04    8.82   12.52
+owid_co2.db            stage_ennt      0.98    1.54    0.18    0.58    8.38   11.98
+owid_co2.db            stage_env1      1.08    1.80    0.18    0.40    8.53   12.17
+owid_co2.db            stage_en0aa     0.98    1.50    0.17    1.05    8.83   12.52
+sys_69071005_AppleGoth stage_en0       1.06    1.44    0.15    1.06    8.90   15.03
+sys_69071005_AppleGoth stage_ennt      1.07    1.45    0.16    0.73    8.60   14.57
+sys_69071005_AppleGoth stage_env1      1.23    1.83    0.16    0.40    8.76   14.84
+sys_69071005_AppleGoth stage_en0aa     1.08    1.45    0.16    1.09    8.99   15.09
+SRR835775.fastq        stage_en0       1.52    1.95    0.13    1.24   10.27   14.58
+SRR835775.fastq        stage_ennt      1.53    1.98    0.13    0.67    9.76   14.07
+SRR835775.fastq        stage_env1      1.72    2.36    0.14    0.47   10.19   14.51
+SRR835775.fastq        stage_en0aa     1.53    1.95    0.13    1.25   10.36   14.72
+akiyo_cif.y4m          stage_en0       1.35    1.68    0.14    0.84    8.84   11.81
+akiyo_cif.y4m          stage_ennt      1.33    1.69    0.14    0.47    8.44   11.32
+akiyo_cif.y4m          stage_env1      1.50    2.05    0.14    0.25    8.77   11.74
+akiyo_cif.y4m          stage_en0aa     1.34    1.69    0.13    0.85    8.85   11.82
+webster                stage_en0       1.34    1.71    0.14    1.79   10.96   16.84
+webster                stage_ennt      1.36    1.69    0.14    0.99   10.17   16.00
+webster                stage_env1      1.51    1.92    0.14    0.86   10.42   16.28
+webster                stage_en0aa     1.37    1.71    0.14    1.79   11.00   16.92
+real_devstral_vblk0.gg stage_en0       1.41    1.90    0.15    1.64   11.08   18.32
+real_devstral_vblk0.gg stage_ennt      1.42    1.90    0.15    0.90   10.36   17.14
+real_devstral_vblk0.gg stage_env1      1.57    2.27    0.15    0.70   10.69   17.95
+real_devstral_vblk0.gg stage_en0aa     1.42    1.92    0.15    1.62   11.09   18.37
+MEAN                   stage_en0       1.27    1.70    0.15    1.27    9.81   14.85
+MEAN                   stage_ennt      1.28    1.71    0.15    0.72    9.29   14.18
+MEAN                   stage_env1      1.44    2.04    0.15    0.51    9.56   14.58
+MEAN                   stage_en0aa     1.29    1.70    0.15    1.28    9.85   14.91

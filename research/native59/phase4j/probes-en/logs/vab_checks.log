@@ -1,0 +1,10 @@
+== names: vab_check (EN_CHECK: abort if a 'new class' bit differs from the old test), 1 thread
+VAB PASS 1319 checks (threads 1)
+rc=0
+== vab check T=1
+VAB PASS 1319 checks (threads 1)
+rc=0
+== vab check T=2
+VAB PASS 1319 checks (threads 2)
+rc=0
+== vab check T=3

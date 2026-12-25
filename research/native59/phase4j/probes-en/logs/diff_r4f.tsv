@@ -1,0 +1,276 @@
+0	230527	7	1	same	ok	10191	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	7	4	same	ok	10191	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	8	1	same	ok	10380	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	8	4	same	ok	10380	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	9	1	same	ok	10139	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	9	4	same	ok	10139	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	10	1	same	ok	10023	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	10	4	same	ok	10023	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	11	1	same	ok	9814	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	11	4	same	ok	9814	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	12	1	same	ok	9814	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+0	230527	12	4	same	ok	9814	0	230527	quarter mat=api.json P=4096 every=10 parts=2
+1	191956	7	1	same	ok	82566	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	7	4	same	ok	82566	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	8	1	same	ok	84324	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	8	4	same	ok	84324	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	9	1	same	ok	81329	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	9	4	same	ok	81329	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	10	1	same	ok	81026	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	10	4	same	ok	81026	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	11	1	same	ok	81098	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	11	4	same	ok	81098	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	12	1	same	ok	81026	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+1	191956	12	4	same	ok	81026	1	191956	mixed population.i64:0.2 noise:0.5 P=4096
+2	84218	7	1	same	ok	5574	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	7	4	same	ok	5574	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	8	1	same	ok	5096	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	8	4	same	ok	5096	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	9	1	same	ok	5066	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	9	4	same	ok	5066	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	10	1	same	ok	5009	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	10	4	same	ok	5009	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	11	1	same	ok	4997	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	11	4	same	ok	4997	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	12	1	same	ok	5009	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+2	84218	12	4	same	ok	5009	2	84218	quarter mat=akiyo_cif.y4m P=256 every=24 parts=5
+3	74252	7	1	same	ok	68185	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	7	4	same	ok	68185	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	8	1	same	ok	66616	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	8	4	same	ok	66616	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	9	1	same	ok	64671	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	9	4	same	ok	64671	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	10	1	same	ok	64336	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	10	4	same	ok	64336	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	11	1	same	ok	64423	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	11	4	same	ok	64423	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	12	1	same	ok	64336	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+3	74252	12	4	same	ok	64336	3	74252	onset mat=magika.onnx on=0.375 d0=0.02 d1=0.95 P=65536 from=near dmg=0
+4	77641	7	1	same	ok	1927	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	7	4	same	ok	1927	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	8	1	same	ok	1876	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	8	4	same	ok	1876	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	9	1	same	ok	1854	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	9	4	same	ok	1854	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	10	1	same	ok	1842	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	10	4	same	ok	1842	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	11	1	same	ok	1843	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	11	4	same	ok	1843	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	12	1	same	ok	1842	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+4	77641	12	4	same	ok	1842	4	77641	quarter mat=loghub_all.log P=1024 every=6 parts=8
+5	209566	7	1	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	7	4	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	8	1	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	8	4	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	9	1	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	9	4	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	10	1	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	10	4	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	11	1	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	11	4	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	12	1	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+5	209566	12	4	same	ok	128386	5	209566	onset mat=noise on=0.500 d0=0.25 d1=0.6 P=200 from=prev dmg=0
+6	103998	7	1	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	7	4	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	8	1	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	8	4	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	9	1	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	9	4	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	10	1	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	10	4	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	11	1	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	11	4	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	12	1	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+6	103998	12	4	same	ok	66245	6	103998	onset mat=noise on=0.000 d0=0.05 d1=0.4 P=200 from=far dmg=0
+7	68400	7	1	same	ok	38983	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	7	4	same	ok	38983	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	8	1	same	ok	40684	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	8	4	same	ok	40684	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	9	1	same	ok	38642	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	9	4	same	ok	38642	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	10	1	same	ok	38580	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	10	4	same	ok	38580	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	11	1	same	ok	38667	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	11	4	same	ok	38667	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	12	1	same	ok	38580	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+7	68400	12	4	same	ok	38580	7	68400	onset mat=noise on=0.250 d0=0.1 d1=0.8 P=200 from=near dmg=100
+8	140767	7	1	same	ok	68282	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	7	4	same	ok	68282	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	8	1	same	ok	67795	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	8	4	same	ok	67795	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	9	1	same	ok	65597	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	9	4	same	ok	65597	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	10	1	same	ok	65214	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	10	4	same	ok	65214	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	11	1	same	ok	65159	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	11	4	same	ok	65159	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	12	1	same	ok	65214	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+8	140767	12	4	same	ok	65214	8	140767	mixed SRR835775.fastq:0.5 noise:0.05 llm_bf16_10mb.safetensors:0.2 noise:0.2 webster:0.9 P=4096
+9	192331	7	1	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	7	4	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	8	1	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	8	4	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	9	1	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	9	4	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	10	1	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	10	4	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	11	1	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	11	4	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	12	1	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+9	192331	12	4	same	ok	41207	9	192331	quarter mat=noise P=1024 every=6 parts=4
+10	132330	7	1	same	ok	54296	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	7	4	same	ok	54296	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	8	1	same	ok	54022	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	8	4	same	ok	54022	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	9	1	same	ok	51998	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	9	4	same	ok	51998	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	10	1	same	ok	51637	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	10	4	same	ok	51637	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	11	1	same	ok	51574	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	11	4	same	ok	51574	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	12	1	same	ok	51637	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+10	132330	12	4	same	ok	51637	10	132330	mixed owid_energy_f64.npy:0.5 akiyo_cif.y4m:0.9 x-ray:0 noise:0.2 P=256
+11	106420	7	1	same	ok	26898	11	106420	natural SRR835775.fastq@22110132
+11	106420	7	4	same	ok	26898	11	106420	natural SRR835775.fastq@22110132
+11	106420	8	1	same	ok	25124	11	106420	natural SRR835775.fastq@22110132
+11	106420	8	4	same	ok	25124	11	106420	natural SRR835775.fastq@22110132
+11	106420	9	1	same	ok	24968	11	106420	natural SRR835775.fastq@22110132
+11	106420	9	4	same	ok	24968	11	106420	natural SRR835775.fastq@22110132
+11	106420	10	1	same	ok	24671	11	106420	natural SRR835775.fastq@22110132
+11	106420	10	4	same	ok	24671	11	106420	natural SRR835775.fastq@22110132
+11	106420	11	1	same	ok	24430	11	106420	natural SRR835775.fastq@22110132
+11	106420	11	4	same	ok	24430	11	106420	natural SRR835775.fastq@22110132
+11	106420	12	1	same	ok	24671	11	106420	natural SRR835775.fastq@22110132
+11	106420	12	4	same	ok	24671	11	106420	natural SRR835775.fastq@22110132
+12	87117	7	1	same	ok	86849	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	7	4	same	ok	86849	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	8	1	same	ok	87141	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	8	4	same	ok	87141	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	9	1	same	ok	85843	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	9	4	same	ok	85843	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	10	1	same	ok	85781	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	10	4	same	ok	85781	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	11	1	same	ok	85915	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	11	4	same	ok	85915	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	12	1	same	ok	85781	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+12	87117	12	4	same	ok	85781	12	87117	onset mat=noise on=0.062 d0=0.25 d1=0.4 P=16384 from=prev dmg=2000
+13	116782	7	1	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	7	4	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	8	1	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	8	4	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	9	1	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	9	4	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	10	1	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	10	4	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	11	1	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	11	4	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	12	1	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+13	116782	12	4	same	ok	57	13	116782	onset mat=esc50-1-100032-A-0.wav on=0.625 d0=0.05 d1=0.95 P=512 from=prev dmg=0
+14	255132	7	1	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	7	4	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	8	1	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	8	4	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	9	1	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	9	4	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	10	1	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	10	4	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	11	1	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	11	4	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	12	1	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+14	255132	12	4	same	ok	188901	14	255132	ramp mat=noise P=1024 0->0.5 from=far
+15	107996	7	1	same	ok	1902	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	7	4	same	ok	1902	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	8	1	same	ok	1834	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	8	4	same	ok	1834	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	9	1	same	ok	1825	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	9	4	same	ok	1825	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	10	1	same	ok	1810	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	10	4	same	ok	1810	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	11	1	same	ok	1809	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	11	4	same	ok	1809	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	12	1	same	ok	1810	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+15	107996	12	4	same	ok	1810	15	107996	quarter mat=energy_test.csv P=256 every=3 parts=8
+16	177317	7	1	same	ok	5671	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	7	4	same	ok	5671	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	8	1	same	ok	5414	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	8	4	same	ok	5414	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	9	1	same	ok	5395	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	9	4	same	ok	5395	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	10	1	same	ok	5325	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	10	4	same	ok	5325	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	11	1	same	ok	5303	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	11	4	same	ok	5303	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	12	1	same	ok	5325	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+16	177317	12	4	same	ok	5325	16	177317	quarter mat=energy_test.csv P=256 every=8 parts=5
+17	130729	7	1	same	ok	23503	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	7	4	same	ok	23503	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	8	1	same	ok	23194	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	8	4	same	ok	23194	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	9	1	same	ok	22527	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	9	4	same	ok	22527	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	10	1	same	ok	22366	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	10	4	same	ok	22366	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	11	1	same	ok	22427	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	11	4	same	ok	22427	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	12	1	same	ok	22366	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+17	130729	12	4	same	ok	22366	17	130729	natural llm_bf16_10mb.safetensors@6697931 then-repeat-from=0.25
+18	79913	7	1	same	ok	3441	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	7	4	same	ok	3441	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	8	1	same	ok	3821	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	8	4	same	ok	3821	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	9	1	same	ok	3636	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	9	4	same	ok	3636	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	10	1	same	ok	3598	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	10	4	same	ok	3598	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	11	1	same	ok	3508	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	11	4	same	ok	3508	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	12	1	same	ok	3508	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+18	79913	12	4	same	ok	3508	18	79913	onset mat=loghub_all.log on=0.188 d0=0.02 d1=1.0 P=200 from=far dmg=0
+19	211817	7	1	same	ok	43571	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	7	4	same	ok	43571	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	8	1	same	ok	43671	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	8	4	same	ok	43671	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	9	1	same	ok	42035	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	9	4	same	ok	42035	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	10	1	same	ok	41780	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	10	4	same	ok	41780	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	11	1	same	ok	41819	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	11	4	same	ok	41819	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	12	1	same	ok	41819	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+19	211817	12	4	same	ok	41819	19	211817	ramp mat=population.i64 P=128 0.8->0.1 from=prev
+20	93661	7	1	same	ok	26831	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	7	4	same	ok	26831	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	8	1	same	ok	24764	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	8	4	same	ok	24764	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	9	1	same	ok	24553	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	9	4	same	ok	24553	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	10	1	same	ok	24316	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	10	4	same	ok	24316	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	11	1	same	ok	24210	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	11	4	same	ok	24210	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	12	1	same	ok	24316	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+20	93661	12	4	same	ok	24316	20	93661	onset mat=akiyo_cif.y4m on=0.125 d0=0.05 d1=0.4 P=16384 from=near dmg=0
+21	157752	7	1	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	7	4	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	8	1	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	8	4	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	9	1	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	9	4	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	10	1	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	10	4	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	11	1	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	11	4	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	12	1	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+21	157752	12	4	same	ok	17513	21	157752	onset mat=noise on=0.062 d0=0 d1=1.0 P=16384 from=near dmg=2000
+22	74310	7	1	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	7	4	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	8	1	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	8	4	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	9	1	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	9	4	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	10	1	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	10	4	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	11	1	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	11	4	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	12	1	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
+22	74310	12	4	same	ok	57	22	74310	ramp mat=esc50-1-100032-A-0.wav P=4096 0->0.8 from=prev
