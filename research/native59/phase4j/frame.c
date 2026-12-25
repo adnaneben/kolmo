@@ -89,7 +89,10 @@ static inline __attribute__((always_inline)) void fz_free_keep(void *p,size_t si
 /* CLAUDE 2026-12-17 (lane B): two new fields. `trial` marks a block of policy B4_TRIAL: its mode is chosen by
  * trial() inside the encode job instead of by choose() in plan_encode(). `flat` is set by trial() when the
  * sample looked incompressible in every mode; such a block is then only offered to the long-copy prefilter and
- * stored RAW without a suffix sort when the prefilter does not pass. Neither field is written to the frame. */
+ * stored RAW without a suffix sort when the prefilter does not pass. Neither field is written to the frame.
+ * [CLAUDE 2026-12-25 (lane R6FIX): `trial` = 2: the mode (method, lag, flat) was already chosen by the same trial in
+ * lite's split guard (lite_keep_one_pre(), plan_encode()); encode() does not run it again. Any other use of `trial`
+ * tests it as before (non-zero = a trial block).] */
 /* CLAUDE 2026-12-17 (lane C): four more fields for the P4J1 frame (policy B4_P4J). `j` marks a P4J1 block: its
  * column modes are coded by encode_column_j() and decoded with its sampled rows. `nrows` and `rows` are the
  * block's sampled rows (rows[0] is the primary; 0 rows for modes without a column); they are written to the
@@ -576,14 +579,16 @@ static unsigned trial_sample_capped(unsigned n) {
  * at fixed places, X = FIRST without OWN, U = neither over bins 9-15; keep when X >= 3% (L = 64), X >= 6% (L = 32),
  * X > 0 and 9X >= U, OWN at >= 61/64 of the points, or OWN >= 25% in bins 0 and 1, < 5% in bin 8 and >= 40% over 9-15;
  * "split" when the table could not be had. */
-enum { G2_K=2048, G2_BIN=G2_K/16, G2_W=32, G2_P=G2_K*G2_W, G2_L=12, G2_S=G2_W, G2_X=64, G2_MAX=2*G2_X+G2_L, G2_BITS=17 };
+enum { G2_K=2048, G2_BIN=G2_K/16, G2_W=32, G2_P=G2_K*G2_W, G2_L=12, G2_S=G2_W, G2_X=64, G2_MAX=2*G2_X+G2_L, G2_BITS=17,
+       G2_NOTE=G2_L }; /* CLAUDE 2026-12-25 (lane R6FIX): G2_NOTE, the longest repeat not noted (was 16 in g2_note()) */
 typedef struct {
     uint32_t t[1u<<G2_BITS];      /* tag (odd, 16 bits) << 16 | probe position index (k * W + w); 0 = empty */
     uint32_t pos[G2_K];           /* first byte of probe window k */
     uint8_t own[G2_P],fst[G2_P];  /* longest OWN / FIRST repeat over each probe position, 0 = none */
     uint8_t sat[G2_K];            /* bit 0 OWN, bit 1 FIRST: a repeat of G2_MAX bytes covers the whole window */
 } G2Mem;
-typedef struct { uint64_t one,two; unsigned o64[16]; } G2Stat;
+/* CLAUDE 2026-12-25 (lane R6FIX): uone/utwo, hone/htwo (rules 4 and 5 of version 3), f8/o8 (rule 7) added at the end */
+typedef struct { uint64_t one,two; unsigned o64[16]; uint64_t uone,utwo,hone,htwo; unsigned f8,o8; } G2Stat;
 #ifdef P4J_G2_PROBE
 static _Thread_local unsigned long g2_count[8]; /* probes-g2/guard2.c only: event counts of the scan (per thread) */
 #define G2_COUNT(i) (g2_count[i]++)
@@ -630,7 +635,9 @@ static inline unsigned g2_fwd(const uint8_t *x,size_t n,size_t a,size_t b) {
 /* the repeat x[q-b .. q+L+f) of class cls (1 OWN, 2 FIRST) over probe window k */
 static void g2_note(G2Mem *m,unsigned k,size_t q,unsigned b,unsigned f,unsigned cls) {
     unsigned len=b+G2_L+f;
-    if(len<=16) return;                         /* costs a literal (g2_keep()'s cost[]): the same as no repeat */
+    /* CLAUDE 2026-12-25 (lane R6FIX): repeats of 13-16 bytes are noted too (guard v3's rule 5 counts them; rules 1-3
+     * give them a literal's cost or need >= 64 bytes, so their answers do not change). Was: if(len<=16) return; */
+    if(len<=G2_NOTE) return;
     size_t ws=m->pos[k],we=ws+G2_W,a=q-b<ws?ws:q-b,z=q+G2_L+f>we?we:q+G2_L+f;
     uint8_t *v=(cls==1?m->own:m->fst)+(size_t)k*G2_W;
     if(v[q-ws]>=len) return;                    /* a repeat as long is noted at q already: nearly always over [a, z) */
@@ -681,12 +688,57 @@ static inline uint32_t g2_lg(uint32_t c) {
     unsigned e=31-(unsigned)__builtin_clz(c);
     return (e<<10)+((c<<10)>>e)-1024;
 }
+/* CLAUDE 2026-12-25 (lane R6FIX): rule 7's measure, after g2_scan() (its table t[] is free then and is reused): the
+ * 65,536 probe positions go into t[] keyed by their first 8 bytes (multiplicative hashing, Knuth, TAOCP vol. 3, 6.4;
+ * one entry per slot, the last position written), and the input is read at every 32nd position j as in g2_scan(): an
+ * exact 8-byte hit with j < q flags the entry OWN (bit 30: j in q's half) or FIRST (bit 31: q in the second half, j in
+ * the first). Counted over the windows of the second half: f8 = entries with FIRST and no OWN, o8 = OWN and no FIRST.
+ * It sees what the 12-gram scan cannot: records of 8-12 bytes shared by the halves (npyrev, lanes/R6FIX.md). */
+static void g2_scan8(G2Mem *m,const uint8_t *x,size_t n,G2Stat *st) {
+    size_t h=n/2;
+    memset(m->t,0,sizeof m->t);
+    for(unsigned i=0;i<G2_P;i++) {
+        size_t q=m->pos[i/G2_W]+i%G2_W;
+        m->t[(uint32_t)((ld64(x+q)*UINT64_C(0x9E3779B97F4A7C15))>>(64-G2_BITS))]=i+1;
+    }
+    for(size_t j=0;j+G2_L<=n;j+=G2_S) {
+        uint64_t key=ld64(x+j);
+        uint32_t *e=m->t+(uint32_t)((key*UINT64_C(0x9E3779B97F4A7C15))>>(64-G2_BITS));
+        if(!(*e&0x1ffffu)) continue;
+        uint32_t i=(*e&0x1ffffu)-1;
+        size_t q=m->pos[i/G2_W]+i%G2_W;
+        if(j>=q || ld64(x+q)!=key) continue;
+        *e|=(j<h)==(q<h)?1u<<30:1u<<31;              /* j < q: other halves means j < h <= q */
+    }
+    unsigned f8=0,o8=0;
+    for(uint32_t sl=0;sl<(1u<<G2_BITS);sl++) {
+        uint32_t e=m->t[sl];
+        if(!(e&0x1ffffu) || m->pos[((e&0x1ffffu)-1)/G2_W]<h) continue;
+        f8+=(e>>30)==2; o8+=(e>>30)==1;
+    }
+    st->f8=f8; st->o8=o8;
+}
+/* fixed-point ratio (a - b) / b x 65536 for a >= b, b >= 2^16 (every sum below is >= 2^16 x 1024 x 855) */
+static inline uint64_t g2_q16(uint64_t a,uint64_t b) { return a>b?(a-b)/(b>>16):0; }
 static int g2_keep(G2Mem *m,const uint8_t *x,size_t n,G2Stat *out) {
     G2Stat st; memset(&st,0,sizeof st);
     size_t h=n/2;
     uint16_t hist[256]; memset(hist,0,sizeof hist);
-    uint32_t cost[256];
+    uint32_t cost[256],costh[256];
     for(unsigned l=0;l<256;l++) cost[l]=l<=16?65536:(65536u*256u)/(l*l);
+    /* CLAUDE 2026-12-25 (lane R6FIX): rule 5's cost of a position in a repeat of l bytes: min(1, (12/l)^2) of a literal,
+     * and its saving 1 - that, multiplied by 32/(l - 11) (at most 1) below 43 bytes: the scan finds a repeat of
+     * 12 + d bytes over a probe position with probability (d + 1)/32 (g2_scan()), so each one found stands for
+     * 32/(d + 1) of them (the Horvitz-Thompson estimator: D. G. Horvitz, D. J. Thompson, "A generalization of sampling
+     * without replacement from a finite universe", JASA 47, 1952). */
+    for(unsigned l=0;l<256;l++) {
+        uint32_t sv=0;
+        if(l>G2_NOTE) {
+            sv=l*l<=144u?0:65536u-(65536u*144u)/(l*l);
+            if(l<43) { sv=sv*32u/(l-11); if(sv>65536) sv=65536; }
+        }
+        costh[l]=65536-sv;
+    }
     g2_scan(m,x,n);
     for(unsigned k=0;k<G2_K;k++) {
         const uint8_t *p=x+m->pos[k];
@@ -703,16 +755,30 @@ static int g2_keep(G2Mem *m,const uint8_t *x,size_t n,G2Stat *out) {
             st.o64[k/G2_BIN]+=o>=64;
             st.two+=co;
             st.one+=second && f>o?wt*cost[f]:co;
+            /* CLAUDE 2026-12-25 (lane R6FIX): rule 4 (every literal costs the same: 1024) and rule 5 (costh[]; not
+             * monotone in the length, so one block takes the cheaper of OWN and FIRST explicitly) */
+            st.utwo+=1024u*(uint64_t)cost[o];
+            st.uone+=1024u*(uint64_t)(second && f>o?cost[f]:cost[o]);
+            uint64_t ho=wt*costh[o],hf=second?wt*costh[f]:ho;
+            st.htwo+=ho;
+            st.hone+=hf<ho?hf:ho;
         }
     }
+    g2_scan8(m,x,n,&st); /* CLAUDE 2026-12-25 (lane R6FIX): rule 7 */
     if(out) *out=st;
     unsigned all=0,late=0;
     for(unsigned b=0;b<16;b++) all+=st.o64[b];
     for(unsigned b=9;b<16;b++) late+=st.o64[b];
     const unsigned per=G2_BIN*G2_W; /* positions per bin */
+    uint64_t est=g2_q16(st.two,st.one),uest=g2_q16(st.utwo,st.uone);
     return st.two*1000>=st.one*1056 ||                                                   /* rule 1 */
            all*10>=9u*G2_P ||                                                            /* rule 2 */
-           ((st.o64[0]+st.o64[1])*1000>=2*15u*per && st.o64[8]*1000<=30u*per && late*10>=4u*7*per); /* rule 3 */
+           ((st.o64[0]+st.o64[1])*1000>=2*15u*per && st.o64[8]*1000<=30u*per && late*10>=4u*7*per) || /* rule 3 */
+           /* CLAUDE 2026-12-25 (lane R6FIX): rules 4-7 of version 3 (see lite_keep_one_pre()) */
+           st.utwo*1000>=st.uone*1060 ||                                                 /* rule 4 */
+           st.htwo*1000>=st.hone*1120 ||                                                 /* rule 5 */
+           (st.two*1000>=st.one*1025 && uest*10<=est*7) ||                               /* rule 6 */
+           (st.f8>=64 && (uint64_t)st.f8*100>=85u*((uint64_t)st.f8+st.o8));              /* rule 7 */
 }
 #if defined(_WIN32)
 static G2Mem *g2_alloc(void) { return calloc(1,sizeof(G2Mem)); }
@@ -743,7 +809,61 @@ static int lite_keep_one_stat(const uint8_t *x,size_t n,G2Stat *out) {
     return keep;
 }
 static int lite_keep_one(const uint8_t *x,size_t n) { return lite_keep_one_stat(x,n,NULL); }
-static unsigned j_enc_split(const uint8_t *x,size_t n,int policy) {
+/* CLAUDE 2026-12-25 (lane R6FIX): LITE'S SPLIT GUARD, VERSION 3 (lanes/R6FIX.md). The costs are not symmetric: a
+ * wrong keep costs what the split would have saved (at most a few per cent: tr_bgr -13% is the largest seen, most are
+ * under 1%), a wrong split costs up to +61% (tr_be32_34M under version 2). So version 3 splits only when every rule
+ * below says the cut loses little, and keeps one block (p4j-sf's frame) otherwise. Why version 2 was fooled (each
+ * case names the rule that now sees it):
+ *  - tr_be32_34M (+61%), tr_add1_16_xray, xray1 and diffgen's mixes: the halves share nothing, but the WHOLE block's
+ *    sampled trial picks DIFFERENCE (lag 8 or 2) where each half's trial picks COLUMN (or the reverse); the cut
+ *    changes the block's mode, which no repeat count can see. Rule 8: the trials' modes must agree.
+ *  - parts_inter_52M (+8%), rel_fastq_seqonly_44M (+6.5%): shared content of low order-0 entropy (ACGT, digits);
+ *    rule 1 weighs a literal 2^(H0 - 5), so it undercounts them. Rule 4: the same estimate with every literal 1.
+ *  - short_del20, short_ins16: shared pieces of 13-40 bytes between edits; the scan finds one of 12 + d bytes only
+ *    with probability (d + 1)/32 and did not note those of at most 16 bytes. Rule 5: notes from 13 bytes, the
+ *    Horvitz-Thompson correction of g2_keep(), a cost of min(1, (12/l)^2).
+ *  - rsh_bin5_56M, hs_rand*, loc_bin8_small, tsh_gaia1.5: sharing of random (high-entropy) bytes, 2.5-5.6% by rule 1:
+ *    a shared random byte saves about 8 bits, more than rule 1's model gives. Rule 6: rule 1's estimate from 2.5%
+ *    when the sharing is in the costly bytes (the uniform estimate of rule 4 at most 0.7 x rule 1's).
+ *  - npyrev_38M (+11.2%): 8-byte records, reversed: no 12-byte repeat. Rule 7 (g2_scan8()): of the second half's
+ *    probe positions with an 8-byte hit, at least 85% (and at least 64) only in the first half.
+ * Rules 1-3 are version 2's (g2_keep()). Thresholds (5.6%, 6%, 12%, 2.5% and 0.7, 85% and 64) were chosen on the
+ * tuning sets only (G2's tuning 186 and held-out 74, R6 verifier's 52: probes-r6fix/eval4.py); the held-out set of
+ * probes-r6fix/hogen.py (digests committed before any tuning, 8000bb08) was not looked at until this was frozen.
+ * Rule 5's 12% is just above panel webster's 11.9% (the brief requires webster's split frame): inputs of webster's
+ * kind between 10% and 12% (pf_b_text: +3.5%) split as webster does, at webster's cost.
+ * Rule 8, the sampled trial (trial_body(), unchanged) of each half and, when the halves agree, of the whole: keep when
+ * any (method, lag) differs. Its cost is paid back: the results go to the blocks the encoder codes (pre[]; .trial = 2
+ * in plan_encode(): encode() then does not run the trial again). Split: both halves' trials are used, the whole's is
+ * the cost; keep by rule 8: the whole's is used. A trial that cannot get its memory answers keep (p4j-sf's frame).
+ * Order: rules 1-7 (one scan) first; rule 8 only when they all say split. Integer arithmetic, one thread: the answer
+ * and the trials depend only on the bytes. */
+typedef struct { unsigned method,lag; int flat,ok; } TrialPre;
+static void trial(Block *b);
+static int lite_keep_one_pre(const uint8_t *x,size_t n,TrialPre pre[2]) {
+    if(pre) pre[0].ok=pre[1].ok=0;
+    if(lite_keep_one(x,n)) return 1;                                                    /* rules 1-7 */
+    size_t a=(n+1)/2;                                                                   /* plan_encode()'s block */
+    Block A={.in=x,.n=(unsigned)a},B={.in=x+a,.n=(unsigned)(n-a)},W={.in=x,.n=(unsigned)n};
+    trial(&A);
+    if(A.failed) return 1;
+    trial(&B);
+    if(B.failed) return 1;
+    if(A.method!=B.method || A.lag!=B.lag) return 1;                                    /* rule 8: then W differs */
+    trial(&W);
+    if(W.failed) return 1;
+    if(W.method!=A.method || W.lag!=A.lag) {                                            /* rule 8 */
+        if(pre) pre[0]=(TrialPre){W.method,W.lag,W.flat,1};
+        return 1;
+    }
+    if(pre) { pre[0]=(TrialPre){A.method,A.lag,A.flat,1}; pre[1]=(TrialPre){B.method,B.lag,B.flat,1}; }
+    return 0;
+}
+/* CLAUDE 2026-12-25 (lane R6FIX): j_enc_split() with the guard's trial results (pre may be NULL); see above */
+static unsigned j_enc_split_pre(const uint8_t *x,size_t n,int policy,TrialPre pre[2]);
+static __attribute__((unused)) unsigned j_enc_split(const uint8_t *x,size_t n,int policy) { return j_enc_split_pre(x,n,policy,NULL); }
+static unsigned j_enc_split_pre(const uint8_t *x,size_t n,int policy,TrialPre pre[2]) {
+    if(pre) pre[0].ok=pre[1].ok=0;
     unsigned count=j_enc_count(n);
     if(count!=1 || n<=J_BIG) return count;
     /* CLAUDE 2026-12-24 (lane G2): the guard's call moved below lane L's rule: lite cuts in two when lane L does, and
@@ -786,7 +906,8 @@ static unsigned j_enc_split(const uint8_t *x,size_t n,int policy) {
      *     return closest*2>=len?2:1; */
     /* CLAUDE 2026-12-24 (lane G2): lane L's count is kept in `c` for the guard's call; was: return e*16>=...?2:1; */
     unsigned c=e*16>=(uint64_t)s*11?2:1; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
-    if(c==1 && policy==B4_PJM_LITE && !lite_keep_one(x,n)) return 2; /* CLAUDE 2026-12-24 (lane G2): lane T, guarded */
+    /* CLAUDE 2026-12-25 (lane R6FIX): guard version 3; was: if(c==1 && policy==B4_PJM_LITE && !lite_keep_one(x,n)) return 2; */
+    if(c==1 && policy==B4_PJM_LITE && !lite_keep_one_pre(x,n,pre)) return 2; /* CLAUDE 2026-12-24 (lane G2): lane T, guarded */
     return c;
 }
 /* suffix sort + run coder bytes of x[0..m) (m when the coder does not shrink it); 0 on allocation failure */
@@ -1252,7 +1373,7 @@ static void encode(void *ctx,int id,int worker) {
             for(int h=0;re && h<2 && h<b->inner-2;h++)
                 if(!pthread_create(&pre.hth[pre.nh],NULL,pre_ring_main,&pre.ring)) pre.nh++;
         }
-        trial(b);
+        if(b->trial!=2) trial(b); /* CLAUDE 2026-12-25 (lane R6FIX): 2 = chosen by lite's guard (plan_encode()); was trial(b) */
         /* CLAUDE 2026-12-24 (lane E1) E1c: thread 0 helps the ring until the prefilter step returns, then the helpers
          * are joined and the ring freed (before the sort). Was: if(started) pthread_join(pre.th,NULL); */
         if(started) {
@@ -1778,7 +1899,9 @@ static size_t plan_encode(const uint8_t *src,size_t n,int policy,int threads,Blo
          * No staging buffer (see encode_task()), so the total is only the jobs' own heap. */
         /* CLAUDE 2026-12-18 (lane L): the count is j_enc_split() (content rule for 32-64 MiB inputs); was j_block(n)
          * and j_enc_count(n) */
-        unsigned count=j_enc_split(src,n,policy); /* CLAUDE 2026-12-24 (lane T): policy passed (lite's split) */
+        /* CLAUDE 2026-12-25 (lane R6FIX): the guard's trial results (pre[], lite_keep_one_pre()); was j_enc_split() */
+        TrialPre pre[2];
+        unsigned count=j_enc_split_pre(src,n,policy,pre); /* CLAUDE 2026-12-24 (lane T): policy passed (lite's split) */
         block=count?(unsigned)((n+count-1)/count):0;
         if(count>MAX_BLOCKS) return SIZE_MAX; /* only reachable in the -DP4J_TEST_SCALE build */
         /* CLAUDE 2026-12-24 (lane T): T3: blocks coded one after another (j_seq()) each get every thread as their share,
@@ -1792,11 +1915,23 @@ static size_t plan_encode(const uint8_t *src,size_t n,int policy,int threads,Blo
              * segments (col_enc()) and counted by encode_task(); was 0 (unused in encoding) */
             *b=(Block){.in=src+at,.n=n-at<block?(unsigned)n-at:block,.auto_mode=3,.trial=1,.method=COLUMN,.j=1,
                        .coder=(unsigned)(policy-B4_P4J),.inner=inner}; /* CLAUDE 2026-12-18 (lane L): count */
+            /* CLAUDE 2026-12-25 (lane R6FIX): the mode lite's guard already chose for this block (the same trial on the
+             * same bytes): .trial = 2 tells encode() not to run it again */
+            if(i<2 && pre[i].ok && b->n>TRIAL_EXACT) { b->trial=2; b->method=pre[i].method; b->lag=pre[i].lag; b->flat=pre[i].flat; }
             /* CLAUDE 2026-12-24 (lane T): T3: .inner = inner, reserve() over `workers`; was j_inner(threads, count), threads */
             reserve(largest,workers,encode_task(b));
         }
         size_t total=0;
         for(int j=0;j<threads;j++) total+=largest[j];
+        /* CLAUDE 2026-12-25 (lane R6FIX): lite's split guard runs before any block is coded and frees its memory first:
+         * one G2Mem (0.65 MiB), then one sampled trial at a time (the whole input's sample is the largest). Counted as
+         * the larger of these and the blocks' total (it never decides the bound at 32-64 MiB). Was: not counted (lanes
+         * RF and G2 stated the omission). */
+        if(policy==B4_PJM_LITE && n>J_BIG && n<=J_ONE) {
+            size_t ts=trial_sample_capped((unsigned)n),guard=8*ts+4+sorter_heap(ts);
+            if(guard<sizeof(G2Mem)) guard=sizeof(G2Mem);
+            if(guard>total) total=guard;
+        }
         return total;
     }
     for(unsigned i=0,at=0;at<n;i++,at+=block) {
