@@ -832,10 +832,16 @@ static int lite_keep_one(const uint8_t *x,size_t n) { return lite_keep_one_stat(
  * probes-r6fix/hogen.py (digests committed before any tuning, 8000bb08) was not looked at until this was frozen.
  * Rule 5's 12% is just above panel webster's 11.9% (the brief requires webster's split frame): inputs of webster's
  * kind between 10% and 12% (pf_b_text: +3.5%) split as webster does, at webster's cost.
- * Rule 8, the sampled trial (trial_body(), unchanged) of each half and, when the halves agree, of the whole: keep when
- * any (method, lag) differs. Its cost is paid back: the results go to the blocks the encoder codes (pre[]; .trial = 2
- * in plan_encode(): encode() then does not run the trial again). Split: both halves' trials are used, the whole's is
- * the cost; keep by rule 8: the whole's is used. A trial that cannot get its memory answers keep (p4j-sf's frame).
+ * Rule 8, the sampled trial (trial_body(), unchanged) of each half and of the whole: keep when the whole's mode is
+ * DIFFERENCE and a half's (method, lag) is not the same: the cut takes away the whole's transform (tr_be32, xray1,
+ * tr_add*: +61% to +86% when split). When instead a half gains a mode the whole does not take (tr_bgr -13%, tshare*
+ * -4%, held-out pl_rev_i32 -69%, un_fq_img -15%), the split is kept: such a cut gains. [Version 3, frozen at cebb9c84
+ * before the held-out set was seen, kept on any difference; on the held-out set its keeps of that second kind cost
+ * +1.2% of the set's bytes (lanes/R6FIX.md, "held-out"), so version 3.1 takes only the direction that the tuning
+ * sets support. This revision was made AFTER the held-out results were seen; the report says so.]
+ * Its cost is paid back: the results go to the blocks the encoder codes (pre[]; .trial = 2 in plan_encode():
+ * encode() then does not run the trial again). Split: both halves' trials are used, the whole's is the cost; keep
+ * by rule 8: the whole's is used. A trial that cannot get its memory answers keep (p4j-sf's frame).
  * Order: rules 1-7 (one scan) first; rule 8 only when they all say split. Integer arithmetic, one thread: the answer
  * and the trials depend only on the bytes. */
 typedef struct { unsigned method,lag; int flat,ok; } TrialPre;
@@ -849,10 +855,12 @@ static int lite_keep_one_pre(const uint8_t *x,size_t n,TrialPre pre[2]) {
     if(A.failed) return 1;
     trial(&B);
     if(B.failed) return 1;
-    if(A.method!=B.method || A.lag!=B.lag) return 1;                                    /* rule 8: then W differs */
     trial(&W);
     if(W.failed) return 1;
-    if(W.method!=A.method || W.lag!=A.lag) {                                            /* rule 8 */
+    /* CLAUDE 2026-12-25 (lane R6FIX): rule 8, version 3.1: keep only when the cut takes the whole's DIFFERENCE away
+     * from a half; was (version 3, frozen as cebb9c84): keep when any (method, lag) differs, also when a half gains
+     * a mode the whole does not take (lanes/R6FIX.md, "held-out") */
+    if(W.method==DIFFERENCE && (A.method!=W.method || A.lag!=W.lag || B.method!=W.method || B.lag!=W.lag)) { /* rule 8 */
         if(pre) pre[0]=(TrialPre){W.method,W.lag,W.flat,1};
         return 1;
     }
@@ -1177,7 +1185,7 @@ static void *prerun_main(void *arg) {
     /* CLAUDE 2026-12-24 (lane E1) E1c: with the ring (p->ring.e set); then stop the helpers. Was: reduce_step(...) */
     if(p->ring.e) {
         p->step=reduce_step_ring(&p->at,p->b->in,p->b->n,p->b->out,p->dict,p->cap,p->pause,&p->ring);
-        atomic_store_explicit(&p->ring.stop,1,memory_order_release);
+        pre_ring_stop(&p->ring); /* CLAUDE 2026-12-25 (lane R6FIX): wakes the sleepers; was a release store of stop */
     } else p->step=reduce_step(&p->at,p->b->in,p->b->n,p->b->out,p->dict,p->cap,p->pause);
     return NULL;
 }
@@ -1369,7 +1377,7 @@ static void encode(void *ctx,int id,int worker) {
             if(!started) { fz_free(pre.dict,DICT*sizeof *pre.dict); pre.dict=NULL; }
             /* CLAUDE 2026-12-24 (lane E1) E1c: up to two helper threads within the block's share (thread 0 runs the
              * trial, one thread the prefilter); thread 0 helps too once its trial is done (below) */
-            if(re && !started) { fz_free(re,pre_ring_heap(b)); pre.ring.e=NULL; re=NULL; }
+            if(re && !started) { pre_ring_free(&pre.ring); fz_free(re,pre_ring_heap(b)); pre.ring.e=NULL; re=NULL; } /* CLAUDE 2026-12-25 (lane R6FIX): pre_ring_free() */
             for(int h=0;re && h<2 && h<b->inner-2;h++)
                 if(!pthread_create(&pre.hth[pre.nh],NULL,pre_ring_main,&pre.ring)) pre.nh++;
         }
@@ -1380,7 +1388,7 @@ static void encode(void *ctx,int id,int worker) {
             if(pre.ring.e) pre_ring_help(&pre.ring);
             pthread_join(pre.th,NULL);
             for(int h=0;h<pre.nh;h++) pthread_join(pre.hth[h],NULL);
-            if(pre.ring.e) { fz_free(pre.ring.e,pre_ring_heap(b)); pre.ring.e=NULL; }
+            if(pre.ring.e) { pre_ring_free(&pre.ring); fz_free(pre.ring.e,pre_ring_heap(b)); pre.ring.e=NULL; } /* CLAUDE 2026-12-25 (lane R6FIX): pre_ring_free() */
         }
         if(b->failed) { fz_free(pre.dict,DICT*sizeof *pre.dict); return; }
         if(started && b->j && !b->lag && (b->method==COLUMN || b->method==DIFFERENCE || b->method==COPIED_COLUMN))

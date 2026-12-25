@@ -140,9 +140,39 @@ static inline uint32_t tag64(const uint8_t *p) {
  *    the values itself. So a slow or absent helper costs nothing but the chunk-end exits, and no thread count can
  *    change a value. A chunk marked done but skipped (the prefilter had passed it) is never read: cur only grows.
  *  - frame.c sets stop when the prefilter step has returned, then joins the helpers and frees the ring. */
+/* CLAUDE 2026-12-25 (lane R6FIX): THE RING WITHOUT WASTED WORK (lanes/R6-verify-frames.md finding 2: at four threads
+ * the helpers raised the encoder's instructions on copy-heavy inputs, period1M_48M +88%, pf_h_rand +33%, with the same
+ * frames). Two causes, two changes; the values, the protocol above and every output byte stay as they were:
+ *  - the helpers filled chunks the prefilter then hardly read: inside long copies (it jumps over them) and where copies
+ *    cover most positions (it reads only the entries of its literals). Now the prefilter, on entering a chunk, says
+ *    whether the stretch since it last did so was mostly copies (`lazy`: set when fewer than 1/8 of its positions
+ *    were output as literals, cleared when more than 1/2 were);
+ *    while lazy is set the helpers sleep and the prefilter computes the values itself, as without a ring; when it
+ *    clears lazy it wakes them, and they mark the chunks it passed meanwhile done without filling them
+ *    (ready = (k + 1) | PRE_SKIP, which the prefilter never takes for k + 1). And a helper fills chunk
+ *    k only once the prefilter is less than PRE_AHEAD = 16 chunks behind it (was 32, the ring's size): at most 16
+ *    chunks can be filled ahead of a jump;
+ *  - a helper that had to wait spun on sched_yield() (a system call per turn, for as long as the prefilter worked on
+ *    one chunk). Now it spins at most PRE_SPIN turns on the processor's spin-wait hint, then sleeps on a condition
+ *    variable (POSIX threads; a timed wait of at most 1 ms, so a stop set without pre_ring_stop() is seen). The prefilter wakes the sleepers only when it reaches the chunk they wait for, which
+ *    is set PRE_AHEAD / 2 chunks past the first one that would let them go on, so it wakes them at most once per 8
+ *    chunks; a helper that marks a chunk wakes those that wait for the slot. No lost wake-up: a sleeper publishes its
+ *    target and then the count of sleepers, and then tests its condition, all sequentially consistent, under the
+ *    mutex; the prefilter stores cur, then reads the count and the target (Dekker's pattern), and broadcasts under the
+ *    mutex. */
 #include <stdatomic.h>
 #include <sched.h>
+#include <pthread.h>
+#include <time.h>
 enum { PRE_CHUNK=4096, PRE_CHUNKS=32 };
+enum { PRE_AHEAD=16, PRE_SPIN=128, PRE_PIECE=512 }; /* CLAUDE 2026-12-25 (lane R6FIX) */
+#define PRE_SKIP 0x80000000u /* CLAUDE 2026-12-25 (lane R6FIX): ready[] bit: chunk done, not filled */
+#ifdef P4J_RING_COUNT /* CLAUDE 2026-12-25 (lane R6FIX): probes-r6fix only: event counts of the ring */
+static atomic_ulong pre_ring_count[8]; /* fills, skips, sleeps, broadcasts, -, -, lazy flips, spins ok */
+#define PRE_COUNT(i) atomic_fetch_add_explicit(&pre_ring_count[i],1,memory_order_relaxed)
+#else
+#define PRE_COUNT(i) ((void)0)
+#endif
 typedef struct {
     const uint8_t *x;
     unsigned n,fast_end;                /* positions p with 6 <= p < fast_end have entries (the fast loop's range) */
@@ -150,11 +180,85 @@ typedef struct {
     atomic_uint next,cur;               /* next chunk to claim; the prefilter's current chunk */
     atomic_int stop;
     atomic_uint ready[PRE_CHUNKS];      /* k + 1 once chunk k is done with ring slot k % PRE_CHUNKS; 0 at the start */
+    /* CLAUDE 2026-12-25 (lane R6FIX): lazy (see above); sleepers and the lowest cur one of them waits for (UINT_MAX:
+     * none waits for the prefilter); their mutex and condition variable */
+    atomic_uint lazy,sleepers,wake,slotwait; /* slotwait: sleepers whose slot's previous chunk is not yet marked */
+    pthread_mutex_t mu;
+    pthread_cond_t cv;
 } PreRing;
 static inline void pre_ring_init(PreRing *g,const uint8_t *x,unsigned n,uint32_t *e) {
     g->x=x; g->n=n; g->fast_end=n>=MIN_COPY?n-MIN_COPY+1:0; g->e=e;
     atomic_init(&g->next,0); atomic_init(&g->cur,0); atomic_init(&g->stop,0);
     for(int s=0;s<PRE_CHUNKS;s++) atomic_init(&g->ready[s],0);
+    /* CLAUDE 2026-12-25 (lane R6FIX) */
+    atomic_init(&g->lazy,0); atomic_init(&g->sleepers,0); atomic_init(&g->wake,UINT32_MAX); atomic_init(&g->slotwait,0);
+    pthread_mutex_init(&g->mu,NULL); pthread_cond_init(&g->cv,NULL);
+}
+/* CLAUDE 2026-12-25 (lane R6FIX): after the helpers are joined */
+static inline void pre_ring_free(PreRing *g) { pthread_mutex_destroy(&g->mu); pthread_cond_destroy(&g->cv); }
+static inline void pre_ring_cpu_relax(void) {
+#if defined(__aarch64__)
+    __asm__ __volatile__("yield");
+#elif defined(__x86_64__) || defined(__i386__)
+    __builtin_ia32_pause();
+#endif
+}
+static inline void pre_ring_broadcast(PreRing *g) {
+    PRE_COUNT(3);
+    pthread_mutex_lock(&g->mu);
+    atomic_store(&g->wake,UINT32_MAX);
+    pthread_cond_broadcast(&g->cv);
+    pthread_mutex_unlock(&g->mu);
+}
+/* the prefilter: stop the helpers (wakes the sleepers) */
+static inline void pre_ring_stop(PreRing *g) {
+    atomic_store(&g->stop,1);
+    pre_ring_broadcast(g);
+}
+/* the prefilter, having stored cur = k: wake the sleepers that wait for it */
+static inline void pre_ring_kick(PreRing *g,unsigned k) {
+    if(atomic_load(&g->sleepers) && k>=atomic_load(&g->wake)) pre_ring_broadcast(g);
+}
+/* a helper with chunk k: may its slot be written (the slot's previous chunk marked done) and is the prefilter less
+ * than PRE_AHEAD chunks behind k (which implies that it is past the slot's previous chunk)? */
+static inline int pre_ring_slot_free(PreRing *g,unsigned k) {
+    return k<PRE_CHUNKS || (atomic_load(&g->ready[k%PRE_CHUNKS])&~PRE_SKIP)==k-PRE_CHUNKS+1;
+}
+static inline int pre_ring_near(PreRing *g,unsigned k) { return k<PRE_AHEAD || atomic_load(&g->cur)>k-PRE_AHEAD; }
+/* may the helper go on with chunk k: slot free, near, and lazy not set (while it is set the helpers sleep and the
+ * prefilter computes every value itself; when it clears them they catch up, marking the chunks passed meanwhile) */
+static inline int pre_ring_go(PreRing *g,unsigned k) {
+    return pre_ring_slot_free(g,k) && pre_ring_near(g,k) && !atomic_load(&g->lazy);
+}
+/* wait until chunk k may be written; 0 when stop was set */
+static inline int pre_ring_wait(PreRing *g,unsigned k) {
+    for(unsigned t=0;t<PRE_SPIN;t++) {
+        if(atomic_load_explicit(&g->stop,memory_order_relaxed)) return 0;
+        if(pre_ring_go(g,k)) { PRE_COUNT(7); return 1; }
+        pre_ring_cpu_relax();
+    }
+    pthread_mutex_lock(&g->mu);
+    for(;;) {
+        if(!pre_ring_near(g,k) && !atomic_load(&g->lazy)) { /* wait for the prefilter: until cur >= k - PRE_AHEAD + 1 + PRE_AHEAD/2 */
+            unsigned want=k-PRE_AHEAD+1+PRE_AHEAD/2,w=atomic_load(&g->wake);
+            while(want<w && !atomic_compare_exchange_weak(&g->wake,&w,want)) {}
+        }
+        atomic_fetch_add(&g->sleepers,1); atomic_fetch_add(&g->slotwait,1);
+        int sf=pre_ring_slot_free(g,k);
+        if(sf) atomic_fetch_sub(&g->slotwait,1);
+        int go=atomic_load(&g->stop) || (sf && pre_ring_near(g,k) && !atomic_load(&g->lazy));
+        if(!go) { PRE_COUNT(2); /* at most 1 ms: a caller that sets stop without pre_ring_stop() (probes-e1/ringtest.c) is seen too */
+            struct timespec ts;
+            clock_gettime(CLOCK_REALTIME,&ts);
+            ts.tv_nsec+=1000000; if(ts.tv_nsec>=1000000000) { ts.tv_sec++; ts.tv_nsec-=1000000000; }
+            pthread_cond_timedwait(&g->cv,&g->mu,&ts);
+        }
+        atomic_fetch_sub(&g->sleepers,1);
+        if(!sf) atomic_fetch_sub(&g->slotwait,1);
+        if(go) break;
+    }
+    pthread_mutex_unlock(&g->mu);
+    return !atomic_load(&g->stop);
 }
 /* a helper: fill chunks until they run out or stop is set */
 static inline void pre_ring_help(PreRing *g) {
@@ -163,27 +267,36 @@ static inline void pre_ring_help(PreRing *g) {
         unsigned k=atomic_fetch_add_explicit(&g->next,1,memory_order_relaxed);
         if((uint64_t)k*PRE_CHUNK>=g->fast_end) return;
         unsigned s=k%PRE_CHUNKS;
-        if(k>=PRE_CHUNKS) /* the slot's previous chunk done, and the prefilter past it */
-            while(atomic_load_explicit(&g->ready[s],memory_order_acquire)!=k-PRE_CHUNKS+1 ||
-                  atomic_load_explicit(&g->cur,memory_order_acquire)<=k-PRE_CHUNKS) {
-                if(atomic_load_explicit(&g->stop,memory_order_relaxed)) return;
-                sched_yield();
-            }
-        if(atomic_load_explicit(&g->stop,memory_order_relaxed)) return;
-        if(atomic_load_explicit(&g->cur,memory_order_relaxed)<=k) {
+        /* CLAUDE 2026-12-25 (lane R6FIX): pre_ring_wait() (bounded spin, then sleep; PRE_AHEAD); was a sched_yield()
+         * loop until the slot's previous chunk was done and the prefilter past it */
+        if(!pre_ring_wait(g,k)) return;
+        unsigned mark=PRE_SKIP;
+        /* CLAUDE 2026-12-25 (lane R6FIX): only a chunk the prefilter has not entered (cur < k; was cur <= k), filled in
+         * pieces of PRE_PIECE positions, given up (marked PRE_SKIP) as soon as the prefilter enters it: it then computes
+         * the chunk's values itself and would not use the rest (lanes/R6FIX.md: on pf_h_rand most filled chunks were
+         * entered before they were done) */
+        if(k==0 || atomic_load_explicit(&g->cur,memory_order_relaxed)<k) {
             unsigned lo=k*PRE_CHUNK,hi=lo+PRE_CHUNK,off=lo;
             if(hi>g->fast_end) hi=g->fast_end;
             if(lo<6) lo=6;
             uint32_t *pb=g->e+(size_t)s*PRE_CHUNK;
+            mark=0;
             if(lo<hi) {
                 uint32_t a=hash6(x+lo-6);
-                for(unsigned p=lo;p<hi;p++) {
-                    pb[p-off]=slot_of(a)|tag64(x+p);
-                    a=roll6(a,x[p-6],x[p]);
+                for(unsigned p=lo;p<hi;) {
+                    unsigned pe=p+PRE_PIECE<hi?p+PRE_PIECE:hi;
+                    for(;p<pe;p++) {
+                        pb[p-off]=slot_of(a)|tag64(x+p);
+                        a=roll6(a,x[p-6],x[p]);
+                    }
+                    if(p<hi && k && atomic_load_explicit(&g->cur,memory_order_relaxed)>=k) { mark=PRE_SKIP; break; }
                 }
             }
-        }
-        atomic_store_explicit(&g->ready[s],k+1,memory_order_release);
+            PRE_COUNT(mark?1:0);
+        } else PRE_COUNT(1);
+        atomic_store_explicit(&g->ready[s],(k+1)|mark,memory_order_release);
+        /* CLAUDE 2026-12-25 (lane R6FIX): a helper may sleep on this slot (the chunk k + PRE_CHUNKS) */
+        if(atomic_load(&g->slotwait)) pre_ring_broadcast(g);
     }
 }
 /* CLAUDE 2026-12-24 (lane E1) E1c: reduce_step() is now reduce_step_ring() without a ring (ring = NULL: the code of
@@ -196,6 +309,7 @@ static int reduce_step(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,uint32
 static inline __attribute__((always_inline)) int reduce_step_ring(ReduceAt *r,const uint8_t *x,unsigned n,uint8_t *z,
                                                                   uint32_t *dict,unsigned cap,unsigned pause,PreRing *ring) {
     unsigned rk=UINT32_MAX; /* CLAUDE 2026-12-24 (lane E1) E1c: the chunk last published as cur */
+    unsigned li=r->i,lu=r->used,lazy=ring?atomic_load_explicit(&ring->lazy,memory_order_relaxed):0; /* CLAUDE 2026-12-25 (lane R6FIX) */
     unsigned i=r->i,used=r->used,check=r->check; /* CLAUDE 2026-12-18 (lane R4F): strict removed (P1, see ReduceAt) */
     uint32_t a=r->a;
     int valid=r->valid;
@@ -239,7 +353,21 @@ static inline __attribute__((always_inline)) int reduce_step_ring(ReduceAt *r,co
              * lane P's loop runs to the chunk's end as before. Positions, outputs and exits as in lane P's loop. */
             if(ring) {
                 unsigned k=i/PRE_CHUNK,ce=(k+1)*PRE_CHUNK;
-                if(k!=rk) { atomic_store_explicit(&ring->cur,k,memory_order_release); rk=k; }
+                /* CLAUDE 2026-12-25 (lane R6FIX): sequentially consistent (pre_ring_kick()'s pairing), the sleepers
+                 * woken, and lazy set when fewer than 1/8 of the positions since the last chunk change were literals.
+                 * Was: atomic_store_explicit(&ring->cur,k,memory_order_release); rk=k; */
+                if(k!=rk) {
+                    atomic_store(&ring->cur,k); rk=k;
+                    pre_ring_kick(ring,k);
+                    /* set below 1/8 literals, cleared above 1/2 (hysteresis: copy-heavy data alternates) */
+                    unsigned lz=lazy?(uint64_t)(used-lu)*2<=(uint64_t)(i-li):(uint64_t)(used-lu)*8<(uint64_t)(i-li);
+                    PRE_COUNT(k<PRE_CHUNKS || atomic_load_explicit(&ring->ready[k%PRE_CHUNKS],memory_order_relaxed)==k+1?4:5);
+                    if(lz!=lazy) { /* cleared: wake the helpers (sequentially consistent: pre_ring_wait()'s pairing) */
+                        atomic_store(&ring->lazy,lz); lazy=lz; PRE_COUNT(6);
+                        if(!lz && atomic_load(&ring->sleepers)) pre_ring_broadcast(ring);
+                    }
+                    li=i; lu=used;
+                }
                 if(stop>ce) stop=ce;
                 if(tags && i<stop && used<=lim &&
                    atomic_load_explicit(&ring->ready[k%PRE_CHUNKS],memory_order_acquire)==k+1) {
