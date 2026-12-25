@@ -419,10 +419,17 @@ static RSize rule_size(int n,int threads,int count) {
  * pieces of about 2^s rows each up to 16 MiB; 4,096 rows per piece above); MW_LANES lanes; chunks of MW_C bytes (NOT
  * a multiple of 16 KiB: see mask_walk()). The test-scale build (P4J_TEST_SCALE) uses small chunks and a low MW_MIN so
  * that the tests reach this walk, its chunk changes and its pool with small inputs. */
+/* CLAUDE 2026-12-25 (lane R7C): the figures in brackets above are lane S's (MW_OFF 12, MW_SMAX 12); and "up to 16 MiB"
+ * was loose even then (s = b - 12 reached MW_SMAX only at b = 24, i.e. from 16 MiB, so 4,096-8,191 rulers up to 32 MiB).
+ * With lane DW's MW_OFF 11 and MW_SMAX 13 (below): s = b - 11 for the columns that take the walk (MW_MIN = 2 MiB, so
+ * b >= 21, s >= 10: MW_SMIN never applies at full scale), i.e. 2,048 to 4,095 rulers of 2^s rows (1,024 to 8,192
+ * rows) for n below 32 MiB (b <= 24); from 32 MiB on s = MW_SMAX = 13: 8,192 rows per piece, 4,096 to 16,384 rulers
+ * up to B4_MAX = 2^27. Each ruler's piece is one slot of np = (n >> s) + 2 (mw_size()). (lanes/R7-verify-review.md F2) */
 /* CLAUDE 2026-12-25 (lane DW): MW_C = 8 KiB + 256 (was 16 KiB + 128), MW_OFF 11 (was 12), MW_SMAX 13 (was 12),
  * MW_LANES 64 (was 32), and MW_ST (new, was the literal 32). Why: the walk now prefetches (mw_pf(), "THE PREFETCHING
  * ROUND" at mw_run()), which pays only with more lanes than the core's window held before (lane DW's probe: 32 lanes
- * with the prefetch -9 to -25% walk time, 64 lanes -35 to -48%; 64 lanes without it no gain; lanes/DW.md). The pool
+ * with the prefetch -9 to -25% walk time, 64 lanes -35 to -48% [CLAUDE 2026-12-25 (lane R7C): the shipped constants
+ * measured -31 to -48%; see "THE PREFETCHING ROUND"]; 64 lanes without it no gain; lanes/DW.md). The pool
  * holds MW_LANES + 2 chunks ("Pool" below), so the chunk is halved to keep the pool's bytes; the fragment table then
  * needs twice the records per byte, which the longer pieces pay for (one ruler per 2^s rows, s one larger: half the
  * piece records), and mw_steal()'s smallest room is MW_C / MW_ST = MW_C / 16 (was MW_C / 32), which keeps its share
@@ -835,9 +842,12 @@ INV_INLINE uint32_t mw_visit(const Jobs *j,const uint32_t *map,const uint8_t *pk
  * through prefetching", ACM TODS 32(3), 2007) and asynchronous memory access chaining (Kocberber, Falsafi and Grot,
  * VLDB 2015), applied to lane S's multi-start inversion (Karkkainen, Kempa and Puglisi, DCC 2012) whose ruling set
  * (Reid-Miller, SPAA 1994) gives thousands of independent chains. Measured (probes-dw/dwbench.c, one thread, the
- * same links; lanes/DW.md step 0): 64 lanes with the prefetch -35 to -50% walk time on webster's compact column,
+ * same links; lanes/DW.md step 0): 64 lanes with the prefetch -31 to -48% walk time on webster's compact column,
  * the 20.7 MB and 17.4 MB columns of lite webster and fastq, and the 16 MB owid_co2.db column; 64 lanes without it
- * no gain, 32 lanes with it -9 to -25%. A prefetch is a hint: it never faults and changes no value, so the rows
+ * no gain, 32 lanes with it -9 to -25%. [CLAUDE 2026-12-25 (lane R7C): was "-35 to -50%". DW.md's walk-time ratios
+ * of the shipped constants (A64) in its two runs (load1 7-13, and the repeat at 4.1-4.4): webster's compact column
+ * 0.579 / 0.606 (-42 / -39%), webster's first half 0.522 / 0.541 (-48 / -46%), fastq 0.566 / 0.601 (-43 / -40%),
+ * owid_co2.db 0.687 / 0.613 (-31 / -39%); its first 64-lane run (16 KiB chunks) -36 to -42%. lanes/R7-verify-review.md F3.] A prefetch is a hint: it never faults and changes no value, so the rows
  * visited, the bytes written and the verdicts are exactly lane S / SF's (the argument below is unchanged). Only the
  * 32-bit and compact entries are prefetched (wide mode, mode 2, derives the byte from a table and is left as it was).
  * Lane SF's periodic columns (7 i mod 256, i < P, repeated) walk slower with more lanes, as SF found for 32 against

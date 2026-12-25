@@ -1,0 +1,26 @@
+p4j-r7 vs p4j-r7c-a64 cells 180 rss KiB min/max 0 32 fp KiB min/max -1 32 rss>=+16KiB: 173
+   p7 preset max rss 164784 -> 164800 KiB (+16)
+   p8 preset max rss 124144 -> 124160 KiB (+16)
+   p9 preset max rss 165376 -> 165392 KiB (+16)
+   p10 preset max rss 165824 -> 165840 KiB (+16)
+   p11 preset max rss 166832 -> 166848 KiB (+16)
+   p12 preset max rss 165824 -> 165840 KiB (+16)
+p4j-r7c-a128 vs p4j-r7c-a64 cells 180 rss KiB min/max 0 64 fp KiB min/max -1 32 rss>=+16KiB: 178
+   p7 preset max rss 164784 -> 164800 KiB (+16)
+   p8 preset max rss 124144 -> 124176 KiB (+32)
+   p9 preset max rss 165376 -> 165408 KiB (+32)
+   p10 preset max rss 165824 -> 165856 KiB (+32)
+   p11 preset max rss 166832 -> 166864 KiB (+32)
+   p12 preset max rss 165824 -> 165856 KiB (+32)
+p4j-r7c-a128o vs p4j-r7c-a64 cells 180 rss KiB min/max 32 96 fp KiB min/max -1 32 rss>=+16KiB: 180
+   p7 preset max rss 164784 -> 164848 KiB (+64)
+   p8 preset max rss 124144 -> 124224 KiB (+80)
+   p9 preset max rss 165376 -> 165472 KiB (+96)
+   p10 preset max rss 165824 -> 165904 KiB (+80)
+   p11 preset max rss 166832 -> 166896 KiB (+64)
+   p12 preset max rss 165824 -> 165904 KiB (+80)
+footprint preset maxima (KiB):
+  p4j-r7 p7 164224 p8 123488 p9 164752 p10 165184 p11 166176 p12 165168
+  p4j-r7c-a128 p7 164224 p8 123488 p9 164736 p10 165168 p11 166176 p12 165184
+  p4j-r7c-a128o p7 164208 p8 123488 p9 164736 p10 165168 p11 166176 p12 165168
+  p4j-r7c-a64 p7 164192 p8 123472 p9 164720 p10 165152 p11 166160 p12 165168

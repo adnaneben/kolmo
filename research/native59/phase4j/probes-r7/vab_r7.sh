@@ -23,14 +23,22 @@ for s in ${*:-names check tiny tsan asan}; do
   case $s in
     names) SA_FLAGS=-DEN_CHECK sh "$here/probes-en/build.sh" vab && mv "$B/vab" "$B/vab_enc" || exit 1
        nice -n 10 "$B/vab_enc" check 1 $PANEL > "$L/vab_names.log" 2>&1; r=$?; tail -n 1 "$L/vab_names.log"; echo "rc=$r" >> "$L/vab_names.log" ;;
+    # CLAUDE 2026-12-25 (lane R7C): check, tiny and asan record vab's own exit status (was `| tail`, whose status `rc=$?`
+    # recorded, and r=0 after the loop; lanes/R7-verify-review.md F7): the output goes to a file first, tail reads it
     check) sh "$here/probes-en/build.sh" vab || exit 1
-       for t in 1 2 3 4 8 16; do echo "T=$t"; nice -n 10 "$B/vab" check $t $PANEL | tail -n 1; echo "rc=$?"; done > "$L/vab_check.log" 2>&1; r=0 ;;
+       r=0
+       for t in 1 2 3 4 8 16; do echo "T=$t"; nice -n 10 "$B/vab" check $t $PANEL > "$B/vab.out" 2>&1; rt=$?
+           tail -n 1 "$B/vab.out"; echo "rc=$rt"; [ $rt = 0 ] || r=1; done > "$L/vab_check.log" 2>&1 ;;
     tiny) sh "$here/probes-en/build.sh" vab_tiny || exit 1
-       for t in 2 3 4 8 16; do echo "tiny T=$t"; SB_CAP=4194304 nice -n 10 "$B/vab_tiny" check $t $SIX | tail -n 1; done > "$L/vab_tiny.log" 2>&1; r=0 ;;
+       r=0
+       for t in 2 3 4 8 16; do echo "tiny T=$t"; SB_CAP=4194304 nice -n 10 "$B/vab_tiny" check $t $SIX > "$B/vab.out" 2>&1; rt=$?
+           tail -n 1 "$B/vab.out"; echo "rc=$rt"; [ $rt = 0 ] || r=1; done > "$L/vab_tiny.log" 2>&1 ;;
     tsan) sh "$here/probes-en/build.sh" vab_tsan || exit 1
        SB_CAP=4194304 nice -n 10 "$B/vab_tsan" check 4 $SIX > "$L/vab_tsan4.log" 2>&1; r=$?; echo "rc=$r" >> "$L/vab_tsan4.log" ;;
     asan) sh "$here/probes-en/build.sh" vab_asan || exit 1
-       for t in 1 4; do echo "asan T=$t"; SB_CAP=4194304 nice -n 10 "$B/vab_asan" check $t $SIX 2>&1 | tail -n 3; done > "$L/vab_asan.log" 2>&1; r=0 ;;
+       r=0
+       for t in 1 4; do echo "asan T=$t"; SB_CAP=4194304 nice -n 10 "$B/vab_asan" check $t $SIX > "$B/vab.out" 2>&1; rt=$?
+           tail -n 3 "$B/vab.out"; echo "rc=$rt"; [ $rt = 0 ] || r=1; done > "$L/vab_asan.log" 2>&1 ;;
   esac
   [ $r = 0 ] || rc=1
   echo "$s done rc=$r"

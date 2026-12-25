@@ -24,6 +24,8 @@
 #               CLAUDE 2026-12-23 (lane SF): plus trial_heap.c's two_blocks: a 70 MiB word text (two blocks of 35
 #               MiB), policies 7-12, decoded at 1-4 threads, peak <= b4_decode_heap(); and its test-scale twin
 #               (four blocks of 256 KB). p4j-s failed it at 2 and 3 threads (lanes/SF.md)
+#               CLAUDE 2026-12-25 (lane R7C): the guard's mappings (G2Mem, the team's rule-7 table) are counted too,
+#               and trial_heap_trip (1 GiB over-allocated in every guard mapping) must fail: the negative control
 #               CLAUDE 2026-12-24 (lane RF): plus exheap.c: b4_unpack_ex() with the input release (lane U) within
 #               b4_decode_heap() at 1-4 threads, policies 7-12, 48 and 70 MiB two-block frames; and its test-scale twin
 #     cli       p4j-a (the bench command line, bench/wrappers/p4b1.c + kwrap.h, compiled against phase4j) in the
@@ -35,6 +37,8 @@
 #               P4J1 run coder and the five PJM policies)
 #               CLAUDE 2026-12-23 (lane SF): plus a generated 2.6 MB input (damage_inputs.py, column above the
 #               one-thread walk's 2 MiB) and damage_rows.c (damaged sampled rows, every frame must be refused)
+#     walk1     CLAUDE 2026-12-25 (lane R7C): walk1_test.c, the one-thread walk's link mode 1 reached by PJM frames
+#               (policies 8-12 and 7) through the released decode; not part of the default
 #     longrun   CLAUDE 2026-12-17 (lane F): longrun_test.c, native and ASan+UBSan: long runs through every mode and
 #               policy 7-12 (not part of the default; see the function below)
 #   CLAUDE 2026-12-17 (lane E): every equiv_test build also links model/pjm.c ($PJM) and runs part 6 (P4J2 frames,
@@ -148,6 +152,17 @@ heap() {
     # policies 7-12, decoded at 1-4 threads: the multi-block bound of lanes/S-verify-*.md finding 1)
     grep -c '^two_blocks.* ok$' "$d/trial_heap.log" | sed 's/^/two_blocks (normal scale): ok lines: /'
     tail -n 1 "$d/trial_heap.log"
+    # CLAUDE 2026-12-25 (lane R7C): lite's split guard maps G2Mem and (threads > 1) rule 7's table through P4J_G2_MAP,
+    # which heap_check.c now counts (lanes/R7-verify-review.md F4): the count must be above 0 (the guard ran on
+    # two_blocks' 48 MiB lite input), and a deliberate over-allocation of 1 GiB in every guard mapping (HP_G2_EXTRA,
+    # never touched) must make the check FAIL on lite at its first thread count: the test can fail, and sees the guard.
+    grep '^trial_heap: guard mappings counted: [1-9]' "$d/trial_heap.log"
+    run $CC $STD $OPT -DHP_G2_EXTRA='((size_t)1<<30)' -Wno-unused-function $INC trial_heap.c $LIBS -o "$d/trial_heap_trip"
+    if TRIAL_HEAP_TWO=lite nice -n 10 "$d/trial_heap_trip" > "$d/trial_heap_trip.log"; then
+        echo "trial_heap_trip: the over-allocated guard was NOT caught" >&2; exit 1
+    fi
+    grep -q '^two_blocks_enc policy=8 .* FAIL$' "$d/trial_heap_trip.log" || { echo "trial_heap_trip: no lite FAIL line" >&2; exit 1; }
+    grep '^two_blocks_enc policy=8 .* FAIL$' "$d/trial_heap_trip.log" | sed 's/^/negative control (expected FAIL): /'
     # CLAUDE 2026-12-23 (lane SF): and its P4J_TEST_SCALE twin, the two-block check only (1 MB, four blocks of 256 KB)
     run $CC $STD $OPT -DP4J_TEST_SCALE -Wno-unused-function $INC trial_heap.c $LIBS -o "$d/trial_heap_ts"
     TRIAL_HEAP_TWO=only run nice -n 10 "$d/trial_heap_ts" > "$d/trial_heap_ts.log"
@@ -254,6 +269,13 @@ longrun() {
         run nice -n 10 "$d/$e" frames "$d/longrun-inputs/dr-b" "$d/longrun-inputs/motif-40M" > "$d/$e.log"
         grep -v '^U2 [ab]' "$d/$e.log" | grep -v '^F ' | tail -n 12
     done
+}
+# CLAUDE 2026-12-25 (lane R7C): walk1_test.c (lanes/R7-verify-frames.md nit 2): PJM frames (policies 8-12, and 7) whose
+# one-thread released decode walks lane DW's mode 1 (plain links above 2^24 rows); exact decodes, damaged rows refused.
+# Normal scale only (no test-scale frame can reach mode 1: see the file's header). About 2.5 minutes.
+walk1() {
+    run $CC $STD $OPT -Wno-unused-function $INC walk1_test.c $LIBS -o "$d/walk1"
+    run nice -n 10 "$d/walk1"
 }
 [ $# -gt 0 ] || set -- equiv suite ttest heap cli
 for t in "$@"; do "$t"; done

@@ -92,7 +92,9 @@ enum { TWO_L=400000 };
 #else
 enum { TWO_L=48<<20 };
 #endif
-static int two_blocks(size_t n) {
+/* CLAUDE 2026-12-25 (lane R7C): two_blocks_p(): policies first..last (two_blocks(): all, 7-12, as before), so that the
+ * guard's check (TRIAL_HEAP_TWO=lite, below) runs lite alone */
+static int two_blocks_p(size_t n,int first,int last) {
     static const char *w[]={"the ","of ","and ","a ","to ","in ","is ","you ","that ","it ","he ","was ","for ","on ",
                             "are ","as ","with ","his ","they ","I ","at ","be ","this ","have ","from ","or ","one ",
                             "had ","by ","word ","but ","not "};
@@ -105,7 +107,7 @@ static int two_blocks(size_t n) {
         for(;*s && i<n;s++) x[i++]=(uint8_t)*s;
         if(!(rnd()&15) && i<n) x[i++]=(uint8_t)(rnd()%10==0?'\n':'0'+rnd()%10);
     }
-    for(int policy=B4_P4J;policy<=B4_PJM_AUTO && !bad;policy++) {
+    for(int policy=first;policy<=last && !bad;policy++) { /* CLAUDE 2026-12-25 (lane R7C): was B4_P4J..B4_PJM_AUTO */
         /* CLAUDE 2026-12-24 (lane T): the encoder at 1, 2 and 4 threads (see above); was one b4_pack() at 4 threads */
         static const int team[]={1,2,4};
         size_t z=0;
@@ -138,12 +140,22 @@ static int two_blocks(size_t n) {
     free(x); free(f); free(back); free(ref);
     return bad;
 }
+static int two_blocks(size_t n) { return two_blocks_p(n,B4_P4J,B4_PJM_AUTO); } /* CLAUDE 2026-12-25 (lane R7C) */
 int main(int argc,char **argv) {
     static const size_t sizes[]={63,64,1023,1024,65536,131072,131073,262143,262144,700000,1048576,1048577,
                                  3000000,4194304,4194305,5000000};
     int bad=0;
     /* CLAUDE 2026-12-23 (lane SF): TRIAL_HEAP_TWO=only runs the two-block check alone (the test-scale twin) */
     const char *only=getenv("TRIAL_HEAP_TWO");
+    /* CLAUDE 2026-12-25 (lane R7C): TRIAL_HEAP_TWO=lite: lite's 48 MiB input alone (TWO_L: lite's split guard runs, at
+     * 1, 2 and 4 threads), with the count of the guard's mappings; build.sh heap's negative control (HP_G2_EXTRA) */
+    if(only && !strcmp(only,"lite")) {
+        bad=two_blocks_p(TWO_N,1,0); /* no policy: only draws TWO_N's input, so that TWO_L's is the default run's */
+        bad|=two_blocks_p(TWO_L,B4_PJM_LITE,B4_PJM_LITE);
+        printf("trial_heap: guard mappings counted: %lu\n",(unsigned long)atomic_load(&hp_gmaps));
+        printf("trial_heap: %s\n",bad?"FAIL":"lite's two-block frame encoded within b4_encode_heap (threads 1, 2, 4; same frame) and decoded within b4_decode_heap (threads 1-4)");
+        return bad;
+    }
     if(only && !strcmp(only,"only")) {
         bad=two_blocks(TWO_N) | two_blocks(TWO_L); /* CLAUDE 2026-12-24 (lane T): sizes passed, TWO_L added */
         printf("trial_heap: %s\n",bad?"FAIL":"every two-block frame encoded within b4_encode_heap (threads 1, 2, 4; same frame) and decoded within b4_decode_heap (threads 1-4)");
@@ -171,6 +183,7 @@ int main(int argc,char **argv) {
         bad|=one(base?base+1:argv[a],y,(size_t)len);
         free(y);
     }
+    printf("trial_heap: guard mappings counted: %lu\n",(unsigned long)atomic_load(&hp_gmaps)); /* CLAUDE 2026-12-25 (lane R7C) */
     printf("trial_heap: %s\n",bad?"FAIL":"every B4_TRIAL, B4_P4J and PJM-policy frame within b4_encode_heap (threads 1, 2, "
            "4), one byte less refused; every B4_P4J and PJM-policy frame decoded within b4_decode_heap");
     return bad;

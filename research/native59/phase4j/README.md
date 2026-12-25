@@ -436,6 +436,9 @@ fast -4.9% (A/A +1.4% / +0.6%). Probes and logs in `probes-dw/`.
 
 The twelve specialised decoders in `model/pjm.c` now start on a 64-byte boundary (`PJM_DEC_ALIGN`;
 `-DPJM_DEC_ALIGN_BYTES=0` restores the old placement), so edits in frame.c, sort.c or inverse.c no longer move them.
+[CLAUDE 2026-12-25 (lane R7C): exactly: edits elsewhere no longer change each decoder's start address modulo 64.
+They still move the decoders by multiples of 64 bytes, so the address modulo 128 (this host's cache line) and the 16
+KiB page can change, and the decoders' relative order is not guaranteed by the toolchain. See lanes/R7C.md.]
 Same frames, same instructions; on a quiet machine no measurable change in cycles (within +-0.2% of p4j-r6fix,
 auto +0.5% with A/A +0.3%). The lane's own route (cheaper per-run work in the lite and fast decoders) stopped at its
 gate: runs and length steps are 15.5% of lite's model decode cycles. Tools, proofs and logs: `probes-dr/`; report
@@ -463,6 +466,22 @@ exactly the 12 functions the lanes changed.
 Development rows, not timing (two bench.py sessions at one thread and two 4T sessions, opposite orders, A/A arm;
 CHANGES.md "Lane R7"): one thread, p4j-r6fix -> p4j-r7, encode / decode cycles per input byte: lite 89.36 / 72.50 ->
 88.24 / 68.94 (-1.25% / -4.92%), mix 105.92 / 95.41 -> 104.69 / 91.31 (-1.15% / -4.29%), fast 119.76 / 124.28 ->
-118.61 / 120.53 (-0.97% / -3.02%); same bytes, same peaks. Fast against codec 18 at one thread, 30 files: decode
+118.61 / 120.53 (-0.97% / -3.02%); same bytes; same data peaks [CLAUDE 2026-12-25 (lane R7C): was "same peaks". The
+encoder's ru_maxrss rose by 16-48 KiB on 23 of the 30 files and the encoder preset maxima by one to three 16 KiB
+pages: these are pages of the program's image, not data (p4j-r7's __text is 17.2 KiB larger than p4j-r6fix's: GT
++4.2 KiB, DW +13.3 KiB, and every size change moves page boundaries under the code and tables the encoder reads).
+Attribution by lane, and as far as it goes by function, in lanes/R7C.md; p4j-r7c takes back one of them (1T preset
+maxima +16 KiB over p4j-r6fix, was +32). ROUND7.md's "no preset's maximum peak higher" is broken in its letter by
+them; the owner rules on them]. Fast against codec 18 at one thread, 30 files: decode
 -3.35%, encode -4.58%. Four threads (sums of per-file medians): encode lite 3.46 -> 3.40 s (GT), mix and fast within
 the A/A spread. The official numbers come from the quiet session that follows this lane.
+
+## Lane R7C (round 7 cleanup): alignment kept at 64, guard heap counted, lite 4T peak -64 KiB, walk mode 1 covered
+
+CLAUDE 2026-12-25 (lane R7C). Report `.../native-perf-20261217/lanes/R7C.md`; change record `CHANGES.md`, section
+"Lane R7C". Same frames as p4j-r7 (policies 7-12, threads 1-16). PJM_DEC_ALIGN_BYTES stays 64: 128 (with or without an
+order file that puts the decoders first) was no faster at one thread and added 16-32 KiB of image pages to every
+decoder preset maximum. heap_check now counts frame.c's direct mappings too, with a negative control that must fail.
+gt_wt_prep() maps its two sample buffers as one (lite 4T peak on the 32-64 MiB rule-8 inputs +96 KiB over p4j-r6fix,
+was +160 KiB; no measured speed cost). walk1_test.c reaches the one-thread walk's mode 1 under every policy. The
+encoder's remaining image-page rises are attributed in R7C.md for the owner. Development rows, not timing.

@@ -1700,6 +1700,13 @@ PJM_INLINE int seg_decode_group(const Tables *S, Seg *g, int cnt, const int pres
  * A fixed alignment makes the decoders' loop placement independent of the rest of the program: a lane's change
  * elsewhere no longer moves the decoders' cycles. The value was chosen by measurement (lanes/DR.md, step 0). Same
  * instructions and same bytes for any value; 0 = no attribute (the base's placement). */
+/* [CLAUDE 2026-12-25 (lane R7C): what is fixed is each decoder's start address modulo PJM_DEC_ALIGN_BYTES, nothing
+ * more. Its address modulo a larger power of two (this host's cache line is 128 bytes, hw.cachelinesize), the 16 KiB
+ * text page it falls on, its neighbours and the decoders' relative order are not fixed: the toolchain does not
+ * guarantee the order of functions within the object or in the link, and an edit elsewhere still shifts the decoders
+ * by multiples of PJM_DEC_ALIGN_BYTES (R7C's 64-byte smaller gt_wt_prep()/gt_wt_free() moved dec_mix from 0 to 64 mod
+ * 128 and dec_fast from 64 to 0). So "no longer moves the decoders' cycles" means: no longer moves their loops within
+ * a 64-byte line. R7C tried 128 and 128 with an ld64 order file (lanes/R7C.md, alignment).] */
 #ifndef PJM_DEC_ALIGN_BYTES
 #define PJM_DEC_ALIGN_BYTES 64
 #endif

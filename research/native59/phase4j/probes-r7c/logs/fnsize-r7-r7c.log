@@ -1,0 +1,4 @@
+_gt_wt_free                          228 ->     180      -48
+_plan_encode                        9072 ->    9068       -4
+_rule_place                          248 ->     236      -12
+__text 316308 -> 316244 (-64 bytes, -0.1 KiB)

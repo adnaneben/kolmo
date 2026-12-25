@@ -3088,3 +3088,77 @@ A/A spread.
 |---|---|
 | `probes-r7/` (new) | hunkcmp.sh + hunkall.sh, mkstage.sh, fncmp_np.py + fnsteps.sh, mkjson.py (bench/codecs.d/p4j-r7.json), stack_chain.sh + pw_r7.py + stack_r7.py (stacking), r7diff.py (differential), tsan_r7.sh, vab_r7.sh, threads_r7.sh, lcpanel_r7.sh, peaks_r7.sh + peaks_d1_r7.py, headlines.sh, peaksum.py, peak1_r7.sh + peak1_stages.sh, proofs_r7.sh; logs |
 | `CHANGES.md`, `README.md` | lanes DA and EP folded in (recorded, not merged), this section, README "Round 7 merged" |
+
+## Lane R7C, 2026-12-25: round-7 cleanup (alignment kept at 64, nits, heap accounting, peaks, walk mode 1)
+
+CLAUDE 2026-12-25 (lane R7C). Branch `claude/p4j-r7c` (local, not pushed), start `claude/p4j-r7` (29e8d929). Report
+with all tables: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/R7C.md`. Same frames as
+p4j-r7 for every policy and thread count (proofs below). Bench binary `bench/bin/p4j-r7c` (`CLI_NAMES=r7c sh build.sh
+cli`), arms `bench/codecs.d/p4j-r7c.json` (p4j-r7c-runs .. -auto, the A/A copy p4j-r7c-aa-*, and the two rejected
+alignment candidates p4j-r7c-a128-* and p4j-r7c-a128o-*).
+
+**1. Alignment (R7-verify-review F1): kept at 64.** This host's cache line is 128 bytes (hw.cachelinesize). Candidates
+built from the same sources: `-DPJM_DEC_ALIGN_BYTES=128`, and 128 plus an ld64 order file (`probes-r7c/dec.order`)
+that puts the twelve decoders first in __text (the toolchain allows it; static symbols included). Speed: two 1T bench.py
+sessions (BENCH_REPS=3, 30 files, opposite orders, A/A arm last, load1 1.1-1.6): 128 against 64 on decode, runs -0.13 /
+-0.04%, lite +0.06 / -0.09%, mix +0.11 / -0.03%, fast +0.05 / -0.43%, strong +0.00 / +0.27%, auto -0.30 / -0.13%
+(A/A -0.11 / -0.01, +0.10 / +0.13, -0.34 / +0.21, +0.03 / -0.17, -0.06 / +0.02, -0.21 / +0.01): no measurable
+difference (strong's +0.27% in session 2 is outside that session's A/A, under 0.6%, and not confirmed by session 1).
+Pages: 128 adds one or two 16 KiB pages to the 1T decoder's ru_maxrss on 178 of 180 cells (30 files x policies 7-12,
+max of two alternated decodes) and raises every preset maximum by 16-32 KiB; with the order file +64-96 KiB. The rule
+("no 16 KiB text page added to any preset's decoder footprint") fails, so 64 stays. The wording is now exact (pjm.c
+above PJM_DEC_ALIGN_BYTES, README "Lane DR"): what is fixed is each decoder's start address modulo 64; the address
+modulo 128, the page and the relative order are not, and the toolchain does not guarantee the order (R7C's own 64-byte
+smaller frame.c moved dec_mix from 0 to 64 mod 128 and dec_fast from 64 to 0).
+
+**2. Record nits.** inverse.c: lane S's mw_size piece counts restated for OFF 11 / SMAX 13 (2,048-4,095 rulers below
+32 MiB, 4,096-16,384 rulers of 8,192 rows from 32 MiB to B4_MAX); the DW prefetch figure "-35 to -50%" is now the
+measured "-31 to -48%" (owid_co2.db -31 / -39%; R7-verify-review F3). frame.c: GtWt.split removed (set, never read;
+F5). README "Round 7 merged": "same peaks" replaced by the encoder's +16-48 KiB ru_maxrss rises (image pages), left to
+the owner. probes-r7/vab_r7.sh: check, tiny and asan record vab's own exit status (was tail's; F7), re-run once.
+
+**3. Heap accounting.** frame.c's direct mappings (g2_alloc()'s G2Mem and gt_table_alloc()'s rule-7 table, 1.15 MiB
+together) go through new hooks P4J_G2_MAP / P4J_G2_UNMAP (defaults: the same mmap / munmap calls, so the CLI's machine
+code does not change), and heap_check.c counts them like every other mapping (trial_heap prints "guard mappings
+counted: N", the heap target requires N > 0). Negative control: `trial_heap_trip` (heap_check with 1 GiB added to every
+guard mapping) must FAIL on the lite two-block input; build.sh heap requires that failure. No cost: the hooks are
+macros, and only the test build defines them.
+
+**4. Peaks.** Lite's 4T encoder on the 32-64 MiB rule-8 inputs (gt_r8_u32_u16_64M, quiet machine, six alternated runs,
+ru_maxrss median): p4j-r6fix 256,672 KiB, +GT and p4j-r7 256,832 (+160 KiB; verify-frames measured +0.7 MiB at load 6),
+p4j-r7c 256,768 (+96). Attribution: +64 KiB the whole's trial's second buffer (buf2, 2s = 512 KiB, malloc'd and kept
+resident after its free), recovered here: gt_wt_prep() takes buf and buf2 as one mapped buffer of 6s, unmapped at once
+(same bytes, same heap term); +64 KiB the team's concurrency (rules 1-7, rule 7's table and the whole's two sorts at
+once; a scratch build running the team on one thread is +32 KiB, but that gives up GT's -1.9% lite 4T encode, so it is
+not made); +32 KiB image pages. Speed of the change: 4T lite, two sessions in opposite orders, r7 against r7c -0.15 /
++0.38% (A/A +0.05 / -0.08%), the three guard files r7c +0.14 / +0.13 / +0.47% and +0.32 / -0.42 / -0.09%: no
+measured cost. Encoder ru_maxrss along the chain (1T, 30 files x 6 policies, min of two alternated runs): +GT up 16-48
+KiB on 151 cells, +DW up on 145, +DR up on 91, +EN down on 97, R7C down on 160; p4j-r6fix -> p4j-r7 +16-64 KiB on 179
+cells, -> p4j-r7c +16-48 KiB on 152; 1T preset maxima r6fix +32 KiB in p4j-r7, +16 KiB in p4j-r7c. These are pages of
+the program's image: __TEXT grows by one 16 KiB page at +DW (mask_walk +13.6 KB), __const (PJM_TB, 23.6 KB) moves
+across a page boundary at +GT, and the executed functions' spans account for 72 of 180 cell steps at +GT and 97 at +DW;
+the later steps (DR's padding, EN -640 B, R7C -64 B) change no executed function's page span yet move most cells by a
+page, so they are sub-function boundary effects (no page-touch tracer works on this host). Not recoverable by a
+same-frames change at no speed cost except by layout luck, so written up for the owner (R7C.md, peaks).
+
+**5. Coverage: walk mode 1 under policies 8-12.** New test `walk1_test.c` (build.sh target `walk1`, not in the default,
+about 2.5 minutes): a 20 MiB input of random bytes with sparse 8-byte tokens (1 position in 96) packs to one block of
+16 rows at 94-95.5% for every policy 7-12; decoded through b4_unpack_ex() with the input release (the CLI's path) the
+frame length is held, so j_fusable() refuses the fused links and the one-thread walk takes mode 1; the test requires
+mode 1 accepted for every policy (and mode 4 on the unreleased 1T decode for 8-12), exact decodes at 1T released, 1T and
+4T, and 23 damaged frames per policy refused, mode 1 among the refusals. No test-scale frame can reach mode 1 (it needs
+more than 2^24 rows, and J_BIG and the 2^24 modulus are not scaled), so the test runs at normal scale.
+
+**Proofs** (probes-r7c/proofs_r7c.sh; logs in probes-r7c/logs/): listed in R7C.md section "Proofs" and in the
+follow-up commit that adds their logs.
+
+| file | status |
+|---|---|
+| `frame.c` | GtWt.split removed; gt_wt_prep()/gt_wt_free(): buf and buf2 one mapping of 6s; P4J_G2_MAP / P4J_G2_UNMAP hooks for G2Mem and the rule-7 table (defaults unchanged) |
+| `inverse.c` | comments only: piece counts, the DW prefetch range |
+| `model/pjm.c` | comment only: what PJM_DEC_ALIGN fixes (value stays 64) |
+| `heap_check.c`, `trial_heap.c`, `build.sh` | guard mappings counted; negative control trial_heap_trip; TRIAL_HEAP_TWO=lite; target walk1 |
+| `walk1_test.c` (new) | walk mode 1 under policies 7-12 |
+| `probes-r7/vab_r7.sh` | exit statuses of check, tiny, asan |
+| `probes-r7c/` (new) | session.sh + chain.sh + benchsum.py (bench sessions), mkcand.sh + dec.order (alignment candidates), decplace.py, peaks.py + pksum.py (per-run peaks), memab.sh, stagesum.py, fnsize.py + fnstages.sh, straddle.py, encfuncs.sh + textpages.py (executed functions' pages), proofs_r7c.sh; logs |
+| `CHANGES.md`, `README.md` | this section; README "Lane DR" wording, "Round 7 merged" peaks, "Lane R7C" |

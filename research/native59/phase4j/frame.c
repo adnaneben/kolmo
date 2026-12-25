@@ -39,7 +39,9 @@ static void write32(uint8_t *p,uint32_t x) {
  * can release large buffers by munmap without a size table (plan/ROUND6.md, lane M1 step 2: "no stale pages"). M1
  * owns the bodies this round; the call sites stay where they are. Decoder allocations, the small fixed ones and lane
  * RF's rg_alloc() (an mmap already) are not routed through them. Same bytes, same heap, same order of calls.
- * [CLAUDE 2026-12-24 (lane R6): rg_alloc() is gone; lane G2's guard maps its table by g2_alloc(), also not via fz_*.] */
+ * [CLAUDE 2026-12-24 (lane R6): rg_alloc() is gone; lane G2's guard maps its table by g2_alloc(), also not via fz_*.]
+ * [CLAUDE 2026-12-25 (lane R7C): g2_alloc() and lane GT's gt_table_alloc() now map through P4J_G2_MAP (still not fz_*),
+ * which heap_check.c counts.] */
 /* CLAUDE 2026-12-24 (lane M1) M1-2: NO STALE PAGES, as sort.c's sx_alloc(): an encoder buffer of FZ_MAP bytes or more
  * (1 MiB) is an anonymous mapping (zero pages: fz_calloc()'s contract holds) and fz_free() unmaps it with the byte
  * count every call site passes (lane P0). Why: a freed large block stays resident in the macOS allocator's cache and is
@@ -814,18 +816,27 @@ static void *gt_table_alloc(void) { return malloc(sizeof(uint32_t)<<G2_BITS); }
 static void gt_table_free(void *t) { free(t); }
 #else
 #include <sys/mman.h>
+/* CLAUDE 2026-12-25 (lane R7C): the guard's two mappings (G2Mem, 0.65 MiB, and the team's rule-7 table, 512 KiB) go
+ * through P4J_G2_MAP / P4J_G2_UNMAP, which are mmap and munmap with the same arguments as before unless a test
+ * predefines them: heap_check.c does, so that `build.sh heap` (trial_heap's lite inputs of 32-64 MiB) counts these
+ * 1.15 MiB against b4_encode_heap() like every other byte of the encoder (lanes/R7-verify-review.md F4; until now they
+ * were the one uncounted part of the guard). The codec's machine code is unchanged (lanes/R7C.md). */
+#ifndef P4J_G2_MAP
+#define P4J_G2_MAP(len) mmap(NULL,(len),PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0)
+#define P4J_G2_UNMAP(p,len) munmap((p),(len))
+#endif
 static G2Mem *g2_alloc(void) {
-    void *p=mmap(NULL,sizeof(G2Mem),PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
+    void *p=P4J_G2_MAP(sizeof(G2Mem)); /* CLAUDE 2026-12-25 (lane R7C): P4J_G2_MAP (was mmap directly) */
     return p==MAP_FAILED?NULL:p;
 }
-static void g2_free(G2Mem *m) { munmap(m,sizeof(G2Mem)); }
+static void g2_free(G2Mem *m) { P4J_G2_UNMAP(m,sizeof(G2Mem)); } /* CLAUDE 2026-12-25 (lane R7C): was munmap */
 /* CLAUDE 2026-12-25 (lane GT): rule 7's own table for the thread team (gt_rules(); 512 KiB, the size of G2Mem.t), an
  * anonymous mapping released at once, as g2_alloc()'s */
 static void *gt_table_alloc(void) {
-    void *p=mmap(NULL,sizeof(uint32_t)<<G2_BITS,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
+    void *p=P4J_G2_MAP(sizeof(uint32_t)<<G2_BITS); /* CLAUDE 2026-12-25 (lane R7C): P4J_G2_MAP (was mmap directly) */
     return p==MAP_FAILED?NULL:p;
 }
-static void gt_table_free(void *t) { munmap(t,sizeof(uint32_t)<<G2_BITS); }
+static void gt_table_free(void *t) { P4J_G2_UNMAP(t,sizeof(uint32_t)<<G2_BITS); } /* CLAUDE 2026-12-25 (lane R7C) */
 #endif
 static G2Mem g2_spare;
 static pthread_mutex_t g2_spare_mu=PTHREAD_MUTEX_INITIALIZER;
@@ -943,11 +954,17 @@ typedef struct {
     int32_t *order,*order2;      /* the two sorts' orders (4s + 4 each) */
     unsigned s,k,len,cost,d;
     Stats st;
-    int try_diff,try_run,maybe_flat,split,sorts;
+    int try_diff,try_run,maybe_flat,sorts; /* CLAUDE 2026-12-25 (lane R7C): `split` removed: set by gt_wt_prep(), never read
+                                            * (lanes/R7-verify-review.md F5) */
 } GtWt;
+/* CLAUDE 2026-12-25 (lane R7C): buf and buf2 are ONE buffer of 6s bytes (buf2 = buf + 4s), an anonymous mapping for
+ * the guard's sample (s = 256 KiB at 32-64 MiB: 1.5 MiB >= FZ_MAP), unmapped at once by gt_wt_free(). Was: buf2 a
+ * malloc of 2s = 512 KiB, which the allocator kept resident after the free, so lite's encoder peak at 2+ threads on
+ * the rule-8 inputs of 32-64 MiB was about 64 KiB higher than with this (lanes/R7C.md, peaks; R7-verify-frames nit 1).
+ * Same bytes in the same places of the sample's work, same total (the guard's heap term counts 4s + 2s). */
 static void gt_wt_free(GtWt *t) {
-    fz_free(t->buf,4*(size_t)t->s); fz_free(t->order,4*(size_t)t->s+4);
-    fz_free(t->buf2,2*(size_t)t->s); fz_free(t->order2,4*(size_t)t->s+4);
+    fz_free(t->buf,6*(size_t)t->s); fz_free(t->order,4*(size_t)t->s+4); /* CLAUDE 2026-12-25 (lane R7C): 6s (was 4s) */
+    fz_free(t->order2,4*(size_t)t->s+4); /* CLAUDE 2026-12-25 (lane R7C): buf2 is inside buf (was its own fz_free) */
 }
 /* 1: ready for the tasks (t->sorts of them: 0, 1 or 2); 0: memory could not be had (nothing to free) */
 static int gt_wt_prep(GtWt *t,Block *b) {
@@ -957,9 +974,10 @@ static int gt_wt_prep(GtWt *t,Block *b) {
     b->method=COLUMN; b->lag=0; b->flat=0;
     unsigned s=trial_sample_capped(n),k=TRIAL_CHUNKS,len=s/k;
     t->s=s; t->k=k; t->len=len;
-    t->buf=fz_alloc(4*(size_t)s); t->order=fz_alloc(4*(size_t)s+4);
-    t->buf2=fz_alloc(2*(size_t)s); t->order2=fz_alloc(4*(size_t)s+4);
-    if(!t->buf || !t->order || !t->buf2 || !t->order2) { gt_wt_free(t); memset(t,0,sizeof *t); return 0; }
+    /* CLAUDE 2026-12-25 (lane R7C): one buffer of 6s (see gt_wt_free()); was fz_alloc(4s) and fz_alloc(2s) */
+    t->buf=fz_alloc(6*(size_t)s); t->order=fz_alloc(4*(size_t)s+4);
+    t->buf2=t->buf?t->buf+4*(size_t)s:NULL; t->order2=fz_alloc(4*(size_t)s+4);
+    if(!t->buf || !t->order || !t->order2) { gt_wt_free(t); memset(t,0,sizeof *t); return 0; }
     uint8_t *smp=t->buf,*v=t->buf+s;
     for(unsigned c=0;c<k;c++) {
         unsigned at=(unsigned)((uint64_t)(2*c+1)*n/(2*k))-len/2;
@@ -970,7 +988,6 @@ static int gt_wt_prep(GtWt *t,Block *b) {
     t->try_diff=(uint64_t)t->st.ed[t->st.best_lag]*32<=(uint64_t)t->st.eraw*31;
     t->try_run=(uint64_t)t->st.same*2>=s;
     t->maybe_flat=(uint64_t)t->st.o0*32>=(uint64_t)s*31;
-    t->split=1;
     if(!t->try_diff && !t->try_run && !t->maybe_flat) return 1; /* nothing sorted */
     t->sorts=1;
     if(t->try_diff) {
