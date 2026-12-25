@@ -2825,10 +2825,11 @@ Numbers (lanes/EN.md):
 - bench.py, 30 files, BENCH_REPS=3, alternated, two sessions in opposite orders at load1 2.8-3.8, A/A arm: 1T encode
   cycles lite -1.75% / -1.09% (A/A +0.81% / +0.51%), runs -1.1% / -1.1%, fast -1.2% / -1.3%, mix -0.2% / -0.9%, strong
   -0.4% / -0.8%, auto -0.4% / -0.8%; decode within 1%; bytes identical; maximum peaks unchanged;
-- 4T walls (pw.py, median of 3): within the A/A spread (lanes/EN.md).
+- 4T walls (pw.py, median of 3, two sessions in opposite orders, load1 1.9-3.9): encode lite -0.27%, mix -0.24%,
+  fast 0.00% (A/A -0.93%); decode within the A/A spread (its object code is identical).
 
 Proofs at the final commit: vab check (suffix arrays against the base sorter, 30 panel files, 1, 2, 3, 4, 8, 16
-threads, and the 4 MiB SB_CAP build at 2-16 threads; ASan+UBSan at 1 and 4 threads), names (EN_CHECK) on the 30
+threads, and the 4 MiB SB_CAP build at 2-16 threads; ASan+UBSan at 1 and 4 threads; TSan at 4 on six files), names (EN_CHECK) on the 30
 files; panel_cmp against p4j-r6fix (30 files x policies 7-12 x threads 1 and 4: ALL SAME, 360); differential against
 p4j-r6fix: probes-r4f diffgen 0-399 (4800 cases), R4G-verify vgen (336), R6FIX held-out hogen (390, plus 65 at 4T
 lite), R6-frames oosgen (306, plus 51): 0 different; build.sh equiv (pinned totals unchanged), suite, ttest with

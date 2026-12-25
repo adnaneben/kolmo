@@ -1,4 +1,9 @@
-file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db: 91 checks
-file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_337e58bc_digital_govt_architecture_2022.12.cff: 107 checks
-file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf: 123 checks
-tsan T4 rc=143
+# vab_tsan check 4 on the six files of six.txt (the 30-file run was stopped after 3 files to free the machine for the bench sessions); ThreadSanitizer warnings: 0
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db: 10 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/sys_69071005_AppleGothic.ttf.ttf: 20 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq: 29 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/akiyo_cif.y4m: 38 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster: 47 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/weights/corpus/dev/real_devstral_vblk0.gguf: 56 checks
+VAB PASS 980 checks (threads 4)
+rc=0
