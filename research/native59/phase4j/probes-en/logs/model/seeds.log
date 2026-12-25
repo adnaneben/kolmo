@@ -1,0 +1,2 @@
+ok seeds: 4000 small (0..4096 bytes) and 64 large (131072..400000 bytes), 5 presets each, 108937345 bytes in, 34695510 out
+PASS

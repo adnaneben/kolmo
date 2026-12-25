@@ -440,3 +440,12 @@ Same frames, same instructions; on a quiet machine no measurable change in cycle
 auto +0.5% with A/A +0.3%). The lane's own route (cheaper per-run work in the lite and fast decoders) stopped at its
 gate: runs and length steps are 15.5% of lite's model decode cycles. Tools, proofs and logs: `probes-dr/`; report
 `native-perf-20261217/lanes/DR.md`; CHANGES.md "Lane DR".
+
+## Round 7 lane EN: LMS-substring naming fused into the first induction (one thread, same frames)
+
+CLAUDE 2026-12-25 (lane EN). Report `.../native-perf-20261217/lanes/EN.md`; change record `CHANGES.md`, section "Lane
+EN". sort.c only: on one thread the byte level's first induction marks where neighbouring LMS substrings differ
+(difference bits, after eSAIS: Bingmann, Fischer and Osipov 2013/2016), and the naming loop reads those bits instead
+of the text. Same suffix arrays, same names, same frames (policies 7-12 at 1 and 4 threads); only `sort_bytes`'s
+object code changes. One-thread sort about -2% on six large files; 1T lite encode cycles -1.75% / -1.09% in two
+bench.py sessions (A/A +0.81% / +0.51%). Development rows, not timing.

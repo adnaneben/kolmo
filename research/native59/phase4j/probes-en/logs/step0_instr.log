@@ -1,0 +1,7 @@
+owid_co2.db              n= 21450752 base  182.7 i/B  ceiling(nt)  -6.91  v1 +11.90  v3 +11.74 i/B
+sys_69071005_AppleGothic n= 15253080 base  226.6 i/B  ceiling(nt)  -8.38  v1 +11.59  v3  +9.69 i/B
+SRR835775.fastq          n= 22877790 base  190.2 i/B  ceiling(nt)  -6.43  v1 +14.01  v3 +12.58 i/B
+akiyo_cif.y4m            n= 33554432 base  174.2 i/B  ceiling(nt)  -5.23  v1 +14.92  v3 +14.01 i/B
+webster                  n= 33554432 base  211.2 i/B  ceiling(nt)  -6.19  v1 +12.68  v3 +10.88 i/B
+real_devstral_vblk0.gguf n= 33554432 base  211.3 i/B  ceiling(nt) -11.04  v1 +11.13  v3  +9.57 i/B
+ALL                      n=160244918 base  198.1 i/B  ceiling(nt)  -7.35  v1 +12.80  v3 +11.51 i/B (sums)

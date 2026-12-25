@@ -1,0 +1,38 @@
+# load 11:57:00 1.91 1.56 1.74
+# 4T session rev start 2026-12-25T11:57:00Z load 1.91 1.56 1.74
+T=4 container__kennedy-xls done
+T=4 tar__canterbury done
+T=4 exe__ooffice-x86 done
+T=4 kv_small_1k.db done
+T=4 users_noindex_16k.db done
+T=4 pdf_4c38192a_hold_highway.7.ttf done
+T=4 genomics__srr835775 done
+T=4 img8__hubble done
+T=4 log__loghub-16k done
+T=4 log__loghub-1m done
+T=4 loghub_all.log done
+T=4 audio__esc50-1-100032 done
+T=4 csv__energy-130col-16k done
+T=4 owid_energy.snappy_v2_nodict.parquet done
+T=4 code__flac-c-16k done
+T=4 xml__silesia-xml-1m done
+T=4 numeric__population-i64 done
+T=4 weights__bf16-10mb done
+T=4 ooffice done
+T=4 owid_co2.db done
+T=4 pdf_337e58bc_digital_govt_architecture_2 done
+# load 11:58:00 1.89 1.61 1.75
+T=4 sys_69071005_AppleGothic.ttf.ttf done
+T=4 SRR835775.fastq done
+T=4 p07_ectl_search_loupe@2x.giflib.gif done
+T=4 corpus-grp3.bzip2.zip done
+T=4 real-brew-test.mp3 done
+T=4 akiyo_cif.y4m done
+T=4 owid_co2.uncompressed.feather done
+# load 11:59:00 2.10 1.72 1.78
+T=4 webster done
+T=4 real_devstral_vblk0.gguf done
+# 4T session rev end 2026-12-25T11:59:33Z load 2.51 1.86 1.83
+session4t.sh: line 28: 39514 Terminated: 15          ( while :; do
+    echo "# load $(date -u +%T) $(uptime | sed 's/.*load averages*: //')"; sleep 60;
+done )
