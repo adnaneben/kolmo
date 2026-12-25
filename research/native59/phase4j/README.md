@@ -421,3 +421,13 @@ Dekker pair on every ISA).
 | `frame.c` | lite_keep_one_pre_t(), gt_rules(), gt_may_diff(), the GtWt pieces of trial_body(); g2_scan()/g2_keep() split into parts; j_enc_split_t(); plan_encode()'s call and guard heap term |
 | `copy.h` | pre_ring_help()'s store of ready[s]; comments corrected |
 | `probes-gt/` | gtime.c, gtcheck.c, gtdiff.py, ringstress.c, ringvar.sh, x4.sh, pw4gt.py, base_proofs.sh; logs |
+
+## Lane DW (round 7): the one-thread inverse walk prefetches
+
+CLAUDE 2026-12-25 (lane DW). Report `.../native-perf-20261217/lanes/DW.md`; change record `CHANGES.md`, section "Lane
+DW"; branch `claude/p4j-dw`. No format change, same frames. inverse.c only: the one-thread multi-start walk (lane S's
+mask_walk(), lane SF's pool) steps 64 chains instead of 32 and prefetches each chain's next link entry one round
+ahead (group / software-pipelined prefetching, Chen et al. 2007; Kocberber et al. 2015), with chunks of 8 KiB + 256
+and rulers twice as far apart so that the walk's heap stays below the base's for every size. Two or more threads:
+the base's machine code. Development rows (two sessions, both orders, loaded machine): one-thread decode lite -7.1%,
+fast -4.9% (A/A +1.4% / +0.6%). Probes and logs in `probes-dw/`.

@@ -418,6 +418,11 @@ walks while the frame is held, so it is fused only when z is at most the output 
 (`j_links_pass()`). Two or more threads: the two-phase decoder of lane U, unchanged. So the one-thread peak is about
 max(z + model + scratch, n + scratch + the walk's heap) for a fused block, which the rule keeps at or below lane U's
 max(z + model + m, n + scratch + the walk's heap); measured per file in lanes/D1.md.
+CLAUDE 2026-12-25 (lane DW): no format change. The one-thread walk's heap, b4_inverse_heap(n, 1), is smaller (the walk
+of lane DW: 64 lanes, chunks of 8 KiB + 256, rulers twice as far apart): 670,772 bytes at 2 MiB, 795,876 at 32 MiB,
+990,500 at 64 MiB (were 746,276 / 907,828 / 1,202,484), never above the old figure; so its one-thread term in
+`b4_decode_heap()` and the right-hand side of the fusion rule above shrink by as much. The smallest fusable column is unchanged
+(2 MiB), and on the 30-file panel the same 62 blocks fuse. b4_inverse_heap(n, T) for T >= 2 is unchanged.
 
 ## Lane P (Claude 2026-12-18): encoder only, no format change
 

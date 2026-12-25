@@ -1,0 +1,6 @@
++ cc -std=c11 -Wall -Wextra -Wno-unused-function -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j/verify-r6-review/ring_check.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ring_san
++ cc -std=c11 -Wall -Wextra -Wno-unused-function -O1 -g -fsanitize=thread -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/src /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/research/native59/phase4j/verify-r6-review/ring_check.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ring_tsan
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ring_san
+ring_check: 220 cases, 1540 ring runs compared, failures 0
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-2/build/p4j/r6review/ring_tsan
+ring_check: 220 cases, 1540 ring runs compared, failures 0

@@ -2839,3 +2839,48 @@ seq_cst store compiles to the same instruction as the release store (STLR), so t
 |---|---|
 | `frame.c`, `copy.h` | changed (above) |
 | `probes-gt/` (new) | gtime.c (guard stage times), gtcheck.c (guard against version 3.2 at 1-16 threads), gtdiff.py (guard sets differential), ringstress.c (verify:R6FIX's, with the timed waits classified), ringvar.sh and x4.sh (ring knobs, 4T instructions), pw4gt.py (4T walls), base_proofs.sh; logs/ |
+
+## Lane DW, 2026-12-25 (round 7): the one-thread walk prefetches the next row's entry (same frames)
+
+CLAUDE 2026-12-25 (lane DW). Report `.../native-perf-20261217/lanes/DW.md`; plan `plan/ROUND7.md` section 3 "Lane DW"
+and section 4 (column DW). Base `claude/p4j-r6fix` b56dd3a4; branch `claude/p4j-dw`. Frames byte-identical to the
+base; only the one-thread inverse walk (lane S's mask_walk(), lane SF's no-fallback pool) changes. Background: the
+walk steps 32 independent LF chains (Burrows and Wheeler 1994) round-robin, each step one dependent load of a row's
+link entry, a pointer chase over the whole column; lane S's walk saturates at 32 lanes because the out-of-order
+window, not the lane count, bounds the misses in flight. A software prefetch of each chain's next element one round
+ahead is the group / software-pipelined prefetching of Chen, Ailamaki, Gibbons and Mowry ("Improving hash join
+performance through prefetching", ACM TODS 2007) and the interleaved chains of Kocberber, Falsafi and Grot
+("Asynchronous memory access chaining", VLDB 2015), applied to the ruling-set walk of Karkkainen, Kempa and Puglisi
+(DCC 2012) and Reid-Miller (SPAA 1994).
+
+1. **inverse.c** (only): `mw_pf()` (new) and mw_run()'s full-width round (MW_ROUND): after a lane computes its next
+   row r, a prefetch of r's link entry (32-bit links: map + r; compact links: byte 3r of the packed entries; the wide
+   mode is not prefetched); the lane loads it one round (MW_LANES steps) later. `MW_LANES` 32 -> 64, `MW_C` 16 KiB +
+   128 -> 8 KiB + 256 (the pool, MW_LANES + 2 chunks, keeps its bytes), `MW_OFF` 12 -> 11 and `MW_SMAX` 12 -> 13
+   (rulers twice as far apart: half the piece records), `MW_ST` = 16 (new; mw_steal()'s smallest room and its share of
+   mw_size()'s fragment table, was the literal 32). Rows visited, output and verdicts are lane S / SF's (a prefetch
+   never faults and changes no value; the walk's argument in the code comment is unchanged). b4_inverse_heap(n, 1)
+   is at or below the base's for every n (61,920 bytes less at the least; 2 MiB 670,772 vs 746,276 bytes); two or
+   more threads: unchanged (b4_inverse_heap(n, T > 1) and the ruling-set walk of lane R4 are not touched).
+2. **probes-dw/** (new): step 0 (dw_walk.h: the walk with knobs; dwbench.c: base and variant on the same links;
+   step0.sh), heapcmp.c, walkdiff.c (the walk differential on lane D1's boundary columns), build.sh, tests.sh,
+   threads.sh, dwdiff.py, lite_sets.sh, lcpanel.sh, review_tests.sh, peaks.sh / peaks_dw.py, bench_dw.sh,
+   benchsum_dw.py, mkjson.py; logs in probes-dw/logs.
+3. Cross-block overlap (ROUND7 (b)) not built: block k's walk heap beside block k+1's model state would raise the
+   one-thread decoder peak of lite webster (the panel's lite maximum) above the base + 16 KiB (lanes/DW.md).
+
+Proofs (logs in probes-dw/logs; details in lanes/DW.md): panel_cmp vs p4j-r6fix, policies 7-12, threads 1 and 4: ALL
+SAME (360); diffgen 0-399 + vgen (28): 5,136 cases, frames identical, decoded exactly; lite's oos (51) and held-out (65)
+sets: frames equal to R6FIX's rows (232/232), same at 1 and 4 threads, exact; equiv part 6 15,549,277 / 7,005,801, part
+5 26,335,271; suite, ttest (transform_big), heap (trial_heap 1/2/4, exheap) pass; damage under ASan+UBSan line for
+line lane D1's (37,878 + 22,401 walk input refused, damage_rows 0 accepted); model/test.sh 13/13; pjtest_links 12/12;
+round-6 review tests (links, sa, ring, guard, fuzz default/compact/ts) pass; walk differential on lane D1's boundary
+columns (walkdiff.c, 1,813 cases at full size, 1,175 + 1,175 under ASan+UBSan) and S review's inv_diff (497 runs): 0
+differences in verdict or output; panel link differential: 62 fused blocks in both trees, logs identical; exact
+decodes at 1, 2, 3, 4, 8, 16 threads of p4j-r6fix / r4g / sf frames (3,240); every function but mask_walk and
+b4_inverse_heap compiles to the base's instructions (4T decoder unchanged); decoder peaks within the A/A spread, walk
+heap below the base's for every n and row count.
+Bench (bench.py BENCH_REPS=3, two sessions, both orders, A/A arm; load1 7-35, NOT quiet): one-thread decode lite
+85.26 -> 79.20 c/B (-7.1%, A/A +1.4%), fast 153.14 -> 145.70 (-4.9%, A/A +0.6%), mix -6.7%, strong -3.9%, auto -5.9%,
+runs -9.2%; -1,631 Mc lite and -2,004 Mc fast over the 30 files (targets -390 / -335); same bytes; encode unchanged
+within A/A. The figure at quiet load is left to the official timing.

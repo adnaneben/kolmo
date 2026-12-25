@@ -419,21 +419,33 @@ static RSize rule_size(int n,int threads,int count) {
  * pieces of about 2^s rows each up to 16 MiB; 4,096 rows per piece above); MW_LANES lanes; chunks of MW_C bytes (NOT
  * a multiple of 16 KiB: see mask_walk()). The test-scale build (P4J_TEST_SCALE) uses small chunks and a low MW_MIN so
  * that the tests reach this walk, its chunk changes and its pool with small inputs. */
+/* CLAUDE 2026-12-25 (lane DW): MW_C = 8 KiB + 256 (was 16 KiB + 128), MW_OFF 11 (was 12), MW_SMAX 13 (was 12),
+ * MW_LANES 64 (was 32), and MW_ST (new, was the literal 32). Why: the walk now prefetches (mw_pf(), "THE PREFETCHING
+ * ROUND" at mw_run()), which pays only with more lanes than the core's window held before (lane DW's probe: 32 lanes
+ * with the prefetch -9 to -25% walk time, 64 lanes -35 to -48%; 64 lanes without it no gain; lanes/DW.md). The pool
+ * holds MW_LANES + 2 chunks ("Pool" below), so the chunk is halved to keep the pool's bytes; the fragment table then
+ * needs twice the records per byte, which the longer pieces pay for (one ruler per 2^s rows, s one larger: half the
+ * piece records), and mw_steal()'s smallest room is MW_C / MW_ST = MW_C / 16 (was MW_C / 32), which keeps its share
+ * of the fragment table at 16 (2 MW_LANES + 2) records, as before. b4_inverse_heap(n, 1) is not above the base's for
+ * any n (probes-dw/heapcmp.c, every n from 1 to B4_MAX). Chunks of 8 KiB + 256 put 64 consecutive chunks at 64
+ * different offsets modulo 16 KiB (8448 = 33 x 256, and 33 is odd), so the lanes' write streams do not share L1 sets
+ * (lane S's reason for 16 KiB + 128). Any values give the same bytes. */
 #ifdef P4J_TEST_SCALE
 enum { MW_C=256+64, MW_MIN=1<<12, MW_SMIN=2 };
 #else
-enum { MW_C=(1<<14)+128, MW_MIN=1<<21, MW_SMIN=6 };
+enum { MW_C=(1<<13)+256, MW_MIN=1<<21, MW_SMIN=6 };
 #endif
+enum { MW_ST=16 };
 /* MW_OFF, MW_SMAX, MW_LANES: chosen by inv_bench on webster prefixes of 1.5 to 33 MB (lanes/S.md); any values
- * give the same bytes */
+ * give the same bytes. CLAUDE 2026-12-25 (lane DW): now by lane DW's dwbench (above). */
 #ifndef MW_OFF
-#define MW_OFF 12
+#define MW_OFF 11
 #endif
 #ifndef MW_SMAX
-#define MW_SMAX 12
+#define MW_SMAX 13
 #endif
 #ifndef MW_LANES
-#define MW_LANES 32
+#define MW_LANES 64
 #endif
 /* CLAUDE 2026-12-19 (lane S): MFrag, MSize, mw_size(): a fragment of a piece in a chunk, and the walk's sizes.
  * CLAUDE 2026-12-23 (lane SF): the check walks no longer take chunks (their bytes go to one sink chunk, see
@@ -460,8 +472,9 @@ static MSize mw_size(int n,int count) {
      * full: a chunk (nchunk) or a room from mw_steal() (only once the output buffer's chunks are all taken: less than
      * MW_LANES chunks' room is then free in the lanes' rooms, plus the pool's MW_LANES + 2, and every room it hands
      * out is a disjoint part of that, at least MW_C / 32: at most 32 (2 MW_LANES + 2) of them). Too few would only
-     * send the block to the chains (mw_frag() sets abort). */
-    z.maxfrag=(int)z.nchunk+z.np+1+32*(2*MW_LANES+2);
+     * send the block to the chains (mw_frag() sets abort). CLAUDE 2026-12-25 (lane DW): MW_ST for 32: rooms of at
+     * least MW_C / MW_ST, at most MW_ST (2 MW_LANES + 2) of them. */
+    z.maxfrag=(int)z.nchunk+z.np+1+MW_ST*(2*MW_LANES+2); /* CLAUDE 2026-12-25 (lane DW): MW_ST (was 32) */
     /* CLAUDE 2026-12-23 (lane SF): + MW_C for the check walks' sink */
     z.bytes=(z.nchunk-z.nco+1)*MW_C+(size_t)z.nsub*3*sizeof(uint32_t)+(size_t)z.np*sizeof(uint32_t)+
             (size_t)z.maxfrag*sizeof(MFrag)+64;
@@ -664,10 +677,13 @@ static int rule_walk(Jobs *j,int threads) {
  * row: no load and no false hit; the piece that starts at ruler r has the slot r >> s (row 0 the last slot). (A first
  * version used the rulers r = 0 (mod 2^s) and a second compare r == primary: 7% slower walk, lanes/S.md: the walk is
  * bound by how many lanes' steps fit in the core's window, so every instruction per step counts.) MW_LANES = 32 lanes walk the pieces in
+ * [CLAUDE 2026-12-25 (lane DW): 64 lanes now, with a prefetch: "THE PREFETCHING ROUND" at mw_run(); chunks of 8 KiB
+ * + 256, see MW_C]
  * lockstep, each taking the next piece when its own ends. The bytes go, as in rule_walk(), into chunks of the output
  * buffer (filled downwards), then the pieces are ranked from piece 0 (row 0, position n), the buffer is copied into
  * the dead links and every piece is copied to its text position. The chunk size MW_C = 16 KiB + 128 makes the lanes'
- * write positions differ modulo 16 KiB.
+ * write positions differ modulo 16 KiB. [CLAUDE 2026-12-25 (lane DW): now 8 KiB + 256, which does the same for 64
+ * lanes; see MW_C.]
  *
  * Same verdict as the chains: the result is accepted only if the pieces form ONE path from row 0 (position n) to the
  * primary row (position 0) through every ruler, of total length n. Such a path visits n + 1 distinct rows, that is
@@ -754,7 +770,7 @@ static void mw_frag(MWalk *W,uint8_t *lo,int sub,uint32_t t0,uint32_t len) {
 /* CLAUDE 2026-12-23 (lane SF): mw_steal(): room for a ruler lane whose chunk is full once the output buffer's chunks
  * are all taken: the free room [lo, ptr) a retired ruler lane left (whole), else the lower half of the largest free
  * room [lo, ptr) another ruler lane holds (that lane fills its room downwards from ptr, so it keeps the upper half),
- * if that half is at least MW_C / 32 bytes; 0 if neither is there. Why: without it, the lanes' partly filled chunks
+ * if that half is at least MW_C / 32 bytes [CLAUDE 2026-12-25 (lane DW): MW_C / MW_ST]; 0 if neither is there. Why: without it, the lanes' partly filled chunks
  * near the end of the walk sent about 20 lanes to the pool (20 chunks of 16 KiB + 128 freshly touched, about 0.3 MiB
  * of decode memory on tar__canterbury, lanes/SF.md), while the output buffer still had that much room in other or
  * retired lanes' chunks. Lanes [0, keep) are the ones already kept in this round of mw_run()'s bookkeeping, lanes
@@ -770,7 +786,7 @@ static int mw_steal(MWalk *W,uint8_t **lo,uint8_t *const *ptr,int keep,int from,
         if(v>=lanes) break;
         if(lo[v]!=W->sink && (size_t)(ptr[v]-lo[v])>most) { most=(size_t)(ptr[v]-lo[v]); best=v; }
     }
-    if(best<0 || most/2<MW_C/32) return 0;
+    if(best<0 || most/2<MW_C/MW_ST) return 0; /* CLAUDE 2026-12-25 (lane DW): MW_ST (was 32) */
     *nlo=lo[best]; *nhi=lo[best]+most/2;
     lo[best]+=most/2;
     return 1;
@@ -808,6 +824,28 @@ INV_INLINE uint32_t mw_visit(const Jobs *j,const uint32_t *map,const uint8_t *pk
     uint32_t first=starts[c];
     return first+(((v>>8)-first)&(MOD-1))+1;
 }
+/* CLAUDE 2026-12-25 (lane DW): THE PREFETCHING ROUND. Lane S's full-width round steps MW_LANES independent chains
+ * in lockstep; each step's load of the row's link entry is a likely cache miss (the links are 4n bytes, or 3n
+ * compact), and the next row of a lane is known only when that load returns. Before, the core could overlap only the
+ * misses of the steps its out-of-order window held at once: about 32 lanes' steps (lanes/S.md: the walk saturated at
+ * 32-48 lanes; lanes/H.md step 4). Now each lane, right after computing its next row r, issues a software prefetch of
+ * r's entry (mw_pf()); the lane loads that entry one round later, MW_LANES lane steps on, by which time the line is
+ * usually in the cache, so the step no longer waits and the misses in flight are no longer bounded by the window.
+ * This is group / software-pipelined prefetching (Chen, Ailamaki, Gibbons and Mowry, "Improving hash join performance
+ * through prefetching", ACM TODS 32(3), 2007) and asynchronous memory access chaining (Kocberber, Falsafi and Grot,
+ * VLDB 2015), applied to lane S's multi-start inversion (Karkkainen, Kempa and Puglisi, DCC 2012) whose ruling set
+ * (Reid-Miller, SPAA 1994) gives thousands of independent chains. Measured (probes-dw/dwbench.c, one thread, the
+ * same links; lanes/DW.md step 0): 64 lanes with the prefetch -35 to -50% walk time on webster's compact column,
+ * the 20.7 MB and 17.4 MB columns of lite webster and fastq, and the 16 MB owid_co2.db column; 64 lanes without it
+ * no gain, 32 lanes with it -9 to -25%. A prefetch is a hint: it never faults and changes no value, so the rows
+ * visited, the bytes written and the verdicts are exactly lane S / SF's (the argument below is unchanged). Only the
+ * 32-bit and compact entries are prefetched (wide mode, mode 2, derives the byte from a table and is left as it was).
+ * Lane SF's periodic columns (7 i mod 256, i < P, repeated) walk slower with more lanes, as SF found for 32 against
+ * 8: pmod128 at 24 MiB about +10-20% (lanes/DW.md); no panel column is of that kind. */
+INV_INLINE void mw_pf(const uint32_t *map,const uint8_t *pk,uint32_t r,const int mode) {
+    if(mode==3) __builtin_prefetch(pk+(((uint64_t)r*INV_W)>>3),0,3); /* inv_entry()'s 4-byte load (3r: INV_W = 24) */
+    else if(mode!=2) __builtin_prefetch(map+r,0,3);
+}
 INV_INLINE void mw_run(Jobs *j,MWalk *W,const int mode) {
     uint32_t row[MW_LANES],t0[MW_LANES];
     uint8_t *ptr[MW_LANES],*lo[MW_LANES],*ph[MW_LANES];
@@ -842,7 +880,20 @@ INV_INLINE void mw_run(Jobs *j,MWalk *W,const int mode) {
             const uint32_t prim=W->prim,mask=W->mask;
             /* unrolled for the 32-bit links; not for compact links (mode 3), where the unrolled loop measured about
              * 4% slower than the rolled one (inv_bench, webster 41 MB; lanes/S.md) */
-#define MW_ROUND(UNROLL)             while(t<common) {                 uint32_t hit=0;                 const size_t t1=t+1;                 UNROLL                 for(int i=0;i<MW_LANES;i++) {                     const uint32_t r=mw_visit(j,map,pk,chk,starts,row[i],ptr[i]-t1,mode);                     row[i]=r;                     hit=(r^prim)&mask?hit:1u;                 }                 t=t1;                 if(hit) break;             }
+#define MW_ROUND(UNROLL) \
+            while(t<common) { \
+                uint32_t hit=0; \
+                const size_t t1=t+1; \
+                UNROLL \
+                for(int i=0;i<MW_LANES;i++) { \
+                    const uint32_t r=mw_visit(j,map,pk,chk,starts,row[i],ptr[i]-t1,mode); \
+                    row[i]=r; \
+                    mw_pf(map,pk,r,mode); /* CLAUDE 2026-12-25 (lane DW): "THE PREFETCHING ROUND" above */ \
+                    hit=(r^prim)&mask?hit:1u; \
+                } \
+                t=t1; \
+                if(hit) break; \
+            }
 #if defined(__clang__)
             if(mode==3) { MW_ROUND(_Pragma("clang loop unroll(disable)")) }
             else { MW_ROUND(_Pragma("clang loop unroll(full)")) }
@@ -870,7 +921,8 @@ INV_INLINE void mw_run(Jobs *j,MWalk *W,const int mode) {
                 if(s<0) {
                     live=0; W->rul-=!chk;
                     /* CLAUDE 2026-12-23 (lane SF): a retired ruler lane's free room, for mw_steal() */
-                    if(!chk && (size_t)(ptr[i]-lo[i])>=MW_C/32 && W->nfree<MW_LANES) {
+                    /* CLAUDE 2026-12-25 (lane DW): MW_ST (was 32) */
+                    if(!chk && (size_t)(ptr[i]-lo[i])>=MW_C/MW_ST && W->nfree<MW_LANES) {
                         W->flo[W->nfree]=lo[i]; W->fhi[W->nfree]=ptr[i]; W->nfree++;
                     }
                 }
