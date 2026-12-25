@@ -449,3 +449,20 @@ EN". sort.c only: on one thread the byte level's first induction marks where nei
 of the text. Same suffix arrays, same names, same frames (policies 7-12 at 1 and 4 threads); only `sort_bytes`'s
 object code changes. One-thread sort about -2% on six large files; 1T lite encode cycles -1.75% / -1.09% in two
 bench.py sessions (A/A +0.81% / +0.51%). Development rows, not timing.
+
+## Round 7 merged: lanes GT (guard on the team), DW (walk prefetch), DR (decoder placement) and EN (LMS naming); EP and DA recorded (lane R7)
+
+CLAUDE 2026-12-25 (lane R7). Report `.../native-perf-20261217/lanes/R7.md`; change record `CHANGES.md`, sections "Lane
+GT", "Lane DW", "Lane DR", "Lane EN", "Lane DA", "Lane EP", "Lane R7". Start `claude/p4j-r6fix` (b56dd3a4). Merged in
+plan order: GT, DW, DR, EN (one merge commit each; only CHANGES.md and README.md conflicted). EP and DA failed their
+step 0 and changed no codec file: recorded, not merged (their probes stay on their branches). No new frame or stream
+version, no decoder format change: frames byte-identical to p4j-r6fix for policies 7-12 at 1, 2, 3, 4, 8 and 16
+threads on the panel. The four lanes' code files are disjoint; the machine code of p4j-r7 differs from p4j-r6fix in
+exactly the 12 functions the lanes changed.
+
+Development rows, not timing (two bench.py sessions at one thread and two 4T sessions, opposite orders, A/A arm;
+CHANGES.md "Lane R7"): one thread, p4j-r6fix -> p4j-r7, encode / decode cycles per input byte: lite 89.36 / 72.50 ->
+88.24 / 68.94 (-1.25% / -4.92%), mix 105.92 / 95.41 -> 104.69 / 91.31 (-1.15% / -4.29%), fast 119.76 / 124.28 ->
+118.61 / 120.53 (-0.97% / -3.02%); same bytes, same peaks. Fast against codec 18 at one thread, 30 files: decode
+-3.35%, encode -4.58%. Four threads (sums of per-file medians): encode lite 3.46 -> 3.40 s (GT), mix and fast within
+the A/A spread. The official numbers come from the quiet session that follows this lane.

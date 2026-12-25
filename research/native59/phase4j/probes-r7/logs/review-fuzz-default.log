@@ -1,0 +1,21 @@
+start 2026-12-25T13:59:12Z load 29.37 28.18 19.14: sh /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/fuzz.sh /private/tmp/claude-501/s/022577916842/scratchpad/r7/basetree/research/native59/phase4j default
++ cc -std=c11 -O2 -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/gen.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/frame.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/sort.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/inverse.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/model/pjm.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/gen
++ cc -std=c11 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -Wno-unused-function -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/fdec.c -DR6_COVER /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/fdec_r6
++ cc -std=c11 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -Wno-unused-function -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/basetree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/fdec.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/fdec_base
++ rm -f '/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/frames/f*.bin'
++ /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/gen /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/frames 20261225 20 3000 40000 300000 2300000 3600000 6000000
+gen: 216 seed frames, 2538 mutated frames in /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/frames
++ p1=27870
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/fdec_r6 /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/frames
++ p2=27871
++ r1=0
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/fdec_base /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/default/frames
++ r2=0
++ wait 27870
++ wait 27871
++ set +x
+fdec: 2754 files, heap failures 0, double releases 0, slow 0
+fdec: 2754 files, heap failures 0, double releases 0, slow 0
+PASS default:    11016 decodes identical (r6 vs base); accepted 864
+modes agree
+rc=0 end 2026-12-25T14:03:18Z load 27.11 27.45 21.06

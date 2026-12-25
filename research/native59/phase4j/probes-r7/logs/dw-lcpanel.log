@@ -1,0 +1,5 @@
+start 2026-12-25T15:04:03Z load 9.12 10.63 11.66: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/research/native59/phase4j/probes-r7/lcpanel_r7.sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/research/native59/phase4j/probes-r7/logs
+new: lines      180 not-ok 0 blocks 62 DIFFER 0
+base: lines      180 not-ok 0 blocks 62 DIFFER 0
+LCPANEL SAME
+rc=0 end 2026-12-25T15:08:17Z load 6.11 8.06 10.23

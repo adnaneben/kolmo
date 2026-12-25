@@ -3041,3 +3041,50 @@ came within the step-0 window. The slot goes to lane EN.
 |---|---|
 | `probes-ep/` (new) | ep_core.inc, ep_probe.c, eptest.c, build.sh |
 | everything else | unchanged |
+
+## Lane R7, 2026-12-25: integration of round 7 (lanes GT, DW, DR, EN merged, in that order; EP and DA recorded)
+
+CLAUDE 2026-12-25 (lane R7). Branch `claude/p4j-r7` (local, not pushed). Start `claude/p4j-r6fix` (b56dd3a4; plan/
+ROUND7.md sections 5 and 8.1, order EP, GT, DW, DA, DR, EN). Report with all tables: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/
+native-perf-20261217/lanes/R7.md`. Merges, one commit each: GT `1b63e081` (claude/p4j-gt 20b358d6; no conflict, the
+tree equals lane GT's), DW `f6418f45` (claude/p4j-dw 9dd38606), DR `ebcd4411` (claude/p4j-dr ab8f6067; partial lane,
+merged for its proven step 0: same frames, same instructions, the twelve specialised decoders 64-byte aligned), EN
+`162a474c` (claude/p4j-en 831395ed). EP (abfaf76e) and DA (dc904117): every step failed its gate and neither changed a
+codec file, so they are recorded, not merged; their CHANGES sections are folded in above. The only textual conflicts
+were the appended sections of this file and README.md (kept, in merge order). Each merge applied exactly the lane's
+hunk bodies (probes-r7/hunkall.sh, logs/hunkcmp.log); the machine code of every function a lane changed equals the
+lane's own binary and nothing else moved apart from alignment padding (probes-r7/fnsteps.sh, logs/fnsteps.log: GT 9
+encoder functions, DW mask_walk and b4_inverse_heap, DR none, EN sort_bytes). No lane was left out for breaking another
+and no merge needed a code change; this lane adds only `probes-r7/` and these records. The command line built from
+this commit has the same text as bench/bin/p4j-r7 (sha256 72e6f8cf...).
+
+**Stacking** (development rows, not timing; probes-r7/stack_chain.sh under the final-session lock, 12:45-13:45Z): one
+thread, bench.py BENCH_REPS=3, 30 files, arms alternated, two sessions in opposite orders, load1 1.1-2.3, A/A within
+0.33% encode / 0.14% decode pooled. p4j-r6fix -> +GT -> +DW -> +DR -> +EN, pooled: lite decode -4.92% (DW -5.05%),
+encode -1.25% (EN -1.22%); mix decode -4.29%, encode -1.15%; fast decode -3.02%, encode -0.97%. Same bytes everywhere;
+peaks unchanged (lite 141.5 / 120.6 MiB, mix and fast 214.3 / 160.9-161.3 MiB). Decoder lanes (section 5 step 5): DA
+alone = base, DR alone +0.03 / -0.04 / +0.18%, DW alone -4.83 / -3.69 / -2.68%, DW + DR -4.64 / -4.08 / -3.01% (lite /
+mix / fast): the stack is within 0.3% of the best single lane on lite (+0.20%) and better on mix and fast, so all are
+kept. Four threads (probes-r7/pw_r7.py, median of 5 per file, two sessions, load1 2.4-5.0): encode lite 3.46 -> 3.40 s
+(-2.0%, GT -1.9%; A/A -0.29%), mix and fast and every decode within the A/A spread (0.7%). Codec 18 at one thread, 30
+files: fast decode 120.53 vs 124.71 c/B (-3.35%; -3.10 / -3.61%), encode -4.58%; on 29 files (without the zip) fast is
+still slower (+2.26% decode, +2.51% encode).
+
+**Proofs** (logs in probes-r7/logs/; R7.md section 4): equiv (pinned totals 26,335,271 / 15,549,277 / 7,005,801 in
+every build), suite, ttest, heap, damage (37,878 + 22,401 refused, damage_rows 0 accepted, no sanitizer report),
+model/test.sh 13 of 13; panel_cmp p4j-r6fix vs p4j-r7, policies 7-12 at 1, 2, 3, 4, 8, 16 threads ALL SAME 1,080, and
+each stage binary at 1 and 4 threads ALL SAME 360; old frames (p4j-r6p0, p4j-r4g, p4j-sf) decoded at 1-16 threads
+3,240 of 3,240 exact; differential (probes-r7/r7diff.py, policies 7-12, threads 1 and 4): diffgen 0-400 + vgen 5,136
+cases and the r6fix guard sets + xgen 862 cases, 0 failing; lane GT's gtdiff on 449 guard inputs 0 FAIL; lane DW's
+walkdiff 1,813 cases 0 fails, heapcmp no rise (55,376 cases 0 differ), lcpanel 62 fused blocks SAME; review suite
+(links, sa, ring, guard, fuzz default/compact/ts) 0 failures; TSan at 4, 8, 16 threads 48 runs 0 warnings; lane EN's
+vab names check PASS at 1-16 threads. Per-file peaks (30 files, policies 7-12, 1T and 4T; R7.md section 4.1):
+encoder outputs identical, no file above +1 MiB (largest +128 KiB), but the preset maxima rise by 16-48 KiB (text
+pages: __text +17.2 KiB, GT +4.2, DW +13.3; open for the owner); 1T decoder maxima fall 0.09-0.14 MiB (DW), small files
+rise by exactly one 16 KiB page (byte-exact reruns, probes-r7/peak1_stages.sh), at DW's limit; 4T decoder within the
+A/A spread.
+
+| file | status |
+|---|---|
+| `probes-r7/` (new) | hunkcmp.sh + hunkall.sh, mkstage.sh, fncmp_np.py + fnsteps.sh, mkjson.py (bench/codecs.d/p4j-r7.json), stack_chain.sh + pw_r7.py + stack_r7.py (stacking), r7diff.py (differential), tsan_r7.sh, vab_r7.sh, threads_r7.sh, lcpanel_r7.sh, peaks_r7.sh + peaks_d1_r7.py, headlines.sh, peaksum.py, peak1_r7.sh + peak1_stages.sh, proofs_r7.sh; logs |
+| `CHANGES.md`, `README.md` | lanes DA and EP folded in (recorded, not merged), this section, README "Round 7 merged" |

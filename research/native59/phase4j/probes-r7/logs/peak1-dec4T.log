@@ -1,0 +1,21 @@
+# sys_69071005_AppleGothic.ttf.ttf p8 T=4 K=5 load { 2.16 2.07 2.81 }
+p4j-r6fix      rss 79376 KiB fp 78688 KiB ok ok ok ok ok
+p4j-r6fix-aa   rss 79408 KiB fp 78720 KiB ok ok ok ok ok
+p4j-r7         rss 79344 KiB fp 78688 KiB ok ok ok ok ok
+p4j-r7-s1      rss 79344 KiB fp 78656 KiB ok ok ok ok ok
+p4j-r7-s2      rss 79392 KiB fp 78720 KiB ok ok ok ok ok
+p4j-r7-s3      rss 79360 KiB fp 78672 KiB ok ok ok ok ok
+# users_noindex_16k.db p11 T=4 K=5 load { 2.63 2.17 2.84 }
+p4j-r6fix      rss 29264 KiB fp 28512 KiB ok ok ok ok ok
+p4j-r6fix-aa   rss 29264 KiB fp 28512 KiB ok ok ok ok ok
+p4j-r7         rss 29248 KiB fp 28544 KiB ok ok ok ok ok
+p4j-r7-s1      rss 29248 KiB fp 28528 KiB ok ok ok ok ok
+p4j-r7-s2      rss 29232 KiB fp 28528 KiB ok ok ok ok ok
+p4j-r7-s3      rss 29248 KiB fp 28528 KiB ok ok ok ok ok
+# container__kennedy-xls p11 T=4 K=5 load { 2.58 2.17 2.83 }
+p4j-r6fix      rss 9104 KiB fp 8320 KiB ok ok ok ok ok
+p4j-r6fix-aa   rss 9120 KiB fp 8336 KiB ok ok ok ok ok
+p4j-r7         rss 9072 KiB fp 8336 KiB ok ok ok ok ok
+p4j-r7-s1      rss 9088 KiB fp 8336 KiB ok ok ok ok ok
+p4j-r7-s2      rss 9072 KiB fp 8336 KiB ok ok ok ok ok
+p4j-r7-s3      rss 9088 KiB fp 8336 KiB ok ok ok ok ok
