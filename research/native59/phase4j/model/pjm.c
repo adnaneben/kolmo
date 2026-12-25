@@ -1689,10 +1689,30 @@ PJM_INLINE int seg_decode_group(const Tables *S, Seg *g, int cnt, const int pres
     return 0;
 }
 
+/* CLAUDE 2026-12-25 (lane DR, step 0): PJM_DEC_ALIGN, the start address of every specialised DECODER (dec_* and
+ * dec_*_lp / dec_*_lc below) aligned to PJM_DEC_ALIGN_BYTES. Why: the program is linked from cli.c, frame.c, sort.c,
+ * inverse.c and pjm.c in that order, and Clang places these functions at 4-byte granularity, so every byte added to
+ * frame.c, sort.c or inverse.c (the guard, the ring, the walk's mode 4) moved the decoders' loops to another offset
+ * within their 64-byte lines. p4j-rf had dec_fast at 0 and dec_mix at 16 mod 64; p4j-r6fix has them at 4 and 20.
+ * The machine code of dec_mix and dec_fast is the same instruction for instruction in p4j-rf, p4j-d1 and p4j-r6fix
+ * (lanes/DR.md, otool), yet R6FIX-verify measured the one-thread decode of mix +0.97% and fast +0.41% against p4j-rf,
+ * most of it on a file whose decode path did not change at all (devstral, unfused: mix +1.8% at +0.01% instructions).
+ * A fixed alignment makes the decoders' loop placement independent of the rest of the program: a lane's change
+ * elsewhere no longer moves the decoders' cycles. The value was chosen by measurement (lanes/DR.md, step 0). Same
+ * instructions and same bytes for any value; 0 = no attribute (the base's placement). */
+#ifndef PJM_DEC_ALIGN_BYTES
+#define PJM_DEC_ALIGN_BYTES 64
+#endif
+#if (defined(__GNUC__) || defined(__clang__)) && PJM_DEC_ALIGN_BYTES > 0
+#define PJM_DEC_ALIGN __attribute__((aligned(PJM_DEC_ALIGN_BYTES)))
+#else
+#define PJM_DEC_ALIGN
+#endif
 /* One specialised, separately compiled copy per preset and direction. */
+/* CLAUDE 2026-12-25 (lane DR, step 0): + PJM_DEC_ALIGN on the decoder (see above); the encoder is unchanged */
 #define PJM_SPECIALISE(enc_name, dec_name, preset)                                                       \
     static PJM_NOINLINE int enc_name(const Tables *S, Seg *g) { return seg_encode(S, g, preset); }     \
-    static PJM_NOINLINE int dec_name(const Tables *S, Seg *g, int cnt) { return seg_decode_group(S, g, cnt, preset); }
+    static PJM_NOINLINE PJM_DEC_ALIGN int dec_name(const Tables *S, Seg *g, int cnt) { return seg_decode_group(S, g, cnt, preset); }
 PJM_SPECIALISE(enc_lite, dec_lite, PJM_LITE)
 PJM_SPECIALISE(enc_mix, dec_mix, PJM_MIX)
 PJM_SPECIALISE(enc_fast, dec_fast, PJM_FAST)
@@ -1709,9 +1729,10 @@ PJM_INLINE int seg_decode_links(const Tables *S, SegL *gp, const int preset, con
     *gp = one;
     return r < 0 ? -1 : 0;
 }
+/* CLAUDE 2026-12-25 (lane DR, step 0): + PJM_DEC_ALIGN (see PJM_SPECIALISE) */
 #define PJM_SPECIALISE_LINKS(plain_name, compact_name, preset)                                                      \
-    static PJM_NOINLINE int plain_name(const Tables *S, SegL *g) { return seg_decode_links(S, g, preset, PJM_SINK_PLAIN); } \
-    static PJM_NOINLINE int compact_name(const Tables *S, SegL *g) { return seg_decode_links(S, g, preset, PJM_SINK_COMPACT); }
+    static PJM_NOINLINE PJM_DEC_ALIGN int plain_name(const Tables *S, SegL *g) { return seg_decode_links(S, g, preset, PJM_SINK_PLAIN); } \
+    static PJM_NOINLINE PJM_DEC_ALIGN int compact_name(const Tables *S, SegL *g) { return seg_decode_links(S, g, preset, PJM_SINK_COMPACT); }
 PJM_SPECIALISE_LINKS(dec_lite_lp, dec_lite_lc, PJM_LITE)
 PJM_SPECIALISE_LINKS(dec_mix_lp, dec_mix_lc, PJM_MIX)
 PJM_SPECIALISE_LINKS(dec_fast_lp, dec_fast_lc, PJM_FAST)

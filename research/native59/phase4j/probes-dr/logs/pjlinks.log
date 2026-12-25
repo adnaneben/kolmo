@@ -1,0 +1,27 @@
+start 2026-12-25T10:29:09Z load { 17.40 18.92 19.25 }
+seeds: rc=0 PASS; PJLINKS calls 20320 checked 20320 (compact 10160) rejected-both 0
+roundtrip: rc=0 PASS; PJLINKS calls 210 checked 210 (compact 105) rejected-both 0
+corrupt: rc=0 PASS; PJLINKS calls 9886 checked 1 (compact 0) rejected-both 9885
+seg-segments: rc=0 PASS; PJLINKS calls 373740 checked 15000 (compact 7500) rejected-both 358740
+seg-seeds: rc=0 PASS; PJLINKS calls 10640 checked 10640 (compact 5320) rejected-both 0
+seg-corrupt: rc=0 PASS; PJLINKS calls 9885 checked 22 (compact 8) rejected-both 9863
+san-seeds: rc=0 PASS; PJLINKS calls 20320 checked 20320 (compact 10160) rejected-both 0
+san-corrupt: rc=0 PASS; PJLINKS calls 9886 checked 1 (compact 0) rejected-both 9885
+san-seg-segments: rc=0 PASS; PJLINKS calls 130990 checked 5000 (compact 2500) rejected-both 125990
+san-seg-seeds: rc=0 PASS; PJLINKS calls 5320 checked 5320 (compact 2660) rejected-both 0
+san-seg-corrupt: rc=0 PASS; PJLINKS calls 3294 checked 5 (compact 3) rejected-both 3289
+san-roundtrip: rc=0 PASS; PJLINKS calls 210 checked 210 (compact 105) rejected-both 0
+rc=0
+end 2026-12-25T10:48:16Z
+corrupt: PASS
+roundtrip: PASS
+san-corrupt: PASS
+san-roundtrip: PASS
+san-seeds: PASS
+san-seg-corrupt: PASS
+san-seg-seeds: PASS
+san-seg-segments: PASS
+seeds: PASS
+seg-corrupt: PASS
+seg-seeds: PASS
+seg-segments: PASS
