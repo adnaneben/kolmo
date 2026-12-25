@@ -2795,3 +2795,18 @@ of the fused path is caught.
 |---|---|
 | `frame.c`, `frame.h`, `copy.h`, `equiv_test.c` | changed (above) |
 | `probes-r6fix/` (new) | hogen.py, hodigests.py, hogen.sha256 (held-out); inputs3.py, featrun.py, feat3.c, feat4.c, guard3.c, modes.c, build_probe.sh (probes); oracle3.py, fit3.py, ana4.py, eval4.py, eval5.py, score.py (analysis); r6fdiff.py (differential); ringcount.c (ring counters, -DP4J_RING_COUNT); logs/ |
+
+## Lane DR (round 7): per-run work in the lite and fast decoders (CLAUDE 2026-12-25)
+
+Report: `native-perf-20261217/lanes/DR.md` (measurements, logs, what was tried and dropped).
+
+**Step 0 (R6FIX part 3, ROUND7.md 8.1): the decoders' placement is fixed** (model/pjm.c, `PJM_DEC_ALIGN`). The twelve
+specialised decoders (dec_lite .. dec_strong and the links decoders dec_*_lp / dec_*_lc) start on a 64-byte boundary
+(`__attribute__((aligned(64)))`; `-DPJM_DEC_ALIGN_BYTES=0` restores the old placement). Why: the command line is
+linked from cli.c, frame.c, sort.c, inverse.c and pjm.c, and Clang places functions at 4-byte granularity, so every
+change in frame.c, sort.c or inverse.c moved the decoders' loops within their cache lines (p4j-rf: dec_fast at 0 and
+dec_mix at 16 mod 64; p4j-r6fix: 4 and 20). Their machine code is the same instruction for instruction in p4j-rf,
+p4j-d1 and p4j-r6fix, yet the one-thread decode of mix measured +0.97% and fast +0.41% against p4j-rf
+(R6FIX-verify), most of it on devstral, a file whose decode path did not change (mix +1.8% at +0.01% instructions).
+Object code: every function, encoders included, equals p4j-r6fix's apart from alignment padding. Frames: the same
+by construction. Cycles: DR.md, step 0.
