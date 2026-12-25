@@ -644,8 +644,11 @@ static void g2_note(G2Mem *m,unsigned k,size_t q,unsigned b,unsigned f,unsigned 
     for(size_t r=a-ws;r<z-ws;r++) v[r]=v[r]<len?(uint8_t)len:v[r];
     if(len==G2_MAX) m->sat[k]|=(uint8_t)cls;
 }
-static void g2_scan(G2Mem *m,const uint8_t *x,size_t n) {
-    size_t h=n/2;
+/* CLAUDE 2026-12-25 (lane GT): g2_scan() is now g2_pos() (the probe windows' places, the first loop of g2_scan()) and
+ * g2_scan_from() (the rest), so that the guard's thread team (gt_rules(), below lite_keep_one()) can place the
+ * windows once and then run g2_scan_from() and rule 7's g2_scan8_t() at the same time. Same statements in the same
+ * order; g2_scan() = g2_pos() + g2_scan_from(). */
+static void g2_pos(G2Mem *m,const uint8_t *x,size_t n) {
     uint64_t seed=n;
     for(unsigned k=0;k<64;k++) seed=g2_mix(seed^ld64(x+(size_t)k*(n-8)/63));
     for(unsigned k=0;k<G2_K;k++) {
@@ -653,6 +656,9 @@ static void g2_scan(G2Mem *m,const uint8_t *x,size_t n) {
         size_t lo=(size_t)bin*n/16,hi=(size_t)(bin+1)*n/16,cell=(hi-lo)/G2_BIN;
         m->pos[k]=(uint32_t)(lo+(size_t)(k%G2_BIN)*cell+g2_mix(seed+k)%(cell-256-G2_W-G2_L));
     }
+}
+static void g2_scan_from(G2Mem *m,const uint8_t *x,size_t n) {
+    size_t h=n/2;
     for(unsigned k=0;k<G2_K;k++) for(unsigned w=0;w<G2_W;w++) {
         size_t q=m->pos[k]+w;
         uint64_t v=g2_hash(x+q);
@@ -683,6 +689,7 @@ static void g2_scan(G2Mem *m,const uint8_t *x,size_t n) {
         g2_note(m,k,q,g2_back(x,j,q),g2_fwd(x,n,j+G2_L,q+G2_L),cls);
     }
 }
+static __attribute__((unused)) void g2_scan(G2Mem *m,const uint8_t *x,size_t n) { g2_pos(m,x,n); g2_scan_from(m,x,n); } /* probes */
 /* log2(c) x 1024 by Mitchell's approximation, c >= 1 */
 static inline uint32_t g2_lg(uint32_t c) {
     unsigned e=31-(unsigned)__builtin_clz(c);
@@ -694,33 +701,42 @@ static inline uint32_t g2_lg(uint32_t c) {
  * exact 8-byte hit with j < q flags the entry OWN (bit 30: j in q's half) or FIRST (bit 31: q in the second half, j in
  * the first). Counted over the windows of the second half: f8 = entries with FIRST and no OWN, o8 = OWN and no FIRST.
  * It sees what the 12-gram scan cannot: records of 8-12 bytes shared by the halves (npyrev, lanes/R6FIX.md). */
-static void g2_scan8(G2Mem *m,const uint8_t *x,size_t n,G2Stat *st) {
+/* CLAUDE 2026-12-25 (lane GT): the table and the window places are now parameters (t, pos; were m->t and m->pos), so
+ * that the thread team can give rule 7 a table of its own while g2_scan_from() still uses m->t. g2_scan8(m, ...)
+ * passes m->t and m->pos: the serial path is unchanged. */
+static void g2_scan8_t(uint32_t *t,const uint32_t *pos,const uint8_t *x,size_t n,G2Stat *st) {
     size_t h=n/2;
-    memset(m->t,0,sizeof m->t);
+    memset(t,0,sizeof(uint32_t)<<G2_BITS);
     for(unsigned i=0;i<G2_P;i++) {
-        size_t q=m->pos[i/G2_W]+i%G2_W;
-        m->t[(uint32_t)((ld64(x+q)*UINT64_C(0x9E3779B97F4A7C15))>>(64-G2_BITS))]=i+1;
+        size_t q=pos[i/G2_W]+i%G2_W;
+        t[(uint32_t)((ld64(x+q)*UINT64_C(0x9E3779B97F4A7C15))>>(64-G2_BITS))]=i+1;
     }
     for(size_t j=0;j+G2_L<=n;j+=G2_S) {
         uint64_t key=ld64(x+j);
-        uint32_t *e=m->t+(uint32_t)((key*UINT64_C(0x9E3779B97F4A7C15))>>(64-G2_BITS));
+        uint32_t *e=t+(uint32_t)((key*UINT64_C(0x9E3779B97F4A7C15))>>(64-G2_BITS));
         if(!(*e&0x1ffffu)) continue;
         uint32_t i=(*e&0x1ffffu)-1;
-        size_t q=m->pos[i/G2_W]+i%G2_W;
+        size_t q=pos[i/G2_W]+i%G2_W;
         if(j>=q || ld64(x+q)!=key) continue;
         *e|=(j<h)==(q<h)?1u<<30:1u<<31;              /* j < q: other halves means j < h <= q */
     }
     unsigned f8=0,o8=0;
     for(uint32_t sl=0;sl<(1u<<G2_BITS);sl++) {
-        uint32_t e=m->t[sl];
-        if(!(e&0x1ffffu) || m->pos[((e&0x1ffffu)-1)/G2_W]<h) continue;
+        uint32_t e=t[sl];
+        if(!(e&0x1ffffu) || pos[((e&0x1ffffu)-1)/G2_W]<h) continue;
         f8+=(e>>30)==2; o8+=(e>>30)==1;
     }
     st->f8=f8; st->o8=o8;
 }
+static void g2_scan8(G2Mem *m,const uint8_t *x,size_t n,G2Stat *st) { g2_scan8_t(m->t,m->pos,x,n,st); }
 /* fixed-point ratio (a - b) / b x 65536 for a >= b, b >= 2^16 (every sum below is >= 2^16 x 1024 x 855) */
 static inline uint64_t g2_q16(uint64_t a,uint64_t b) { return a>b?(a-b)/(b>>16):0; }
-static int g2_keep(G2Mem *m,const uint8_t *x,size_t n,G2Stat *out) {
+/* CLAUDE 2026-12-25 (lane GT): g2_keep() is now three pieces with the same statements in the same order:
+ * g2_rules16() (g2_scan_from() and the cost sums of rules 1-6, after g2_pos()), g2_scan8() (rule 7) and g2_decide()
+ * (the answer). g2_keep() = g2_pos() + g2_rules16() + g2_scan8() + g2_decide(), as before; the thread team
+ * (gt_rules()) runs g2_rules16() and g2_scan8_t() at the same time on separate tables and separate G2Stat records,
+ * then copies rule 7's f8 and o8 into the first. */
+static void g2_rules16(G2Mem *m,const uint8_t *x,size_t n,G2Stat *stp) {
     G2Stat st; memset(&st,0,sizeof st);
     size_t h=n/2;
     uint16_t hist[256]; memset(hist,0,sizeof hist);
@@ -739,7 +755,7 @@ static int g2_keep(G2Mem *m,const uint8_t *x,size_t n,G2Stat *out) {
         }
         costh[l]=65536-sv;
     }
-    g2_scan(m,x,n);
+    g2_scan_from(m,x,n); /* CLAUDE 2026-12-25 (lane GT): g2_pos() is called by the caller; was g2_scan(m,x,n) */
     for(unsigned k=0;k<G2_K;k++) {
         const uint8_t *p=x+m->pos[k];
         uint32_t s=0;
@@ -764,8 +780,10 @@ static int g2_keep(G2Mem *m,const uint8_t *x,size_t n,G2Stat *out) {
             st.hone+=hf<ho?hf:ho;
         }
     }
-    g2_scan8(m,x,n,&st); /* CLAUDE 2026-12-25 (lane R6FIX): rule 7 */
-    if(out) *out=st;
+    *stp=st; /* CLAUDE 2026-12-25 (lane GT): f8 = o8 = 0 here; g2_scan8() (after it) or the team's merge sets them */
+}
+static int g2_decide(const G2Stat *stp) {
+    G2Stat st=*stp;
     unsigned all=0,late=0;
     for(unsigned b=0;b<16;b++) all+=st.o64[b];
     for(unsigned b=9;b<16;b++) late+=st.o64[b];
@@ -780,9 +798,20 @@ static int g2_keep(G2Mem *m,const uint8_t *x,size_t n,G2Stat *out) {
            (st.two*1000>=st.one*1025 && uest*10<=est*7) ||                               /* rule 6 */
            (st.f8>=64 && (uint64_t)st.f8*100>=85u*((uint64_t)st.f8+st.o8));              /* rule 7 */
 }
+static int g2_keep(G2Mem *m,const uint8_t *x,size_t n,G2Stat *out) {
+    G2Stat st; memset(&st,0,sizeof st);
+    g2_pos(m,x,n);
+    g2_rules16(m,x,n,&st);
+    g2_scan8(m,x,n,&st); /* CLAUDE 2026-12-25 (lane R6FIX): rule 7 */
+    if(out) *out=st;
+    return g2_decide(&st);
+}
 #if defined(_WIN32)
 static G2Mem *g2_alloc(void) { return calloc(1,sizeof(G2Mem)); }
 static void g2_free(G2Mem *m) { free(m); }
+/* CLAUDE 2026-12-25 (lane GT): rule 7's own table for the thread team (gt_rules(); 512 KiB, the size of G2Mem.t) */
+static void *gt_table_alloc(void) { return malloc(sizeof(uint32_t)<<G2_BITS); }
+static void gt_table_free(void *t) { free(t); }
 #else
 #include <sys/mman.h>
 static G2Mem *g2_alloc(void) {
@@ -790,6 +819,13 @@ static G2Mem *g2_alloc(void) {
     return p==MAP_FAILED?NULL:p;
 }
 static void g2_free(G2Mem *m) { munmap(m,sizeof(G2Mem)); }
+/* CLAUDE 2026-12-25 (lane GT): rule 7's own table for the thread team (gt_rules(); 512 KiB, the size of G2Mem.t), an
+ * anonymous mapping released at once, as g2_alloc()'s */
+static void *gt_table_alloc(void) {
+    void *p=mmap(NULL,sizeof(uint32_t)<<G2_BITS,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
+    return p==MAP_FAILED?NULL:p;
+}
+static void gt_table_free(void *t) { munmap(t,sizeof(uint32_t)<<G2_BITS); }
 #endif
 static G2Mem g2_spare;
 static pthread_mutex_t g2_spare_mu=PTHREAD_MUTEX_INITIALIZER;
@@ -817,6 +853,9 @@ static int lite_keep_one(const uint8_t *x,size_t n) { return lite_keep_one_stat(
  *  - tr_be32_34M (+61%), tr_add1_16_xray, xray1 and diffgen's mixes: the halves share nothing, but the WHOLE block's
  *    sampled trial picks DIFFERENCE (lag 8 or 2) where each half's trial picks COLUMN (or the reverse); the cut
  *    changes the block's mode, which no repeat count can see. Rule 8: the trials' modes must agree.
+ *    [CLAUDE 2026-12-25 (lane GT): that is version 3's wording. Version 3.2's rule 8 (the code below): keep only
+ *    when the whole's trial takes DIFFERENCE and NEITHER half's trial takes the same (method, lag); every other
+ *    outcome splits.]
  *  - parts_inter_52M (+8%), rel_fastq_seqonly_44M (+6.5%): shared content of low order-0 entropy (ACGT, digits);
  *    rule 1 weighs a literal 2^(H0 - 5), so it undercounts them. Rule 4: the same estimate with every literal 1.
  *  - short_del20, short_ins16: shared pieces of 13-40 bytes between edits; the scan finds one of 12 + d bytes only
@@ -846,17 +885,207 @@ static int lite_keep_one(const uint8_t *x,size_t n) { return lite_keep_one_stat(
  * and the trials depend only on the bytes. */
 typedef struct { unsigned method,lag; int flat,ok; } TrialPre;
 static void trial(Block *b);
-static int lite_keep_one_pre(const uint8_t *x,size_t n,TrialPre pre[2]) {
+/* CLAUDE 2026-12-25 (lane GT): THE GUARD'S TRIALS ONLY WHERE RULE 8 NEEDS THEM, AND ON THE THREAD TEAM (ROUND7.md
+ * section 8.1, lane GT step 1; lanes/R6FIX-verify.md section 5: lite's 4T encode +2.71% against p4j-r6, akiyo 0.49 s
+ * against 0.43). Version 3.2's answers are unchanged; what changes is which trials run, where, and when:
+ *  - Rule 8 keeps only when the WHOLE's trial takes DIFFERENCE. trial_body() can choose DIFFERENCE only when its
+ *    challenger test try_diff holds (ed[best_lag] x 32 <= eraw x 31 on its sample); gt_may_diff() computes exactly
+ *    that test (the same sample, the same stats(), nothing sorted). When it fails, rule 8 cannot keep, so the answer
+ *    is split and no trial is run here: the two blocks run their own trials in encode() (Block.trial = 1, as in
+ *    p4j-r6), the same function on the same bytes as the guard's trials A and B, so the same modes and frames. At
+ *    four threads a block's trial runs beside its prefilter (P5, encode()), off the critical path, as in p4j-r6.
+ *  - When it holds, the whole's trial runs; when that is not DIFFERENCE the answer is split, again without A and B.
+ *    Only when it is DIFFERENCE are A and B run (at once, on two threads, when threads > 1), and rule 8 decides
+ *    exactly as version 3.2: both halves differ from the whole -> keep with the whole's mode (pre[0]); otherwise
+ *    split with A's and B's modes (pre[0], pre[1]).
+ *  - With threads > 1, rules 1-7 run on the team (gt_rules()): g2_rules16() and rule 7's g2_scan8_t() on separate
+ *    tables, and, only when the whole's try_diff holds, the whole's trial beside them with its two sorts as two tasks
+ *    (needed anyway: on a keep by rules 1-7 it is the single block's trial, handed over as pre[0]; on a split it is
+ *    rule 8's first question). When try_diff fails the team sorts nothing for the whole (a first version did, and
+ *    paid for it: zero_rand_40M's guard took 25 ms at 4 threads against 10 ms at one). At most min(threads, 4).
+ * The answer is a function of the bytes at every thread count: the same rules on the same statistics, and the trials
+ * are pure functions of their bytes (lanes/R6FIX-verify.md section 2). Only when memory runs out can a path differ
+ * (a trial or a table that cannot be had); then, as before, a failed trial answers keep, and a team that cannot get
+ * its tables runs nothing and falls back to the one-thread path. Was (lane R6FIX): rules 1-7 on one thread, then the
+ * trials A, B and the whole, one after another, every time rules 1-7 said split:
+ *     if(lite_keep_one(x,n)) return 1;
+ *     trial(&A); if(A.failed) return 1; trial(&B); if(B.failed) return 1; trial(&W); if(W.failed) return 1;
+ *     (then rule 8 below, unchanged) */
+/* trial_body()'s challenger test try_diff for the whole input (the same sample, the same stats()); 1 when DIFFERENCE is
+ * possible, or when the sample's memory cannot be had (then the full trial decides) */
+static int gt_may_diff(const uint8_t *x,size_t n) {
+    unsigned s=trial_sample_capped((unsigned)n),k=TRIAL_CHUNKS,len=s/k;
+    uint8_t *smp=fz_alloc(s);
+    if(!smp) return 1;
+    for(unsigned c=0;c<k;c++) { /* trial_body()'s sample */
+        unsigned at=(unsigned)((uint64_t)(2*c+1)*n/(2*k))-len/2;
+        if(at+len>n) at=n-len;
+        memcpy(smp+(size_t)c*len,x+at,len);
+    }
+    Stats st;
+    stats(smp,k,len,&st);
+    fz_free(smp,s);
+    return (uint64_t)st.ed[st.best_lag]*32<=(uint64_t)st.eraw*31; /* trial_body()'s try_diff */
+}
+/* THE WHOLE'S TRIAL IN PIECES, for the team: trial_body() with its two sorts (the sample's column and its lane
+ * differences' column) run as two tasks at once. gt_wt_prep() is trial_body() up to the challenger tests (same sample,
+ * same stats(), same difference stream v); the tasks are its two column_cost() calls, each with its own order, column
+ * and scratch; gt_wt_end() is the rest of trial_body(), statement for statement, with the two costs. So method, lag,
+ * flat and failed are trial_body()'s (probes-gt/gtcheck.c compares them with trial() on every input it is given).
+ * Memory: trial_body()'s buffers plus a second order (4s + 4) and a second column and scratch (2s); when those cannot
+ * be had, gt_wt_prep() answers 0 and the team does not run the whole's trial (the one-thread path below runs trial()
+ * when rule 8 needs it). */
+static unsigned column_cost(const uint8_t *x,unsigned m,int32_t *order,uint8_t *col,uint8_t *dst);
+static int beats(unsigned a,unsigned b,unsigned num,unsigned den);
+typedef struct {
+    Block *b;
+    uint8_t *buf,*buf2;          /* trial_body()'s smp, v, col, dst (4s); the second sort's col, dst (2s) */
+    int32_t *order,*order2;      /* the two sorts' orders (4s + 4 each) */
+    unsigned s,k,len,cost,d;
+    Stats st;
+    int try_diff,try_run,maybe_flat,split,sorts;
+} GtWt;
+static void gt_wt_free(GtWt *t) {
+    fz_free(t->buf,4*(size_t)t->s); fz_free(t->order,4*(size_t)t->s+4);
+    fz_free(t->buf2,2*(size_t)t->s); fz_free(t->order2,4*(size_t)t->s+4);
+}
+/* 1: ready for the tasks (t->sorts of them: 0, 1 or 2); 0: memory could not be had (nothing to free) */
+static int gt_wt_prep(GtWt *t,Block *b) {
+    const uint8_t *x=b->in;
+    unsigned n=b->n;
+    memset(t,0,sizeof *t); t->b=b;
+    b->method=COLUMN; b->lag=0; b->flat=0;
+    unsigned s=trial_sample_capped(n),k=TRIAL_CHUNKS,len=s/k;
+    t->s=s; t->k=k; t->len=len;
+    t->buf=fz_alloc(4*(size_t)s); t->order=fz_alloc(4*(size_t)s+4);
+    t->buf2=fz_alloc(2*(size_t)s); t->order2=fz_alloc(4*(size_t)s+4);
+    if(!t->buf || !t->order || !t->buf2 || !t->order2) { gt_wt_free(t); memset(t,0,sizeof *t); return 0; }
+    uint8_t *smp=t->buf,*v=t->buf+s;
+    for(unsigned c=0;c<k;c++) {
+        unsigned at=(unsigned)((uint64_t)(2*c+1)*n/(2*k))-len/2;
+        if(at+len>n) at=n-len;
+        memcpy(smp+(size_t)c*len,x+at,len);
+    }
+    stats(smp,k,len,&t->st);
+    t->try_diff=(uint64_t)t->st.ed[t->st.best_lag]*32<=(uint64_t)t->st.eraw*31;
+    t->try_run=(uint64_t)t->st.same*2>=s;
+    t->maybe_flat=(uint64_t)t->st.o0*32>=(uint64_t)s*31;
+    t->split=1;
+    if(!t->try_diff && !t->try_run && !t->maybe_flat) return 1; /* nothing sorted */
+    t->sorts=1;
+    if(t->try_diff) {
+        unsigned L=1u<<t->st.best_lag,q=0;
+        for(unsigned c=0;c<k;c++) { /* Codex's lane order (encode()), per chunk */
+            const uint8_t *p=smp+(size_t)c*len;
+            for(unsigned lane=0;lane<L;lane++)
+                for(unsigned i=lane;i<len;i+=L) v[q++]=(uint8_t)(p[i]-(i>=L?p[i-L]:0));
+        }
+        t->sorts=2;
+    }
+    return 1;
+}
+static void gt_wt_col(GtWt *t) { uint8_t *b=t->buf; t->cost=column_cost(b,t->s,t->order,b+2*(size_t)t->s,b+3*(size_t)t->s); }
+static void gt_wt_dif(GtWt *t) { t->d=column_cost(t->buf+t->s,t->s,t->order2,t->buf2,t->buf2+t->s); }
+static void gt_wt_end(GtWt *t) {
+    Block *b=t->b;
+    unsigned s=t->s,best=COLUMN,cost=0,lag=0;
+    uint8_t *smp=t->buf,*dst=t->buf+3*(size_t)s;
+    if(!t->sorts) goto done;
+    cost=t->cost;
+    if(!cost) goto fail;
+    if(t->try_diff) {
+        unsigned d=t->d;
+        if(!d) goto fail;
+        if(beats(d,cost,19,20)) { best=DIFFERENCE; cost=d; lag=1u<<t->st.best_lag; }
+    }
+    if(t->try_run) {
+        P4J_PROF_IN(PS_TRIALRUN);
+        unsigned r=(unsigned)runs_fast(smp,NULL,s,dst,NULL,s);
+        P4J_PROF_OUT();
+        if(!r) r=s;
+        if(beats(r,cost,19,20)) { best=DIRECT_RUN; cost=r; lag=0; }
+    }
+    if((t->try_diff || t->maybe_flat) && beats(t->st.o0,cost,17,20)) { best=t->st.o0mode; lag=0; }
+    else if(best==COLUMN && t->maybe_flat && (uint64_t)cost*32>=(uint64_t)s*31) b->flat=1;
+done:
+    b->method=best; b->lag=lag;
+    gt_wt_free(t);
+    return;
+fail:
+    gt_wt_free(t);
+    b->failed=1;
+}
+/* the team's tasks: 0 rule 7 (g2_scan8_t() on a table of its own), 1 rules 1-6 (g2_rules16()), 2 and 3 the whole's
+ * two sorts (gt_wt_col(), gt_wt_dif()); for rule 8, 4 and 5: the halves' trials. Each task writes only its own
+ * fields. The longest first (akiyo: rule 7 9.4 ms, each sort about 7 ms, rules 1-6 5.3 ms; webster: 8.0 and 7.7 ms,
+ * no sort; probes-gt/gtime.c, one thread). */
+typedef struct { const uint8_t *x; size_t n; G2Mem *m; uint32_t *t8; G2Stat st,st8; Block W,A,B; GtWt wt; int wdone; } GtTeam;
+static void gt_task(void *ctx,int task,int worker) {
+    (void)worker;
+    GtTeam *g=(GtTeam *)ctx;
+    switch(task) {
+        case 0: g2_scan8_t(g->t8,g->m->pos,g->x,g->n,&g->st8); break;
+        case 1: g2_rules16(g->m,g->x,g->n,&g->st); break;
+        case 2: gt_wt_col(&g->wt); break;
+        case 3: gt_wt_dif(&g->wt); break;
+        case 4: trial(&g->A); break;
+        default: trial(&g->B); break;
+    }
+}
+static void gt_task_ab(void *ctx,int task,int worker) { gt_task(ctx,4+task,worker); }
+static void *gt_table_alloc(void);
+static void gt_table_free(void *t);
+/* rules 1-7 on the team (threads > 1): the keep answer of rules 1-7, or -1 when the tables cannot be had (then nothing
+ * was run, and the caller takes the one-thread path). The whole's trial runs beside them only when it can take
+ * DIFFERENCE (its try_diff, from gt_wt_prep(); then it has two sorts): rule 8 needs it on a split, and on a keep it is
+ * the single block's trial (handed over). When it cannot, the team sorts nothing for it: a split needs nothing more,
+ * and on a keep the block runs its own trial beside its prefilter, as before. g->wdone: the whole's trial is done.
+ * At most min(threads, 4) threads. */
+static int gt_rules(GtTeam *g,int threads) {
+    g->wdone=0;
+    g->m=g2_alloc();
+    g->t8=g->m?(uint32_t *)gt_table_alloc():NULL;
+    if(!g->t8) { if(g->m) g2_free(g->m); return -1; }
+    memset(&g->st,0,sizeof g->st); memset(&g->st8,0,sizeof g->st8);
+    g2_pos(g->m,g->x,g->n);
+    int w=gt_wt_prep(&g->wt,&g->W);
+    if(w && !g->wt.try_diff) { gt_wt_free(&g->wt); w=0; }
+    int tasks=w?4:2;
+    kolmo_par_for(threads<tasks?threads:tasks,tasks,gt_task,g);
+    if(w) { gt_wt_end(&g->wt); g->wdone=!g->W.failed; }
+    gt_table_free(g->t8); g2_free(g->m);
+    g->st.f8=g->st8.f8; g->st.o8=g->st8.o8;
+    return g2_decide(&g->st);
+}
+static int lite_keep_one_pre_t(const uint8_t *x,size_t n,TrialPre pre[2],int threads);
+static __attribute__((unused)) int lite_keep_one_pre(const uint8_t *x,size_t n,TrialPre pre[2]) { /* probes */
+    return lite_keep_one_pre_t(x,n,pre,1);
+}
+static int lite_keep_one_pre_t(const uint8_t *x,size_t n,TrialPre pre[2],int threads) {
     if(pre) pre[0].ok=pre[1].ok=0;
-    if(lite_keep_one(x,n)) return 1;                                                    /* rules 1-7 */
     size_t a=(n+1)/2;                                                                   /* plan_encode()'s block */
-    Block A={.in=x,.n=(unsigned)a},B={.in=x+a,.n=(unsigned)(n-a)},W={.in=x,.n=(unsigned)n};
-    trial(&A);
-    if(A.failed) return 1;
-    trial(&B);
-    if(B.failed) return 1;
-    trial(&W);
-    if(W.failed) return 1;
+    GtTeam g={.x=x,.n=n,.A={.in=x,.n=(unsigned)a},.B={.in=x+a,.n=(unsigned)(n-a)},.W={.in=x,.n=(unsigned)n}};
+#ifdef P4J_PROF
+    threads=1; /* prof.h's stage accounting is one thread's */
+#endif
+    int keep=-1;
+    if(threads>1) keep=gt_rules(&g,threads);                                            /* rules 1-7 (and W) */
+    if(keep<0) keep=lite_keep_one(x,n);                                                 /* rules 1-7 */
+    if(keep) {
+        /* the single block's trial is the whole's: handed over, so encode() does not run it again */
+        if(pre && g.wdone) pre[0]=(TrialPre){g.W.method,g.W.lag,g.W.flat,1};
+        return 1;
+    }
+    if(!g.wdone) {
+        if(!gt_may_diff(x,n)) return 0;                     /* the whole cannot take DIFFERENCE: rule 8 cannot keep */
+        g.W=(Block){.in=x,.n=(unsigned)n};
+        trial(&g.W);
+        if(g.W.failed) return 1;
+    }
+    if(g.W.method!=DIFFERENCE) return 0;                                                /* rule 8 cannot keep */
+    kolmo_par_for(threads<2?1:2,2,gt_task_ab,&g);                                       /* A and B */
+    if(g.A.failed || g.B.failed) return 1;
+    Block A=g.A,B=g.B,W=g.W;
     /* CLAUDE 2026-12-25 (lane R6FIX): rule 8, version 3.1: keep only when the cut takes the whole's DIFFERENCE away
      * from a half; was (version 3, frozen as cebb9c84): keep when any (method, lag) differs, also when a half gains
      * a mode the whole does not take (lanes/R6FIX.md, "held-out") */
@@ -873,9 +1102,14 @@ static int lite_keep_one_pre(const uint8_t *x,size_t n,TrialPre pre[2]) {
     return 0;
 }
 /* CLAUDE 2026-12-25 (lane R6FIX): j_enc_split() with the guard's trial results (pre may be NULL); see above */
-static unsigned j_enc_split_pre(const uint8_t *x,size_t n,int policy,TrialPre pre[2]);
-static __attribute__((unused)) unsigned j_enc_split(const uint8_t *x,size_t n,int policy) { return j_enc_split_pre(x,n,policy,NULL); }
-static unsigned j_enc_split_pre(const uint8_t *x,size_t n,int policy,TrialPre pre[2]) {
+/* CLAUDE 2026-12-25 (lane GT): j_enc_split_t() takes the thread count for the guard's team (lite_keep_one_pre_t());
+ * j_enc_split_pre() is j_enc_split_t() at one thread (probes). The count does not depend on `threads`. */
+static unsigned j_enc_split_t(const uint8_t *x,size_t n,int policy,TrialPre pre[2],int threads);
+static __attribute__((unused)) unsigned j_enc_split_pre(const uint8_t *x,size_t n,int policy,TrialPre pre[2]) {
+    return j_enc_split_t(x,n,policy,pre,1);
+}
+static __attribute__((unused)) unsigned j_enc_split(const uint8_t *x,size_t n,int policy) { return j_enc_split_t(x,n,policy,NULL,1); }
+static unsigned j_enc_split_t(const uint8_t *x,size_t n,int policy,TrialPre pre[2],int threads) {
     if(pre) pre[0].ok=pre[1].ok=0;
     unsigned count=j_enc_count(n);
     if(count!=1 || n<=J_BIG) return count;
@@ -920,7 +1154,7 @@ static unsigned j_enc_split_pre(const uint8_t *x,size_t n,int policy,TrialPre pr
     /* CLAUDE 2026-12-24 (lane G2): lane L's count is kept in `c` for the guard's call; was: return e*16>=...?2:1; */
     unsigned c=e*16>=(uint64_t)s*11?2:1; /* e bytes for the s sampled bytes: at least 5.5 bits per byte on average */
     /* CLAUDE 2026-12-25 (lane R6FIX): guard version 3; was: if(c==1 && policy==B4_PJM_LITE && !lite_keep_one(x,n)) return 2; */
-    if(c==1 && policy==B4_PJM_LITE && !lite_keep_one_pre(x,n,pre)) return 2; /* CLAUDE 2026-12-24 (lane G2): lane T, guarded */
+    if(c==1 && policy==B4_PJM_LITE && !lite_keep_one_pre_t(x,n,pre,threads)) return 2; /* CLAUDE 2026-12-24 (lane G2): lane T, guarded; CLAUDE 2026-12-25 (lane GT): the team (was lite_keep_one_pre(x,n,pre)) */
     return c;
 }
 /* suffix sort + run coder bytes of x[0..m) (m when the coder does not shrink it); 0 on allocation failure */
@@ -1930,7 +2164,7 @@ static size_t plan_encode(const uint8_t *src,size_t n,int policy,int threads,Blo
          * and j_enc_count(n) */
         /* CLAUDE 2026-12-25 (lane R6FIX): the guard's trial results (pre[], lite_keep_one_pre()); was j_enc_split() */
         TrialPre pre[2];
-        unsigned count=j_enc_split_pre(src,n,policy,pre); /* CLAUDE 2026-12-24 (lane T): policy passed (lite's split) */
+        unsigned count=j_enc_split_t(src,n,policy,pre,threads); /* CLAUDE 2026-12-24 (lane T): policy passed (lite's split); CLAUDE 2026-12-25 (lane GT): and threads (the guard's team; same count) */
         block=count?(unsigned)((n+count-1)/count):0;
         if(count>MAX_BLOCKS) return SIZE_MAX; /* only reachable in the -DP4J_TEST_SCALE build */
         /* CLAUDE 2026-12-24 (lane T): T3: blocks coded one after another (j_seq()) each get every thread as their share,
@@ -1959,6 +2193,14 @@ static size_t plan_encode(const uint8_t *src,size_t n,int policy,int threads,Blo
         if(policy==B4_PJM_LITE && n>J_BIG && n<=J_ONE) {
             size_t ts=trial_sample_capped((unsigned)n),guard=8*ts+4+sorter_heap(ts);
             if(guard<sizeof(G2Mem)) guard=sizeof(G2Mem);
+            /* CLAUDE 2026-12-25 (lane GT): with threads > 1 the team holds one G2Mem, rule 7's table and the whole's
+             * trial in pieces at once (gt_rules(): trial_body()'s buffers plus a second order, column and scratch, and
+             * two sorters), then the two halves' trials at once; one thread: as before. Was: guard alone */
+            if(threads>1) {
+                size_t one=8*ts+4+sorter_heap(ts),team=sizeof(G2Mem)+(sizeof(uint32_t)<<G2_BITS)+one+6*ts+4+sorter_heap(ts);
+                if(guard<team) guard=team;
+                if(guard<2*one) guard=2*one;
+            }
             if(guard>total) total=guard;
         }
         return total;

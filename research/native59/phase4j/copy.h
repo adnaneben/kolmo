@@ -147,6 +147,10 @@ static inline uint32_t tag64(const uint8_t *p) {
  *    cover most positions (it reads only the entries of its literals). Now the prefilter, on entering a chunk, says
  *    whether the stretch since it last did so was mostly copies (`lazy`: set when fewer than 1/8 of its positions
  *    were output as literals, cleared when more than 1/2 were);
+ *    [CLAUDE 2026-12-25 (lane GT): precisely, the measure is OUTPUT BYTES, not literals (reduce_step_ring(): used - lu
+ *    against i - li): lazy is set when the output grew by fewer bytes than 1/8 of the positions passed since the last
+ *    chunk change, and cleared when it grew by more than 1/2 of them. Copy tokens count with the literals, so the
+ *    measure is "how much of the stretch was not covered by copies", up to the tokens' bytes.]
  *    while lazy is set the helpers sleep and the prefilter computes the values itself, as without a ring; when it
  *    clears lazy it wakes them, and they mark the chunks it passed meanwhile done without filling them
  *    (ready = (k + 1) | PRE_SKIP, which the prefilter never takes for k + 1). And a helper fills chunk
@@ -160,6 +164,20 @@ static inline uint32_t tag64(const uint8_t *p) {
  *    target and then the count of sleepers, and then tests its condition, all sequentially consistent, under the
  *    mutex; the prefilter stores cur, then reads the count and the target (Dekker's pattern), and broadcasts under the
  *    mutex. */
+/* CLAUDE 2026-12-25 (lane GT): CORRECTION of "No lost wake-up" above (lanes/R6FIX-verify.md section 2, nit): it held for
+ * the cur and lazy hand-offs, not for the SLOT hand-off. There a helper marked ready[s] with a RELEASE store and then
+ * loaded slotwait; a sleeper adds to slotwait (sequentially consistent) and then loads ready[s]. A release store
+ * followed by a load of another object is not a store-load (Dekker) pair in C11: the two may be reordered (x86-64
+ * does; arm64 does not, its STLR is ordered before a later LDAR), so a helper could read slotwait == 0 while the
+ * sleeper read the old ready[s], and the sleeper then slept until its 1 ms timed wait ended: time lost, never a value.
+ * Now the mark is a sequentially consistent store (pre_ring_help()). With both the store of ready[s] and the load of
+ * slotwait in the single total order S of sequentially consistent operations (C11 7.17.3, the "S" of section 29.3 of
+ * C++11), either the store precedes the sleeper's increment in S, and the sleeper's later load of ready[s] sees the
+ * mark, or the increment precedes the store, and the helper's later load of slotwait sees the sleeper and
+ * broadcasts under the mutex, which the sleeper holds from its test until pthread_cond_timedwait() releases it. The
+ * three hand-offs are now the same pattern (Dekker's mutual exclusion, E. W. Dijkstra, "Cooperating sequential
+ * processes", 1965, where it is credited to T. J. Dekker): store your flag, then load the other's, both sequentially
+ * consistent. The 1 ms timed wait stays as a backstop for a stop set without pre_ring_stop() (probes-e1/ringtest.c). */
 #include <stdatomic.h>
 #include <sched.h>
 #include <pthread.h>
@@ -294,7 +312,10 @@ static inline void pre_ring_help(PreRing *g) {
             }
             PRE_COUNT(mark?1:0);
         } else PRE_COUNT(1);
-        atomic_store_explicit(&g->ready[s],(k+1)|mark,memory_order_release);
+        /* CLAUDE 2026-12-25 (lane GT): sequentially consistent, so that this store and the load of slotwait below are a
+         * Dekker pair with pre_ring_wait()'s increment of slotwait and its load of ready[s] (see the correction above
+         * PRE_CHUNK); it still releases the entries to the prefilter's acquire load. Was memory_order_release. */
+        atomic_store(&g->ready[s],(k+1)|mark);
         /* CLAUDE 2026-12-25 (lane R6FIX): a helper may sleep on this slot (the chunk k + PRE_CHUNKS) */
         if(atomic_load(&g->slotwait)) pre_ring_broadcast(g);
     }

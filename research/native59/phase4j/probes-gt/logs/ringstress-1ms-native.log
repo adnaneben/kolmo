@@ -1,0 +1,4 @@
+RINGSTRESS PASS 10200 runs; kinds 1431 1474 1445 1493 1418 1478 1461; helpers 0-15: 602 644 675 641 659 640 632 629 671 641 632 627 597 668 621 621; cond waits 386989, ended by the 1 ms timeout 66, of them owed 0
+rc=0
+RINGSTRESS PASS 10200 runs; kinds 1473 1436 1453 1492 1430 1475 1441; helpers 0-15: 614 659 640 620 617 593 682 619 640 631 657 611 637 675 662 643; cond waits 384706, ended by the 1 ms timeout 159, of them owed 2
+rc=0
