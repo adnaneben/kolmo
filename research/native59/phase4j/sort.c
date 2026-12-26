@@ -397,7 +397,13 @@ INLINE uint32_t bf_lo(int n,int K,int k) { return (uint32_t)((uint64_t)(uint32_t
 INLINE void bf_total(const uint32_t (*t)[256],uint32_t *dst) {
     for(int c=0;c<256;c++) { uint32_t v=0; for(int w=0;w<BF_WAYS;w++) v+=t[w][c]; dst[c]=v; }
 }
-INLINE void bf_emit_counted(Level *s,int32_t *order) {
+/* CLAUDE 2026-12-26 (lane R8): out of line (was INLINE, i.e. always_inline). Lane BF measured the option and left it
+ * to the integrator (lanes/BF.md "Memory"): inlined, this loop was copied into several induce() instances and sort.c's
+ * text grew by 9,892 bytes; out of line it is one copy (+2,968 bytes), called once per final sweep. In the integrated
+ * build this takes one 16 KiB image page off the encoder's ru_maxrss preset maxima (+48..80 -> +32..48 KiB against the
+ * base) and 16-48 KiB off the decoder's (+16..64 -> +0..32), at the same instructions (lite 358.9 / 358.8 i/B) and
+ * no measurable speed change (two 1T sessions: lite +0.04%, mix -0.29%, fast +0.14% encode; lanes/R8.md). */
+static __attribute__((noinline)) void bf_emit_counted(Level *s,int32_t *order) {
     const int n=s->n,D=H_DIST,K=s->col->K;
     int32_t *cur=s->cursor;
     Col *col=s->col;
