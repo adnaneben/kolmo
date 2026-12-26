@@ -3168,3 +3168,66 @@ from p4j-r7 in gt_wt_free and plan_encode only. Speed against p4j-r7 (two 1T ses
 | `probes-r7/vab_r7.sh` | exit statuses of check, tiny, asan |
 | `probes-r7c/` (new) | session.sh + chain.sh + benchsum.py (bench sessions), mkcand.sh + dec.order (alignment candidates), decplace.py, peaks.py + pksum.py (per-run peaks), memab.sh, stagesum.py, fnsize.py + fnstages.sh, straddle.py, encfuncs.sh + textpages.py (executed functions' pages), proofs_r7c.sh; logs |
 | `CHANGES.md`, `README.md` | this section; README "Lane DR" wording, "Round 7 merged" peaks, "Lane R7C" |
+
+## Lane EL, 2026-12-26 (round 8): the encoder's own run loop for lite and mix (same frames)
+
+CLAUDE 2026-12-26 (lane EL). Branch `claude/p4j-el` (local, not pushed), start `claude/p4j-r7c` (ef762266). Report with
+all tables: `native-perf-20261217/lanes/EL.md`; plan/ROUND8.md lane EL; DESIGN.md 7.8. Bench binary `bench/bin/p4j-el`
+(`CLI_NAMES=el sh build.sh cli`; sha256 89da6e96...), arms `bench/codecs.d/p4j-el.json` (p4j-el-runs .. -auto and the
+A/A copy p4j-el-aa-*). Same frames as p4j-r7c for every policy and thread count.
+
+**What changed** (model/pjm.c, block "THE ENCODER'S OWN RUN LOOP"; 384 lines added, none removed): `seg_run_enc()` with
+`enc_head_lean()`, `enc_len_bit()`, `enc_direct_bit()` and the coder helpers `enc_code_l()`, `enc_bit_l()`,
+`enc_room_l()` on a new local struct EncL; `seg_encode()` calls it after seg_begin() for lite and mix. The coder state
+lives in locals, the final-map knots are read as one 32-bit word, the head bit comes from the shifted code word, the
+first exponent step is coded before the step loop, lite runs only its own statements, mix keeps its recency list in one
+word. Fast's path (lane Q's recency state carried down the walk from a 2 KiB spread table on the stack) is built only
+with `-DPJM_EL_FAST=1`: the step-1 gate failed for fast (below), so by default fast, strong, every decoder and every
+other function compile to p4j-r7c's instructions. The PJ_STATS build, PJM_ENC_LAG 0 and `-DPJM_EL_OFF` keep seg_run()
+for every preset. Switches (A/B arms; defaults are the measured choices): PJM_EL_FAST, PJM_EL_LITE, PJM_EL_STEP0,
+PJM_EL_T0T, PJM_EL_PACK, PJM_EL_HEAD_CALL, PJM_EL_MAXD (test builds; at most LEAN_MAXD, a static assertion). No struct
+field added; nothing on section 4's "must not touch" list edited.
+
+**Numbers.** Model encode alone (elcyc, the 33 block-sorted strings, 5 alternated rounds x 3 repetitions, A/A arm, load1
+3.2-4.4, `probes-el/logs/gate-q2/`): lite -3.88% cycles (A/A +0.01%; instructions 193.6 -> 185.1 per byte), mix -2.78%
+(A/A +0.15%; 310.3 -> 298.2), fast with PJM_EL_FAST=1 -1.23% (A/A +0.11%; 420.4 -> 395.7): **step-1 gate (fast -3%
+beyond A/A) failed**, fast stays on seg_run(). Whole encode, two 1T bench.py sessions (30 files, BENCH_REPS=3, opposite
+arm orders, A/A arm last, load1 2.8-5.0 per file), encode cycles against p4j-r7c (A/A in brackets):
+
+| preset | session 1 | session 2 | bar |
+|---|---|---|---|
+| lite | -1.89% (-0.42%) | -1.37% (+0.40%) | -1.5%: met in session 1 only (mean -1.63%) |
+| mix | -1.12% (+0.09%) | -1.25% (+0.12%) | -1.0%: met |
+| fast | -0.41% (-1.52%) | +0.66% (+0.26%) | -1.5%: not met (fast's code is the base's) |
+| runs / strong / auto | -0.08 / -0.59 / -0.65% | -0.21 / -0.10 / +0.12% | no slower (same code but auto's lite/mix share) |
+
+Decode: every decoder is p4j-r7c's machine code; the sessions' decode changes (-0.84% .. +0.42%) are inside their A/A
+(-0.90% .. +0.29%). F2 (fast 4T) not run: fast is unchanged. Memory: work area unchanged (no allocation changed;
+enc_mix's stack frame +16 bytes, enc_lite's -16). Peaks (lane M1's mem.py; `logs/final-encpeaks*.tsv`,
+`final-decpeaks-aa.tsv`): peak footprint per file unchanged (its page-step distribution against p4j-r7c is the A/A
+arm's), but **ru_maxrss is one 16 KiB page higher on many cells**: encoder 1T lite/mix 28 of 60 cells +1 page (A/A 6 of
+60), decoder 1T policies 7-12 95 of 180 (A/A 18); preset maxima: encoder 1T unchanged, 4T lite +80 KiB, mix and auto +16
+KiB (4T without A/A); decoder 1T lite and mix +16 KiB (mix's A/A also +16). A clean, shared image page, not work area:
+the 448 bytes of new text move __TEXT,__const so that SQ_KNOT (90 bytes, copied by every model's set-up, encoder and
+decoder) now straddles a 16 KiB page boundary (0x100053fd4-0x10005402e; in p4j-r7c it ended at 0x100053e6e, inside the
+page of PJM_TB's tail). Layout depends on every lane's text, so the integrator should re-measure after the merge; a
+layout-proof fix (place SQ_KNOT where it shares PJM_TB's page) is outside this lane's section-4 list.
+
+**Proofs** (on p4j-el-s1, whose enc_lite and enc_mix are the final binary's instructions, `logs/final-fncmp-vs-s1.txt`,
+and which also ran fast's lean path; logs `probes-el/logs/s1-*`): fncmp of every function against p4j-r7c (final: only
+enc_lite and enc_mix differ, 142 same); panel_cmp policies 7-12 at threads 1, 2, 4, 8, 16: ALL SAME, 900 cases;
+panel_builds -scalar / -x86 / -x86-scalar: ALL SAME, 180 cases; differentials diffgen 0-399 + vgen 28, policies 7-12,
+threads 1 and 4: 428 inputs, 0 failing; R6FIX sets / xgen / hostgen at policies 8 9 10 12 (7 and 11: encoder code
+identical to the base), threads 1 and 4: 449 inputs (tune 186, held 74, oos 51, ho 65, xgen 55, hostgen 18), 3,592 rows,
+0 failing; lane EL's own stream compare (elcyc, lite/mix/fast/strong, 33 strings plus 40 generated skewed inputs, normal
+and PJM_EL_MAXD=9 builds so deep trees take seg_run()): 0 differing of 73; `build.sh equiv` pinned totals 15,549,277 /
+7,005,801 / 26,335,271; `build.sh damage` 37,878 refused, walk 22,401, damage_rows 0 accepted; model/test.sh 13/13 PASS;
+suite, ttest, heap/trial_heap rc 0; review tests (guard, sa, sabig, ring, fuzz default/compact/ts/lanes/big) PASS; TSan
+on the encoder at 2, 4, 8 threads: 21 cases, 0 warnings; walk1 rc 0.
+
+| file | status |
+|---|---|
+| `model/pjm.c` | changed: seg_run_enc() and its helpers (new), seg_encode() dispatch |
+| `model/DESIGN.md` | section 7.8 |
+| `probes-el/` (new) | elcyc.c, mkel.sh, elab.py, quietab.sh (encoder cycles, A/A); elcount.c, fit.py, takeout.py, prof12.py (step 0); deepgen.py, elmaxd.c (tree depths); proofs_el.sh, eldiff.py, tsan_el.sh, fncmp_el.sh, peaks_el.sh (proofs); chain_el.sh (bench sessions); logs/ |
+| `CHANGES.md`, `README.md` | this section; README "Lane EL" |

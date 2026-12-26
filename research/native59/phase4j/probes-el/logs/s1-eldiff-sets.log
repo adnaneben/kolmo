@@ -1,1 +1,3 @@
 start 2026-12-26T04:21:44Z load 26.51 32.84 37.70: env NEW=p4j-el-s1 JOBS=1 POLICIES=8 9 10 12 TMP=/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/difflite python3 -I /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/probes-el/eldiff.py /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/probes-el/logs/s1-eldiff-sets.tsv r6fix:tune r6fix:held r6fix:oos r6fix:ho xgen hostgen
+DRDIFF DONE 449 inputs, 0 failing cases
+rc=0 end 2026-12-26T07:46:43Z load 2.61 2.77 2.97
