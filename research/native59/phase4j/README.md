@@ -467,7 +467,9 @@ Development rows, not timing (two bench.py sessions at one thread and two 4T ses
 CHANGES.md "Lane R7"): one thread, p4j-r6fix -> p4j-r7, encode / decode cycles per input byte: lite 89.36 / 72.50 ->
 88.24 / 68.94 (-1.25% / -4.92%), mix 105.92 / 95.41 -> 104.69 / 91.31 (-1.15% / -4.29%), fast 119.76 / 124.28 ->
 118.61 / 120.53 (-0.97% / -3.02%); same bytes; same data peaks [CLAUDE 2026-12-25 (lane R7C): was "same peaks". The
-encoder's ru_maxrss rose by 16-48 KiB on 23 of the 30 files and the encoder preset maxima by one to three 16 KiB
+encoder's ru_maxrss rose on all 30 files, mostly by 16-48 KiB (exe__ooffice-x86 +128 KiB) [CLAUDE 2026-12-26 (lane R8):
+was "by 16-48 KiB on 23 of the 30 files", which matched no measurement; R7-verify's probes-r7/logs/final-encpeaks.tsv
+and lanes/R7C-verify.md N1], and the encoder preset maxima by one to three 16 KiB
 pages: these are pages of the program's image, not data (p4j-r7's __text is 17.2 KiB larger than p4j-r6fix's: GT
 +4.2 KiB, DW +13.3 KiB, and every size change moves page boundaries under the code and tables the encoder reads).
 Attribution by lane, and as far as it goes by function, in lanes/R7C.md; p4j-r7c takes back one of them (1T preset

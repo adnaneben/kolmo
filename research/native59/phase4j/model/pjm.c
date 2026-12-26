@@ -2150,7 +2150,8 @@ PJM_INLINE int seg_decode_group(const Tables *S, Seg *g, int cnt, const int pres
  * text page it falls on, its neighbours and the decoders' relative order are not fixed: the toolchain does not
  * guarantee the order of functions within the object or in the link, and an edit elsewhere still shifts the decoders
  * by multiples of PJM_DEC_ALIGN_BYTES (R7C's 64-byte smaller gt_wt_prep()/gt_wt_free() moved dec_mix from 0 to 64 mod
- * 128 and dec_fast from 64 to 0). So "no longer moves the decoders' cycles" means: no longer moves their loops within
+ * 128 and dec_fast from 64 to 0; CLAUDE 2026-12-26 (lane R8), lanes/R7C-verify.md N3: in fact all twelve decoders changed
+ * their address modulo 128, p4j-r7 3 at 0 and 9 at 64, p4j-r7c 9 at 0 and 3 at 64). So "no longer moves the decoders' cycles" means: no longer moves their loops within
  * a 64-byte line. R7C tried 128 and 128 with an ld64 order file (lanes/R7C.md, alignment).] */
 #ifndef PJM_DEC_ALIGN_BYTES
 #define PJM_DEC_ALIGN_BYTES 64

@@ -3109,7 +3109,9 @@ max of two alternated decodes) and raises every preset maximum by 16-32 KiB; wit
 ("no 16 KiB text page added to any preset's decoder footprint") fails, so 64 stays. The wording is now exact (pjm.c
 above PJM_DEC_ALIGN_BYTES, README "Lane DR"): what is fixed is each decoder's start address modulo 64; the address
 modulo 128, the page and the relative order are not, and the toolchain does not guarantee the order (R7C's own 64-byte
-smaller frame.c moved dec_mix from 0 to 64 mod 128 and dec_fast from 64 to 0).
+smaller frame.c moved dec_mix from 0 to 64 mod 128 and dec_fast from 64 to 0). [CLAUDE 2026-12-26 (lane R8): more
+exactly, all twelve decoders changed their address modulo 128: p4j-r7 had 3 at 0 and 9 at 64, p4j-r7c has 9 at 0 and 3
+at 64 (lanes/R7C-verify.md N3).]
 
 **2. Record nits.** inverse.c: lane S's mw_size piece counts restated for OFF 11 / SMAX 13 (2,048-4,095 rulers below
 32 MiB, 4,096-16,384 rulers of 8,192 rows from 32 MiB to B4_MAX); the DW prefetch figure "-35 to -50%" is now the
@@ -3131,7 +3133,8 @@ resident after its free), recovered here: gt_wt_prep() takes buf and buf2 as one
 (same bytes, same heap term); +64 KiB the team's concurrency (rules 1-7, rule 7's table and the whole's two sorts at
 once; a scratch build running the team on one thread is +32 KiB, but that gives up GT's -1.9% lite 4T encode, so it is
 not made); +32 KiB image pages. Speed of the change: 4T lite, two sessions in opposite orders, r7 against r7c -0.15 /
-+0.38% (A/A +0.05 / -0.08%), the three guard files r7c +0.14 / +0.13 / +0.47% and +0.32 / -0.42 / -0.09%: no
++0.38% (A/A -0.05%) [CLAUDE 2026-12-26 (lane R8): was "A/A +0.05 / -0.08%"; R7C's rows give -0.05% (lanes/R7C-verify.md
+N2)], the three guard files r7c +0.14 / +0.13 / +0.47% and +0.32 / -0.42 / -0.09%: no
 measured cost. Encoder ru_maxrss along the chain (1T, 30 files x 6 policies, min of two alternated runs): +GT up 16-48
 KiB on 151 cells, +DW up on 145, +DR up on 91, +EN down on 97, R7C down on 160; p4j-r6fix -> p4j-r7 +16-64 KiB on 179
 cells, -> p4j-r7c +16-48 KiB on 152; 1T preset maxima r6fix +32 KiB in p4j-r7, +16 KiB in p4j-r7c. These are pages of
@@ -3168,6 +3171,51 @@ from p4j-r7 in gt_wt_free and plan_encode only. Speed against p4j-r7 (two 1T ses
 | `probes-r7/vab_r7.sh` | exit statuses of check, tiny, asan |
 | `probes-r7c/` (new) | session.sh + chain.sh + benchsum.py (bench sessions), mkcand.sh + dec.order (alignment candidates), decplace.py, peaks.py + pksum.py (per-run peaks), memab.sh, stagesum.py, fnsize.py + fnstages.sh, straddle.py, encfuncs.sh + textpages.py (executed functions' pages), proofs_r7c.sh; logs |
 | `CHANGES.md`, `README.md` | this section; README "Lane DR" wording, "Round 7 merged" peaks, "Lane R7C" |
+
+## Lane RX, 2026-12-26 (round 8): self-induced bucket chains at four threads; step 0 probe, NO-GO (no codec change)
+
+CLAUDE 2026-12-26 (lane RX): plan/ROUND8.md section 3 "Lane RX". The one-thread windows of the threaded byte-level
+induction (seqwin, about 204 ms of a 4,768 ms 4T fast wall sum over 12 large files) were to be replaced by expanding
+self-induced bucket chains. Step 0 gate: at least 70 % of seqwin slots are chain entries AND the byte-level 4T sort
+at least 5 % faster over the 12 files. Measured: 34 % of the slots are chain entries (54.9 M of 159.7 M; 15 % without
+the feather file); the expansion removes 68 % of the slots; the 4T sort timing (+1.7 % / +1.8 %, A/A -1.1 % / +3.6 %)
+was taken at load1 10-13 and proves nothing. The first criterion fails, so nothing in the codec changed (sort.c,
+frame.c, model/ untouched; frames identical by construction). Full numbers: lanes/RX.md in the review folder.
+
+The expansion (own derivation, prototype only): when thread 0 meets a short window whose scan position lies in bucket
+c with c's cursor less than K_MINW ahead and c's latest insertion induced from c itself, every remaining member of c
+is a chain q-1 .. q-r of c's from a queue root q (left-to-right: roots are the queue [lo, cur[c]); right-to-left:
+[cur[c], hi) read downwards). Writing the chains depth-major (all depth-1 entries in queue order, then depth 2, ...)
+gives the order the sweep would give: an entry at depth d+1 is induced when the sweep scans its depth-d parent, and
+parents are scanned in queue order then depth order. No other bucket inserts into c during c's scan: left-to-right,
+the suffixes inserted are large (T[i] > T[i+1], or equal and i+1 large), so the inducer i+1 of a member i of c starts
+with a byte at most c: it lies below c (scanned before the scan reached c: its insertion is already in the queue) or
+in c (a chain step). Right-to-left is the mirror: small suffixes (T[i] < T[i+1], or equal and i+1 small), inducers at
+or above c, those above already scanned. Chain interiors carry FLAG clear (L) / set (S); a chain end is flagged iff q-r = 0 or T[q-r-1] < c (predflag's
+rule). Literature: Nong, Zhang, Chan, IEEE TC 2011 (induced sorting); Seward, DCC 2000 (runs in BWT sorting);
+Labeit, Shun, Blelloch, JDA 2017 and Lao, Nong, Chan, Xie, PPAM 2017 (parallel induction).
+
+The probe (`probes-rx/`, new):
+- `rx-prototype.patch`: the prototype against ef762266 sort.c (expansion, chain windows, self-feeding test, RX_STATS
+  counters, RX_OFF switch); `git apply` from the repository root. Not in any binary.
+- `rxstat.c`: per-file counters (one-thread pieces, chain entries, expansions, thread-0 time) at T threads; needs the
+  patch.
+- `rxruns.c`: generated run inputs (all equal, runs 2 .. 2^24 + 5 at bucket edges and inside, at position 0, larger
+  and smaller successor, alternating runs, distinct run lengths, geometric runs, periodic, runs at both ends) against
+  the base sorter; RXRUNS PASS 1328 checks (4T) and 1176 (tiny windows, 4T) with the patch.
+- `tl_rx.sh`: probes-e1/tl.sh with the trial-line and ring patterns as they are at r7c and rx_seq_* marks.
+- `build.sh`: vab, vab_aa, vab_stats, vab_tiny, vab_tsan, vab_asan, rxstat, rxruns, rxruns_tiny, rxruns_tsan,
+  rxruns_asan into build/p4j/rx/.
+- `logs/`: rxstat off/on, vab time, timeline stage comparison.
+
+| file | status |
+|---|---|
+| `probes-rx/` (new) | rx-prototype.patch, rxstat.c, rxruns.c, tl_rx.sh, build.sh; logs |
+| `CHANGES.md` | this section |
+| everything else | unchanged |
+
+[CLAUDE 2026-12-26 (lane R8): folded in from `claude/p4j-rx` 4528ab14 at integration; recorded, not merged (step-0 NO-GO,
+no codec file changed). The files this section names (probes-rx/, including rx-prototype.patch) are on that branch only.]
 
 ## Lane IL, 2026-12-26 (round 8): the integer levels of the suffix sort, one thread and the team (same frames)
 
@@ -3355,6 +3403,37 @@ on the encoder at 2, 4, 8 threads: 21 cases, 0 warnings; walk1 rc 0.
 | `model/DESIGN.md` | section 7.8 |
 | `probes-el/` (new) | elcyc.c, mkel.sh, elab.py, quietab.sh (encoder cycles, A/A); elcount.c, fit.py, takeout.py, prof12.py (step 0); deepgen.py, elmaxd.c (tree depths); proofs_el.sh, eldiff.py, tsan_el.sh, fncmp_el.sh, peaks_el.sh (proofs); chain_el.sh (bench sessions); logs/ |
 | `CHANGES.md`, `README.md` | this section; README "Lane EL" |
+
+## Lane TF, 2026-12-26 (round 8): frame work outside the sort and the model, one thread; step 0 NO-GO (no codec change)
+
+CLAUDE 2026-12-26 (lane TF): plan/ROUND8.md section 3 "Lane TF". Deliverable 1, the 30-file lite and fast one-thread
+stage table at p4j-r7c (the -DP4J_PROF build of prof.h, two sessions, load1 1.7-3.4), is done; full report lanes/TF.md
+in the review folder, rows and summaries in `probes-tf/logs/stages-r7c*.tsv|.sum`. Lite, 30 files, 87.89 c/B: sort
+43.81, model 37.94, shell 1.04, prefilter 2.87, lite's guard (frame stage) 0.60, trialrun 0.64, trialsort 0.59, CRC
+0.24, trial 0.13, exact trial 0.013, copy trial 0.007 c/B. Fast, 118.53 c/B: sort 46.02, model 67.35, prefilter 2.90,
+trials 0.86 c/B.
+
+The gate (trials + exact trial + copy trial + prefilter + alloc/faults at least 6% of lite's encode) was not met: these
+stages are 4.84% (4.58% in session 2) of lite, 5.2-5.6% even with every page fault of the process added at 550 ns.
+Upper bounds of the four candidates on lite's 30-file encode: (a) fused-column trial sorts 0.07%, (b) shared sorts
+about 0 (no two candidates sort the same input), (c) the prefilter's literal loop 0.3-0.65% at -10..-20% of a loop
+that runs near 5 IPC, (d) fresh trial pages 0.01%. So nothing in the codec changed: frame.c, copy.h, sort.c, model/
+untouched; frames and machine code identical to p4j-r7c by construction.
+
+Proofs: bench/bin/p4j-tf, built at this commit with build.sh cli's flags, has __text, __const and __cstring identical
+to p4j-r7c (the same build named p4j-r7c is byte-identical to it); panel_cmp p4j-r7c -> p4j-tf, policies 7-12, threads
+1 and 4: ALL SAME, 360 cases (`probes-tf/logs/panel_cmp.log`); bench rows bench/rows-p4j-tf.tsv (one 1T session at load
+1.6-5.4, bytes identical for all six presets; its cycles are load, A/A 4-9%). The other base proofs compile sources
+identical to ef762266 and are R7C's.
+
+| file | status |
+|---|---|
+| `probes-tf/` (new) | mk.sh (the bench command line as build.sh cli, extra flags allowed), stages.py (stage table runner), stsum.py (summary); logs |
+| `CHANGES.md` | this section |
+| everything else | unchanged |
+
+[CLAUDE 2026-12-26 (lane R8): folded in from `claude/p4j-tf` d9874747 at integration; recorded, not merged (step-0 NO-GO,
+no codec file changed). The files this section names (probes-tf/ and its logs) are on that branch only.]
 
 ## Lane DC, 2026-12-26 (round 8): the fast decoder's coder in registers on the fused-links path (same frames)
 
