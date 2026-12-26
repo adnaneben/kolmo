@@ -15,3 +15,7 @@ same policy=8 threads=4 segments_checked=0 auto_checked=0 genomics__srr835775
 same policy=12 threads=4 segments_checked=0 auto_checked=0 genomics__srr835775
 same policy=8 threads=4 segments_checked=0 auto_checked=0 owid_co2.db
 same policy=12 threads=4 segments_checked=0 auto_checked=0 owid_co2.db
+same policy=8 threads=4 segments_checked=0 auto_checked=0 webster
+same policy=12 threads=4 segments_checked=0 auto_checked=0 webster
+BFCHECK PASS 18 cases, 4 segments checked, 2 auto decisions checked
+rc=0 end 2026-12-26T01:43:31Z

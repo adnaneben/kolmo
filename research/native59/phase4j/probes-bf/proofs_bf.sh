@@ -3,7 +3,7 @@
 # CLAUDE 2026-12-26 (lane BF): new file, not Codex code (after probes-r7c/proofs_r7c.sh). Lane BF's proofs (ROUND8.md
 # section 3 "Lane BF" and the base proofs of 3.0) on the committed tree (HEAD) and the bench binary bench/bin/p4j-bf,
 # against the base bench/bin/p4j-r7c, as parallel jobs. Every step waits for the quiet-window log to end in " end " and
-# while another lane's FINAL bench session holds bench/locks/final-session.lock (at most 45 minutes). One log per step
+# while any FINAL bench session (this lane's too) holds bench/locks/final-session.lock (another lane's: at most 45 minutes; this lane's: until it is released). One log per step
 # in probes-bf/logs/ (start and end time, load, exit status).
 #   bash probes-bf/proofs_bf.sh [JOB...]   JOB: tests frames sets chk gt vab review (default: all)
 #   tests   build.sh equiv suite ttest heap damage; model/test.sh (the 33 strings); probes-d1 pjtest_links; build.sh cli
@@ -35,7 +35,7 @@ export DAMAGE_FILES="$V/impact/corpus/dev-small/xml__silesia-xml-1m $V/impact/co
 mkdir -p $S $L
 qw() {
   while ! tail -n 1 "$V/evidence/quiet-window.log" | grep -q " end "; do sleep 180; done
-  local w=0; while [ -d "$LOCK" ] && ! grep -q "lane BF" "$LOCK/owner" 2>/dev/null && [ $w -lt 2700 ]; do sleep 60; w=$((w+60)); done
+  local w=0; while [ -d "$LOCK" ] && { grep -q "lane BF" "$LOCK/owner" 2>/dev/null || [ $w -lt 2700 ]; }; do sleep 60; w=$((w+60)); done
 }
 ld() { uptime | sed 's/.*load averages*: //'; }
 step() { # LOG CMD...: one step, its exit status and times in its log
