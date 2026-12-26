@@ -3217,3 +3217,30 @@ by one file's 0.6 point.
 **Proof so far.** BF_CHECK over the 30 panel files, policies 8-12, threads 1 and 4 (`probes-bf/bfcheck.sh`): 300 cases,
 frames identical to p4j-r7c, decodes exact, 355 counted segments and 45 auto decisions checked, no difference (the only
 1T cases without counts are the zip's, which has no column). The final proofs and the bench numbers follow below.
+
+**(b) register cursor: dropped.** Probe kept as `probes-bf/rcur.patch` (cursor of the last bucket held in a register
+in the counted last S sweep). sortcyc, six files, two rounds, load1 9.9-13.3: bf - base +2.465 / -1.098 c/B with the
+cursor against +0.027 / +0.026 without; +0.4 to +1.3 instructions per byte; the A/A of the cursor build -0.25 / -0.93.
+No gain above noise; the keep rule (5% of the L0 sweeps, 1% of lite) is out of reach. sort.c carries none of it.
+
+**Final proofs** (HEAD 8ed636f7, code as 58373397; `probes-bf/proofs_bf.sh`, logs `probes-bf/logs/final-*`, every
+step rc=0). panel_cmp p4j-r7c -> p4j-bf, policies 7-12, threads 1 and 4: ALL SAME, 360 cases. Differential (fdiff7:
+diffgen 0-399, vgen, oos, own6, own7, host; policies 7-12; ENC 1 4, DEC 1 4): 604 inputs, 3,624 cases, 0 bad; the same
+with the BF_CHECK binary: 0 bad; BF_CHECK over R6FIX's sets and xgen: 431 inputs, 0 bad. gtdiff: 446 ok. vab_bf (new,
+counts and column against the base sorter, T 1-16): 149,840 checks PASS; ASan+UBSan 9,012, TSan 6,008 PASS. EN's
+vab_r7.sh: PASS. BF_CHECK CLI under ASan+UBSan (90 cases) and TSan at 4T (18 cases): same, no report. equiv: 15,549,277
+/ 7,005,801 / 26,335,271. damage: 37,878 refused, walk 22,401, damage_rows 0 accepted. model/test.sh 13/13. suite,
+ttest (transform_big), build.sh heap (trial_heap 1, 2, 4 threads, exheap): pass. trial_heap peaks against the base's:
+encoder peaks differing 0 (no heap term). pjtest_links 24 PASS. Rebuilt CLI: TEXT IDENTICAL to bench/bin/p4j-bf.
+panel_builds -scalar/-x86/-x86-scalar: ALL SAME, 180. fncmp: 26 decoder functions same; changed code only in
+b4_forward_col, sort_bytes, encode_segment, pjm_enc_tx, enc_task, encode_after_trial (others: page distances or
+padding). R7 review tests (guard, sa, sabig, ring, fuzz): PASS.
+
+**Numbers.** bench.py 1T, BENCH_REPS=3, A/A arm, four sessions (two per order; `bench/rows-p4j-bf.tsv`): lite encode
+cycles bf/r7c -0.77% (A/A +1.05%), +0.63% (-0.32%), -5.50% (+0.19%), -1.28% (+0.19%); fast +0.11% (-0.76%), -0.88%
+(-0.91%), +3.93% (-2.90%), -0.10% (-1.16%); encode instructions +0.03 to +0.09%; sizes equal. Load1 3.2-30. Expected
+from the model stage: lite about -1.5%, fast about -1.1%. Verdict: unproven (noise as large as the effect). pw.py 4T,
+two sessions: lite +0.20 / +0.61%, mix +3.80 / +2.05%, fast -1.51 / -1.86%, all inside the A/A (-4.6..+0.7%).
+Memory (peaks.py, max of 3): 1T encoder cells -496..+560 KiB, preset maxima +16..+48 KiB (text pages: __text +13,440 B);
+4T bimodal 1.1 MiB swings in both binaries; 1T decoder +16 KiB on 174 cells. Stack: encode_after_trial +7,216 B,
+sort_bytes +1,968 B. Full report: `$O/lanes/BF.md` (O = the native-perf-20261217 review folder).

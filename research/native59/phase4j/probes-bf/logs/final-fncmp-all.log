@@ -1,0 +1,14 @@
+start 2026-12-26T06:51:59Z load 7.53 6.50 5.15: sh -c for b in '/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r7c' '/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-bf'; do otool -tv $b | grep -E '^_[A-Za-z0-9_.]*:$' | sed 's/^_//;s/:$//' | sort -u; done | sort | uniq -d > '/private/tmp/claude-501/s/022577916842/scratchpad/bf/proofs/fns.txt'; sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-4/research/native59/phase4j/probes-d2/fncmp.sh' '/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r7c' '/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-bf' $(cat '/private/tmp/claude-501/s/022577916842/scratchpad/bf/proofs/fns.txt') | grep -v ' same'; echo "functions compared: $(wc -l < '/private/tmp/claude-501/s/022577916842/scratchpad/bf/proofs/fns.txt')"; exit 0
+b4_forward_col DIFF 115 116
+classify_range DIFF 833 833
+enc_task DIFF 59 63
+encode_after_trial DIFF 1220 935
+encode_segment DIFF 1177 1701
+kolmo_krans_compress_lim DIFF 1454 1454
+links_seek DIFF 50 46
+pjm_enc_tx DIFF 670 671
+rule_place DIFF 59 61
+sort_bytes DIFF 4909 7286
+sort_ids DIFF 2605 2605
+functions compared:      145
+rc=0 end 2026-12-26T06:52:31Z load 8.23 6.77 5.30

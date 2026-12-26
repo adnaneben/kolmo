@@ -1,0 +1,12 @@
+== sortcyc 1 load 48.96 42.20 41.40
+TOTAL 160244918  c/B base 80.423 nc 82.671 bf 84.330  i/B 205.32 205.32 212.34  bf-base +3.907 c/B (+4.86%) nc-base +2.248
+MEDIAN-RATIO (weighted by base cycles): nc +3.222 c/B, bf +0.882 c/B
+== sortcycni 1 load 41.37 44.26 42.65
+TOTAL 160244918  c/B base 78.315 nc 79.248 bf 79.816  i/B 205.35 205.33 212.33  bf-base +1.501 c/B (+1.92%) nc-base +0.932
+MEDIAN-RATIO (weighted by base cycles): nc -1.776 c/B, bf +0.962 c/B
+== sortcyc 2 load 64.85 47.75 44.06
+TOTAL 160244918  c/B base 84.368 nc 82.529 bf 81.978  i/B 205.35 205.36 212.33  bf-base -2.390 c/B (-2.83%) nc-base -1.839
+MEDIAN-RATIO (weighted by base cycles): nc +1.526 c/B, bf +1.152 c/B
+== sortcycni 2 load 39.55 45.69 44.13
+TOTAL 160244918  c/B base 80.151 nc 82.340 bf 81.081  i/B 205.36 205.33 212.34  bf-base +0.931 c/B (+1.16%) nc-base +2.189
+MEDIAN-RATIO (weighted by base cycles): nc +0.924 c/B, bf +0.588 c/B

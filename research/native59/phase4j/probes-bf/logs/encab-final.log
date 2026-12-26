@@ -1,0 +1,13 @@
+round 0 done, load1 8.61
+round 1 done, load1 7.56
+round 2 done, load1 7.17
+round 3 done, load1 5.80
+round 4 done, load1 5.45
+policy 8: arm, Mcycles (sum of per-file medians), c/B, vs first, Minstr
+  r7c               25576.9   99.539   +0.00%    91726.5
+  bf                25580.3   99.552   +0.01%    91778.8
+  aa                25210.9   98.114   -1.43%    91759.5
+policy 10: arm, Mcycles (sum of per-file medians), c/B, vs first, Minstr
+  r7c               33391.2  129.950   +0.00%   142476.7
+  bf                34223.3  133.188   +2.49%   142540.2
+  aa                34513.9  134.319   +3.36%   142531.9

@@ -1,0 +1,11 @@
+644 644
+same 640 diff 4
+('two_blocks policy=9 n=73400320 blocks=2 threads=4 frame=13661956  dec_  ok', (('dec_peak', '113295966'),)) 
+  ('two_blocks policy=9 n=73400320 blocks=2 threads=4 frame=13661956  dec_  ok', (('dec_peak', '116766406'),))
+('two_blocks policy=10 n=73400320 blocks=2 threads=2 frame=13598834  dec_  ok', (('dec_peak', '114109522'),)) 
+  ('two_blocks policy=10 n=73400320 blocks=2 threads=2 frame=13598834  dec_  ok', (('dec_peak', '113295966'),))
+('two_blocks policy=10 n=73400320 blocks=2 threads=3 frame=13598834  dec_  ok', (('dec_peak', '113295966'),)) 
+  ('two_blocks policy=10 n=73400320 blocks=2 threads=3 frame=13598834  dec_  ok', (('dec_peak', '114109522'),))
+('two_blocks policy=11 n=73400320 blocks=2 threads=4 frame=13592557  dec_  ok', (('dec_peak', '116766406'),)) 
+  ('two_blocks policy=11 n=73400320 blocks=2 threads=4 frame=13592557  dec_  ok', (('dec_peak', '114145398'),))
+encoder peaks differing: 0

@@ -1,0 +1,12 @@
+exe__ooffice-x86                     p8  T4 p4j-r7c  max  26768 median  25648 runs 26768 25648 25648 25648 25648 25648 25648 26768 26768
+exe__ooffice-x86                     p8  T4 p4j-bf   max  26784 median  26784 runs 26784 25680 26784 26784 26784 26784 25680 26784 25680
+exe__ooffice-x86                     p12 T4 p4j-r7c  max  26736 median  26720 runs 26736 26720 25616 26736 25616 25616 26720 26720 26736
+exe__ooffice-x86                     p12 T4 p4j-bf   max  26752 median  25648 runs 25648 26752 25648 25648 25648 25648 25648 25648 25648
+ooffice                              p11 T4 p4j-r7c  max  37696 median  37680 runs 37696 37680 37696 36544 36544 37680 37680 36544 36544
+ooffice                              p11 T4 p4j-bf   max  37712 median  36576 runs 36576 37712 36576 36576 36576 36576 36576 36576 36576
+ooffice                              p10 T4 p4j-r7c  max  37712 median  36560 runs 36560 37712 36560 36560 37696 36560 37696 36560 36560
+ooffice                              p10 T4 p4j-bf   max  37728 median  36592 runs 36592 36592 36592 37728 37728 36592 36592 36592 36592
+users_noindex_16k.db                 p10 T4 p4j-r7c  max  32000 median  30864 runs 32000 30864 30864 30880 30880 32000 30864 30864 30864
+users_noindex_16k.db                 p10 T4 p4j-bf   max  32000 median  30880 runs 32000 30880 30880 30880 30880 30880 30880 30880 30880
+users_noindex_16k.db                 p7  T4 p4j-r7c  max  30864 median  30848 runs 30848 30848 30864 30848 30864 30848 30864 30848 30864
+users_noindex_16k.db                 p7  T4 p4j-bf   max  31984 median  30864 runs 30864 31984 30864 30864 30864 30864 30848 30832 31968
