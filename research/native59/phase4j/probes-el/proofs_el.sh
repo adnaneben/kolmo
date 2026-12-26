@@ -52,8 +52,8 @@ job_builds() {
 job_frames() {
   step "$L/$TAG-panel_cmp.log" env POLICIES="7 8 9 10 11 12" THREADS="1 2 4 8 16" sh "$H/panel_cmp.sh" "$B/p4j-r7c" "$B/$NEW" "$S/pc" "$FILES"
 }
-job_diff()     { step "$L/$TAG-eldiff.log" env NEW=$NEW JOBS=2 TMP=$S/diff python3 -I "$H/probes-el/eldiff.py" "$L/$TAG-eldiff.tsv" diffgen:0-400 vgen; }
-job_difflite() { step "$L/$TAG-eldiff-sets.log" env NEW=$NEW JOBS=2 TMP=$S/difflite python3 -I "$H/probes-el/eldiff.py" "$L/$TAG-eldiff-sets.tsv" r6fix:tune r6fix:held r6fix:oos r6fix:ho xgen hostgen; }
+job_diff()     { step "$L/$TAG-eldiff.log" env NEW=$NEW JOBS=${DJOBS:-1} TMP=$S/diff python3 -I "$H/probes-el/eldiff.py" "$L/$TAG-eldiff.tsv" diffgen:0-400 vgen; }
+job_difflite() { step "$L/$TAG-eldiff-sets.log" env NEW=$NEW JOBS=${DJOBS:-1} TMP=$S/difflite python3 -I "$H/probes-el/eldiff.py" "$L/$TAG-eldiff-sets.tsv" r6fix:tune r6fix:held r6fix:oos r6fix:ho xgen hostgen; }
 job_tsan()     { step "$L/$TAG-tsan.log" env TMP_T=$S/tsan sh "$H/probes-el/tsan_el.sh" "$L/$TAG-tsan.out"; }
 job_review() {
   basetree
@@ -62,8 +62,8 @@ job_review() {
   git -C "$W" archive HEAD research/native59 src tests/independence | tar -x -C $R
   git -C "$W" archive claude/p4j-r7-review research/native59/phase4j/verify-r7-review | tar -x -C $R
   local RP=$R/research/native59/phase4j BP=$S/basetree/research/native59/phase4j
-  for t in guard sa sabig ring; do step "$L/review-$t.log" env OUT=$S/r7review sh "$RP/verify-r7-review/verify.sh" "$BP" $t; done
-  for v in ts lanes compact default big; do step "$L/review-fuzz-$v.log" sh "$RP/verify-r7-review/fuzz.sh" "$BP" $v; done
+  for t in guard sa sabig ring; do step "$L/$TAG-review-$t.log" env OUT=$S/r7review sh "$RP/verify-r7-review/verify.sh" "$BP" $t; done
+  for v in ts lanes compact default big; do step "$L/$TAG-review-fuzz-$v.log" sh "$RP/verify-r7-review/fuzz.sh" "$BP" $v; done
 }
 job_el() {
   basetree
@@ -82,7 +82,12 @@ job_el() {
     echo \"ELBYTES DONE differing=\$bad\"; [ \$bad = 0 ]"
 }
 jobs=${*:-tests builds frames diff difflite tsan review el}
-git -C "$W" rev-parse HEAD > "$L/$TAG-proofs-head.txt"; git -C "$W" status --short >> "$L/$TAG-proofs-head.txt"
-for j in $jobs; do ( job_$j; echo "JOB $j DONE $(date -u +%FT%TZ)" >> "$L/$TAG-proofs.log" ) & done
-wait
+{ echo "jobs: $jobs"; git -C "$W" rev-parse HEAD; git -C "$W" status --short; } >> "$L/$TAG-proofs-head.txt"
+# SERIAL=1: the jobs one after another (a shared machine: lane EL runs two such streams at once, BRIEF's -j2)
+if [ "${SERIAL:-0}" = 1 ]; then
+  for j in $jobs; do job_$j; echo "JOB $j DONE $(date -u +%FT%TZ)" >> "$L/$TAG-proofs.log"; done
+else
+  for j in $jobs; do ( job_$j; echo "JOB $j DONE $(date -u +%FT%TZ)" >> "$L/$TAG-proofs.log" ) & done
+  wait
+fi
 echo "PROOFS DONE $(date -u +%FT%TZ) ($jobs)" >> "$L/$TAG-proofs.log"
