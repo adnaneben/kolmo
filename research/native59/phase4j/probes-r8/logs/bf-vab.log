@@ -1,0 +1,14 @@
+start 2026-12-26T11:23:26Z load 13.94 20.32 22.64: sh -c nice -n 10 sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/research/native59/phase4j/probes-bf/build.sh' vab_bf vab_bf_san vab_bf_tsan && d='/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/build/p4j/bf' &&       nice -n 10 "$d/vab_bf" /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/akiyo_cif.y4m /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/weights/corpus/dev/real_devstral_vblk0.gguf /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/sys_69071005_AppleGothic.ttf.ttf && VAB_THREADS='1 4' nice -n 10 "$d/vab_bf_san" quick && VAB_THREADS=4 nice -n 10 "$d/vab_bf_tsan" quick
+built /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/build/p4j/bf/vab_bf
+built /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/build/p4j/bf/vab_bf_san
+built /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/build/p4j/bf/vab_bf_tsan
+file webster n=33554432 K=8 ok
+file akiyo_cif.y4m n=33554432 K=8 ok
+file real_devstral_vblk0.gguf n=33554432 K=8 ok
+file SRR835775.fastq n=22877790 K=5 ok
+file owid_co2.db n=21450752 K=5 ok
+file sys_69071005_AppleGothic.ttf.ttf n=15253080 K=3 ok
+VAB_BF PASS 56190 checks (49164 with counts compared)
+VAB_BF PASS 6008 checks (5542 with counts compared)
+VAB_BF PASS 3004 checks (2575 with counts compared)
+rc=0 end 2026-12-26T11:28:16Z load 19.44 18.72 21.08

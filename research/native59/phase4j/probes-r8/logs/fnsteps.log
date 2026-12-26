@@ -1,0 +1,28 @@
+== text: TEXT IDENTICAL: /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r7c /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r8-b0
+== text: TEXT IDENTICAL: /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-il /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r8-s1
+== p4j-r7c -> p4j-r8-s1: 143 same, 4 differ:
+pcls_ids pcls_ids_job sort_bytes sort_ids 
+== p4j-r8-s1 -> p4j-r8-s2: 141 same, 9 differ:
+b4_forward_col b4_forward_col_counted col_enc enc_task encode_after_trial encode_segment pjm_enc_tx pjm_enc_tx_counted sort_bytes 
+== p4j-r8-s2 -> p4j-r8-s3: 148 same, 2 differ:
+enc_lite enc_mix 
+== p4j-r8-s3 -> p4j-r8: 147 same, 3 differ:
+dec_fast dec_fast_lc dec_fast_lp 
+== p4j-r7c -> p4j-r8: 133 same, 17 differ:
+b4_forward_col b4_forward_col_counted col_enc dec_fast dec_fast_lc dec_fast_lp enc_lite enc_mix enc_task encode_after_trial encode_segment pcls_ids pcls_ids_job pjm_enc_tx pjm_enc_tx_counted sort_bytes sort_ids 
+== p4j-il -> p4j-r8-s1: 147 same, 0 differ:
+
+== p4j-bf -> p4j-r8-s2: 146 same, 4 differ:
+pcls_ids pcls_ids_job sort_bytes sort_ids 
+== p4j-el -> p4j-r8-s3: 138 same, 12 differ:
+b4_forward_col b4_forward_col_counted col_enc enc_task encode_after_trial encode_segment pcls_ids pcls_ids_job pjm_enc_tx pjm_enc_tx_counted sort_bytes sort_ids 
+== p4j-dc -> p4j-r8: 136 same, 14 differ:
+b4_forward_col b4_forward_col_counted col_enc enc_lite enc_mix enc_task encode_after_trial encode_segment pcls_ids pcls_ids_job pjm_enc_tx pjm_enc_tx_counted sort_bytes sort_ids 
+== p4j-r7c -> p4j-il: 143 same, 4 differ:
+pcls_ids pcls_ids_job sort_bytes sort_ids 
+== p4j-r7c -> p4j-bf: 139 same, 9 differ:
+b4_forward_col b4_forward_col_counted col_enc enc_task encode_after_trial encode_segment pjm_enc_tx pjm_enc_tx_counted sort_bytes 
+== p4j-r7c -> p4j-el: 143 same, 2 differ:
+enc_lite enc_mix 
+== p4j-r7c -> p4j-dc: 142 same, 3 differ:
+dec_fast dec_fast_lc dec_fast_lp 

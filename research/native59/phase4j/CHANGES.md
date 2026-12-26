@@ -3476,3 +3476,66 @@ probes-dc/pjm_likely.c. PJM_DEC_FILL8 for fast: the two orders did not agree on 
 sessions) is **not met**: the two bench.py sessions (load1 3-4.5) read 127.18 and 126.87 c/B (-0.11 / -0.50%, A/A
 +0.84 / -0.07%); pw 1T fast decode on 29 files -0.49% (A/A -0.24%), still +1.49% over c18. Lite, mix and strong
 decoders and every encoder function: the same machine code.
+
+## Lane R8, 2026-12-26: round-8 integration (IL, BF, EL, DC merged; RX and TF recorded; same frames)
+
+CLAUDE 2026-12-26 (lane R8): plan/ROUND8.md section 5. Report lanes/R8.md, probes and logs in probes-r8/.
+
+**Base and merges.** Base `claude/p4j-r7c` ef762266. Merged in plan order with one merge commit each: IL 21e458ec,
+BF 6be051b5, EL 448baf5b, DC 2a4dd824. Only CHANGES.md, README.md and model/DESIGN.md conflicted, and both sides were
+kept. RX (claude/p4j-rx 4528ab14) and TF (claude/p4j-tf d9874747) stopped at step 0 with no codec change. Their
+sections above are folded in; their probes stay on their branches.
+
+1. **Merges checked.**
+   - Every lane file's hunk bodies in the merges equal the lane's own diff (probes-r8/hunkcmp.sh).
+   - Each merge changed exactly its lane's functions (probes-r8/fnsteps.sh with probes-r7/fncmp_np.py):
+     - +IL: 4 functions;
+     - +BF: 9;
+     - +EL: enc_lite and enc_mix (every dec_* the same);
+     - +DC: dec_fast, dec_fast_lc and dec_fast_lp (every enc_* and encode_segment the same).
+   - Base to merge: the union, 17 functions.
+2. **sort.c: bf_emit_counted() out of line** (was INLINE; a94e7a65). This is lane BF's open option, taken for decision
+   8.
+   - The merge build raised ru_maxrss on all 180 encoder cells by +16..96 KiB against the base rebuilt the same day,
+     with 1T preset maxima +48..64 KiB. These are image pages: __text was +19.0 KiB.
+   - Out of line: __text +12.3 KiB, 1T encoder preset maxima +16 KiB, decoder -16..+16 KiB (min of 3 runs).
+   - Speed against the merge build was within 0.3% and the A/A in both 1T sessions (encode lite +0.04%, mix -0.29%,
+     fast +0.14%) and at 4T.
+   - Two other layout attempts did not help more: PJM_TB aligned to 8 KiB, and that with noinline.
+3. **Stacking.** No stack is worse than its best single lane by 0.3% or more, so all are kept. One thread, base ->
+   p4j-r8 (final text), two sessions, A/A arm, encode / decode c/B:
+   - lite 88.17 / 68.94 -> 85.47 / 68.95;
+   - mix 104.73 / 91.76 -> 101.62 / 91.57;
+   - fast 118.64 / 120.44 -> 117.32 / 118.29.
+
+   Same bytes. Four threads: encode lite -2.06%, mix -1.67%, fast 0.00%; decode fast -0.27%.
+4. **Section 1 bars: none reached.**
+   - F1-29: encode 121.12 against 118.33 c/B; decode 122.29 against 120.84, a tie with c18 at +0.39%.
+   - F2-30 encode: 4T fast 0.00% against the base, -1.63% needed.
+   - F4 lite: 85.47 against 77.03 c/B.
+   - F1-30, F4's decode and mix vs c18 stay won.
+5. **Proofs** on a799dd38 and bench/bin/p4j-r8 (sha256 ddec95cb...), all passing:
+   - panel_cmp ALL SAME 1,080 at threads 1-16, and 360 for each stage;
+   - verify-r7f differential: 604 + 431 inputs, 0 failing;
+   - gtdiff 0 FAIL;
+   - TSan at 4/8/16 threads, 0 warnings;
+   - IL vab / IL_CHECK, kn, BF_CHECK (panel and differential sets) and vab_bf;
+   - EL streams: 0 of 73 differing;
+   - DC links, lcpanel, linkdiff, walkdiff and deep tree;
+   - equiv pinned totals 15,549,277 / 7,005,801 / 26,335,271;
+   - damage: 37,878 + 22,401 refused, 0 accepted;
+   - heap, suite, ttest, walk1, model 13/13;
+   - cli byte-identical to the bench binary;
+   - panel_builds 180 SAME;
+   - the R7 review tests.
+
+   No lane adds heap (O1 unchanged).
+6. **Headlines on the integrated tree** (the lanes' own harnesses): IL sort -2.49%; BF lite -1.415 c/B; EL lite -4.13%
+   and mix -2.94%; DC fast 1T decode on 29 files -1.87%. Every A/A is at or under 0.24%.
+7. **Peaks (decision 8, open).** 1T preset maxima are still +16 KiB (one image page) on the encoder and up to +16 KiB on
+   the decoder. Cells: encoder -32..+48 KiB, decoder -16..+64 KiB. Every per-file rise is listed in lanes/R8.md
+   section 6. At 4T the base's own run-to-run spread (decoder p90 128 KiB) is larger than the changes.
+8. **R7C-verify nits** (a799dd38): N1 in README "Round 7 merged", N2 in "Lane R7C" item 4, and N3 in the
+   PJM_DEC_ALIGN comment, "Lane R7C" and lanes/R7C.md.
+
+Development rows, not timing. The quiet session R8-measure follows this lane.

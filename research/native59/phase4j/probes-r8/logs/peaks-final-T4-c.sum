@@ -1,0 +1,18 @@
+p4j-r8 vs p4j-r8-b0 cells 180 rss KiB min/max -1120 1136 fp KiB min/max -1120 1120 rss>=+16KiB: 111
+   p7 preset max rss 236672 -> 236672 KiB (+0)
+   p8 preset max rss 147200 -> 146192 KiB (-1008)
+   p9 preset max rss 236160 -> 236176 KiB (+16)
+   p10 preset max rss 236112 -> 236128 KiB (+16)
+   p11 preset max rss 236064 -> 236112 KiB (+48)
+   p12 preset max rss 236112 -> 236128 KiB (+16)
+p4j-r8-s4 vs p4j-r8-b0 cells 180 rss KiB min/max -1088 1200 fp KiB min/max -1104 1168 rss>=+16KiB: 157
+   p7 preset max rss 236672 -> 236688 KiB (+16)
+   p8 preset max rss 147200 -> 146288 KiB (-912)
+   p9 preset max rss 236160 -> 236208 KiB (+48)
+   p10 preset max rss 236112 -> 236160 KiB (+48)
+   p11 preset max rss 236064 -> 236128 KiB (+64)
+   p12 preset max rss 236112 -> 236112 KiB (+0)
+footprint preset maxima (KiB):
+  p4j-r8 p7 236080 p8 145488 p9 235504 p10 235456 p11 235440 p12 235456
+  p4j-r8-b0 p7 236080 p8 146512 p9 235504 p10 235456 p11 235408 p12 235456
+  p4j-r8-s4 p7 236096 p8 145568 p9 235520 p10 235472 p11 235440 p12 235424

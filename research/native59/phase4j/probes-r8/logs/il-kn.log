@@ -1,0 +1,32 @@
+start 2026-12-26T11:26:41Z load 17.68 18.29 21.21: kn_all
+== sa_par T=1
+SA_PAR PASS 616 checks (threads 1)
+rc=0
+== sa_par_tiny T=1
+SA_PAR PASS 616 checks (threads 1)
+rc=0
+== ls_check T=1
+LS_CHECK PASS 96 checks (threads 1)
+rc=0
+== ls_check_all T=1
+LS_CHECK PASS 96 checks (threads 1)
+rc=0
+== ls_check_tiny T=1
+LS_CHECK PASS 96 checks (threads 1)
+rc=0
+== sa_par T=4
+SA_PAR PASS 616 checks (threads 4)
+rc=0
+== sa_par_tiny T=4
+SA_PAR PASS 616 checks (threads 4)
+rc=0
+== ls_check T=4
+LS_CHECK PASS 96 checks (threads 4)
+rc=0
+== ls_check_all T=4
+LS_CHECK PASS 96 checks (threads 4)
+rc=0
+== ls_check_tiny T=4
+LS_CHECK PASS 96 checks (threads 4)
+rc=0
+rc=0 end 2026-12-26T11:57:27Z load 6.35 8.18 12.17

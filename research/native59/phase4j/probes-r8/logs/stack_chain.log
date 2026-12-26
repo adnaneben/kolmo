@@ -1,0 +1,13 @@
+lock taken 2026-12-26T08:36:23Z
+bench session 1 start 2026-12-26T08:36:23Z load 1.75 1.76 1.86
+bench session 1 end 2026-12-26T08:58:19Z load 1.32 1.45 1.51
+bench session 2 start 2026-12-26T08:58:19Z load 1.32 1.45 1.51
+bench session 2 end 2026-12-26T09:20:17Z load 1.32 1.39 1.39
+lock released 2026-12-26T09:20:17Z
+lock taken 2026-12-26T09:20:17Z
+pw 4T session a start 2026-12-26T09:20:17Z load 1.32 1.39 1.39
+pw 4T session a end 2026-12-26T09:34:08Z load 4.04 3.03 2.29 rc=0
+pw 4T session b start 2026-12-26T09:34:08Z load 4.04 3.03 2.29
+pw 4T session b end 2026-12-26T09:48:01Z load 3.50 3.07 2.60 rc=0
+lock released 2026-12-26T09:48:01Z
+STACK CHAIN DONE 2026-12-26T09:48:01Z

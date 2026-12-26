@@ -1,0 +1,26 @@
+start 2026-12-26T09:51:29Z load 16.85 9.32 5.22: sh -c nice -n 10 sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/research/native59/phase4j/probes-d1/build.sh' pjtest '/private/tmp/claude-501/s/022577916842/scratchpad/r8/proofs/pjt' && sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/research/native59/phase4j/probes-d1/pjtest_links.sh' '/private/tmp/claude-501/s/022577916842/scratchpad/r8/proofs/pjt' '/private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt' '/private/tmp/claude-501/s/022577916842/scratchpad/r8/proofs/pjlinks'; r=$?; for f in '/private/tmp/claude-501/s/022577916842/scratchpad/r8/proofs'/pjlinks/*.log; do echo "$(basename $f .log): $(tail -n 1 $f)"; done; exit $r
+seeds: rc=0 PASS; PJLINKS calls 20320 checked 20320 (compact 10160) rejected-both 0
+roundtrip: rc=0 PASS; PJLINKS calls 210 checked 210 (compact 105) rejected-both 0
+corrupt: rc=0 PASS; PJLINKS calls 9886 checked 1 (compact 0) rejected-both 9885
+seg-segments: rc=0 PASS; PJLINKS calls 373740 checked 15000 (compact 7500) rejected-both 358740
+seg-seeds: rc=0 PASS; PJLINKS calls 10640 checked 10640 (compact 5320) rejected-both 0
+seg-corrupt: rc=0 PASS; PJLINKS calls 9885 checked 22 (compact 8) rejected-both 9863
+san-seeds: rc=0 PASS; PJLINKS calls 20320 checked 20320 (compact 10160) rejected-both 0
+san-corrupt: rc=0 PASS; PJLINKS calls 9886 checked 1 (compact 0) rejected-both 9885
+san-seg-segments: rc=0 PASS; PJLINKS calls 130990 checked 5000 (compact 2500) rejected-both 125990
+san-seg-seeds: rc=0 PASS; PJLINKS calls 5320 checked 5320 (compact 2660) rejected-both 0
+san-seg-corrupt: rc=0 PASS; PJLINKS calls 3294 checked 5 (compact 3) rejected-both 3289
+san-roundtrip: rc=0 PASS; PJLINKS calls 210 checked 210 (compact 105) rejected-both 0
+corrupt: PASS
+roundtrip: PASS
+san-corrupt: PASS
+san-roundtrip: PASS
+san-seeds: PASS
+san-seg-corrupt: PASS
+san-seg-seeds: PASS
+san-seg-segments: PASS
+seeds: PASS
+seg-corrupt: PASS
+seg-seeds: PASS
+seg-segments: PASS
+rc=0 end 2026-12-26T10:39:17Z load 23.34 25.66 27.61

@@ -1,0 +1,362 @@
+start 2026-12-26T10:39:17Z load 23.34 25.66 27.61: sh -c nice -n 10 sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/research/native59/phase4j/probes-d1/build.sh' linkcli '/private/tmp/claude-501/s/022577916842/scratchpad/r8/proofs/linkcli' && sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/research/native59/phase4j/probes-d1/lcpanel.sh' '/private/tmp/claude-501/s/022577916842/scratchpad/r8/proofs/linkcli' && THREADS=4 sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/research/native59/phase4j/probes-d1/lcpanel.sh' '/private/tmp/claude-501/s/022577916842/scratchpad/r8/proofs/linkcli'
+container__kennedy-xls 7 rc 0 ok 
+container__kennedy-xls 8 rc 0 ok 
+container__kennedy-xls 9 rc 0 ok 
+container__kennedy-xls 10 rc 0 ok 
+container__kennedy-xls 11 rc 0 ok 
+container__kennedy-xls 12 rc 0 ok 
+tar__canterbury 7 rc 0 ok 
+tar__canterbury 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+tar__canterbury 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+tar__canterbury 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+tar__canterbury 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+tar__canterbury 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+exe__ooffice-x86 7 rc 0 ok 
+exe__ooffice-x86 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+exe__ooffice-x86 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+exe__ooffice-x86 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+exe__ooffice-x86 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+exe__ooffice-x86 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+ooffice 7 rc 0 ok 
+ooffice 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+ooffice 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+ooffice 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+ooffice 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+ooffice 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+kv_small_1k.db 7 rc 0 ok 
+kv_small_1k.db 8 rc 0 ok 
+kv_small_1k.db 9 rc 0 ok 
+kv_small_1k.db 10 rc 0 ok 
+kv_small_1k.db 11 rc 0 ok 
+kv_small_1k.db 12 rc 0 ok 
+users_noindex_16k.db 7 rc 0 ok 
+users_noindex_16k.db 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+users_noindex_16k.db 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+users_noindex_16k.db 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+users_noindex_16k.db 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+users_noindex_16k.db 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+owid_co2.db 7 rc 0 ok 
+owid_co2.db 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+owid_co2.db 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+owid_co2.db 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+owid_co2.db 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+owid_co2.db 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 7 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 8 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 9 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 10 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 11 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 12 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 7 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 8 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 9 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 10 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 11 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 12 rc 0 ok 
+sys_69071005_AppleGothic.ttf.ttf 7 rc 0 ok 
+sys_69071005_AppleGothic.ttf.ttf 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+sys_69071005_AppleGothic.ttf.ttf 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+sys_69071005_AppleGothic.ttf.ttf 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+sys_69071005_AppleGothic.ttf.ttf 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+sys_69071005_AppleGothic.ttf.ttf 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+genomics__srr835775 7 rc 0 ok 
+genomics__srr835775 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+genomics__srr835775 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+genomics__srr835775 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+genomics__srr835775 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+genomics__srr835775 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+SRR835775.fastq 7 rc 0 ok 
+SRR835775.fastq 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 1 
+SRR835775.fastq 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 1 
+SRR835775.fastq 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 1 
+SRR835775.fastq 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 1 
+SRR835775.fastq 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 1 
+p07_ectl_search_loupe@2x.giflib.gif 7 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 8 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 9 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 10 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 11 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 12 rc 0 ok 
+img8__hubble 7 rc 0 ok 
+img8__hubble 8 rc 0 ok 
+img8__hubble 9 rc 0 ok 
+img8__hubble 10 rc 0 ok 
+img8__hubble 11 rc 0 ok 
+img8__hubble 12 rc 0 ok 
+corpus-grp3.bzip2.zip 7 rc 0 ok 
+corpus-grp3.bzip2.zip 8 rc 0 ok 
+corpus-grp3.bzip2.zip 9 rc 0 ok 
+corpus-grp3.bzip2.zip 10 rc 0 ok 
+corpus-grp3.bzip2.zip 11 rc 0 ok 
+corpus-grp3.bzip2.zip 12 rc 0 ok 
+log__loghub-16k 7 rc 0 ok 
+log__loghub-16k 8 rc 0 ok 
+log__loghub-16k 9 rc 0 ok 
+log__loghub-16k 10 rc 0 ok 
+log__loghub-16k 11 rc 0 ok 
+log__loghub-16k 12 rc 0 ok 
+log__loghub-1m 7 rc 0 ok 
+log__loghub-1m 8 rc 0 ok 
+log__loghub-1m 9 rc 0 ok 
+log__loghub-1m 10 rc 0 ok 
+log__loghub-1m 11 rc 0 ok 
+log__loghub-1m 12 rc 0 ok 
+loghub_all.log 7 rc 0 ok 
+loghub_all.log 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+loghub_all.log 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+loghub_all.log 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+loghub_all.log 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+loghub_all.log 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+real-brew-test.mp3 7 rc 0 ok 
+real-brew-test.mp3 8 rc 0 ok 
+real-brew-test.mp3 9 rc 0 ok 
+real-brew-test.mp3 10 rc 0 ok 
+real-brew-test.mp3 11 rc 0 ok 
+real-brew-test.mp3 12 rc 0 ok 
+audio__esc50-1-100032 7 rc 0 ok 
+audio__esc50-1-100032 8 rc 0 ok 
+audio__esc50-1-100032 9 rc 0 ok 
+audio__esc50-1-100032 10 rc 0 ok 
+audio__esc50-1-100032 11 rc 0 ok 
+audio__esc50-1-100032 12 rc 0 ok 
+akiyo_cif.y4m 7 rc 0 ok 
+akiyo_cif.y4m 8 rc 0 ok LINKDIFF blocks 2 same 2 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 2 compact 0 wide 0 startless 0 
+akiyo_cif.y4m 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 1 
+akiyo_cif.y4m 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 1 
+akiyo_cif.y4m 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 1 
+akiyo_cif.y4m 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 1 
+csv__energy-130col-16k 7 rc 0 ok 
+csv__energy-130col-16k 8 rc 0 ok 
+csv__energy-130col-16k 9 rc 0 ok 
+csv__energy-130col-16k 10 rc 0 ok 
+csv__energy-130col-16k 11 rc 0 ok 
+csv__energy-130col-16k 12 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 7 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 8 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 9 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 10 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 11 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 12 rc 0 ok 
+owid_co2.uncompressed.feather 7 rc 0 ok 
+owid_co2.uncompressed.feather 8 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+owid_co2.uncompressed.feather 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+owid_co2.uncompressed.feather 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+owid_co2.uncompressed.feather 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+owid_co2.uncompressed.feather 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 1 compact 0 wide 0 startless 0 
+code__flac-c-16k 7 rc 0 ok 
+code__flac-c-16k 8 rc 0 ok 
+code__flac-c-16k 9 rc 0 ok 
+code__flac-c-16k 10 rc 0 ok 
+code__flac-c-16k 11 rc 0 ok 
+code__flac-c-16k 12 rc 0 ok 
+xml__silesia-xml-1m 7 rc 0 ok 
+xml__silesia-xml-1m 8 rc 0 ok 
+xml__silesia-xml-1m 9 rc 0 ok 
+xml__silesia-xml-1m 10 rc 0 ok 
+xml__silesia-xml-1m 11 rc 0 ok 
+xml__silesia-xml-1m 12 rc 0 ok 
+webster 7 rc 0 ok 
+webster 8 rc 0 ok LINKDIFF blocks 2 same 2 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 2 compact 0 wide 0 startless 2 
+webster 9 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 0 compact 1 wide 0 startless 0 
+webster 10 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 0 compact 1 wide 0 startless 0 
+webster 11 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 0 compact 1 wide 0 startless 0 
+webster 12 rc 0 ok LINKDIFF blocks 1 same 1 DIFFER 0 verdict-mismatch 0 both-rejected 0 plain 0 compact 1 wide 0 startless 0 
+numeric__population-i64 7 rc 0 ok 
+numeric__population-i64 8 rc 0 ok 
+numeric__population-i64 9 rc 0 ok 
+numeric__population-i64 10 rc 0 ok 
+numeric__population-i64 11 rc 0 ok 
+numeric__population-i64 12 rc 0 ok 
+weights__bf16-10mb 7 rc 0 ok 
+weights__bf16-10mb 8 rc 0 ok 
+weights__bf16-10mb 9 rc 0 ok 
+weights__bf16-10mb 10 rc 0 ok 
+weights__bf16-10mb 11 rc 0 ok 
+weights__bf16-10mb 12 rc 0 ok 
+real_devstral_vblk0.gguf 7 rc 0 ok 
+real_devstral_vblk0.gguf 8 rc 0 ok 
+real_devstral_vblk0.gguf 9 rc 0 ok 
+real_devstral_vblk0.gguf 10 rc 0 ok 
+real_devstral_vblk0.gguf 11 rc 0 ok 
+real_devstral_vblk0.gguf 12 rc 0 ok 
+container__kennedy-xls 7 rc 0 ok 
+container__kennedy-xls 8 rc 0 ok 
+container__kennedy-xls 9 rc 0 ok 
+container__kennedy-xls 10 rc 0 ok 
+container__kennedy-xls 11 rc 0 ok 
+container__kennedy-xls 12 rc 0 ok 
+tar__canterbury 7 rc 0 ok 
+tar__canterbury 8 rc 0 ok 
+tar__canterbury 9 rc 0 ok 
+tar__canterbury 10 rc 0 ok 
+tar__canterbury 11 rc 0 ok 
+tar__canterbury 12 rc 0 ok 
+exe__ooffice-x86 7 rc 0 ok 
+exe__ooffice-x86 8 rc 0 ok 
+exe__ooffice-x86 9 rc 0 ok 
+exe__ooffice-x86 10 rc 0 ok 
+exe__ooffice-x86 11 rc 0 ok 
+exe__ooffice-x86 12 rc 0 ok 
+ooffice 7 rc 0 ok 
+ooffice 8 rc 0 ok 
+ooffice 9 rc 0 ok 
+ooffice 10 rc 0 ok 
+ooffice 11 rc 0 ok 
+ooffice 12 rc 0 ok 
+kv_small_1k.db 7 rc 0 ok 
+kv_small_1k.db 8 rc 0 ok 
+kv_small_1k.db 9 rc 0 ok 
+kv_small_1k.db 10 rc 0 ok 
+kv_small_1k.db 11 rc 0 ok 
+kv_small_1k.db 12 rc 0 ok 
+users_noindex_16k.db 7 rc 0 ok 
+users_noindex_16k.db 8 rc 0 ok 
+users_noindex_16k.db 9 rc 0 ok 
+users_noindex_16k.db 10 rc 0 ok 
+users_noindex_16k.db 11 rc 0 ok 
+users_noindex_16k.db 12 rc 0 ok 
+owid_co2.db 7 rc 0 ok 
+owid_co2.db 8 rc 0 ok 
+owid_co2.db 9 rc 0 ok 
+owid_co2.db 10 rc 0 ok 
+owid_co2.db 11 rc 0 ok 
+owid_co2.db 12 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 7 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 8 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 9 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 10 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 11 rc 0 ok 
+pdf_337e58bc_digital_govt_architecture_2022.12.cff 12 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 7 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 8 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 9 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 10 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 11 rc 0 ok 
+pdf_4c38192a_hold_highway.7.ttf 12 rc 0 ok 
+sys_69071005_AppleGothic.ttf.ttf 7 rc 0 ok 
+sys_69071005_AppleGothic.ttf.ttf 8 rc 0 ok 
+sys_69071005_AppleGothic.ttf.ttf 9 rc 0 ok 
+sys_69071005_AppleGothic.ttf.ttf 10 rc 0 ok 
+sys_69071005_AppleGothic.ttf.ttf 11 rc 0 ok 
+sys_69071005_AppleGothic.ttf.ttf 12 rc 0 ok 
+genomics__srr835775 7 rc 0 ok 
+genomics__srr835775 8 rc 0 ok 
+genomics__srr835775 9 rc 0 ok 
+genomics__srr835775 10 rc 0 ok 
+genomics__srr835775 11 rc 0 ok 
+genomics__srr835775 12 rc 0 ok 
+SRR835775.fastq 7 rc 0 ok 
+SRR835775.fastq 8 rc 0 ok 
+SRR835775.fastq 9 rc 0 ok 
+SRR835775.fastq 10 rc 0 ok 
+SRR835775.fastq 11 rc 0 ok 
+SRR835775.fastq 12 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 7 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 8 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 9 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 10 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 11 rc 0 ok 
+p07_ectl_search_loupe@2x.giflib.gif 12 rc 0 ok 
+img8__hubble 7 rc 0 ok 
+img8__hubble 8 rc 0 ok 
+img8__hubble 9 rc 0 ok 
+img8__hubble 10 rc 0 ok 
+img8__hubble 11 rc 0 ok 
+img8__hubble 12 rc 0 ok 
+corpus-grp3.bzip2.zip 7 rc 0 ok 
+corpus-grp3.bzip2.zip 8 rc 0 ok 
+corpus-grp3.bzip2.zip 9 rc 0 ok 
+corpus-grp3.bzip2.zip 10 rc 0 ok 
+corpus-grp3.bzip2.zip 11 rc 0 ok 
+corpus-grp3.bzip2.zip 12 rc 0 ok 
+log__loghub-16k 7 rc 0 ok 
+log__loghub-16k 8 rc 0 ok 
+log__loghub-16k 9 rc 0 ok 
+log__loghub-16k 10 rc 0 ok 
+log__loghub-16k 11 rc 0 ok 
+log__loghub-16k 12 rc 0 ok 
+log__loghub-1m 7 rc 0 ok 
+log__loghub-1m 8 rc 0 ok 
+log__loghub-1m 9 rc 0 ok 
+log__loghub-1m 10 rc 0 ok 
+log__loghub-1m 11 rc 0 ok 
+log__loghub-1m 12 rc 0 ok 
+loghub_all.log 7 rc 0 ok 
+loghub_all.log 8 rc 0 ok 
+loghub_all.log 9 rc 0 ok 
+loghub_all.log 10 rc 0 ok 
+loghub_all.log 11 rc 0 ok 
+loghub_all.log 12 rc 0 ok 
+real-brew-test.mp3 7 rc 0 ok 
+real-brew-test.mp3 8 rc 0 ok 
+real-brew-test.mp3 9 rc 0 ok 
+real-brew-test.mp3 10 rc 0 ok 
+real-brew-test.mp3 11 rc 0 ok 
+real-brew-test.mp3 12 rc 0 ok 
+audio__esc50-1-100032 7 rc 0 ok 
+audio__esc50-1-100032 8 rc 0 ok 
+audio__esc50-1-100032 9 rc 0 ok 
+audio__esc50-1-100032 10 rc 0 ok 
+audio__esc50-1-100032 11 rc 0 ok 
+audio__esc50-1-100032 12 rc 0 ok 
+akiyo_cif.y4m 7 rc 0 ok 
+akiyo_cif.y4m 8 rc 0 ok 
+akiyo_cif.y4m 9 rc 0 ok 
+akiyo_cif.y4m 10 rc 0 ok 
+akiyo_cif.y4m 11 rc 0 ok 
+akiyo_cif.y4m 12 rc 0 ok 
+csv__energy-130col-16k 7 rc 0 ok 
+csv__energy-130col-16k 8 rc 0 ok 
+csv__energy-130col-16k 9 rc 0 ok 
+csv__energy-130col-16k 10 rc 0 ok 
+csv__energy-130col-16k 11 rc 0 ok 
+csv__energy-130col-16k 12 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 7 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 8 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 9 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 10 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 11 rc 0 ok 
+owid_energy.snappy_v2_nodict.parquet 12 rc 0 ok 
+owid_co2.uncompressed.feather 7 rc 0 ok 
+owid_co2.uncompressed.feather 8 rc 0 ok 
+owid_co2.uncompressed.feather 9 rc 0 ok 
+owid_co2.uncompressed.feather 10 rc 0 ok 
+owid_co2.uncompressed.feather 11 rc 0 ok 
+owid_co2.uncompressed.feather 12 rc 0 ok 
+code__flac-c-16k 7 rc 0 ok 
+code__flac-c-16k 8 rc 0 ok 
+code__flac-c-16k 9 rc 0 ok 
+code__flac-c-16k 10 rc 0 ok 
+code__flac-c-16k 11 rc 0 ok 
+code__flac-c-16k 12 rc 0 ok 
+xml__silesia-xml-1m 7 rc 0 ok 
+xml__silesia-xml-1m 8 rc 0 ok 
+xml__silesia-xml-1m 9 rc 0 ok 
+xml__silesia-xml-1m 10 rc 0 ok 
+xml__silesia-xml-1m 11 rc 0 ok 
+xml__silesia-xml-1m 12 rc 0 ok 
+webster 7 rc 0 ok 
+webster 8 rc 0 ok 
+webster 9 rc 0 ok 
+webster 10 rc 0 ok 
+webster 11 rc 0 ok 
+webster 12 rc 0 ok 
+numeric__population-i64 7 rc 0 ok 
+numeric__population-i64 8 rc 0 ok 
+numeric__population-i64 9 rc 0 ok 
+numeric__population-i64 10 rc 0 ok 
+numeric__population-i64 11 rc 0 ok 
+numeric__population-i64 12 rc 0 ok 
+weights__bf16-10mb 7 rc 0 ok 
+weights__bf16-10mb 8 rc 0 ok 
+weights__bf16-10mb 9 rc 0 ok 
+weights__bf16-10mb 10 rc 0 ok 
+weights__bf16-10mb 11 rc 0 ok 
+weights__bf16-10mb 12 rc 0 ok 
+real_devstral_vblk0.gguf 7 rc 0 ok 
+real_devstral_vblk0.gguf 8 rc 0 ok 
+real_devstral_vblk0.gguf 9 rc 0 ok 
+real_devstral_vblk0.gguf 10 rc 0 ok 
+real_devstral_vblk0.gguf 11 rc 0 ok 
+real_devstral_vblk0.gguf 12 rc 0 ok 
+rc=0 end 2026-12-26T10:44:47Z load 22.26 24.42 26.38

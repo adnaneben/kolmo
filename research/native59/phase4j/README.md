@@ -514,3 +514,36 @@ CLAUDE 2026-12-26 (lane DC). Report `.../native-perf-20261217/lanes/DC.md`; chan
 coder in memory (the SegL's address escaped through links_seek()); fast now takes lite/mix's by-value slow path
 (PJM_LK_HOT), which keeps it in registers, and the decoder's recency update is branch-free (PJM_DEC_RSEL, fast).
 Development rows, not timing.
+
+## Round 8 merged: lanes IL (integer levels), BF (run-head counts), EL (encoder run loop) and DC (fast links decoder); RX and TF recorded (lane R8)
+
+CLAUDE 2026-12-26 (lane R8). Report `.../native-perf-20261217/lanes/R8.md`. Change record `CHANGES.md`, sections
+"Lane RX", "Lane IL", "Lane BF", "Lane EL", "Lane TF", "Lane DC" and "Lane R8".
+
+**What was merged.** Start `claude/p4j-r7c` (ef762266). Merged in plan order: IL, BF, EL, DC, one merge commit each.
+RX and TF failed their step 0 and changed no codec file, so they are recorded, not merged. One integration change:
+sort.c's bf_emit_counted() is out of line, which takes one 16 KiB image page off the ru_maxrss preset maxima at the
+same speed.
+
+**Frames and code.** No new frame or stream version: frames are byte-identical to p4j-r7c for policies 7-12 at 1, 2,
+3, 4, 8 and 16 threads, and on every differential set. The machine code differs from p4j-r7c in exactly the 17
+functions the lanes changed, plus the out-of-line bf_emit_counted.
+
+**Speed.** Development rows, not timing: two bench.py sessions at one thread and two 4T sessions, in opposite orders,
+with an A/A arm; CHANGES.md "Lane R8". One thread, p4j-r7c -> p4j-r8, encode / decode cycles per input byte:
+
+| preset | p4j-r7c | p4j-r8 | change |
+|---|---|---|---|
+| lite | 88.17 / 68.94 | 85.47 / 68.95 | -3.06% / +0.01% |
+| mix | 104.73 / 91.76 | 101.62 / 91.57 | -2.97% / -0.21% |
+| fast | 118.64 / 120.44 | 117.32 / 118.29 | -1.11% / -1.79% |
+
+Bytes are the same. Four threads, encode: lite -2.06%, mix -1.67%, fast 0.00%.
+
+**Against the rivals.** Fast against codec 18 at one thread:
+- 30 files: encode -5.40%, decode -5.15%, size -1.13%.
+- 29 files: encode +1.66%, decode +0.39%. Section 1's F1-29 bars are not reached.
+
+**Peaks.** These are image pages, not data. 1T preset maxima of ru_maxrss are +16 KiB over the base rebuilt the same
+day on every encoder policy (-16..+16 KiB on the decoder), and cells range from -32 to +64 KiB. This is decision 8,
+left to the owner. The official numbers come from the quiet session that follows this lane.
