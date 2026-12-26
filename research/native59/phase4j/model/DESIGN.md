@@ -608,8 +608,11 @@ formed while the multiply runs. The loop is 213 instructions with 26 stack acces
 fast's model decode is 1.7% fewer cycles in the column mode (pjlpair, both orders, A/A +0.2%), 598.2 -> 580.7
 instructions per byte. Dropped, measured: one base for the four tables (+0.8%), the final-map address from the node
 array (+1.4%), the recency state recomputed after the decision (with the grandchildren word it was spilled: +5.5%),
-separate mixer products (+0.2%). The links decoders (dec_fast_lp/lc) were slower with it (plain +0.8%, compact
-+0.4%) and keep lean_walk(). A memset-free run writer and a decoder-only len_bit() (part B) and mode 4 for column
+separate mixer products (+0.2%). The links decoders (dec_fast_lp/lc) were slower with that set (plain +0.8%,
+compact +0.4%), so they take hw_walk_fast() with their own set (PJM_HW_LK_*): the recency state recomputed after the
+decision (U & ~(Bk ^ m), not kept across it), the mixer's two products formed separately, the clamp as two selects;
+their loop goes from 225 instructions / 30 stack accesses to 169 / 19, and fast's model decode from -1.7% (plain
+links) to -1.4% (compact) cycles on the 33 strings. A memset-free run writer and a decoder-only len_bit() (part B) and mode 4 for column
 links above 2^24 rows (part C) were measured and not kept (patches in probes-hw/). Numbers: CHANGES.md "Lane HW",
 lanes/HW.md.
 

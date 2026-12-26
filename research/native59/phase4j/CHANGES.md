@@ -3581,3 +3581,19 @@ code is in probes-hw/partc-inverse.patch.
 | `model/DESIGN.md` | section 7.10 |
 | `probes-hw/` (new) | mkvar.sh (candidate + pair builds), mkpair_hw.sh, gate.sh, gateb.sh, hotloop.py / loopstat.py (static loop counts), stage0_hw.sh, mkprof_hw.sh, walkab_hw.c, partc.sh, the part B/C patches, logs |
 | `CHANGES.md` | this section |
+
+**Part A, step 2 (model/pjm.c, kept): the links decoders' own switch set.** hw_walk_fast() takes `lk` (0 column, 1
+links) and each switch is chosen per decoder (HW_ON(); PJM_HW_LK 1 = dec_fast_lp/lc take it). For the links decoders:
+U (the recency state recomputed after the decision), DOT and CLAMP; their hot loop 225 -> 169 instructions, 30 -> 19
+stack accesses, 26 -> 19 mov. pjlpair against step 1 (part A as committed), 33 strings, 5 rounds, both orders, load1
+1.2-1.7 (probes-hw/logs/gateLK-UDC*, gateRT*):
+
+| mode | fwd | rev | effect | A/A |
+|---|---:|---:|---:|---:|
+| p (plain links) | -1.33% | +2.12% | **-1.73%** | -0.21% |
+| c (compact links) | -1.48% | +1.34% | **-1.41%** | +0.21% |
+| t (column; the refactor alone) | +0.30% | +0.17% | +0.07% (noise) | -0.49% |
+
+Screens (4 fused strings, p mode, 3 rounds): U -0.8 / -1.1%, U+CLAMP -1.1%, U+DOT+CLAMP -1.3 / -1.4%, U+DOT+CLAMP+P1
++2.2%, G +0.7%, TB 0.0%, KP +0.2%. Machine code: dec_fast, dec_fast_lp and dec_fast_lc differ from p4j-r8, the other
+148 functions are the same (lite, mix, strong decoders and every encoder).

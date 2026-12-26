@@ -1128,8 +1128,11 @@ PJM_INLINE void lean_update(const Tables *S, Model *M, uint32_t *t1row, int16_t 
  * two fields), the same arithmetic, the same stores. Measured one by one: lanes/HW.md part A. KEPT (defaults): G,
  * CLAMP and P1 (pjlpair, 33 strings, column mode, both orders: -1.7% of fast's model decode cycles beyond the A/A).
  * Dropped: TB (+0.8%), KP (+1.4%), U (alone -0.2%, with G +5.5%: U then lives on the stack across the decision, a
- * loop-carried store and reload per level), DOT (+0.2%). The links decoders (dec_fast_lp/lc) were slower with it
- * (plain links +0.8%), so lean_walk() takes it for the column decoder only (dec == 1).
+ * loop-carried store and reload per level), DOT (+0.2%). The links decoders (dec_fast_lp/lc, where the walk is
+ * inlined beside the links writer's state) were slower with the column set (plain links +0.8%, compact +0.4%), so
+ * they have their own set (lk = 1, PJM_HW_LK_*): KEPT U, DOT and CLAMP (plain links -1.7%, compact -1.4% of fast's
+ * model decode cycles, 33 strings, both orders, A/A -0.2 / +0.2%); dropped there: G (+0.7%), U + CLAMP + DOT + P1
+ * (+2.2%), U + CLAMP (-1.1%, less than with DOT).
  * ---------------------------------------------------------------------------------------------------------- */
 #ifndef PJM_HW_WALK
 #define PJM_HW_WALK 1
@@ -1155,6 +1158,27 @@ PJM_INLINE void lean_update(const Tables *S, Model *M, uint32_t *t1row, int16_t 
 #ifndef PJM_HW_P1
 #define PJM_HW_P1 1
 #endif
+/* CLAUDE 2026-12-26 (lane HW): the links decoders' own set (dec_fast_lp, dec_fast_lc: lk = 1). PJM_HW_LK 1 = they take
+ * hw_walk_fast() too, with the switches PJM_HW_LK_G, _U, _DOT, _CLAMP, _P1 (TB and KP are shared, compile-time). */
+#ifndef PJM_HW_LK
+#define PJM_HW_LK 1
+#endif
+#ifndef PJM_HW_LK_G
+#define PJM_HW_LK_G 0
+#endif
+#ifndef PJM_HW_LK_U
+#define PJM_HW_LK_U 1
+#endif
+#ifndef PJM_HW_LK_DOT
+#define PJM_HW_LK_DOT 1
+#endif
+#ifndef PJM_HW_LK_CLAMP
+#define PJM_HW_LK_CLAMP 1
+#endif
+#ifndef PJM_HW_LK_P1
+#define PJM_HW_LK_P1 0
+#endif
+#define HW_ON(sw, lk) ((lk) ? PJM_HW_LK_##sw : PJM_HW_##sw)
 #if defined(__GNUC__) || defined(__clang__)
 #define HW_OPAQUE(x) __asm__("" : "+r"(x))
 #else
@@ -1205,7 +1229,7 @@ PJM_INLINE unsigned hw_t90(const Tables *S, unsigned Ush3, uint32_t BnT) { /* t9
     return S->t90[Ush3 | BnT];
 #endif
 }
-#if PJM_HW_G
+#if PJM_HW_G || PJM_HW_LK_G
 PJM_INLINE unsigned hw_kids(const Model *M, unsigned k) { /* child[0] | child[1] << 16 */
 #if PJM_LE16X2
     uint32_t w;
@@ -1218,28 +1242,30 @@ PJM_INLINE unsigned hw_kids(const Model *M, unsigned k) { /* child[0] | child[1]
 #endif
 /* lean_pred() for fast: same arithmetic (see there) */
 PJM_INLINE void hw_pred_fast(const Tables *S, const Model *M, const int16_t *s1row, unsigned k, unsigned t90, uint64_t *R,
-                             uint16_t **kpo) {
+                             uint16_t **kpo, const int lk) {
     const Node *nd = &M->nd[k];
     const int s0 = nd->s0c, s1 = s1row[k];
-#if PJM_HW_DOT
-    /* the two products side by side, then one add (the compiler otherwise chains a multiply and a multiply-add) */
-    int64_t d0 = (int64_t)nd->w[0] * s0, d1 = (int64_t)nd->w[1] * s1;
-    HW_OPAQUE(d0);
-    HW_OPAQUE(d1);
-    const int64_t dot = d0 + d1;
-#else
-    const int64_t dot = (int64_t)nd->w[0] * s0 + (int64_t)nd->w[1] * s1;
-#endif
-#if PJM_HW_CLAMP
-    /* clamp_x() with both comparisons made on the unclamped value (the compiler otherwise compares the half-clamped
-     * value: compare, select, compare, select in a chain); same result: if x < -2815 the second test fails */
-    const int xr = (int)(dot >> 16);
-    int xl = xr < -2815 ? -2815 : xr;
-    HW_OPAQUE(xl);
-    const int x = xr > 2815 ? 2815 : xl;
-#else
-    const int x = clamp_x(dot);
-#endif
+    int64_t dot;
+    if (HW_ON(DOT, lk)) {
+        /* the two products side by side, then one add (the compiler otherwise chains a multiply and a multiply-add) */
+        int64_t d0 = (int64_t)nd->w[0] * s0, d1 = (int64_t)nd->w[1] * s1;
+        HW_OPAQUE(d0);
+        HW_OPAQUE(d1);
+        dot = d0 + d1;
+    } else {
+        dot = (int64_t)nd->w[0] * s0 + (int64_t)nd->w[1] * s1;
+    }
+    int x;
+    if (HW_ON(CLAMP, lk)) {
+        /* clamp_x() with both comparisons made on the unclamped value (the compiler otherwise compares the half-clamped
+         * value: compare, select, compare, select in a chain); same result: if x < -2815 the second test fails */
+        const int xr = (int)(dot >> 16);
+        int xl = xr < -2815 ? -2815 : xr;
+        HW_OPAQUE(xl);
+        x = xr > 2815 ? 2815 : xl;
+    } else {
+        x = clamp_x(dot);
+    }
     const unsigned u = (unsigned)(x + 2816);
     const unsigned pm = hw_sq(S, u);
 #if PJM_HW_KP
@@ -1251,16 +1277,17 @@ PJM_INLINE void hw_pred_fast(const Tables *S, const Model *M, const int16_t *s1r
 #endif
     const uint32_t kn = knots_get(kp);
     const int a0 = (int)(kn & 0xFFFF), a1 = (int)(kn >> 16);
-#if PJM_HW_P1
-    /* pm + a0 + 1 is formed while the interpolation's multiply runs (the compiler otherwise adds the 1 after it);
-     * (pm + (a0 + ((a1 - a0) * fr >> 7)) + 1) >> 1, the same sum regrouped */
-    int b1 = (int)pm + a0 + 1;
-    HW_OPAQUE(b1);
-    const unsigned p = (unsigned)(b1 + (((a1 - a0) * (int)(u & 127)) >> 7)) >> 1;
-#else
-    const int pa = a0 + (((a1 - a0) * (int)(u & 127)) >> 7);
-    const unsigned p = (unsigned)((int)pm + pa + 1) >> 1;
-#endif
+    unsigned p;
+    if (HW_ON(P1, lk)) {
+        /* pm + a0 + 1 is formed while the interpolation's multiply runs (the compiler otherwise adds the 1 after it);
+         * (pm + (a0 + ((a1 - a0) * fr >> 7)) + 1) >> 1, the same sum regrouped */
+        int b1 = (int)pm + a0 + 1;
+        HW_OPAQUE(b1);
+        p = (unsigned)(b1 + (((a1 - a0) * (int)(u & 127)) >> 7)) >> 1;
+    } else {
+        const int pa = a0 + (((a1 - a0) * (int)(u & 127)) >> 7);
+        p = (unsigned)((int)pm + pa + 1) >> 1;
+    }
     *R = (uint64_t)p << 48 | pm;
     *kpo = kp;
 }
@@ -1300,7 +1327,10 @@ PJM_INLINE void hw_update_fast(const Tables *S, Model *M, uint32_t *t1row, int16
     s1row[v] = S->st[t1 >> 20];
 #endif
 }
-PJM_INLINE unsigned hw_walk_fast(const Tables *S, Model *M, Coder *c, unsigned cur, unsigned c1, unsigned c2) {
+PJM_INLINE unsigned hw_walk_fast(const Tables *S, Model *M, Coder *c, unsigned cur, unsigned c1, unsigned c2,
+                                  const int lk) {
+    /* lk: 0 for the column decoder, 1 for the links decoders (each its own switch set, HW_ON(); constant per call) */
+    const int useG = HW_ON(G, lk), useU = HW_ON(U, lk);
     uint32_t *const t1row = M->t1[cur];
     int16_t *const s1row = M->s1c[cur];
     uint64_t Zk = M->spread[cur] << 2 | M->spread[c1] << 1 | M->spread[c2];
@@ -1312,52 +1342,42 @@ PJM_INLINE unsigned hw_walk_fast(const Tables *S, Model *M, Coder *c, unsigned c
 #endif
     uint64_t R;
     uint16_t *kp;
-    hw_pred_fast(S, M, s1row, 0, hw_t90(S, 7u << 3, (uint32_t)(Zk & 7) + T90), &R, &kp);
-#if PJM_HW_G
-    uint32_t G = hw_kids(M, 0);
-#else
-    unsigned k0 = M->nd[0].child[0], k1 = M->nd[0].child[1];
+    hw_pred_fast(S, M, s1row, 0, hw_t90(S, 7u << 3, (uint32_t)(Zk & 7) + T90), &R, &kp, lk);
+    uint32_t G = 0;
+    unsigned k0 = 0, k1 = 0;
+#if PJM_HW_G || PJM_HW_LK_G
+    if (useG) G = hw_kids(M, 0);
+    else
 #endif
+    { k0 = M->nd[0].child[0]; k1 = M->nd[0].child[1]; }
     for (;;) {
-#if PJM_HW_G
-        const unsigned k0 = G & 0xFFFFu, k1 = G >> 16;
         uint64_t GG = 0;
-#else
         unsigned g00 = 0, g01 = 0, g10 = 0, g11 = 0;
-#endif
+        if (useG) { k0 = G & 0xFFFFu; k1 = G >> 16; }
         const unsigned Bk = (unsigned)(Zk & 7);
         uint32_t BnT = (uint32_t)((Zk >> 3) & 7) + T90;
 #if PJM_HW_TB
         HW_OPAQUE(BnT);
 #endif
-#if !PJM_HW_U
-        const unsigned U0 = U & ~Bk, U1 = U & Bk;
-#endif
+        unsigned U0 = 0, U1 = 0;
+        if (!useU) { U0 = U & ~Bk; U1 = U & Bk; }
         uint64_t R0 = R, R1 = R; /* a leaf child needs no prediction (lane G); its values are never used */
         uint16_t *kp0 = kp, *kp1 = kp;
         if (k0 < 256) {
-#if PJM_HW_G
-            GG = hw_kids(M, k0);
-#else
-            g00 = M->nd[k0].child[0]; g01 = M->nd[k0].child[1];
+#if PJM_HW_G || PJM_HW_LK_G
+            if (useG) GG = hw_kids(M, k0);
+            else
 #endif
-#if PJM_HW_U
-            hw_pred_fast(S, M, s1row, k0, hw_t90(S, (U & ~Bk) << 3, BnT), &R0, &kp0);
-#else
-            hw_pred_fast(S, M, s1row, k0, hw_t90(S, U0 << 3, BnT), &R0, &kp0);
-#endif
+            { g00 = M->nd[k0].child[0]; g01 = M->nd[k0].child[1]; }
+            hw_pred_fast(S, M, s1row, k0, hw_t90(S, (useU ? U & ~Bk : U0) << 3, BnT), &R0, &kp0, lk);
         }
         if (k1 < 256) {
-#if PJM_HW_G
-            GG |= (uint64_t)hw_kids(M, k1) << 32;
-#else
-            g10 = M->nd[k1].child[0]; g11 = M->nd[k1].child[1];
+#if PJM_HW_G || PJM_HW_LK_G
+            if (useG) GG |= (uint64_t)hw_kids(M, k1) << 32;
+            else
 #endif
-#if PJM_HW_U
-            hw_pred_fast(S, M, s1row, k1, hw_t90(S, (U & Bk) << 3, BnT), &R1, &kp1);
-#else
-            hw_pred_fast(S, M, s1row, k1, hw_t90(S, U1 << 3, BnT), &R1, &kp1);
-#endif
+            { g10 = M->nd[k1].child[0]; g11 = M->nd[k1].child[1]; }
+            hw_pred_fast(S, M, s1row, k1, hw_t90(S, (useU ? U & Bk : U1) << 3, BnT), &R1, &kp1, lk);
         }
         const int bit = coder_dec_R(c, R);
         hw_update_fast(S, M, t1row, s1row, v, R, kp, bit);
@@ -1366,19 +1386,12 @@ PJM_INLINE unsigned hw_walk_fast(const Tables *S, Model *M, Coder *c, unsigned c
         if (nx >= 256) return nx - 256;
         R = bit ? R1 : R0;
         kp = bit ? kp1 : kp0;
-#if PJM_HW_U
-        U &= ~((unsigned)Zk ^ m); /* U & (bit ? Bk : ~Bk); bits above the third are cleared by U <= 7 */
-#else
-        U = sel32(m, U1, U0);
-#endif
+        if (useU) U &= ~((unsigned)Zk ^ m); /* U & (bit ? Bk : ~Bk); bits above the third are cleared by U <= 7 */
+        else U = sel32(m, U1, U0);
         Zk >>= 3;
         v = nx;
-#if PJM_HW_G
-        G = sel32(m, (uint32_t)(GG >> 32), (uint32_t)GG);
-#else
-        k0 = sel32(m, g10, g00);
-        k1 = sel32(m, g11, g01);
-#endif
+        if (useG) G = sel32(m, (uint32_t)(GG >> 32), (uint32_t)GG);
+        else { k0 = sel32(m, g10, g00); k1 = sel32(m, g11, g01); }
     }
 }
 
@@ -1386,10 +1399,10 @@ PJM_INLINE unsigned hw_walk_fast(const Tables *S, Model *M, Coder *c, unsigned c
  * LPred records, the stretch caches and (fast) the carried recency state. Returns the decoded symbol. */
 PJM_INLINE unsigned lean_walk(const Tables *S, Model *M, Coder *c, unsigned cur, unsigned c1, unsigned c2, const int dec,
                               const int preset) {
-    /* CLAUDE 2026-12-26 (lane HW): fast's COLUMN decoder (dec == 1) takes its own walk (above) when PJM_HW_WALK is 1; same
-     * values. The links decoders (dec 2, 3: dec_fast_lp, dec_fast_lc) keep this walk: there hw_walk_fast() measured
-     * slower (lanes/HW.md part A), and their machine code stays p4j-r8's. */
-    if (PJM_HW_WALK && preset == PJM_FAST && dec == 1) return hw_walk_fast(S, M, c, cur, c1, c2);
+    /* CLAUDE 2026-12-26 (lane HW): fast takes its own walk (above) when PJM_HW_WALK is 1; same values. The column
+     * decoder (dec == 1) with the switch set PJM_HW_*, the links decoders (dec 2, 3: dec_fast_lp, dec_fast_lc) with
+     * PJM_HW_LK_* (lk = 1) when PJM_HW_LK is 1 (PJM_HW_LK 0: they keep this walk and p4j-r8's machine code). */
+    if (PJM_HW_WALK && preset == PJM_FAST && (dec == 1 || PJM_HW_LK)) return hw_walk_fast(S, M, c, cur, c1, c2, dec != 1);
     uint32_t *const t1row = M->t1[cur];
     int16_t *const s1row = M->s1c[cur];
     uint64_t Zk = 0;
