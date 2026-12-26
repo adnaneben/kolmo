@@ -507,6 +507,31 @@ Per-run work of the decoder (lane DR's fit on the 33 block-sorted strings, lane 
 of its model decode cycles in head decisions (about 20.7 cycles each) and 15.5% in runs and length steps (12.6 per
 run, 51 per unit of the exponent e); fast 82% / 17.6%; mix 70% / 31%.
 
+### 7.7 The fast links decoder's coder in registers (lane DC, CLAUDE 2026-12-26)
+
+Where the coder lived (otool of p4j-r7c): the column decoder dec_fast and lite/mix's links decoders keep the arithmetic
+coder's lo, hi and code in registers; fast's links decoders (dec_fast_lp, dec_fast_lc) kept them in the stack SegL,
+with 2 loads and 1 store on the coder's chain at every head level and every length decision. The cause was not the
+coder's code but the links writer's slow path: for fast and strong, links_slow_g() called links_seek(&one), which the
+compiler did not inline, so the SegL's address escaped and everything in it stayed in memory. Lite and mix used the
+by-value form (links_slow() returns the row and the next event; links_set() inlined), chosen in round 6 for its
+instruction count (lanes/D1.md, "Writers").
+
+Fast now takes that form too (PJM_LK_HOT includes fast; strong keeps links_seek()). Nothing else changes in the
+writers: the same entries, the same bytes. Model decoder alone, paired A/B in one process in both orders
+(probes-dc/pjlpair.c; fast, the 12 strings that take the fused path): -2.6% cycles for +1.7% instructions. The
+decoder's recency update in the encoder's branch-free form (PJM_DEC_RSEL, fast; lane J's form, lane DR's candidate)
+adds -1.0%; the two together -3.1%. Copying the coder into a local Coder per head walk or per run (the brief's first
+idea) is not needed once the SegL does not escape, and measured slower while it did.
+
+Tried and dropped (lanes/DC.md): the first renormalisation byte by selects (+1.1%); 8-byte run stores for fast's
+column path (PJM_DEC_FILL8; the two orders agreed once at -2.1% and disagreed on the repeat, within the A/A spread);
+and a likely-child head walk that predicts only the child the decision's own p favours and the other one after a
+miss (speculative precomputation of the likelier outcome, Roth and Sohi, HPCA 2001; p from Mahoney 2005's adaptive
+probability map): -10.9% instructions but +33% cycles, because the miss branch depends on the decoded bit and puts a
+branch miss and a whole prediction on the coder's chain, which lane G's two-child look-ahead hides; gated to confident
+decisions it was still +6.4%.
+
 ## 8. Tests (`test.sh`, logs summarised in lanes/D.md)
 
 | Step | What | Normal build | AddressSanitizer + UBSan |
