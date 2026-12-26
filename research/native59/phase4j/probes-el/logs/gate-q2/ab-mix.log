@@ -1,0 +1,20 @@
+round 0 base           load1 3.19  enc 58.335 c/B  310.312 i/B  (11 s)
+round 0 aa             load1 3.62  enc 58.441 c/B  310.314 i/B  (11 s)
+round 0 el             load1 3.52  enc 56.670 c/B  298.193 i/B  (11 s)
+round 1 base           load1 3.45  enc 58.351 c/B  310.313 i/B  (12 s)
+round 1 el             load1 3.34  enc 56.717 c/B  298.195 i/B  (11 s)
+round 1 aa             load1 3.29  enc 58.436 c/B  310.309 i/B  (11 s)
+round 2 el             load1 3.24  enc 56.785 c/B  298.199 i/B  (11 s)
+round 2 base           load1 3.36  enc 58.492 c/B  310.312 i/B  (11 s)
+round 2 aa             load1 3.43  enc 58.425 c/B  310.311 i/B  (11 s)
+round 3 el             load1 3.21  enc 56.727 c/B  298.193 i/B  (11 s)
+round 3 aa             load1 3.33  enc 58.437 c/B  310.312 i/B  (11 s)
+round 3 base           load1 3.32  enc 58.316 c/B  310.312 i/B  (11 s)
+round 4 aa             load1 3.11  enc 58.457 c/B  310.310 i/B  (11 s)
+round 4 el             load1 3.10  enc 56.726 c/B  298.194 i/B  (11 s)
+round 4 base           load1 3.17  enc 58.426 c/B  310.311 i/B  (11 s)
+load1 3.10..3.62
+arm	enc_c/B	enc_i/B	bytes	enc_vs_first	instr_vs_first	rounds
+base	58.351	310.312	77710891	+0.00%	+0.00%	58.335 58.351 58.492 58.316 58.426
+aa	58.437	310.311	77710891	+0.15%	-0.00%	58.441 58.436 58.425 58.437 58.457
+el	56.726	298.194	77710891	-2.78%	-3.91%	56.670 56.717 56.785 56.727 56.726

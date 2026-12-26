@@ -1,0 +1,22 @@
+tsan wa-50331648 policy=8 threads=2 frame=8781053 ok
+tsan wa-50331648 policy=8 threads=4 frame=8781053 ok
+tsan wa-50331648 policy=8 threads=8 frame=8781053 ok
+tsan webster16 policy=8 threads=2 frame=2832259 ok
+tsan webster16 policy=8 threads=4 frame=2832259 ok
+tsan webster16 policy=8 threads=8 frame=2832259 ok
+tsan webster16 policy=9 threads=2 frame=2793347 ok
+tsan webster16 policy=9 threads=4 frame=2793347 ok
+tsan webster16 policy=9 threads=8 frame=2793347 ok
+tsan webster16 policy=10 threads=2 frame=2753657 ok
+tsan webster16 policy=10 threads=4 frame=2753657 ok
+tsan webster16 policy=10 threads=8 frame=2753657 ok
+tsan webster16 policy=11 threads=2 frame=2734834 ok
+tsan webster16 policy=11 threads=4 frame=2734834 ok
+tsan webster16 policy=11 threads=8 frame=2734834 ok
+tsan SRR835775.fastq policy=9 threads=2 frame=4760930 ok
+tsan SRR835775.fastq policy=9 threads=4 frame=4760930 ok
+tsan SRR835775.fastq policy=9 threads=8 frame=4760930 ok
+tsan SRR835775.fastq policy=10 threads=2 frame=4712307 ok
+tsan SRR835775.fastq policy=10 threads=4 frame=4712307 ok
+tsan SRR835775.fastq policy=10 threads=8 frame=4712307 ok
+TSAN EL DONE failures=0 warnings=0

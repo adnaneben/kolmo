@@ -1683,11 +1683,395 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
     return 0;
 }
 
+/* ------------------------------------------------------------------------------------------------------------
+ * CLAUDE 2026-12-26 (lane EL): THE ENCODER'S OWN RUN LOOP (seg_run_enc(); mix, fast and lite; plan/ROUND8.md lane
+ * EL steps 1 and 3). Same model, same arithmetic, same decisions in the same order, same queue lag: the bytes are
+ * identical. Only how the encoder holds and finds things changed. seg_run() stays the one definition of the model for
+ * the decoder, for strong, and for fast trees deeper than LEAN_MAXD; seg_encode() chooses. Fast's path is built only
+ * with -DPJM_EL_FAST=1: on a quiet machine it cut fast's model encode by 1.23% (A/A 0.11%) for 5.9% fewer
+ * instructions, short of the step-1 gate's 3%, so by default fast keeps seg_run() and its machine code (see
+ * seg_encode()); mix -2.78%, lite -3.88%.
+ * Why: the compiled seg_run() encoder of fast spent about 116 instructions and 21.9 cycles per head level (lane EL
+ * step 0: least squares over the 33 block-sorted strings, lanes/EL.md), 79% of its model encode, and the loop kept
+ * more values live than the core's registers: four stack reloads (the stretch table, `ins`, c2, `apt`), four
+ * register moves and seven re-materialised constants per head level. What this loop does instead:
+ *  1. The coder's interval, the queue pointer and the output position are locals of this loop (struct EncL, never
+ *     stored, so the compiler keeps them in registers), and every helper is always inlined with them.
+ *  2. Fast: the recency state of a node (lane D's `ins` table: three byte loads and two multiply-adds per head
+ *     level) is carried down the walk as the lean decoder does (lane Q, "THE LEAN DECODER WALK", item 3): U = which
+ *     of (s, c1, c2) lie below the node, Z = their code bits three per depth (a local spread table built once per
+ *     segment), the final-map row = apt + v * 27 rows + Tables.t90[U << 3 | B]. Lane Q's proof applies as it stands
+ *     (a symbol lies below an inner node at depth k exactly when its first k code bits equal the node's path; then
+ *     ins = 1 + bit k). The encoder knows its bit, so only one child's U is formed: U &= bit ? B : ~B. Trees deeper
+ *     than LEAN_MAXD (21) keep seg_run() (the spread table holds 21 bits per symbol).
+ *  3. The final map's two knots are read and written as one 32-bit word (knots_get/knots_put, lane Q item 5), in the
+ *     head walk and in the first 8 length steps.
+ *  4. The head bit is the top bit of the code word, shifted once per level; the walk is driven by the path pointer.
+ *  5. The first exponent step (every run codes it) is coded before the step loop, its cells addressed without a
+ *     step index; the mantissa row of lm[e] is hoisted (lite).
+ *  6. Lite (step 3, lane LM's proposal): the same loop with lite's own statements only (fixed weights 1/2, no skip
+ *     rule, no recency list, direct exponent steps): seg_run()'s lite branches, nothing else.
+ *  7. Mix: the recency list c1, c2, c3 in one word and the length classes as one index (PJM_EL_PACK), so that
+ *     fewer values stay live across the head walk.
+ * No stretch caches (lanes/Q.md: +10% instructions in the mix encoder, no gain). Literature (the model, not this
+ * code shape): Mahoney 2005 and 2010 (counters, mixing, carry-less binary arithmetic coder), Fenwick 1996 and Abel
+ * 2010 (run events), Gilbert and Moore 1959 (alphabetic tree). Measurements: lanes/EL.md and DESIGN.md 7.8.
+ * ---------------------------------------------------------------------------------------------------------- */
+/* Switches of this block (lane EL's A/B arms; the defaults are the measured choices, lanes/EL.md). Any value codes the
+ * same bytes. PJM_EL_HEAD_CALL 1: the head walk as an out-of-line function per preset (measured: more instructions);
+ * PJM_EL_STEP0 1: the first exponent step of every run coded before the step loop; PJM_EL_T0T 1: t0's target as
+ * b16 - bit (see enc_head_lean()). */
+#ifndef PJM_EL_HEAD_CALL
+#define PJM_EL_HEAD_CALL 0
+#endif
+#ifndef PJM_EL_STEP0
+#define PJM_EL_STEP0 1
+#endif
+#ifndef PJM_EL_T0T
+#define PJM_EL_T0T 1
+#endif
+/* PJM_EL_MAXD: the deepest fast tree seg_run_enc() takes (LEAN_MAXD, the spread table's 21 bits). choose_depths()
+ * did not produce a tree deeper than 13 levels on the 33 block-sorted strings nor on 40 generated skewed inputs
+ * (probes-el/deepgen.py; its weights are floored at runs/4096), so lane EL's proof that deeper fast trees still take
+ * seg_run() and code the same bytes uses a test build with a lower bound (-DPJM_EL_MAXD=9 or 10). Must not exceed
+ * LEAN_MAXD. */
+#ifndef PJM_EL_MAXD
+#define PJM_EL_MAXD LEAN_MAXD
+#endif
+_Static_assert(PJM_EL_MAXD <= LEAN_MAXD, "seg_run_enc()'s spread table holds LEAN_MAXD code bits");
+#ifndef PJM_EL_PACK
+#define PJM_EL_PACK (1 << PJM_MIX)
+#endif
+typedef struct {
+    uint32_t lo, hi; /* the coder's interval (Coder.lo, Coder.hi) */
+    uint64_t *q;     /* the decision queue's next free entry (Coder.q) */
+    size_t pos;      /* bytes written (Coder.pos) */
+} EncL;
+/* enc_code() on the loop's locals; same statements */
+PJM_INLINE void enc_code_l(EncL *k, uint8_t *const out, const size_t lim, const uint64_t e) {
+    const uint32_t r = k->hi - k->lo;
+#if defined(__SIZEOF_INT128__)
+    const uint32_t t = (uint32_t)(((unsigned __int128)r * e) >> 64);
+#else
+    const uint32_t t = (uint32_t)(((uint64_t)r * (uint32_t)(e >> 48)) >> 16);
+#endif
+    const uint32_t cut = k->lo + t;
+    if (e & 1) k->hi = cut;
+    else k->lo = cut + 1;
+    if (PJM_UNLIKELY(((k->lo ^ k->hi) >> 24) == 0)) {
+        do {
+            if (k->pos < lim) out[k->pos] = (uint8_t)(k->lo >> 24);
+            k->pos++;
+            k->lo <<= 8;
+            k->hi = k->hi << 8 | 255u;
+        } while (((k->lo ^ k->hi) >> 24) == 0);
+    }
+}
+/* coder_bit()'s encoder half on the loop's locals: queue (p1, bit), code the decision queued PJM_ENC_LAG calls ago */
+PJM_INLINE void enc_bit_l(EncL *k, uint8_t *const out, const size_t lim, const uint32_t p1, const int bit) {
+#if PJM_ENC_LAG
+    uint64_t *const q = k->q;
+    *q = enc_entry(p1, bit);
+    enc_code_l(k, out, lim, q[-PJM_ENC_LAG]);
+    k->q = q + 1;
+#else
+    enc_code_l(k, out, lim, enc_entry(p1, bit));
+#endif
+}
+/* enc_room() on the loop's locals */
+PJM_INLINE void enc_room_l(EncL *k, uint64_t *const qbase) {
+#if PJM_ENC_LAG
+    if (PJM_UNLIKELY(k->q > qbase + (PJM_QBUF - 128))) {
+        memmove(qbase, k->q - PJM_ENC_LAG, PJM_ENC_LAG * sizeof *k->q);
+        k->q = qbase + PJM_ENC_LAG;
+    }
+#else
+    (void)k;
+    (void)qbase;
+#endif
+}
+/* direct_bit()'s encoder half (mantissa bits): same arithmetic */
+PJM_INLINE void enc_direct_bit(const Tables *S, EncL *k, uint8_t *const out, const size_t lim, uint32_t *const ctr,
+                               const uint32_t limit, const int bit) {
+    const uint32_t c = *ctr;
+    uint32_t p1 = c >> 16;
+    if (p1 < 1) p1 = 1;
+    enc_bit_l(k, out, lim, p1, bit);
+    *ctr = ctr_update(S, c, bit, limit);
+}
+/* len_bit()'s encoder half for mix and fast (skip rule by mask, PJM_ENC_MASK), the knots as one 32-bit word */
+PJM_INLINE void enc_len_bit(const Tables *S, EncL *k, uint8_t *const out, const size_t lim, uint32_t *const p0,
+                            uint32_t *const p1, int32_t *const w, uint16_t *const apm, const int bit) {
+    const uint32_t c0 = *p0, c1 = *p1;
+    const int32_t w0 = w[0], w1 = w[1];
+    const int s0 = S->st[c0 >> 20], s1 = S->st[c1 >> 20];
+    const int x = clamp_x((int64_t)w0 * s0 + (int64_t)w1 * s1);
+    const int pm = S->sq[x + 2816];
+    if (apm) {
+        const unsigned u = (unsigned)(x + 2816);
+        uint16_t *const kp = apm + (u >> 7);
+        const uint32_t kn = knots_get(kp);
+        const int a0 = (int)(kn & 0xFFFF), a1 = (int)(kn >> 16);
+        const int pa = a0 + (((a1 - a0) * (int)(u & 127)) >> 7);
+        enc_bit_l(k, out, lim, (uint32_t)((pm + pa + 1) >> 1), bit);
+        const int target = bit ? 65535 : 0;
+        const uint32_t n0 = (uint16_t)(a0 + ((target - a0) >> APM_RATE));
+        const uint32_t n1 = (uint16_t)(a1 + ((target - a1) >> APM_RATE));
+        knots_put(kp, n0 | n1 << 16);
+    } else {
+        enc_bit_l(k, out, lim, (uint32_t)pm, bit);
+    }
+    const int err = (bit << 16) - pm;
+    const uint32_t m = upd_mask(err);
+    w[0] = (int32_t)sel32(m, (uint32_t)w_step(w0, s0, err), (uint32_t)w0);
+    w[1] = (int32_t)sel32(m, (uint32_t)w_step(w1, s1, err), (uint32_t)w1);
+    *p0 = sel32(m, ctr_update(S, c0, bit, LIM_LA), c0);
+    *p1 = sel32(m, ctr_update(S, c1, bit, LIM_LB), c1);
+}
+/* The head walk of one run head se after a run of cur (lite, mix and fast): head_pred() + coder_bit() +
+ * head_update() at every node of se's path, in the same order; for fast the recency state carried as described above.
+ */
+PJM_INLINE void enc_head_lean(const Tables *S, Model *const M, EncL *kp, uint8_t *const out, const size_t lim,
+                              const unsigned se, const unsigned cur, uint64_t Z, const int preset) {
+    EncL kk = *kp, *const k = &kk; /* a local copy: the model's 32-bit stores cannot alias it */
+    uint32_t *const t1row = M->t1[cur];
+    uint32_t cw = M->cw[se];
+    const uint8_t *pp = M->path[se];
+    const uint8_t *const pe = pp + M->cl[se];
+    unsigned U = 7; /* fast: the root is above every present symbol */
+    do {
+        const unsigned v = *pp;
+        Node *const nd = &M->nd[v];
+        const int bit = (int)(cw >> 31);
+        cw <<= 1;
+        const uint32_t t1 = t1row[v];
+        const uint16_t t0 = nd->t0;
+        const int s0 = S->st[t0 >> 4], s1 = S->st[t1 >> 20];
+        if (preset == PJM_LITE) { /* head_pred() and head_update() of lite: fixed weights, no skip rule */
+            enc_bit_l(k, out, lim, S->sq[((s0 + s1) >> 1) + 2816], bit);
+            nd->t0 = fix_update(t0, bit, T0_SHIFT);
+            t1row[v] = ctr_update(S, t1, bit, LIM_T1);
+            continue;
+        }
+        const int32_t w0 = nd->w[0], w1 = nd->w[1];
+        const int x = clamp_x((int64_t)w0 * s0 + (int64_t)w1 * s1);
+        const unsigned u = (unsigned)(x + 2816);
+        const int pm = S->sq[u];
+        if (preset == PJM_FAST) {
+            const unsigned B = (unsigned)(Z & 7);
+            uint16_t *const kp = (uint16_t *)(uintptr_t)((uint8_t *)M->apt + (size_t)v * (27u * sizeof M->apt[0]) +
+                                                         S->t90[U << 3 | B]) + (u >> 7);
+            const uint32_t kn = knots_get(kp);
+            const int a0 = (int)(kn & 0xFFFF), a1 = (int)(kn >> 16);
+            const int pa = a0 + (((a1 - a0) * (int)(u & 127)) >> 7);
+            enc_bit_l(k, out, lim, (uint32_t)((pm + pa + 1) >> 1), bit);
+            const int target = bit ? 65535 : 0;
+            const uint32_t n0 = (uint16_t)(a0 + ((target - a0) >> APM_RATE));
+            const uint32_t n1 = (uint16_t)(a1 + ((target - a1) >> APM_RATE));
+            knots_put(kp, n0 | n1 << 16);
+            U &= bit ? B : ~B;
+            Z >>= 3;
+        } else {
+            enc_bit_l(k, out, lim, (uint32_t)pm, bit);
+        }
+        const int b16 = bit << 16;
+        const int err = b16 - pm;
+        const uint32_t m = upd_mask(err);
+        nd->w[0] = (int32_t)sel32(m, (uint32_t)w_step(w0, s0, err), (uint32_t)w0);
+        nd->w[1] = (int32_t)sel32(m, (uint32_t)w_step(w1, s1, err), (uint32_t)w1);
+        /* fix_update(t0, bit, T0_SHIFT) with its target (bit ? 65535 : 0) written as b16 - bit, which reuses err's
+         * shift instead of a constant (PJM_EL_T0T; same value) */
+#if PJM_EL_T0T
+        nd->t0 = (uint16_t)sel32(m, (uint16_t)((int)t0 + ((b16 - bit - (int)t0) >> T0_SHIFT)), t0);
+        t1row[v] = sel32(m, ctr_update(S, t1, bit, LIM_T1), t1);
+#else
+        nd->t0 = (uint16_t)sel32(m, fix_update(t0, bit, T0_SHIFT), t0);
+        t1row[v] = sel32(m, ctr_update(S, t1, bit, LIM_T1), t1);
+#endif
+    } while (++pp < pe);
+    *kp = kk;
+}
+#if PJM_EL_HEAD_CALL
+static PJM_NOINLINE void enc_head_mix_l(const Tables *S, Model *M, EncL *k, uint8_t *out, size_t lim, unsigned se,
+                                        unsigned cur) {
+    enc_head_lean(S, M, k, out, lim, se, cur, 0, PJM_MIX);
+}
+static PJM_NOINLINE void enc_head_fast_l(const Tables *S, Model *M, EncL *k, uint8_t *out, size_t lim, unsigned se,
+                                         unsigned cur, uint64_t Z) {
+    enc_head_lean(S, M, k, out, lim, se, cur, Z, PJM_FAST);
+}
+#endif
+/* Every run of the segment after seg_begin() (which queued the header and the first symbol): seg_run()'s encoder
+ * statements for lite, mix and fast, with the coder in locals. Returns 1 (the segment is covered). */
+PJM_INLINE int seg_run_enc(const Tables *S, Seg *const g, const int preset) {
+    Model *const M = g->M;
+    const uint8_t *const x = g->x;
+    const size_t n = g->n;
+    uint8_t *const out = g->c.out;
+    const size_t lim = g->c.lim;
+    uint64_t *const qbase = g->c.qbase;
+    EncL k;
+    k.lo = g->c.lo;
+    k.hi = g->c.hi;
+    k.q = g->c.q;
+    k.pos = g->c.pos;
+    /* fast: the first LEAN_MAXD code bits of every symbol of the tree three bit positions apart (Model.spread's
+     * layout, here on the stack: the encoder does not touch the decoder's fields) */
+    uint64_t sp[256];
+    if (preset == PJM_FAST) {
+        for (unsigned c = 0; c < 256; c++) {
+            uint64_t z = 0;
+            const uint32_t cw = M->cw[c];
+            for (unsigned b = 0; b < LEAN_MAXD; b++) z |= (uint64_t)((cw >> (31 - b)) & 1) << (3 * b);
+            sp[c] = z;
+        }
+    }
+    size_t at = g->at;
+    unsigned cur = g->cur;
+    /* pk (PJM_EL_PACK, bit per preset): the recency list c1, c2, c3 in one word and the two length classes as one
+     * index into lb[e] (fewer live values across the head walk; same contexts). Measured: fewer instructions for
+     * mix, more for fast (the compiler then spills other values), so it is chosen per preset. */
+    const int pk = (PJM_EL_PACK >> preset) & 1;
+    unsigned c1 = g->c1, c2 = g->c2, c3 = g->c3, rcls = g->rcls, plc = g->plc;
+    uint32_t rec = (uint32_t)g->c1 | (uint32_t)g->c2 << 8 | (uint32_t)g->c3 << 16;
+    unsigned rp = (unsigned)g->rcls * 8u + g->plc;
+#define EL_LB(e) (pk ? &M->lb[e][0][0] + rp : &M->lb[e][rcls][plc])
+#define EL_WL(e) (pk ? M->wl[e][rp >> 3] : M->wl[e][rcls])
+#define EL_C1 (pk ? rec & 255u : c1)
+#define EL_C2 (pk ? rec >> 8 & 255u : c2)
+    for (;;) {
+        enc_room_l(&k, qbase);
+        /* run length of cur: exponent e = floor(log2 L) in unary (steps 0..e, the last one a 0), then e mantissa
+         * bits from the top, as seg_run() */
+        const uint32_t L = run_len(x + at, n - at, cur);
+        const unsigned et = ilog2_32(L);
+        const unsigned ll = M->lastlen[cur];
+        if (preset == PJM_LITE) {
+            /* lite: the exponent steps are direct decisions on la[e][cur][ll] alone (seg_run()'s direct_bit()), then
+             * the mantissa as for mix and fast; step 0 on its own as below */
+            enc_direct_bit(S, &k, out, lim, &M->la[0][cur][ll], LIM_LA, et > 0);
+            if (et) {
+                for (unsigned e = 1;; e++) {
+                    const int bit = e < et;
+                    enc_direct_bit(S, &k, out, lim, &M->la[e][cur][ll], LIM_LA, bit);
+                    if (!bit) break;
+                }
+                uint32_t (*const lmr)[4] = M->lm[et];
+                uint32_t v = 1;
+                for (unsigned d = 0; d < et; d++) {
+                    const int bit = (int)((L >> (et - 1 - d)) & 1);
+                    enc_direct_bit(S, &k, out, lim, &lmr[d][d < 2 ? v & 3 : 0], LIM_LM, bit);
+                    v = v * 2 + (unsigned)bit;
+                }
+            }
+        } else {
+#if PJM_EL_STEP0
+        /* step 0, which every run codes, on its own (its cells' addresses need no step index); then, for L >= 2
+         * only, steps 1..e and the mantissa: the same decisions in the same order as the loop below */
+        enc_len_bit(S, &k, out, lim, &M->la[0][cur][ll], EL_LB(0), EL_WL(0),
+                    preset != PJM_MIX ? M->apl[0][cur] : NULL, et > 0);
+        if (et) {
+            for (unsigned e = 1;; e++) {
+                const int bit = e < et;
+                enc_len_bit(S, &k, out, lim, &M->la[e][cur][ll], EL_LB(e), EL_WL(e),
+                            preset != PJM_MIX && e < 8 ? M->apl[e][cur] : NULL, bit);
+                if (!bit) break;
+            }
+            uint32_t v = 1;
+            for (unsigned d = 0; d < et; d++) {
+                const int bit = (int)((L >> (et - 1 - d)) & 1);
+                enc_direct_bit(S, &k, out, lim, &M->lm[et][d][d < 2 ? v & 3 : 0], LIM_LM, bit);
+                v = v * 2 + (unsigned)bit;
+            }
+        }
+#else
+        for (unsigned e = 0;; e++) {
+            const int bit = e < et;
+            enc_len_bit(S, &k, out, lim, &M->la[e][cur][ll], EL_LB(e), EL_WL(e),
+                        preset != PJM_MIX && e < 8 ? M->apl[e][cur] : NULL, bit);
+            if (!bit) break;
+        }
+        uint32_t v = 1;
+        for (unsigned d = 0; d < et; d++) {
+            const int bit = (int)((L >> (et - 1 - d)) & 1);
+            enc_direct_bit(S, &k, out, lim, &M->lm[et][d][d < 2 ? v & 3 : 0], LIM_LM, bit);
+            v = v * 2 + (unsigned)bit;
+        }
+#endif
+        }
+        const unsigned lcls = len_class(L);
+        M->lastlen[cur] = (uint8_t)lcls;
+        at += L;
+        if (at == n) break;
+        /* next run head */
+        const unsigned se = x[at];
+        const uint64_t Z = preset == PJM_FAST ? sp[cur] << 2 | sp[EL_C1] << 1 | sp[EL_C2] : 0;
+#if PJM_EL_HEAD_CALL
+        if (preset == PJM_FAST) enc_head_fast_l(S, M, &k, out, lim, se, cur, Z);
+        else if (preset == PJM_MIX) enc_head_mix_l(S, M, &k, out, lim, se, cur);
+        else
+#endif
+        enc_head_lean(S, M, &k, out, lim, se, cur, Z, preset);
+        if (preset == PJM_LITE) { /* lite reads neither the recency list nor rcls nor plc (seg_run(), lane J) */
+            cur = se;
+            continue;
+        }
+        /* the recency list, seg_run()'s encoder form (lane J: the first match wins) */
+        if (pk) {
+            const unsigned r1 = rec & 255u, r2 = rec >> 8 & 255u, r3 = rec >> 16;
+            const unsigned e1 = se == r1, e2 = se == r2, e3 = se == r3;
+            const unsigned rc = e1 ? 0u : e2 ? 1u : e3 ? 2u : 3u;
+            rec = cur | (e1 ? r2 : r1) << 8 | ((e1 | e2) ? r3 : r2) << 16;
+            rp = rc * 8u + lcls;
+        } else {
+            const unsigned e1 = se == c1, e2 = se == c2, e3 = se == c3;
+            rcls = e1 ? 0u : e2 ? 1u : e3 ? 2u : 3u;
+            c3 = (e1 | e2) ? c3 : c2;
+            c2 = e1 ? c2 : c1;
+            c1 = cur;
+            plc = lcls;
+        }
+        cur = se;
+    }
+#undef EL_LB
+#undef EL_WL
+#undef EL_C1
+#undef EL_C2
+    g->c.lo = k.lo;
+    g->c.hi = k.hi;
+    g->c.q = k.q;
+    g->c.pos = k.pos;
+    g->at = at;
+    return 1;
+}
+
 /* Whole segment, encoder. The tree and the nodes are set up by the caller. Returns 0, or -1 (does not happen
  * for a correct encoder; kept for symmetry). */
+/* CLAUDE 2026-12-26 (lane EL): lite and mix take seg_run_enc() (above), and fast with trees of at most LEAN_MAXD
+ * levels when PJM_EL_FAST is 1 (off by default: the step-1 gate failed for fast); strong keeps seg_run(). The
+ * diagnostic build (PJ_STATS, which counts decisions by class inside seg_run()) and an A/B build without the queue
+ * (PJM_ENC_LAG 0) keep seg_run() for every preset; -DPJM_EL_OFF does so too (lane EL's A/B arm). */
+#if !defined(PJM_EL_OFF) && !defined(PJ_STATS) && PJM_ENC_LAG
+/* PJM_EL_LITE 0: lite keeps seg_run() (lane EL's A/B arm for step 3).
+ * PJM_EL_FAST 1: fast takes seg_run_enc() too. Off: at lane EL's step-1 gate (quiet machine, load1 3.2-4.4, elcyc on
+ * the 33 strings, 5 x 3 alternated with an A/A arm) fast's model encode moved -1.23% (A/A +0.11%) for -5.9%
+ * instructions, short of the gate's -3%: the gate failed and fast keeps seg_run() and the base's machine code
+ * (lanes/EL.md). Mix -2.78% and lite -3.88% (A/A +0.15%, +0.01%) passed their bars. */
+#ifndef PJM_EL_LITE
+#define PJM_EL_LITE 1
+#endif
+#ifndef PJM_EL_FAST
+#define PJM_EL_FAST 0
+#endif
+#define PJM_ENC_LEAN(preset)                                                                                          \
+    ((preset) == PJM_MIX || (PJM_EL_FAST && (preset) == PJM_FAST) || (PJM_EL_LITE && (preset) == PJM_LITE))
+#else
+#define PJM_ENC_LEAN(preset) 0
+#endif
 PJM_INLINE int seg_encode(const Tables *S, Seg *gp, const int preset) {
     Seg g = *gp; /* CLAUDE 2026-12-17 (lane G): a local copy for the loop (see seg_run) */
     int r = seg_begin(S, &g, preset, 0);
+    if (!r && PJM_ENC_LEAN(preset) && (preset != PJM_FAST || g.M->maxd <= PJM_EL_MAXD)) r = seg_run_enc(S, &g, preset);
     while (!r) r = seg_run(S, &g, preset, 0);
     *gp = g;
     return r < 0 ? -1 : 0;

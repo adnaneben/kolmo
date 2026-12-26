@@ -494,3 +494,13 @@ induction (lane EN's difference bits, after eSAIS: Bingmann, Fischer and Osipov 
 with the cursors in the existing count+cursor array; larger alphabets keep the old path (measured: no gain there). Team:
 an integer level's classification, counts and recount run on all threads (pcls_ids()). Same suffix arrays, same frames.
 Development rows, not timing.
+
+## Lane EL (round 8): the encoder's own run loop for lite and mix (same frames)
+
+CLAUDE 2026-12-26 (lane EL). Report `.../native-perf-20261217/lanes/EL.md`; change record `CHANGES.md`, section
+"Lane EL"; DESIGN.md 7.8. Same frames as p4j-r7c (policies 7-12, threads 1-16). seg_encode() now sends lite and mix
+to seg_run_enc(), an encoder-only copy of the run loop that keeps the coder in locals and does only what each preset's
+model needs; seg_run() stays the model's one definition for the decoders, strong and fast. Model encode -3.9% (lite)
+and -2.8% (mix) cycles on a quiet machine; whole 1T encode on the 30 files -1.4..-1.9% (lite) and -1.1..-1.3% (mix).
+Fast's version (`-DPJM_EL_FAST=1`) saved 5.9% of instructions but only 1.2% of cycles, short of the step-1 gate, so it
+is off and fast's code is unchanged. Probes and logs in `probes-el/`.

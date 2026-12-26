@@ -1,0 +1,64 @@
+jobs: el tests builds review frames
+3e0e77c0465492a0f24d6630480b32d0ebb1e07d
+jobs: tsan diff difflite
+3e0e77c0465492a0f24d6630480b32d0ebb1e07d
+?? research/native59/phase4j/probes-el/logs/s1-proofs-head.txt
+?? research/native59/phase4j/probes-el/logs/s1-proofs-head.txt
+jobs: tsan diff difflite
+bc934da01269810872fa86e48ea197d09f20f4a8
+ M research/native59/phase4j/probes-el/logs/s1-proofs-head.txt
+jobs: diff difflite
+b06bc43e175658dbe1dd3b00ef6cf37ce39e50b2
+ M research/native59/phase4j/model/DESIGN.md
+ M research/native59/phase4j/probes-el/logs/s1-elbytes.log
+ M research/native59/phase4j/probes-el/logs/s1-proofs-head.txt
+?? research/native59/phase4j/probes-el/logs/s1-damage.log
+?? research/native59/phase4j/probes-el/logs/s1-elcyc-fast.tsv
+?? research/native59/phase4j/probes-el/logs/s1-elcyc-lite.tsv
+?? research/native59/phase4j/probes-el/logs/s1-elcyc-mix.tsv
+?? research/native59/phase4j/probes-el/logs/s1-eldiff.tsv
+?? research/native59/phase4j/probes-el/logs/s1-equiv.log
+?? research/native59/phase4j/probes-el/logs/s1-fit.txt
+?? research/native59/phase4j/probes-el/logs/s1-heap.log
+?? research/native59/phase4j/probes-el/logs/s1-proofs.log
+?? research/native59/phase4j/probes-el/logs/s1-suite.log
+?? research/native59/phase4j/probes-el/logs/s1-tsan.log
+?? research/native59/phase4j/probes-el/logs/s1-tsan.out
+?? research/native59/phase4j/probes-el/logs/s1-ttest.log
+jobs: el
+b06bc43e175658dbe1dd3b00ef6cf37ce39e50b2
+ M research/native59/phase4j/model/DESIGN.md
+ M research/native59/phase4j/probes-el/logs/s1-elbytes.log
+ M research/native59/phase4j/probes-el/logs/s1-proofs-head.txt
+?? research/native59/phase4j/probes-el/logs/s1-cli-text.log
+?? research/native59/phase4j/probes-el/logs/s1-cli.log
+?? research/native59/phase4j/probes-el/logs/s1-damage.log
+?? research/native59/phase4j/probes-el/logs/s1-elcyc-fast.tsv
+?? research/native59/phase4j/probes-el/logs/s1-elcyc-lite.tsv
+?? research/native59/phase4j/probes-el/logs/s1-elcyc-mix.tsv
+?? research/native59/phase4j/probes-el/logs/s1-eldiff-sets.log
+?? research/native59/phase4j/probes-el/logs/s1-eldiff-sets.tsv
+?? research/native59/phase4j/probes-el/logs/s1-eldiff.log
+?? research/native59/phase4j/probes-el/logs/s1-eldiff.tsv
+?? research/native59/phase4j/probes-el/logs/s1-equiv.log
+?? research/native59/phase4j/probes-el/logs/s1-fit.txt
+?? research/native59/phase4j/probes-el/logs/s1-fncmp.log
+?? research/native59/phase4j/probes-el/logs/s1-heap.log
+?? research/native59/phase4j/probes-el/logs/s1-model.log
+?? research/native59/phase4j/probes-el/logs/s1-panel_builds.log
+?? research/native59/phase4j/probes-el/logs/s1-panel_cmp.log
+?? research/native59/phase4j/probes-el/logs/s1-proofs.log
+?? research/native59/phase4j/probes-el/logs/s1-review-fuzz-big.log
+?? research/native59/phase4j/probes-el/logs/s1-review-fuzz-compact.log
+?? research/native59/phase4j/probes-el/logs/s1-review-fuzz-default.log
+?? research/native59/phase4j/probes-el/logs/s1-review-fuzz-lanes.log
+?? research/native59/phase4j/probes-el/logs/s1-review-fuzz-ts.log
+?? research/native59/phase4j/probes-el/logs/s1-review-guard.log
+?? research/native59/phase4j/probes-el/logs/s1-review-ring.log
+?? research/native59/phase4j/probes-el/logs/s1-review-sa.log
+?? research/native59/phase4j/probes-el/logs/s1-review-sabig.log
+?? research/native59/phase4j/probes-el/logs/s1-suite.log
+?? research/native59/phase4j/probes-el/logs/s1-tsan.log
+?? research/native59/phase4j/probes-el/logs/s1-tsan.out
+?? research/native59/phase4j/probes-el/logs/s1-ttest.log
+?? research/native59/phase4j/probes-el/logs/s1-walk1.log
