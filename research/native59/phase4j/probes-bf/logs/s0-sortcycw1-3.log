@@ -1,0 +1,8 @@
+owid_co2.db               21450752  c/B  50.968  50.564  49.991  i/B  189.79  189.80  194.81  median ratio nc +1.67% bf -4.50%
+sys_69071005_AppleGothic  15253080  c/B  62.970  63.001  63.727  i/B  232.79  232.77  237.83  median ratio nc -3.88% bf +1.03%
+SRR835775.fastq           22877790  c/B  57.764  57.874  58.569  i/B  197.76  197.76  202.75  median ratio nc +0.23% bf +0.68%
+akiyo_cif.y4m             33554432  c/B  46.042  46.060  46.369  i/B  182.98  182.99  188.00  median ratio nc +0.17% bf +0.49%
+webster                   33554432  c/B  65.977  65.817  64.906  i/B  218.05  218.04  223.05  median ratio nc -1.87% bf -2.30%
+real_devstral_vblk0.gguf  33554432  c/B  71.023  71.495  71.865  i/B  217.01  217.01  222.01  median ratio nc -0.01% bf +0.60%
+TOTAL 160244918  c/B base 59.392 nc 59.425 bf 59.468  i/B 205.21 205.21 210.22  bf-base +0.076 c/B (+0.13%) nc-base +0.033
+MEDIAN-RATIO (weighted by base cycles): nc -0.342 c/B, bf -0.370 c/B

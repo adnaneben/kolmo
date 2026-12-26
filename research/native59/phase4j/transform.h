@@ -19,4 +19,7 @@ int b4_forward_col(const uint8_t *, int32_t *, int, int, int32_t *, int);
  * threaded); a caller that bounds its memory (frame.c encode_task()) adds it when it passes threads >= 2. */
 #include <stddef.h>
 size_t b4_sort_par_heap(int, int);
+/* CLAUDE 2026-12-26 (lane BF): b4_forward_col() plus the column's run-head counts per PJM segment, counted by the
+ * one-thread last sweep (sort.c); the last argument is set to 1 when they are complete. */
+int b4_forward_col_counted(const uint8_t *, int32_t *, int, int, int32_t *, int, uint32_t (*)[256], int, int *);
 #endif

@@ -107,6 +107,9 @@
  * with -DPJM_NO_THREADS leaves it out (every threads argument then means one thread). */
 #ifndef PJM_NO_THREADS
 #include "algo/par.h"
+#ifdef BF_CHECK
+#include <stdio.h> /* CLAUDE 2026-12-26 (lane BF): BF_CHECK builds report a difference on stderr */
+#endif
 #endif
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -538,6 +541,34 @@ static int choose_depths(const uint8_t *x, size_t n, uint8_t *depth, uint64_t *r
             w[c] = (uint64_t)t[0][c] + t[1][c] + t[2][c] + t[3][c];
             runs += w[c];
         }
+    }
+    *run_count = runs;
+    for (int c = 0; c < 256; c++) heads[c] = w[c] != 0;
+    if (n < SHAPE_MIN) return 0;
+    int syms[256], ns = 0;
+    for (int c = 0; c < 256; c++)
+        if (w[c]) { syms[ns++] = c; w[c] += (runs >> FLOOR_SHIFT) + 1; }
+    if (ns < 2) return 0;
+    uint8_t shaped[256] = {0};
+    unsigned deepest = 0;
+    bisect(w, syms, 0, ns, 0, shaped, &deepest);
+    if (deepest > MAX_DEPTH) return 0;
+    memcpy(depth, shaped, 256);
+    return 1;
+}
+/* CLAUDE 2026-12-26 (lane BF): choose_depths() WITHOUT ITS COUNTING PASS. wc[c] is the segment's run-head count of
+ * byte c, exactly choose_depths()'s w[c] after its counting block: the number of positions i of the segment x[0..n)
+ * with x[i] = c and (i == 0 or x[i] != x[i-1]). The byte level's last induction sweep counts them while it writes the
+ * column (sort.c, induce(), "BF"), so the encoder need not read the column again. From here on this is choose_depths()'s
+ * code after the counting block, statement for statement (same runs, same floor, same bisection, same deepest test), so
+ * the same depth[], *run_count, heads[] and return value follow from the same w[]; choose_depths() itself is unchanged
+ * (no lane owns it). A BF_CHECK build compares the two on every segment (encode_segment()). ROUND8.md lane BF (a). */
+static int depths_from_counts(const uint32_t *wc, size_t n, uint8_t *depth, uint64_t *run_count, uint8_t *heads) {
+    memset(depth, 8, 256);
+    uint64_t w[256], runs = 0;
+    for (int c = 0; c < 256; c++) {
+        w[c] = wc[c];
+        runs += w[c];
     }
     *run_count = runs;
     for (int c = 0; c < 256; c++) heads[c] = w[c] != 0;
@@ -1758,12 +1789,30 @@ static void put32(uint8_t *p, uint32_t v) {
 
 /* Encode segment piece x[0..n) into out[0..cap) with model M. Returns its length, or 0 when it does not fit.
  * *shaped tells whether it sent its own tree. */
+/* CLAUDE 2026-12-26 (lane BF): `wc` added: NULL (every caller but pjm_enc_tx_counted()), or the segment's 256 run-head
+ * counts from the sort's last sweep; then depths_from_counts() replaces choose_depths()'s pass over x (same tree, same
+ * bytes; BF_CHECK builds recompute choose_depths() and abort on any difference). */
 static size_t encode_segment(const Tables *S, Model *M, const uint8_t *x, size_t n, uint8_t *out, size_t cap,
-                             int preset, int *shaped) {
+                             int preset, int *shaped, const uint32_t *wc) {
     uint8_t depth[256];
     uint64_t runs;
     uint8_t heads[256];
-    *shaped = choose_depths(x, n, depth, &runs, heads);
+    *shaped = wc ? depths_from_counts(wc, n, depth, &runs, heads) : choose_depths(x, n, depth, &runs, heads);
+#ifdef BF_CHECK
+    if (wc) {
+        uint8_t d2[256], h2[256];
+        uint64_t r2;
+        int s2 = choose_depths(x, n, d2, &r2, h2);
+        uint32_t w2[256] = {0}; /* and the counts themselves, by lane D's definition */
+        for (size_t i = 0; i < n; i++) w2[x[i]] += i == 0 || x[i] != x[i - 1];
+        if (s2 != *shaped || r2 != runs || memcmp(d2, depth, 256) || memcmp(h2, heads, 256) || memcmp(w2, wc, sizeof w2)) {
+            fprintf(stderr, "BF_CHECK: depths_from_counts differs from choose_depths (n %zu)\n", n);
+            abort();
+        }
+        fprintf(stderr, "BF_CHECK: segment of %zu bytes, counts equal (runs %llu, shaped %d)\n", n,
+                (unsigned long long)runs, *shaped);
+    }
+#endif
     model_init(M, preset, n);
     if (tree_from_depths(M, depth, preset >= PJM_FAST, 1)) return 0; /* cannot happen: choose_depths is complete */
     nodes_init(M, preset);
@@ -1819,7 +1868,8 @@ static void enc_task(void *ctx, int task, int worker) {
     if (!M) { J->fail = 2; return; }
     const size_t lo = seg_lo(J->n, J->K, (size_t)task), hi = seg_lo(J->n, J->K, (size_t)task + 1);
     J->len[task] = encode_segment(J->S, M, J->x + lo, hi - lo, J->base + J->off[task], J->slice[task], J->preset,
-                                  &J->shaped[task]);
+                                  &J->shaped[task], NULL); /* CLAUDE 2026-12-26 (lane BF): NULL, encode_segment()'s new
+                                  * argument (no counts on the parallel path); nothing else in enc_task() changed */
     if (own) free(M);
 }
 
@@ -1920,7 +1970,7 @@ size_t pjm_enc_tx(const unsigned char *bwt, size_t n, unsigned char *out, size_t
         size_t pos = hdr;
         for (size_t k = 0; k < K; k++) {
             const size_t lo = seg_lo(n, K, k), hi = seg_lo(n, K, k + 1);
-            len[k] = encode_segment(&PJM_TB, &St->m, bwt + lo, hi - lo, out + pos, cap - pos, preset, &shaped[k]);
+            len[k] = encode_segment(&PJM_TB, &St->m, bwt + lo, hi - lo, out + pos, cap - pos, preset, &shaped[k], NULL); /* CLAUDE 2026-12-26 (lane BF): NULL */
             if (!len[k]) goto done;
             pos += len[k];
         }
@@ -1950,6 +2000,62 @@ size_t pjm_enc_tx(const unsigned char *bwt, size_t n, unsigned char *out, size_t
         fprintf(stderr, "\n");
     }
 #endif
+done:
+    if (!ws) free(St);
+    return result;
+}
+
+/* CLAUDE 2026-12-26 (lane BF): pjm_enc_tx() ON ONE THREAD WITH THE RUN-HEAD COUNTS GIVEN. cnt[k][c] is segment k's
+ * run-head count of byte c (k < pjm_segments(n), segment k = bwt[seg_lo(n, K, k) .. seg_lo(n, K, k + 1)), the first
+ * byte of every segment counting as a head), as phase4j's sort counts them in its last sweep (sort.c,
+ * b4_forward_col_counted()). Each segment is then coded by encode_segment() with depths_from_counts() instead of
+ * choose_depths()'s pass over the column: the same trees, so the same bytes as pjm_enc_tx(). Everything else is
+ * pjm_enc_tx()'s one-thread path, line for line (arguments, the empty block, the header, the per-segment loop, the
+ * mask). Whenever the counts cannot be used (cnt NULL; threads > 1 with K > 1: pjm_enc_tx()'s parallel path; PJM_AUTO, whose rule
+ * reads the whole block; a statistics build) the call is pjm_enc_tx()'s, unchanged. */
+size_t pjm_enc_tx_counted(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws,
+                          size_t wsbytes, int *err, int threads, const uint32_t (*cnt)[256]) {
+#ifdef PJ_STATS
+    cnt = NULL;
+#endif
+    if (!cnt || (threads > 1 && pjm_segments(n) > 1) || preset == PJM_AUTO || !n)
+        return pjm_enc_tx(bwt, n, out, cap, preset, ws, wsbytes, err, threads);
+    (void)wsbytes; /* the one-thread path uses one state at ws, as pjm_enc_tx()'s; threads > 1 with one segment is that
+                    * path too (pjm_enc_tx() codes in parallel only when K > 1) */
+    *err = 1;
+    if (!out || cap < 1 || n > 0x7FFFFFFFu || preset < PJM_LITE || preset > PJM_STRONG || !bwt) return 0;
+    const size_t K = pjm_segments(n), hdr = K > 1 ? 2 + 4 * (K - 1) : 1;
+    State *St = ws ? (State *)ws : malloc(sizeof *St);
+    if (!St) return 0;
+    *err = 0;
+    size_t result = 0;
+    if (cap < hdr + 4 * K) goto done;
+    size_t len[SEG_MAX];
+    int shaped[SEG_MAX];
+    {
+        size_t pos = hdr;
+        for (size_t k = 0; k < K; k++) {
+            const size_t lo = seg_lo(n, K, k), hi = seg_lo(n, K, k + 1);
+            len[k] = encode_segment(&PJM_TB, &St->m, bwt + lo, hi - lo, out + pos, cap - pos, preset, &shaped[k], cnt[k]);
+            if (!len[k]) goto done;
+            pos += len[k];
+        }
+    }
+    {
+        size_t total = hdr;
+        unsigned mask = 0;
+        for (size_t k = 0; k < K; k++) {
+            total += len[k];
+            mask |= (unsigned)shaped[k] << k;
+            if (k + 1 < K) {
+                if (len[k] > 0xFFFFFFFFu) goto done;
+                put32(out + 2 + 4 * k, (uint32_t)len[k]);
+            }
+        }
+        out[0] = (uint8_t)(0x80 | (K - 1) << 4 | (mask & 1) << 2 | (unsigned)preset);
+        if (K > 1) out[1] = (uint8_t)(mask >> 1);
+        result = total;
+    }
 done:
     if (!ws) free(St);
     return result;

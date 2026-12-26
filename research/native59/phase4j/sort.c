@@ -323,6 +323,13 @@ typedef struct Col {
     int32_t *rows;
     uint32_t step,inv,lim;
     int shift;
+    /* CLAUDE 2026-12-26 (lane BF): run-head counts of the column, filled by the one-thread last sweep (bf_emit_counted())
+     * for b4_forward_col_counted(); cnt NULL (b4_forward_col(), b4_sa()) leaves induce() as it was. cnt[k][c] = number of
+     * runs of byte c in segment k of the finished column (k < K, segment k = column[n*k/K .. n*(k+1)/K), its first byte
+     * heading a run: pjm.c's segments and choose_depths()'s w[]). counted is set to 1 when the counts are complete
+     * (they are not when the byte level ran on the thread team: pind() does not count). */
+    uint32_t (*cnt)[256];
+    int K,counted;
 } Col;
 INLINE int divides(const Col *k,uint32_t q) {
     uint32_t r=q*k->inv;
@@ -353,6 +360,96 @@ INLINE int predflag(const Level *s,int p,int x,const int wide,const int sweep_sm
     /* p large: p-1 small iff T[p-1] < T[p]; p small: iff T[p-1] <= T[p]; p == 0: flag set */
     return (p==0 || (sweep_small?y<=x:y<x))?FLAG:0;
 }
+/* ====================================================================================================================
+ * CLAUDE 2026-12-26 (lane BF) (a): THE LAST SWEEP COUNTS THE COLUMN'S RUN HEADS (byte level, one thread; same suffix
+ * array, same column, same rows, same frames).
+ *
+ * Why. The PJM encoder shapes each segment's head tree from w[c], the number of runs of byte c in the segment
+ * (model/pjm.c choose_depths()). It counted them in a separate pass over the column: 1.43 c/B of lite's model encode,
+ * 6.75 instructions per byte (lanes/BF.md step 0, probes-bf/bfcyc.c, the 33 block-sorted strings). This sweep already
+ * produces every column byte (lane H's H1), so it can count the runs as it writes them.
+ *
+ * Which column. b4_forward_col() turns the slot bytes cb[j] (slot j, written at bytes 3n + j) into the column c[0..n):
+ * c[0] = T[n-1], then the slots in order without the primary slot P (the slot of suffix 0): c[i] = cb[i-1] for
+ * 1 <= i <= P, c[i] = cb[i] for i > P. The sweep runs j = n-1 down to 0, so it meets the column from its end: slot j
+ * is index i = j while j > P and i = j + 1 once P has been passed (q == 0 marks P; slot P itself is not in the
+ * column). Every index 1..n-1 is met exactly once, in descending order.
+ *
+ * What is counted. h(i) = (c[i] != c[i-1]) for i >= 1. At index i the sweep holds x = c[i] and xp = c[i+1] (the byte
+ * of the index met before), and adds h(i+1) to the cell of xp. Segment k (k < K) is [lo_k, lo_{k+1}), lo_k = n*k/K;
+ * its count of byte c is w_k[c] = #{i in segment k: c[i] = c and (i == lo_k or h(i))}. The adds are CUMULATIVE over the
+ * sweep; just after the pair (lo_k - 1, lo_k) has been added (at index i = lo_k - 1, for k = K-1 down to 1), the running
+ * totals are copied into cnt[k]: they then hold every h(i) with i >= lo_k. After the sweep: h(1) and the head at index
+ * 0 are added (c[0] = T[n-1] is known from the start), the totals become cnt[0], and cnt[k] - cnt[k+1] gives each
+ * segment's own adds. Three corrections make them w_k: the first add of the sweep (index n-1) used xp = 0 as a stand-in
+ * for the missing c[n]: subtract (c[n-1] != 0) from byte 0 of the last segment; at each segment start lo_k (k >= 1)
+ * the head is 1 whatever h says: add (c[lo_k] == c[lo_k - 1]) to byte c[lo_k] of segment k.
+ *
+ * Cost per slot: one add of 0 or 1 to a 256-entry table (no branch per run, as lane W's W3a in choose_depths()), the
+ * tables used in turn (j mod BF_WAYS) so that the adds inside a run do not wait on one another's stores (W3a's
+ * argument), and one test for the primary slot (well predicted). The copies at segment starts cost no test per slot
+ * (see the loop). The tables are BF_WAYS KiB on the stack (2 KiB). Everything else is induce()'s emit loop, statement for statement: the same insertions in the
+ * same order, the same column bytes and rows. */
+#ifndef BF_WAYS
+#define BF_WAYS 2   /* tables used in turn; a power of two. probes-bf measured 1, 2 and 4 (lanes/BF.md step 0): 2 is kept */
+#endif
+INLINE uint32_t bf_lo(int n,int K,int k) { return (uint32_t)((uint64_t)(uint32_t)n*(uint32_t)k/(uint32_t)K); }
+INLINE void bf_total(const uint32_t (*t)[256],uint32_t *dst) {
+    for(int c=0;c<256;c++) { uint32_t v=0; for(int w=0;w<BF_WAYS;w++) v+=t[w][c]; dst[c]=v; }
+}
+INLINE void bf_emit_counted(Level *s,int32_t *order) {
+    const int n=s->n,D=H_DIST,K=s->col->K;
+    int32_t *cur=s->cursor;
+    Col *col=s->col;
+    uint8_t *cb=col->bytes+3*(size_t)n;
+    uint32_t (*cnt)[256]=col->cnt;
+    uint32_t t[BF_WAYS][256];
+    memset(t,0,sizeof t);
+    int xp=0,sh=0,k=K-1,P=-1;
+    /* The copies into cnt[k] are made between two pieces of the sweep, not tested for in every slot: the inner loop
+     * runs down to the slot jt of index lo_k - 2 (exclusive) and its exit test replaces induce()'s j >= 0. When it stops
+     * there, every index >= lo_k - 1 has been met (or the primary slot sits between: it adds nothing), so the totals hold
+     * every h(i) with i >= lo_k. jt is computed as if i = j and lowered by one when the primary slot is passed (sh). With
+     * no copy left, jt = -1: the loop ends after slot 0. b4_forward_col_counted() makes lo_1 >= 4, so jt >= 1 while
+     * copies are left. */
+    int jt=k>=1?(int)bf_lo(n,K,k)-2:-1;
+    int j=n-1;
+    for(;;) {
+        for(;j>jt;j--) {
+            int a=j-D>=0?j-D:0;
+            int pa=(order[a]&~FLAG)-1;
+            __builtin_prefetch(&s->bytes[clamp0(pa)]);
+            int v=order[j];
+            int q=v&~FLAG,x=s->bytes[clamp0(q-1)];
+            if((v&FLAG) && q>0) { prefetch_w(order,cur[x]-H_PW); order[--cur[x]]=(q-1)|predflag(s,q-1,x,0,1); }
+            cb[j]=(uint8_t)x;
+            if(q>=0 && divides(col,(uint32_t)q)) col->rows[(uint32_t)q/col->step]=j+1;
+            /* the primary slot: not in the column; later indices sit one slot lower (a pending stop slot jt < j too) */
+            if(__builtin_expect(q==0,0)) { P=j; sh=1; jt-=k>=1; continue; }
+            t[j&(BF_WAYS-1)][xp]+=x!=xp;
+            xp=x;
+        }
+        if(k<1) break;
+        bf_total((const uint32_t (*)[256])t,cnt[k]);
+        k--;
+        jt=k>=1?(int)bf_lo(n,K,k)-2-sh:-1;
+    }
+    /* xp = c[1] now; c[0] = T[n-1]; h(1) and the head at 0 (segment 0) */
+    int c0=s->bytes[n-1];
+    t[0][xp]+=xp!=c0;
+    t[0][c0]+=1;
+    bf_total((const uint32_t (*)[256])t,cnt[0]);
+    for(int kk=0;kk+1<K;kk++) for(int c=0;c<256;c++) cnt[kk][c]-=cnt[kk+1][c];
+    /* the column byte at index i (1 <= i < n), from the slot bytes and the primary slot P */
+#define BF_C(i) ((i)==0?c0:cb[(i)-1<P?(i)-1:(i)])
+    cnt[K-1][0]-=BF_C(n-1)!=0;
+    for(int kk=1;kk<K;kk++) {
+        int lo=(int)bf_lo(n,K,kk);
+        cnt[kk][BF_C(lo)]+=BF_C(lo)==BF_C(lo-1);
+    }
+#undef BF_C
+    col->counted=1;
+}
 /* Empty slots are -1. Induction reads a suffix only after its final
  * predecessor of the same type sorts in the direction of the scan. */
 /* CLAUDE 2026-12-17 (lane H): Codex's two sweeps, the same insertions in the same order, with H1 (emit: write the
@@ -382,6 +479,8 @@ INLINE void induce(Level *s,int32_t *order,const int wide,const int stage,const 
     PROBE(stage);
     buckets(s,1);
     Col *col=s->col;
+    /* CLAUDE 2026-12-26 (lane BF): the last sweep with run-head counts (b4_forward_col_counted(), byte level, one thread) */
+    if(emit && !wide && col->cnt) { bf_emit_counted(s,order); PROBE(stage+1); return; }
     uint8_t *cb=emit?col->bytes+3*(size_t)n:NULL;
     for(int j=n-1;j>=0;j--) {
         int a=j-D>=0?j-D:0;
@@ -1880,5 +1979,36 @@ int b4_forward_col(const uint8_t *src,int32_t *a,int n,int step,int32_t *rows,in
     memmove(b+1+primary,b+3*N+primary+1,N-1-primary);
     b[0]=src[n-1];
     PROBE(P_COLUMN);
+    return 0;
+}
+/* CLAUDE 2026-12-26 (lane BF): b4_forward_col() that also returns the column's run-head counts per PJM segment (see
+ * bf_emit_counted()): cnt[k][c] for k < K (K = pjm_segments(n), 1..8, given by the caller; segment k = column[n*k/K ..
+ * n*(k+1)/K)). Returns as b4_forward_col() (same sort, column and rows, the same bytes left in a), and sets *counted to
+ * 1 when the counts are complete: the byte level's last sweep ran on one thread (threads 1, or a block below K_MIN, or
+ * sort_bytes()'s one-thread retry). Otherwise (*counted 0: the threaded sweep, pind(), does not count; n < 2) cnt is
+ * unspecified and the caller counts as before. b4_forward_col() is left as it is: this is its body with the counts
+ * added to the Col. */
+int b4_forward_col_counted(const uint8_t *src,int32_t *a,int n,int step,int32_t *rows,int threads,uint32_t (*cnt)[256],
+                           int K,int *counted) {
+    *counted=0;
+    if(!a || !rows || step<1 || !cnt || K<1 || K>8) return -1;
+    /* every segment start lo_k (k >= 1) must be at least 4, so that the sweep's stop slots stay at or above 1 (see
+     * bf_emit_counted(); pjm_segments() gives K > 1 only from 8 MiB on) */
+    if(n<2 || n<4*K) return b4_forward_col(src,a,n,step,rows,threads);
+    Col col={.bytes=(uint8_t *)a,.rows=rows,.step=(uint32_t)step,.cnt=cnt,.K=K};
+    uint32_t d=(uint32_t)step;
+    while(!(d&1)) { d>>=1; col.shift++; }
+    uint32_t inv=d;
+    for(int t=0;t<5;t++) inv*=2-d*inv;
+    col.inv=inv; col.lim=UINT32_MAX/(uint32_t)step;
+    int rc=sort_bytes(src,a,n,&col,threads);
+    if(rc) return rc;
+    uint8_t *b=(uint8_t *)a;
+    size_t primary=(size_t)rows[0]-1,N=(size_t)n;
+    memmove(b+1,b+3*N,primary);
+    memmove(b+1+primary,b+3*N+primary+1,N-1-primary);
+    b[0]=src[n-1];
+    PROBE(P_COLUMN);
+    *counted=col.counted;
     return 0;
 }

@@ -17,6 +17,9 @@
 #include "prof.h"
 /* CLAUDE 2026-12-18 (lane L): three-stream CRC-32C, the same value as kolmo_crc32c() (crc.h) */
 #include "crc.h"
+#ifdef BF_CHECK
+#include <stdio.h> /* CLAUDE 2026-12-26 (lane BF): BF_CHECK builds only */
+#endif
 #include <pthread.h>
 #include "arch/x86_64/crc32c_sse42.c"
 #include "arch/aarch64/crc32c_arm.c"
@@ -255,6 +258,22 @@ static unsigned auto_coder(const uint8_t *col,unsigned m) {
     if(runs*100<(uint64_t)m*98) return C_FAST;
     return C_MIX;
 }
+/* CLAUDE 2026-12-26 (lane BF): auto_coder() WITHOUT ITS PASS OVER THE COLUMN, from the run-head counts of the sort's last
+ * sweep (b4_forward_col_counted()). cnt[k][c] counts the runs of byte c in PJM segment k (segment k = col[m*k/K ..
+ * m*(k+1)/K), K = pjm_segments(m)), each segment's first byte heading a run. auto_coder()'s runs = 1 + #{i >= 1:
+ * col[i] != col[i-1]}; the sum of the counts is that plus one for every segment start lo (k >= 1) where col[lo] ==
+ * col[lo-1] (counted as a head there, not a change in the column), so those K-1 bytes are read and subtracted. The
+ * thresholds are auto_coder()'s, copied (24% and 98%; lane L's refit): a change to one must be made to the other, and
+ * the BF_CHECK build compares the two answers on every block (col_enc()). */
+static unsigned auto_coder_counted(const uint8_t *col,unsigned m,const uint32_t (*cnt)[256]) {
+    size_t K=pjm_segments(m);
+    uint64_t runs=0;
+    for(size_t k=0;k<K;k++) for(int c=0;c<256;c++) runs+=cnt[k][c];
+    for(size_t k=1;k<K;k++) { size_t lo=(size_t)((uint64_t)m*k/K); runs-=col[lo]==col[lo-1]; }
+    if(runs*100<(uint64_t)m*24) return C_STRONG;
+    if(runs*100<(uint64_t)m*98) return C_FAST;
+    return C_MIX;
+}
 /* CLAUDE 2026-12-17 (lane R2): `threads` added: the block's thread share (j_inner()), passed to lane G's
  * pjm_enc_t(), which codes the column's PJM segments in parallel when threads > 1 (same bytes at any count; one
  * model state of its own per running segment, counted in encode_task()). Was pjm_enc_ws() (one thread). */
@@ -262,16 +281,25 @@ static unsigned auto_coder(const uint8_t *col,unsigned m) {
  * encode_column_j()), passed to pjm_enc_tx(), whose parallel path then keeps its extra models and segment slices there
  * (model/pjm.c); was pjm_enc_t(), which knew only one state at ws. Same bytes. This one-argument change is the only
  * edit to col_enc() (a function no lane owns this round; lane M1 needs it to hand the area on). */
+/* CLAUDE 2026-12-26 (lane BF): `cnt` added: NULL, or the column's run-head counts per PJM segment from the sort's last
+ * sweep (b4_forward_col_counted(), encode_column_j()); a PJM coder then gets them through pjm_enc_tx_counted() and does
+ * not count the column again (model/pjm.c depths_from_counts(): same trees, same bytes). */
 static unsigned col_enc(const uint8_t *col,unsigned m,uint8_t *dst,unsigned cap,unsigned *coder,void *ws,size_t wsbytes,
-                        int *err,unsigned *esc,int threads) {
+                        int *err,unsigned *esc,int threads,const uint32_t (*cnt)[256]) {
     *esc=0;
     if(*coder==C_RUNS) return (unsigned)runs_j_encode(col,m,dst,cap,esc);
-    if(*coder==C_AUTO) { P4J_PROF_IN(PS_AUTO); *coder=auto_coder(col,m); P4J_PROF_OUT(); } /* CLAUDE 2026-12-17 (lane I): was resolved by PJM's PJM_AUTO */
+    if(*coder==C_AUTO) { P4J_PROF_IN(PS_AUTO); *coder=cnt?auto_coder_counted(col,m,cnt):auto_coder(col,m); P4J_PROF_OUT(); /* CLAUDE 2026-12-17 (lane I): was resolved by PJM's PJM_AUTO; CLAUDE 2026-12-26 (lane BF): from the counts when the sort gave them (was auto_coder(col,m) always) */
+#ifdef BF_CHECK
+        if(cnt) { if(auto_coder(col,m)!=*coder) { fprintf(stderr,"BF_CHECK: auto_coder_counted differs (m %u)\n",m); abort(); } fprintf(stderr,"BF_CHECK: auto rule from counts agrees (m %u)\n",m); }
+#endif
+    }
 #ifdef P4J_PROF
     { uint64_t r=m?1:0; for(unsigned i=1;i<m;i++) r+=col[i]!=col[i-1]; fprintf(stderr,"PROFCOL m %u runs %llu coder %u\n",m,(unsigned long long)r,*coder); } /* CLAUDE 2026-12-18 (lane L): profiler only */
 #endif
     int e=0;
-    size_t z=pjm_enc_tx(col,m,dst,cap,(int)*coder-1,ws,wsbytes,&e,threads); /* C_LITE..C_AUTO = PJM_LITE..PJM_AUTO plus 1 */
+    size_t z=pjm_enc_tx_counted(col,m,dst,cap,(int)*coder-1,ws,wsbytes,&e,threads,cnt); /* C_LITE..C_AUTO = PJM_LITE..PJM_AUTO plus 1 */
+    /* CLAUDE 2026-12-26 (lane BF): was pjm_enc_tx(col,m,dst,cap,(int)*coder-1,ws,wsbytes,&e,threads); with cnt NULL it is
+     * that call */
     /* CLAUDE 2026-12-24 (lane M1) M1-3: was pjm_enc_t(col,m,dst,cap,(int)*coder-1,ws,&e,threads) */
     if(e) { *err=1; return 0; }
     if(z) *coder=1u+(dst[0]&3u);
@@ -1560,7 +1588,14 @@ static void encode_column_j(Block *b) {
      * on several threads, same suffix array, so the same bytes at any thread count). Was 1.
      * CLAUDE 2026-12-18 (lane R3): merged with lane L's profiling hooks (P4J_PROF_IN/OUT, prof.h) around the sort. */
     P4J_PROF_IN(PS_SORT);
-    int sorted=b4_forward_col(src,order,(int)m,(int)step,b->rows,b->inner);
+    /* CLAUDE 2026-12-26 (lane BF): with a PJM coder the sort also counts the column's run heads per PJM segment (its
+     * one-thread last sweep; sort.c bf_emit_counted()), and col_enc() hands them to the coder, which then skips its own
+     * counting pass. bfcnt is 8 KiB of stack; bfok is 0 when the sort ran its byte level on the team (no counts), and
+     * col_enc() then gets NULL: the coder counts as before. Was: int sorted=b4_forward_col(src,order,(int)m,(int)step,
+     * b->rows,b->inner); (still the call for the run coder, C_RUNS) */
+    uint32_t bfcnt[8][256]; int bfok=0;
+    int sorted=b->coder?b4_forward_col_counted(src,order,(int)m,(int)step,b->rows,b->inner,bfcnt,(int)pjm_segments(m),&bfok)
+                       :b4_forward_col(src,order,(int)m,(int)step,b->rows,b->inner);
     P4J_PROF_OUT();
     if(sorted) { fz_free_keep(order,ordersize); b->failed=1; return; }
     uint8_t *col=(uint8_t *)order;
@@ -1572,7 +1607,7 @@ static void encode_column_j(Block *b) {
     if(copied) {
         uint8_t *coded_col=col+m;
         P4J_PROF_IN(PS_MODEL);
-        unsigned coded=col_enc(col,m,coded_col,m,&b->coder,ws,wsbytes,&err,&esc,b->inner); /* CLAUDE 2026-12-24 (lane M1): wsbytes */
+        unsigned coded=col_enc(col,m,coded_col,m,&b->coder,ws,wsbytes,&err,&esc,b->inner,bfok?(const uint32_t (*)[256])bfcnt:NULL); /* CLAUDE 2026-12-24 (lane M1): wsbytes; CLAUDE 2026-12-26 (lane BF): the counts */
         P4J_PROF_OUT(); /* CLAUDE 2026-12-17 (lane R2): b->inner */
         if(err) { fz_free_keep(order,ordersize); b->failed=1; return; }
         if(coded && coded+4<m) {
@@ -1587,7 +1622,7 @@ static void encode_column_j(Block *b) {
         }
     } else {
         P4J_PROF_IN(PS_MODEL);
-        b->z=col_enc(col,m,b->out,m,&b->coder,ws,wsbytes,&err,&esc,b->inner); /* CLAUDE 2026-12-17 (lane R2): b->inner; (lane M1): wsbytes */
+        b->z=col_enc(col,m,b->out,m,&b->coder,ws,wsbytes,&err,&esc,b->inner,bfok?(const uint32_t (*)[256])bfcnt:NULL); /* CLAUDE 2026-12-17 (lane R2): b->inner; (lane M1): wsbytes; CLAUDE 2026-12-26 (lane BF): the counts */
         P4J_PROF_OUT();
         b->esc=esc;
         if(err) { fz_free_keep(order,ordersize); b->failed=1; return; }

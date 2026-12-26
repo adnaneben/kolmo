@@ -3168,3 +3168,52 @@ from p4j-r7 in gt_wt_free and plan_encode only. Speed against p4j-r7 (two 1T ses
 | `probes-r7/vab_r7.sh` | exit statuses of check, tiny, asan |
 | `probes-r7c/` (new) | session.sh + chain.sh + benchsum.py (bench sessions), mkcand.sh + dec.order (alignment candidates), decplace.py, peaks.py + pksum.py (per-run peaks), memab.sh, stagesum.py, fnsize.py + fnstages.sh, straddle.py, encfuncs.sh + textpages.py (executed functions' pages), proofs_r7c.sh; logs |
 | `CHANGES.md`, `README.md` | this section; README "Lane DR" wording, "Round 7 merged" peaks, "Lane R7C" |
+
+## Lane BF, 2026-12-26 (round 8): run-head counts from the sort's last sweep (same frames)
+
+CLAUDE 2026-12-26 (lane BF). Branch `claude/p4j-bf` (local, not pushed), start `claude/p4j-r7c` (ef762266). Report with
+all tables: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/BF.md`; plan: ROUND8.md section 3
+"Lane BF". Same frames as p4j-r7c for every policy and thread count (proofs below). Probes and logs in `probes-bf/`.
+
+**What changes (ROUND8 BF (a)).** The PJM encoder shapes every segment's head tree from w[c], the number of runs of byte
+c in the segment (model/pjm.c choose_depths()), and counted them in a pass of its own over the column. The byte level's
+last induction sweep already writes every column byte (lane H's H1), so on one thread it now counts them there:
+- sort.c: `bf_emit_counted()` (new), the last sweep with the counts: induce()'s emit loop statement for statement, plus
+  one add of (byte != previous byte) to a 256-entry table per slot (two tables used in turn, as lane W's W3a), the
+  copies of the running totals at the PJM segment starts made between pieces of the loop (no test per slot), and the
+  corrections for the primary slot, the segment starts and the first slot after the loop. induce() calls it for the
+  emit sweep when the Col carries counts (`if(emit && !wide && col->cnt)`); otherwise induce() is unchanged. Col gets
+  three fields at its end (cnt, K, counted). New entry `b4_forward_col_counted()` (transform.h): b4_forward_col()'s
+  body with the counts; b4_forward_col() itself is not changed. The threaded sweep (pind()) does not count: the caller
+  is told (counted = 0) and counts as before.
+- model/pjm.c: `depths_from_counts()` (new): choose_depths()'s code after its counting block, statement for statement
+  (same w, so the same tree, depths, run count, heads and `shaped`); `pjm_enc_tx_counted()` (new, pjm.h): pjm_enc_tx()'s
+  one-thread path with the counts; with no counts, PJM_AUTO, or threads > 1 with more than one segment (the parallel
+  path) it is pjm_enc_tx(). encode_segment() gets an argument `wc` (NULL: choose_depths() as before); its two callers
+  pass NULL (enc_task()'s call line and pjm_enc_tx()'s one-thread call line: the only edits there).
+- frame.c: encode_column_j() sorts with b4_forward_col_counted() when the block has a PJM coder (b4_forward_col() for
+  the run coder) and passes the counts to col_enc() (its two call lines); col_enc() hands them to pjm_enc_tx_counted()
+  and resolves C_AUTO from them (`auto_coder_counted()`, new: the sum of the counts minus the segment starts that
+  continue a run, then auto_coder()'s thresholds, copied) instead of auto_coder()'s pass over the column.
+- BF_CHECK builds (`probes-bf/build.sh cli-chk`, `bfcyc-chk`): every counted segment recomputes lane D's counts,
+  choose_depths()'s depths, heads, runs and shaped from the column and aborts on any difference; every auto decision
+  from the counts is compared with auto_coder()'s.
+
+**Step 0 (go/no-go, ROUND8 BF).** (1) The counting pass at r7c, model stage alone (`probes-bf/bfcyc.c`, the 33
+block-sorted strings, 1T, base pjm_enc_tx() against pjm_enc_tx_counted() with counts computed outside the window, A/A
+arm, min of 5, load1 2.5-4.1): lite 40.945 -> 39.511 c/B (-1.434 c/B, -3.50%; A/A -0.002), fast 74.189 -> 72.695
+(-1.493 c/B, -2.01%; A/A +0.120); -6.75 instructions per byte. GO threshold 1.0 c/B: met. (3) The counting statements
+in the last sweep (`probes-bf/sortcyc.c`, base sort.c against this sort.c uncounted (nc) and counted (bf) in one
+process, alternated, min of 9-15 and the median of per-repetition ratios): +7.0 instructions per byte (two tables;
++5.0 with one, +7.0 with four); cycles on the six stage files (32 MiB prefixes, load1 5.2-7.4): bf - base -0.14 to
+-0.71 c/B by the minimum, -0.20 to -0.33 by the median ratio, with nc - base (same code as base) between -0.34 and
++0.56: no measurable cost; on five smaller repetitive files (loghub_all, kennedy-xls, xml-1m, canterbury, ooffice; A/A
+within 0.1 c/B) bf - base -0.57 c/B (four tables), -0.14 (one), -0.68 (two). GO threshold 0.4 c/B: met. Two tables kept.
+(2) Same-bucket share of consecutive byte-level insertions (`probes-bf/runprobe.c`, an instrumented copy of the base
+sort.c), all four one-thread sweeps: owid_co2.db 77.1%, AppleGothic 60.6%, fastq 58.9%, akiyo 61.9%, webster 64.6%,
+devstral 20.4% (last S sweep 86.2 / 76.5 / 60.7 / 72.5 / 80.4 / 26.3%): at least 60% on 4 of 6 files, the (b) gate met
+by one file's 0.6 point.
+
+**Proof so far.** BF_CHECK over the 30 panel files, policies 8-12, threads 1 and 4 (`probes-bf/bfcheck.sh`): 300 cases,
+frames identical to p4j-r7c, decodes exact, 355 counted segments and 45 auto decisions checked, no difference (the only
+1T cases without counts are the zip's, which has no column). The final proofs and the bench numbers follow below.

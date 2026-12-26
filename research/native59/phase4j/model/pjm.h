@@ -109,6 +109,14 @@ size_t pjm_enc_t(const unsigned char *bwt, size_t n, unsigned char *out, size_t 
  * spreading slices over out; the bytes written are the same in every case (model/pjm.c). */
 size_t pjm_enc_tx(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws,
                   size_t wsbytes, int *err, int threads);
+/* CLAUDE 2026-12-26 (lane BF): pjm_enc_tx() with each segment's run-head counts given (cnt[k][c]: how many runs of byte
+ * c segment k of the column has, its first byte heading one), so that the encoder does not count them again; phase4j's
+ * sort counts them while it writes the column. The bytes are pjm_enc_tx()'s. cnt NULL, threads > 1 or PJM_AUTO: the
+ * call is pjm_enc_tx()'s. The counts must be exact (a byte that occurs but has no head would get no leaf in a shaped
+ * tree): BF_CHECK builds verify them against the column on every segment. */
+#include <stdint.h>
+size_t pjm_enc_tx_counted(const unsigned char *bwt, size_t n, unsigned char *out, size_t cap, int preset, void *ws,
+                          size_t wsbytes, int *err, int threads, const uint32_t (*cnt)[256]);
 /* CLAUDE 2026-12-17 (lane G): pjm_dec() with a thread count: the segments are decoded by up to `threads` threads.
  * The result does not depend on threads. pjm_dec(...) is pjm_dec_t(..., 1). */
 int pjm_dec_t(const unsigned char *in, size_t z, unsigned char *bwt, size_t n, int threads);

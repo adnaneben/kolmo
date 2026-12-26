@@ -1,0 +1,7 @@
+file                                n  per sweep: insertions/n, same-bucket share
+owid_co2.db                  21450752  first L 0.394  60.4% first S 0.606  83.9% last L 0.394  69.7% last S 0.606  86.2%  all  77.1%
+sys_69071005_AppleGothic.t   15253080  first L 0.461  39.4% first S 0.539  59.9% last L 0.461  63.7% last S 0.539  76.5%  all  60.6%
+SRR835775.fastq              22877790  first L 0.535  51.7% first S 0.465  52.4% last L 0.535  70.0% last S 0.465  60.7%  all  58.9%
+akiyo_cif.y4m                33554432  first L 0.534  47.1% first S 0.466  55.7% last L 0.534  72.8% last S 0.466  72.5%  all  61.9%
+webster                      33554432  first L 0.526  41.2% first S 0.474  70.4% last L 0.526  68.5% last S 0.474  80.4%  all  64.6%
+real_devstral_vblk0.gguf     33554432  first L 0.473  14.7% first S 0.527  25.1% last L 0.473  14.3% last S 0.527  26.3%  all  20.4%

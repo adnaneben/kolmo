@@ -507,6 +507,18 @@ Per-run work of the decoder (lane DR's fit on the 33 block-sorted strings, lane 
 of its model decode cycles in head decisions (about 20.7 cycles each) and 15.5% in runs and length steps (12.6 per
 run, 51 per unit of the exponent e); fast 82% / 17.6%; mix 70% / 31%.
 
+### 7.9 Run-head counts from the sort (lane BF, CLAUDE 2026-12-26)
+
+The encoder's counting pass (`choose_depths()`, lane W's W3a form) cost 1.43 c/B of lite's model encode and 1.49 of
+fast's (`probes-bf/bfcyc.c` on the 33 strings, counts handed in against counted, A/A arm; 6.75 instructions per byte).
+phase4j's sort writes every column byte in its last right-to-left sweep (sort.c, lane H's H1), so on one thread that
+sweep now also counts, per PJM segment, the runs of every byte (`bf_emit_counted()`): +7 instructions per slot, no
+measurable cycles. `pjm_enc_tx_counted()` takes the counts and `depths_from_counts()` turns them into the tree with
+choose_depths()'s code after its counting block, so the trees, and the bytes, are the same. Without counts (the
+threaded sort, the parallel segment path, other callers) nothing changes. The counts' definition is exactly
+choose_depths()'s w[c] (the first byte of a segment heads a run); a BF_CHECK build verifies counts, depths, heads, run
+count and `shaped` on every counted segment. Numbers and proofs: CHANGES.md "Lane BF", lanes/BF.md.
+
 ## 8. Tests (`test.sh`, logs summarised in lanes/D.md)
 
 | Step | What | Normal build | AddressSanitizer + UBSan |
