@@ -1,0 +1,29 @@
+start 2026-12-26T04:19:32Z load 31.48 36.72 39.71: sh -c cd '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-3/research/native59/phase4j/model' && nice -n 10 sh build.sh && sh test.sh '/private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt' '/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/model'; r=$?; for f in '/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs'/model/*.log; do echo "$(basename $f .log): $(tail -n 1 $f)"; done; exit $r
+built: ../../../../build/p4j-model/pjbwt ../../../../build/p4j-model/pjdrive ../../../../build/p4j-model/pjdrive-stats ../../../../build/p4j-model/pjtest ../../../../build/p4j-model/pjtest-san ../../../../build/p4j-model/pjtest-seg ../../../../build/p4j-model/pjtest-seg-san ../../../../build/p4j-model/pjcyc ../../../../build/p4j-model/gentables
+tables: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+roundtrip: rc=0 PASS (33 ok lines, 0 FAIL lines)
+corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-roundtrip: rc=0 PASS (33 ok lines, 0 FAIL lines)
+corrupt: PASS
+roundtrip: PASS
+san-corrupt: PASS
+san-roundtrip: PASS
+san-seeds: PASS
+san-seg-corrupt: PASS
+san-seg-seeds: PASS
+san-seg-segments: PASS
+seeds: PASS
+seg-corrupt: PASS
+seg-seeds: PASS
+seg-segments: PASS
+tables: PASS
+rc=0 end 2026-12-26T04:47:02Z load 33.24 34.96 33.71
