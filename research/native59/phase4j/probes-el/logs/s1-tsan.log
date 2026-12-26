@@ -1,0 +1,24 @@
+start 2026-12-26T01:46:27Z load 11.38 12.32 11.27: env TMP_T=/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/tsan sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/probes-el/tsan_el.sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/probes-el/logs/s1-tsan.out
+tsan wa-50331648 policy=8 threads=2 frame=8781053 ok
+tsan wa-50331648 policy=8 threads=4 frame=8781053 ok
+tsan wa-50331648 policy=8 threads=8 frame=8781053 ok
+tsan webster16 policy=8 threads=2 frame=2832259 ok
+tsan webster16 policy=8 threads=4 frame=2832259 ok
+tsan webster16 policy=8 threads=8 frame=2832259 ok
+tsan webster16 policy=9 threads=2 frame=2793347 ok
+tsan webster16 policy=9 threads=4 frame=2793347 ok
+tsan webster16 policy=9 threads=8 frame=2793347 ok
+tsan webster16 policy=10 threads=2 frame=2753657 ok
+tsan webster16 policy=10 threads=4 frame=2753657 ok
+tsan webster16 policy=10 threads=8 frame=2753657 ok
+tsan webster16 policy=11 threads=2 frame=2734834 ok
+tsan webster16 policy=11 threads=4 frame=2734834 ok
+tsan webster16 policy=11 threads=8 frame=2734834 ok
+tsan SRR835775.fastq policy=9 threads=2 frame=4760930 ok
+tsan SRR835775.fastq policy=9 threads=4 frame=4760930 ok
+tsan SRR835775.fastq policy=9 threads=8 frame=4760930 ok
+tsan SRR835775.fastq policy=10 threads=2 frame=4712307 ok
+tsan SRR835775.fastq policy=10 threads=4 frame=4712307 ok
+tsan SRR835775.fastq policy=10 threads=8 frame=4712307 ok
+TSAN EL DONE failures=0 warnings=0
+rc=0 end 2026-12-26T01:54:39Z load 7.71 9.31 10.35

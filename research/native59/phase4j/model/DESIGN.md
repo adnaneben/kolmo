@@ -507,6 +507,58 @@ Per-run work of the decoder (lane DR's fit on the 33 block-sorted strings, lane 
 of its model decode cycles in head decisions (about 20.7 cycles each) and 15.5% in runs and length steps (12.6 per
 run, 51 per unit of the exponent e); fast 82% / 17.6%; mix 70% / 31%.
 
+### 7.8 The encoder's own run loop (lane EL, CLAUDE 2026-12-26)
+
+Round 8 (plan/ROUND8.md, lane EL) gave the encoder of lite and mix (and of fast, built with `-DPJM_EL_FAST=1`) a run
+loop of its own, `seg_run_enc()` (pjm.c, block "THE ENCODER'S OWN RUN LOOP"), called from `seg_encode()`. seg_run()
+stays the one definition of the model: the decoders, strong and (by default) fast still use it, and so would fast
+trees deeper than LEAN_MAXD (21; choose_depths()'s floored weights gave at most 13 levels on the 33 strings and on 40
+generated skewed inputs). Same decisions, same order, same arithmetic, same queue lag (PJM_ENC_LAG 8): the bytes are
+identical, and every function except enc_lite and enc_mix compiles to the same instructions as in p4j-r7c.
+
+Where the instructions went before (lane EL step 0, least squares over the 33 block-sorted strings; the decisions per
+input byte are 0.4197 runs, 2.6598 head levels and 0.0919 later exponent steps):
+
+| preset | instr/B | per head level | per run | per unit of e | head levels' share of cycles |
+|---|---:|---:|---:|---:|---:|
+| lite | 193.6 | 51.6 | 96.7 | 92.7 | 70.8% |
+| mix | 310.3 | 81.1 | 176.1 | 148.9 | 70.9% |
+| fast | 420.4 | 116.3 | 208.5 | 179.1 | 78.8% |
+
+The compiled seg_run() kept more values live than the core has registers: in fast's head loop four stack reloads (the
+stretch table, `ins`, c2, `apt`), four register moves and seven re-materialised constants per level, plus `apt_row()`'s
+three `ins` loads and two multiply-adds. Lane J's take-out split (coder / predictions and updates / skeleton, cycles per
+byte): lite 14.0 / 11.5 / 15.6, mix 14.5 / 29.3 / 16.1, fast 15.0 / 43.2 / 15.9.
+
+What the loop does instead: the coder's interval, queue pointer and output position in locals (struct EncL); fast's
+recency state carried down the walk (lane Q's U and Z, from a 2 KiB spread table on the stack built per segment); the
+final-map knots as one 32-bit word; the head bit as the top bit of the shifted code word, the walk driven by the path
+pointer; the first exponent step before the step loop; lite with its own statements only (no weights, no skip rule,
+no recency list); mix with the recency list packed into one word (fast measured worse with it, so it is per preset).
+Tried and dropped: the head walk out of line (+3% instructions), the update targets from a sign mask (no change), the
+first output byte of the renormalisation without a branch (+15-24% instructions, slower in every preset).
+
+After (instructions per byte; per head level / per run by the same fit): lite 185.3 (50.7 / 83.9), mix 298.3 (79.7 /
+154.4), fast 395.8 (108.9 / 205.9). Streams identical on the 33 strings and 40 generated skewed strings in every
+preset.
+
+Cycles (elcyc, encoder only, 33 strings, five alternated rounds of three repetitions with an A/A arm, quiet machine,
+load1 3.2-4.4, probes-el/logs/gate-q2/):
+
+| preset | base c/B | new c/B | change | A/A | instructions |
+|---|---:|---:|---:|---:|---:|
+| lite | 40.88 | 39.29 | -3.88% | +0.01% | -4.35% |
+| mix | 58.35 | 56.73 | -2.78% | +0.15% | -3.91% |
+| fast | 73.92 | 73.01 | -1.23% | +0.11% | -5.88% |
+
+Fast gained least though it lost the most instructions: what was removed (stack reloads, register moves, constants,
+the `ins` loads) is nearly free on this core, which already ran fast's walk at 5.7 instructions per cycle; its
+cycles are in the dependent work per level and the unpredictable branches (loop exit per run, renormalisation). The
+step-1 gate asked -3% for fast, so fast keeps seg_run() by default (`-DPJM_EL_FAST=1` builds its path; same bytes);
+lite and mix take the new loop. Whole 1T encode on the 30-file panel (two bench.py sessions, A/A arm): lite -1.89% / -1.37%, mix
+-1.12% / -1.25%. The 448 bytes of new text shift __TEXT,__const so that SQ_KNOT straddles a 16 KiB page: one clean
+image page more in ru_maxrss on many cells, encoder and decoder alike (footprint unchanged; lanes/EL.md, "Memory").
+
 ## 8. Tests (`test.sh`, logs summarised in lanes/D.md)
 
 | Step | What | Normal build | AddressSanitizer + UBSan |
