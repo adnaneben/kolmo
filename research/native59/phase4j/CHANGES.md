@@ -3168,3 +3168,27 @@ from p4j-r7 in gt_wt_free and plan_encode only. Speed against p4j-r7 (two 1T ses
 | `probes-r7/vab_r7.sh` | exit statuses of check, tiny, asan |
 | `probes-r7c/` (new) | session.sh + chain.sh + benchsum.py (bench sessions), mkcand.sh + dec.order (alignment candidates), decplace.py, peaks.py + pksum.py (per-run peaks), memab.sh, stagesum.py, fnsize.py + fnstages.sh, straddle.py, encfuncs.sh + textpages.py (executed functions' pages), proofs_r7c.sh; logs |
 | `CHANGES.md`, `README.md` | this section; README "Lane DR" wording, "Round 7 merged" peaks, "Lane R7C" |
+
+## Lane IL, 2026-12-26 (round 8): the integer levels of the suffix sort, one thread and the team (same frames)
+
+Report: `lanes/IL.md`. Every change carries a comment `CLAUDE 2026-12-26 (lane IL)`. Base `claude/p4j-r7c` (ef762266).
+
+**IL-a** (sort.c: new `induce_name_ids()`, `il_compact()`, `IL_HEADS_WALK`, `IL_AMAX`; the integer branches of
+`sort_level()`'s first induction, compaction and naming; same suffix arrays, same names, same frames). Lane EN's
+difference-bit naming during the first induction (after eSAIS: Bingmann, Fischer and Osipov, ALENEX 2013 / ACM JEA 21,
+2016; SA-IS: Nong, Zhang and Chan, 2009/2011) on the integer levels that run on one thread and have at most
+IL_AMAX = 2^18 classes. last[] is interleaved with the cursor in the count+cursor allocation (8 bytes per class, as
+before); bucket bounds come from the parent's class bitmap (lane V's V1). count[] is written again from the bitmap
+where the final seeding reads it. `IL_CHECK` builds recompute the old test for every boundary and abort. Above 2^18
+classes the levels keep `induce()` and the old naming loop (the interleaved array misses the caches there; measured).
+
+**IL-b** (sort.c: new `classify_ids_range()`, `pcls_ids()`, `pcls_ids_job()`; `classify_ids()` now calls the range
+function; the integer classification and the recount after the child in `sort_level()` take `pcls_ids()` when the level
+has a team). Types by word ranges with the carry-in resolved as lane K's `pcls_job()` does; counts by word ranges with
+popcount prefix sums. Par's existing fields only (run, kind, part, base, classes); no memory added.
+
+Tried and dropped: IL-c (the final seeding's symbol reads on the team in windows: fseed 0.21 -> 0.24 ns/B at 4T);
+IL-a on every integer level (no gain beyond A/A at 0.6-3.9 million classes, +1.1 to 2.4% instructions); IL-a with
+separate cursor and last[] arrays (IL_ILV=0; within noise of the interleaved version).
+
+(Numbers and proofs: see below once final.)
