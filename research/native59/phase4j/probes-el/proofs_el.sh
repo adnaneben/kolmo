@@ -11,6 +11,8 @@
 #   frames    panel_cmp.sh p4j-r7c -> $NEW, policies 7-12, threads 1 2 4 8 16 (levels-speed files.tsv)
 #   diff      eldiff.py diffgen:0-400 vgen (policies 7-12, threads 1 and 4)
 #   difflite  eldiff.py r6fix:tune held oos ho, xgen, hostgen (lane GT's guard inputs; policies 7-12, threads 1, 4)
+#             (DPOL: other policies; lane EL ran 8 9 10 12 on a machine at load 30-40: the encoders of 7 and 11 are
+#             the base's instruction for instruction, fncmp)
 #   tsan      tsan_el.sh (the encoder under ThreadSanitizer at 2, 4 and 8 threads)
 #   review    claude/p4j-r7-review's verify.sh BASE_TREE guard sa sabig ring, fuzz ts lanes compact default big;
 #             BASE_TREE = claude/p4j-r7c (ef762266), round 8's base
@@ -53,7 +55,7 @@ job_frames() {
   step "$L/$TAG-panel_cmp.log" env POLICIES="7 8 9 10 11 12" THREADS="1 2 4 8 16" sh "$H/panel_cmp.sh" "$B/p4j-r7c" "$B/$NEW" "$S/pc" "$FILES"
 }
 job_diff()     { step "$L/$TAG-eldiff.log" env NEW=$NEW JOBS=${DJOBS:-1} TMP=$S/diff python3 -I "$H/probes-el/eldiff.py" "$L/$TAG-eldiff.tsv" diffgen:0-400 vgen; }
-job_difflite() { step "$L/$TAG-eldiff-sets.log" env NEW=$NEW JOBS=${DJOBS:-1} TMP=$S/difflite python3 -I "$H/probes-el/eldiff.py" "$L/$TAG-eldiff-sets.tsv" r6fix:tune r6fix:held r6fix:oos r6fix:ho xgen hostgen; }
+job_difflite() { step "$L/$TAG-eldiff-sets.log" env NEW=$NEW JOBS=${DJOBS:-1} POLICIES="${DPOL:-7 8 9 10 11 12}" TMP=$S/difflite python3 -I "$H/probes-el/eldiff.py" "$L/$TAG-eldiff-sets.tsv" r6fix:tune r6fix:held r6fix:oos r6fix:ho xgen hostgen; }
 job_tsan()     { step "$L/$TAG-tsan.log" env TMP_T=$S/tsan sh "$H/probes-el/tsan_el.sh" "$L/$TAG-tsan.out"; }
 job_review() {
   basetree
