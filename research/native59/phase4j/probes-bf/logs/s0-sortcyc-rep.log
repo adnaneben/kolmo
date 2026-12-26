@@ -1,0 +1,7 @@
+loghub_all.log             4458875  c/B  48.355  48.326  47.353  i/B  224.33  224.33  231.33  median ratio nc -0.30% bf -2.20%
+container__kennedy-xls     1029744  c/B  41.649  41.402  40.069  i/B  215.71  215.71  222.71  median ratio nc +0.58% bf -3.41%
+xml__silesia-xml-1m        1048571  c/B  50.698  50.504  49.740  i/B  226.38  226.38  233.39  median ratio nc -0.21% bf -1.94%
+tar__canterbury            2846208  c/B  43.241  43.114  42.334  i/B  197.85  197.85  204.85  median ratio nc -0.10% bf -2.04%
+exe__ooffice-x86           4194304  c/B  50.187  50.283  50.645  i/B  206.38  206.38  213.38  median ratio nc +0.23% bf +0.94%
+TOTAL 13577702  c/B base 47.521 nc 47.481 bf 46.950  i/B 212.74 212.74 219.74  bf-base -0.571 c/B (-1.20%) nc-base -0.040
+MEDIAN-RATIO (weighted by base cycles): nc -0.010 c/B, bf -0.573 c/B

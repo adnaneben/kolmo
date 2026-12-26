@@ -3216,3 +3216,79 @@ default big).
 | `sort.c` | changed (above) |
 | `probes-il/` (new) | build.sh, stage_lv.sh, cyc_ab.sh, tl_il.sh, tlsum.py, proofs_il.sh, chain_il.sh, session4t_il.sh, pw_il.py, six.txt, small.txt, logs/ |
 | `CHANGES.md`, `README.md` | this section; README "Lane IL" |
+
+## Lane BF, 2026-12-26 (round 8): run-head counts from the sort's last sweep (same frames)
+
+CLAUDE 2026-12-26 (lane BF). Branch `claude/p4j-bf` (local, not pushed), start `claude/p4j-r7c` (ef762266). Report with
+all tables: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/BF.md`; plan: ROUND8.md section 3
+"Lane BF". Same frames as p4j-r7c for every policy and thread count (proofs below). Probes and logs in `probes-bf/`.
+
+**What changes (ROUND8 BF (a)).** The PJM encoder shapes every segment's head tree from w[c], the number of runs of byte
+c in the segment (model/pjm.c choose_depths()), and counted them in a pass of its own over the column. The byte level's
+last induction sweep already writes every column byte (lane H's H1), so on one thread it now counts them there:
+- sort.c: `bf_emit_counted()` (new), the last sweep with the counts: induce()'s emit loop statement for statement, plus
+  one add of (byte != previous byte) to a 256-entry table per slot (two tables used in turn, as lane W's W3a), the
+  copies of the running totals at the PJM segment starts made between pieces of the loop (no test per slot), and the
+  corrections for the primary slot, the segment starts and the first slot after the loop. induce() calls it for the
+  emit sweep when the Col carries counts (`if(emit && !wide && col->cnt)`); otherwise induce() is unchanged. Col gets
+  three fields at its end (cnt, K, counted). New entry `b4_forward_col_counted()` (transform.h): b4_forward_col()'s
+  body with the counts; b4_forward_col() itself is not changed. The threaded sweep (pind()) does not count: the caller
+  is told (counted = 0) and counts as before.
+- model/pjm.c: `depths_from_counts()` (new): choose_depths()'s code after its counting block, statement for statement
+  (same w, so the same tree, depths, run count, heads and `shaped`); `pjm_enc_tx_counted()` (new, pjm.h): pjm_enc_tx()'s
+  one-thread path with the counts; with no counts, PJM_AUTO, or threads > 1 with more than one segment (the parallel
+  path) it is pjm_enc_tx(). encode_segment() gets an argument `wc` (NULL: choose_depths() as before); its two callers
+  pass NULL (enc_task()'s call line and pjm_enc_tx()'s one-thread call line: the only edits there).
+- frame.c: encode_column_j() sorts with b4_forward_col_counted() when the block has a PJM coder (b4_forward_col() for
+  the run coder) and passes the counts to col_enc() (its two call lines); col_enc() hands them to pjm_enc_tx_counted()
+  and resolves C_AUTO from them (`auto_coder_counted()`, new: the sum of the counts minus the segment starts that
+  continue a run, then auto_coder()'s thresholds, copied) instead of auto_coder()'s pass over the column.
+- BF_CHECK builds (`probes-bf/build.sh cli-chk`, `bfcyc-chk`): every counted segment recomputes lane D's counts,
+  choose_depths()'s depths, heads, runs and shaped from the column and aborts on any difference; every auto decision
+  from the counts is compared with auto_coder()'s.
+
+**Step 0 (go/no-go, ROUND8 BF).** (1) The counting pass at r7c, model stage alone (`probes-bf/bfcyc.c`, the 33
+block-sorted strings, 1T, base pjm_enc_tx() against pjm_enc_tx_counted() with counts computed outside the window, A/A
+arm, min of 5, load1 2.5-4.1): lite 40.945 -> 39.511 c/B (-1.434 c/B, -3.50%; A/A -0.002), fast 74.189 -> 72.695
+(-1.493 c/B, -2.01%; A/A +0.120); -6.75 instructions per byte. GO threshold 1.0 c/B: met. (3) The counting statements
+in the last sweep (`probes-bf/sortcyc.c`, base sort.c against this sort.c uncounted (nc) and counted (bf) in one
+process, alternated, min of 9-15 and the median of per-repetition ratios): +7.0 instructions per byte (two tables;
++5.0 with one, +7.0 with four); cycles on the six stage files (32 MiB prefixes, load1 5.2-7.4): bf - base -0.14 to
+-0.71 c/B by the minimum, -0.20 to -0.33 by the median ratio, with nc - base (same code as base) between -0.34 and
++0.56: no measurable cost; on five smaller repetitive files (loghub_all, kennedy-xls, xml-1m, canterbury, ooffice; A/A
+within 0.1 c/B) bf - base -0.57 c/B (four tables), -0.14 (one), -0.68 (two). GO threshold 0.4 c/B: met. Two tables kept.
+(2) Same-bucket share of consecutive byte-level insertions (`probes-bf/runprobe.c`, an instrumented copy of the base
+sort.c), all four one-thread sweeps: owid_co2.db 77.1%, AppleGothic 60.6%, fastq 58.9%, akiyo 61.9%, webster 64.6%,
+devstral 20.4% (last S sweep 86.2 / 76.5 / 60.7 / 72.5 / 80.4 / 26.3%): at least 60% on 4 of 6 files, the (b) gate met
+by one file's 0.6 point.
+
+**Proof so far.** BF_CHECK over the 30 panel files, policies 8-12, threads 1 and 4 (`probes-bf/bfcheck.sh`): 300 cases,
+frames identical to p4j-r7c, decodes exact, 355 counted segments and 45 auto decisions checked, no difference (the only
+1T cases without counts are the zip's, which has no column). The final proofs and the bench numbers follow below.
+
+**(b) register cursor: dropped.** Probe kept as `probes-bf/rcur.patch` (cursor of the last bucket held in a register
+in the counted last S sweep). sortcyc, six files, two rounds, load1 9.9-13.3: bf - base +2.465 / -1.098 c/B with the
+cursor against +0.027 / +0.026 without; +0.4 to +1.3 instructions per byte; the A/A of the cursor build -0.25 / -0.93.
+No gain above noise; the keep rule (5% of the L0 sweeps, 1% of lite) is out of reach. sort.c carries none of it.
+
+**Final proofs** (HEAD 8ed636f7, code as 58373397; `probes-bf/proofs_bf.sh`, logs `probes-bf/logs/final-*`, every
+step rc=0). panel_cmp p4j-r7c -> p4j-bf, policies 7-12, threads 1 and 4: ALL SAME, 360 cases. Differential (fdiff7:
+diffgen 0-399, vgen, oos, own6, own7, host; policies 7-12; ENC 1 4, DEC 1 4): 604 inputs, 3,624 cases, 0 bad; the same
+with the BF_CHECK binary: 0 bad; BF_CHECK over R6FIX's sets and xgen: 431 inputs, 0 bad. gtdiff: 446 ok. vab_bf (new,
+counts and column against the base sorter, T 1-16): 149,840 checks PASS; ASan+UBSan 9,012, TSan 6,008 PASS. EN's
+vab_r7.sh: PASS. BF_CHECK CLI under ASan+UBSan (90 cases) and TSan at 4T (18 cases): same, no report. equiv: 15,549,277
+/ 7,005,801 / 26,335,271. damage: 37,878 refused, walk 22,401, damage_rows 0 accepted. model/test.sh 13/13. suite,
+ttest (transform_big), build.sh heap (trial_heap 1, 2, 4 threads, exheap): pass. trial_heap peaks against the base's:
+encoder peaks differing 0 (no heap term). pjtest_links 24 PASS. Rebuilt CLI: TEXT IDENTICAL to bench/bin/p4j-bf.
+panel_builds -scalar/-x86/-x86-scalar: ALL SAME, 180. fncmp: 26 decoder functions same; changed code only in
+b4_forward_col, sort_bytes, encode_segment, pjm_enc_tx, enc_task, encode_after_trial (others: page distances or
+padding). R7 review tests (guard, sa, sabig, ring, fuzz): PASS.
+
+**Numbers.** bench.py 1T, BENCH_REPS=3, A/A arm, four sessions (two per order; `bench/rows-p4j-bf.tsv`): lite encode
+cycles bf/r7c -0.77% (A/A +1.05%), +0.63% (-0.32%), -5.50% (+0.19%), -1.28% (+0.19%); fast +0.11% (-0.76%), -0.88%
+(-0.91%), +3.93% (-2.90%), -0.10% (-1.16%); encode instructions +0.03 to +0.09%; sizes equal. Load1 3.2-30. Expected
+from the model stage: lite about -1.5%, fast about -1.1%. Verdict: unproven (noise as large as the effect). pw.py 4T,
+two sessions: lite +0.20 / +0.61%, mix +3.80 / +2.05%, fast -1.51 / -1.86%, all inside the A/A (-4.6..+0.7%).
+Memory (peaks.py, max of 3): 1T encoder cells -496..+560 KiB, preset maxima +16..+48 KiB (text pages: __text +13,440 B);
+4T bimodal 1.1 MiB swings in both binaries; 1T decoder +16 KiB on 174 cells. Stack: encode_after_trial +7,216 B,
+sort_bytes +1,968 B. Full report: `$O/lanes/BF.md` (O = the native-perf-20261217 review folder).

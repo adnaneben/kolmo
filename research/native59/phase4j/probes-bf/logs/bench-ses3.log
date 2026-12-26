@@ -1,0 +1,215 @@
+# lane BF session ses3 THR=1 order fwd start 2026-12-26T05:40:30Z load 5.08 4.97 7.26
+# arms: p4j-r7c-lite p4j-bf-lite p4j-bf-aa-lite p4j-r7c-fast p4j-bf-fast p4j-bf-aa-fast
+# sha256: 3958cae321967c95 fbb891b8c342a12f fbb891b8c342a12f 
+# file 1 05:40:30Z 5.08 4.97 7.26
+p4j-r7c-lite     container__kennedy-xls                      1029744 ->      69402 ok
+p4j-bf-lite      container__kennedy-xls                      1029744 ->      69402 ok
+p4j-bf-aa-lite   container__kennedy-xls                      1029744 ->      69402 ok
+p4j-r7c-fast     container__kennedy-xls                      1029744 ->      59116 ok
+p4j-bf-fast      container__kennedy-xls                      1029744 ->      59116 ok
+p4j-bf-aa-fast   container__kennedy-xls                      1029744 ->      59116 ok
+# file 2 05:40:31Z 5.07 4.97 7.25
+p4j-r7c-lite     tar__canterbury                             2846208 ->     482616 ok
+p4j-bf-lite      tar__canterbury                             2846208 ->     482616 ok
+p4j-bf-aa-lite   tar__canterbury                             2846208 ->     482616 ok
+p4j-r7c-fast     tar__canterbury                             2846208 ->     458117 ok
+p4j-bf-fast      tar__canterbury                             2846208 ->     458117 ok
+p4j-bf-aa-fast   tar__canterbury                             2846208 ->     458117 ok
+# file 3 05:40:34Z 5.07 4.97 7.25
+p4j-r7c-lite     exe__ooffice-x86                            4194304 ->    1831813 ok
+p4j-bf-lite      exe__ooffice-x86                            4194304 ->    1831813 ok
+p4j-bf-aa-lite   exe__ooffice-x86                            4194304 ->    1831813 ok
+p4j-r7c-fast     exe__ooffice-x86                            4194304 ->    1797629 ok
+p4j-bf-fast      exe__ooffice-x86                            4194304 ->    1797629 ok
+p4j-bf-aa-fast   exe__ooffice-x86                            4194304 ->    1797629 ok
+# file 4 05:40:40Z 4.98 4.95 7.23
+p4j-r7c-lite     kv_small_1k.db                                62464 ->      15750 ok
+p4j-bf-lite      kv_small_1k.db                                62464 ->      15750 ok
+p4j-bf-aa-lite   kv_small_1k.db                                62464 ->      15750 ok
+p4j-r7c-fast     kv_small_1k.db                                62464 ->      15053 ok
+p4j-bf-fast      kv_small_1k.db                                62464 ->      15053 ok
+p4j-bf-aa-fast   kv_small_1k.db                                62464 ->      15053 ok
+# file 5 05:40:40Z 4.83 4.92 7.21
+p4j-r7c-lite     users_noindex_16k.db                        4751360 ->     919752 ok
+p4j-bf-lite      users_noindex_16k.db                        4751360 ->     919752 ok
+p4j-bf-aa-lite   users_noindex_16k.db                        4751360 ->     919752 ok
+p4j-r7c-fast     users_noindex_16k.db                        4751360 ->     896756 ok
+p4j-bf-fast      users_noindex_16k.db                        4751360 ->     896756 ok
+p4j-bf-aa-fast   users_noindex_16k.db                        4751360 ->     896756 ok
+# file 6 05:40:44Z 4.83 4.92 7.21
+p4j-r7c-lite     pdf_4c38192a_hold_highway.7.ttf              179320 ->      13181 ok
+p4j-bf-lite      pdf_4c38192a_hold_highway.7.ttf              179320 ->      13181 ok
+p4j-bf-aa-lite   pdf_4c38192a_hold_highway.7.ttf              179320 ->      13181 ok
+p4j-r7c-fast     pdf_4c38192a_hold_highway.7.ttf              179320 ->      12909 ok
+p4j-bf-fast      pdf_4c38192a_hold_highway.7.ttf              179320 ->      12909 ok
+p4j-bf-aa-fast   pdf_4c38192a_hold_highway.7.ttf              179320 ->      12909 ok
+# file 7 05:40:45Z 4.76 4.90 7.19
+p4j-r7c-lite     genomics__srr835775                         4194264 ->     881361 ok
+p4j-bf-lite      genomics__srr835775                         4194264 ->     881361 ok
+p4j-bf-aa-lite   genomics__srr835775                         4194264 ->     881361 ok
+p4j-r7c-fast     genomics__srr835775                         4194264 ->     858991 ok
+p4j-bf-fast      genomics__srr835775                         4194264 ->     858991 ok
+p4j-bf-aa-fast   genomics__srr835775                         4194264 ->     858991 ok
+# file 8 05:40:49Z 4.76 4.90 7.19
+p4j-r7c-lite     img8__hubble                                2616016 ->    1308953 ok
+p4j-bf-lite      img8__hubble                                2616016 ->    1308953 ok
+p4j-bf-aa-lite   img8__hubble                                2616016 ->    1308953 ok
+p4j-r7c-fast     img8__hubble                                2616016 ->    1290728 ok
+p4j-bf-fast      img8__hubble                                2616016 ->    1290728 ok
+p4j-bf-aa-fast   img8__hubble                                2616016 ->    1290728 ok
+# file 9 05:40:53Z 4.62 4.87 7.16
+p4j-r7c-lite     log__loghub-16k                               16297 ->       3076 ok
+p4j-bf-lite      log__loghub-16k                               16297 ->       3076 ok
+p4j-bf-aa-lite   log__loghub-16k                               16297 ->       3076 ok
+p4j-r7c-fast     log__loghub-16k                               16297 ->       2973 ok
+p4j-bf-fast      log__loghub-16k                               16297 ->       2973 ok
+p4j-bf-aa-fast   log__loghub-16k                               16297 ->       2973 ok
+# file 10 05:40:53Z 4.62 4.87 7.16
+p4j-r7c-lite     log__loghub-1m                              1048468 ->     112314 ok
+p4j-bf-lite      log__loghub-1m                              1048468 ->     112314 ok
+p4j-bf-aa-lite   log__loghub-1m                              1048468 ->     112314 ok
+p4j-r7c-fast     log__loghub-1m                              1048468 ->     109809 ok
+p4j-bf-fast      log__loghub-1m                              1048468 ->     109809 ok
+p4j-bf-aa-fast   log__loghub-1m                              1048468 ->     109809 ok
+# file 11 05:40:54Z 4.62 4.87 7.16
+p4j-r7c-lite     loghub_all.log                              4458875 ->     362962 ok
+p4j-bf-lite      loghub_all.log                              4458875 ->     362962 ok
+p4j-bf-aa-lite   loghub_all.log                              4458875 ->     362962 ok
+p4j-r7c-fast     loghub_all.log                              4458875 ->     354448 ok
+p4j-bf-fast      loghub_all.log                              4458875 ->     354448 ok
+p4j-bf-aa-fast   loghub_all.log                              4458875 ->     354448 ok
+# file 12 05:40:56Z 4.65 4.87 7.15
+p4j-r7c-lite     audio__esc50-1-100032                        441044 ->      20083 ok
+p4j-bf-lite      audio__esc50-1-100032                        441044 ->      20083 ok
+p4j-bf-aa-lite   audio__esc50-1-100032                        441044 ->      20083 ok
+p4j-r7c-fast     audio__esc50-1-100032                        441044 ->      19326 ok
+p4j-bf-fast      audio__esc50-1-100032                        441044 ->      19326 ok
+p4j-bf-aa-fast   audio__esc50-1-100032                        441044 ->      19326 ok
+# file 13 05:40:57Z 4.65 4.87 7.15
+p4j-r7c-lite     csv__energy-130col-16k                        16054 ->       3565 ok
+p4j-bf-lite      csv__energy-130col-16k                        16054 ->       3565 ok
+p4j-bf-aa-lite   csv__energy-130col-16k                        16054 ->       3565 ok
+p4j-r7c-fast     csv__energy-130col-16k                        16054 ->       3523 ok
+p4j-bf-fast      csv__energy-130col-16k                        16054 ->       3523 ok
+p4j-bf-aa-fast   csv__energy-130col-16k                        16054 ->       3523 ok
+# file 14 05:40:57Z 4.65 4.87 7.15
+p4j-r7c-lite     owid_energy.snappy_v2_nodict.parquet        2963092 ->    2020871 ok
+p4j-bf-lite      owid_energy.snappy_v2_nodict.parquet        2963092 ->    2020871 ok
+p4j-bf-aa-lite   owid_energy.snappy_v2_nodict.parquet        2963092 ->    2020871 ok
+p4j-r7c-fast     owid_energy.snappy_v2_nodict.parquet        2963092 ->    1985806 ok
+p4j-bf-fast      owid_energy.snappy_v2_nodict.parquet        2963092 ->    1985806 ok
+p4j-bf-aa-fast   owid_energy.snappy_v2_nodict.parquet        2963092 ->    1985806 ok
+# file 15 05:41:03Z 4.76 4.89 7.14
+p4j-r7c-lite     code__flac-c-16k                              16291 ->       4212 ok
+p4j-bf-lite      code__flac-c-16k                              16291 ->       4212 ok
+p4j-bf-aa-lite   code__flac-c-16k                              16291 ->       4212 ok
+p4j-r7c-fast     code__flac-c-16k                              16291 ->       4068 ok
+p4j-bf-fast      code__flac-c-16k                              16291 ->       4068 ok
+p4j-bf-aa-fast   code__flac-c-16k                              16291 ->       4068 ok
+# file 16 05:41:03Z 4.76 4.89 7.14
+p4j-r7c-lite     xml__silesia-xml-1m                         1048571 ->     101990 ok
+p4j-bf-lite      xml__silesia-xml-1m                         1048571 ->     101990 ok
+p4j-bf-aa-lite   xml__silesia-xml-1m                         1048571 ->     101990 ok
+p4j-r7c-fast     xml__silesia-xml-1m                         1048571 ->      98511 ok
+p4j-bf-fast      xml__silesia-xml-1m                         1048571 ->      98511 ok
+p4j-bf-aa-fast   xml__silesia-xml-1m                         1048571 ->      98511 ok
+# file 17 05:41:04Z 4.76 4.89 7.14
+p4j-r7c-lite     numeric__population-i64                      151152 ->      42879 ok
+p4j-bf-lite      numeric__population-i64                      151152 ->      42879 ok
+p4j-bf-aa-lite   numeric__population-i64                      151152 ->      42879 ok
+p4j-r7c-fast     numeric__population-i64                      151152 ->      41083 ok
+p4j-bf-fast      numeric__population-i64                      151152 ->      41083 ok
+p4j-bf-aa-fast   numeric__population-i64                      151152 ->      41083 ok
+# file 18 05:41:05Z 4.76 4.89 7.14
+p4j-r7c-lite     weights__bf16-10mb                          4194304 ->    2852151 ok
+p4j-bf-lite      weights__bf16-10mb                          4194304 ->    2852151 ok
+p4j-bf-aa-lite   weights__bf16-10mb                          4194304 ->    2852151 ok
+p4j-r7c-fast     weights__bf16-10mb                          4194304 ->    2796517 ok
+p4j-bf-fast      weights__bf16-10mb                          4194304 ->    2796517 ok
+p4j-bf-aa-fast   weights__bf16-10mb                          4194304 ->    2796517 ok
+# file 19 05:41:13Z 4.71 4.88 7.11
+p4j-r7c-lite     ooffice                                     6152192 ->    2600217 ok
+p4j-bf-lite      ooffice                                     6152192 ->    2600217 ok
+p4j-bf-aa-lite   ooffice                                     6152192 ->    2600217 ok
+p4j-r7c-fast     ooffice                                     6152192 ->    2547557 ok
+p4j-bf-fast      ooffice                                     6152192 ->    2547557 ok
+p4j-bf-aa-fast   ooffice                                     6152192 ->    2547557 ok
+# file 20 05:41:22Z 4.68 4.86 7.08
+p4j-r7c-lite     owid_co2.db                                21450752 ->    3883438 ok
+p4j-bf-lite      owid_co2.db                                21450752 ->    3883438 ok
+p4j-bf-aa-lite   owid_co2.db                                21450752 ->    3883438 ok
+p4j-r7c-fast     owid_co2.db                                21450752 ->    3760214 ok
+p4j-bf-fast      owid_co2.db                                21450752 ->    3760214 ok
+p4j-bf-aa-fast   owid_co2.db                                21450752 ->    3760214 ok
+# file 21 05:41:39Z 4.88 4.90 7.05
+p4j-r7c-lite     pdf_337e58bc_digital_govt_architecture_2        478 ->        502 ok
+p4j-bf-lite      pdf_337e58bc_digital_govt_architecture_2        478 ->        502 ok
+p4j-bf-aa-lite   pdf_337e58bc_digital_govt_architecture_2        478 ->        502 ok
+p4j-r7c-fast     pdf_337e58bc_digital_govt_architecture_2        478 ->        497 ok
+p4j-bf-fast      pdf_337e58bc_digital_govt_architecture_2        478 ->        497 ok
+p4j-bf-aa-fast   pdf_337e58bc_digital_govt_architecture_2        478 ->        497 ok
+# file 22 05:41:40Z 4.88 4.90 7.05
+p4j-r7c-lite     sys_69071005_AppleGothic.ttf.ttf           15253080 ->    4268820 ok
+p4j-bf-lite      sys_69071005_AppleGothic.ttf.ttf           15253080 ->    4268820 ok
+p4j-bf-aa-lite   sys_69071005_AppleGothic.ttf.ttf           15253080 ->    4268820 ok
+p4j-r7c-fast     sys_69071005_AppleGothic.ttf.ttf           15253080 ->    4183809 ok
+p4j-bf-fast      sys_69071005_AppleGothic.ttf.ttf           15253080 ->    4183809 ok
+p4j-bf-aa-fast   sys_69071005_AppleGothic.ttf.ttf           15253080 ->    4183809 ok
+# file 23 05:41:57Z 5.73 5.10 7.08
+p4j-r7c-lite     SRR835775.fastq                            22877790 ->    4831601 ok
+p4j-bf-lite      SRR835775.fastq                            22877790 ->    4831601 ok
+p4j-bf-aa-lite   SRR835775.fastq                            22877790 ->    4831601 ok
+p4j-r7c-fast     SRR835775.fastq                            22877790 ->    4712307 ok
+p4j-bf-fast      SRR835775.fastq                            22877790 ->    4712307 ok
+p4j-bf-aa-fast   SRR835775.fastq                            22877790 ->    4712307 ok
+# file 24 05:42:18Z 5.44 5.08 7.02
+p4j-r7c-lite     p07_ectl_search_loupe@2x.giflib.gif             114 ->        138 ok
+p4j-bf-lite      p07_ectl_search_loupe@2x.giflib.gif             114 ->        138 ok
+p4j-bf-aa-lite   p07_ectl_search_loupe@2x.giflib.gif             114 ->        138 ok
+p4j-r7c-fast     p07_ectl_search_loupe@2x.giflib.gif             114 ->        138 ok
+p4j-bf-fast      p07_ectl_search_loupe@2x.giflib.gif             114 ->        138 ok
+p4j-bf-aa-fast   p07_ectl_search_loupe@2x.giflib.gif             114 ->        138 ok
+# file 25 05:42:18Z 5.44 5.08 7.02
+p4j-r7c-lite     corpus-grp3.bzip2.zip                       9044280 ->    9044304 ok
+p4j-bf-lite      corpus-grp3.bzip2.zip                       9044280 ->    9044304 ok
+p4j-bf-aa-lite   corpus-grp3.bzip2.zip                       9044280 ->    9044304 ok
+p4j-r7c-fast     corpus-grp3.bzip2.zip                       9044280 ->    9044304 ok
+p4j-bf-fast      corpus-grp3.bzip2.zip                       9044280 ->    9044304 ok
+p4j-bf-aa-fast   corpus-grp3.bzip2.zip                       9044280 ->    9044304 ok
+# file 26 05:42:19Z 5.44 5.08 7.02
+p4j-r7c-lite     real-brew-test.mp3                              360 ->        105 ok
+p4j-bf-lite      real-brew-test.mp3                              360 ->        105 ok
+p4j-bf-aa-lite   real-brew-test.mp3                              360 ->        105 ok
+p4j-r7c-fast     real-brew-test.mp3                              360 ->        106 ok
+p4j-bf-fast      real-brew-test.mp3                              360 ->        106 ok
+p4j-bf-aa-fast   real-brew-test.mp3                              360 ->        106 ok
+# file 27 05:42:19Z 5.44 5.08 7.02
+p4j-r7c-lite     akiyo_cif.y4m                              45621044 ->    8943811 ok
+p4j-bf-lite      akiyo_cif.y4m                              45621044 ->    8943811 ok
+p4j-bf-aa-lite   akiyo_cif.y4m                              45621044 ->    8943811 ok
+p4j-r7c-fast     akiyo_cif.y4m                              45621044 ->    8557824 ok
+p4j-bf-fast      akiyo_cif.y4m                              45621044 ->    8557824 ok
+p4j-bf-aa-fast   akiyo_cif.y4m                              45621044 ->    8557824 ok
+# file 28 05:42:55Z 6.17 5.31 7.03
+p4j-r7c-lite     owid_co2.uncompressed.feather              32592538 ->    2578444 ok
+p4j-bf-lite      owid_co2.uncompressed.feather              32592538 ->    2578444 ok
+p4j-bf-aa-lite   owid_co2.uncompressed.feather              32592538 ->    2578444 ok
+p4j-r7c-fast     owid_co2.uncompressed.feather              32592538 ->    2489988 ok
+p4j-bf-fast      owid_co2.uncompressed.feather              32592538 ->    2489988 ok
+p4j-bf-aa-fast   owid_co2.uncompressed.feather              32592538 ->    2489988 ok
+# file 29 05:43:08Z 5.77 5.27 6.98
+p4j-r7c-lite     webster                                    41458703 ->    6913769 ok
+p4j-bf-lite      webster                                    41458703 ->    6913769 ok
+p4j-bf-aa-lite   webster                                    41458703 ->    6913769 ok
+p4j-r7c-fast     webster                                    41458703 ->    6501367 ok
+p4j-bf-fast      webster                                    41458703 ->    6501367 ok
+p4j-bf-aa-fast   webster                                    41458703 ->    6501367 ok
+# file 30 05:43:50Z 6.58 5.55 7.00
+p4j-r7c-lite     real_devstral_vblk0.gguf                   40710944 ->   24412033 ok
+p4j-bf-lite      real_devstral_vblk0.gguf                   40710944 ->   24412033 ok
+p4j-bf-aa-lite   real_devstral_vblk0.gguf                   40710944 ->   24412033 ok
+p4j-r7c-fast     real_devstral_vblk0.gguf                   40710944 ->   23975926 ok
+p4j-bf-fast      real_devstral_vblk0.gguf                   40710944 ->   23975926 ok
+p4j-bf-aa-fast   real_devstral_vblk0.gguf                   40710944 ->   23975926 ok
+# end 05:45:12Z 5.81 5.58 6.88
+# lane BF session ses3 end 2026-12-26T05:45:12Z load 5.81 5.58 6.88

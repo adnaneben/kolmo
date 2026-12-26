@@ -1,0 +1,10 @@
+asan T=1
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db: 60 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/sys_69071005_AppleGothic.ttf.ttf: 72 checks
+VAB PASS 972 checks (threads 1)
+rc=0
+asan T=4
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db: 60 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/sys_69071005_AppleGothic.ttf.ttf: 72 checks
+VAB PASS 972 checks (threads 4)
+rc=0
