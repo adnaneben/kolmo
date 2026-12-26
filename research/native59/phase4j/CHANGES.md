@@ -3199,3 +3199,14 @@ fast, the 12 fused panel strings): links path +2.3% cycles over the column path 
 | `model/pjm.c` | PJM_LK_HOT includes fast, overridable; PJM_DEC_RSEL (new) and its branch-free update in seg_run() |
 | `probes-dc/` (new) | pjlcyc.c + mk.sh + dccyc.py (model decoder, column vs links, alternated), pjlpair.c + mkpair.sh (paired in-process A/B), pjm_candidates.c (the candidates' source: PJM_DEC_CLOC, PJM_LK_VAL, PJM_DEC_RNB, PJM_DEC_LIKELY), logs |
 | `CHANGES.md`, `README.md` | this section; README "Lane DC" |
+
+**Step 2 and FILL8 (no codec change).** The likely-child walk (brief step 2; only the child the decision's own p
+favours is predicted during the decision, the other after a miss; Roth and Sohi, HPCA 2001; p from Mahoney 2005's
+adaptive probability map): +33% cycles for -10.9% instructions, +6.4% gated to confident decisions: dropped, source in
+probes-dc/pjm_likely.c. PJM_DEC_FILL8 for fast: the two orders did not agree on the repeat: not kept.
+
+**Result.** Whole codec, fast 1T decode, development min of 7 (load1 3-4, A/A +0.26%): -1.44% on the 29 files
+(123.21 -> 121.43 c/B), -2.69% on the 12 fused files, webster -2.87%. The bar of F1-29 (-3.0%, 120.84 c/B in both
+sessions) is **not met**: the two bench.py sessions (load1 3-4.5) read 127.18 and 126.87 c/B (-0.11 / -0.50%, A/A
++0.84 / -0.07%); pw 1T fast decode on 29 files -0.49% (A/A -0.24%), still +1.49% over c18. Lite, mix and strong
+decoders and every encoder function: the same machine code.

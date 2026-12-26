@@ -10,6 +10,7 @@
 #       per-file MEDIAN cycles, for the 30 files and for the 29 without corpus-grp3.bzip2.zip, the change against the
 #       first arm, webster alone, and the peak footprint maximum; rows go to OUT.tsv.
 #       Development proxy only (kernel counters, shared machine), not a bench.py session.
+#       STAT=min (environment) takes the per-file minimum over rounds instead of the median.
 # WHO:  Claude, 2026-12-26, lane DC (round 8). New file.
 #
 # Usage: devdec.py OUT.tsv ROUNDS name=bin [name=bin ...]
@@ -18,6 +19,7 @@ import hashlib, os, re, statistics, subprocess, sys, tempfile
 B = "/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench"
 pol = os.environ.get("KW_POLICY", "10")
 thr = os.environ.get("KW_THREADS", "1")
+agg = min if os.environ.get("STAT") == "min" else statistics.median
 
 def sha(p):
     h = hashlib.sha256()
@@ -65,8 +67,8 @@ def main():
     os.rmdir(tmp)
     sz = {f: os.path.getsize(f) for f in files}
     def tot(name, keep):
-        c = sum(statistics.median(x[0] for x in res[name][f]) for f in files if keep(f))
-        i = sum(statistics.median(x[1] for x in res[name][f]) for f in files if keep(f))
+        c = sum(agg([x[0] for x in res[name][f]]) for f in files if keep(f))
+        i = sum(agg([x[1] for x in res[name][f]]) for f in files if keep(f))
         return c, i
     all30 = lambda f: True
     f29 = lambda f: "corpus-grp3.bzip2.zip" not in f
