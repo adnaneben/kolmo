@@ -526,6 +526,143 @@ INLINE void induce_name(Level *s,int32_t *order) {
     }
     PROBE(P_IND_S);
 }
+/* ====================================================================================================================
+ * CLAUDE 2026-12-26 (lane IL) IL-a: THE INTEGER LEVELS' FIRST INDUCTION NAMES THE LMS SUBSTRINGS AS IT SORTS THEM (one
+ * thread; same suffix array, same names, same frames).
+ *
+ * Lane EN's EN1 (induce_name() above; read its comment first) applied one level down. The argument is EN's word for
+ * word: it never used that the symbols are bytes, only that the first induction places every suffix by its key (the
+ * LMS substring, ended by the seed's mark) and that slots with equal keys are contiguous. Here the symbols are the
+ * names of the level above (s->ids); positions are below 2^26 (a level has at most half the symbols of the level above
+ * it, B4_MAX = 2^27), so EN's bits 28 (EN_SB) and 29 (EN_CB) are free as at the byte level.
+ *
+ * What differs is EN's `last[256]`: one entry per bucket, the class number of the bucket's previous inducer. Integer
+ * levels have up to millions of buckets, so last[] cannot live in registers or the L1 cache, and as a separate array it
+ * would add a second cache miss to every insertion (the cursor's is already the integer sweeps' main cost: lanes/IL.md
+ * step 0). So the bucket array is used INTERLEAVED for the length of this induction: CL[2c] = cursor of bucket c,
+ * CL[2c+1] = last[c], in the same 8 bytes per class that count[] and cursor[] occupy (count then cursor, A entries
+ * each; s->count is the start of both). The cursor and last[] of one bucket then share a cache line, and the sweeps
+ * touch nothing more than induce()'s did. count[] is not needed meanwhile: an integer level's buckets are the class
+ * intervals of the level above (lane V's V1: bucket c = [h_c, h_{c+1}) where h_c is the c-th set bit of s->heads,
+ * h_A = n), so the bucket starts and ends are read from s->heads by a bit walk (IL_HEADS_WALK below). After the
+ * induction CL[2c] is the first small suffix of bucket c, as cursor[c] after induce(); the compaction reads it from CL
+ * (il_compact()), and count[] is written again from s->heads only where it is read later (the final seeding of a level
+ * whose names are all distinct; a level that recurses counts again after its child, as before: lvl_count_again()).
+ *
+ * The seeds: EN sets CB on the lowest seed of each bucket from cursor[c] after the seeding (the seeding leaves it at the
+ * bucket's lowest seed, or at the bucket's end if it has none); here that pass also builds CL in place. Ascending c,
+ * reading cursor[c] = s->count[A+c] before writing CL[2c] and CL[2c+1] = s->count[2c], s->count[2c+1]: an entry
+ * cursor[c'] is overwritten only at class (A+c')/2 > c' (c' < A), i.e. after it has been read; count[] is not read.
+ *
+ * Only for one-thread levels (s->par == NULL: one-thread sorts and the levels below K_MIN of a threaded sort) with the
+ * parent's class bitmap (s->heads; every integer level today). On a team, pname() names on all threads; the integer
+ * inductions run on thread 0 alone there, so EN's extra sweep work would land on the critical path while the naming
+ * it saves is shared: not done (ROUND8.md lane IL: "candidate (a) gives nothing at 4T").
+ * -DIL_CHECK (probes-il/build.sh vab_ilc) recomputes the old test (sublen(), newclass()) for every boundary in the
+ * naming loop and aborts on the first difference, as EN_CHECK.
+ * Literature: Nong, Zhang and Chan, "Two efficient algorithms for linear time suffix array construction", IEEE Trans.
+ * Computers 60(10), 2011 (SA-IS: the first induction sorts the LMS substrings at every level); difference-bit naming
+ * during induction after eSAIS: Bingmann, Fischer and Osipov, "Inducing suffix and LCP arrays in external memory",
+ * ALENEX 2013 / ACM JEA 21, 2016 (written from that description, as lane EN did).
+ * ==================================================================================================================== */
+/* Which levels: the interleaved array takes 8 bytes per class; above about 2^18 classes (2 MiB) the sweeps' bucket
+ * accesses miss the core's caches and the extra last[] work eats what the naming saves (lanes/IL.md, IL-a on every
+ * one-thread integer level, 32 MiB prefixes: webster's level 1 with 162,690 classes gains 0.7 ns/B; the levels of
+ * akiyo, devstral, the fastq, owid and AppleGothic with 0.6 to 3.9 million classes move -0.15 to +0.07 ns/B, inside the
+ * A/A arm, for 1.1 to 2.4% more instructions); a level with at most IL_AMAX classes takes induce_name_ids(), larger
+ * ones keep induce() and the naming loop. Tests may set -DIL_AMAX. */
+#ifndef IL_AMAX
+#define IL_AMAX (1<<18)
+#endif
+/* the classes of an integer level from the parent's class bitmap: calls body(c, lo, hi) for c = 0, 1, ... with bucket
+ * c = [lo, hi) = [h_c, h_{c+1}); returns the number of classes (A on a valid level) */
+#define IL_HEADS_WALK(hd,n,body) do { \
+        const size_t il_w_=((size_t)(n)+63)/64; int c=-1,lo=0; \
+        for(size_t w_=0;w_<il_w_;w_++) for(uint64_t b_=(hd)[w_];b_;b_&=b_-1) { \
+            int hi=(int)(w_<<6)+__builtin_ctzll(b_); \
+            if(c>=0) { body; } \
+            c++; lo=hi; \
+        } \
+        if(c>=0) { int hi=(n); body; c++; } \
+        (void)lo; il_classes_=c; \
+    } while(0)
+INLINE void induce_name_ids(Level *s,int32_t *order) {
+    const int n=s->n,D=H_DIST;
+    const int32_t *X=s->ids;
+    const int32_t *cur0=s->cursor;
+    int32_t *CL=s->count;
+#define IL_CUR(x) CL[2*(x)]
+#define IL_LST(x) CL[2*(x)+1]
+    int il_classes_=0;
+    /* the lowest seed of each bucket gets CB (EN); CL = (bucket start, last = -1); see the overlap argument above */
+    IL_HEADS_WALK(s->heads,n,{ int sc=cur0[c]; if(sc<hi) order[sc]|=EN_CB; IL_CUR(c)=lo; IL_LST(c)=-1; });
+#ifdef IL_CHECK
+    if(il_classes_!=s->alphabet) abort();
+#endif
+    (void)il_classes_;
+    { int x=X[n-1],k=IL_CUR(x)++; order[k]=(n-1)|predflag(s,n-1,x,1,0)|EN_CB; IL_LST(x)=-2; }
+    int cid=0;
+    for(int j=0;j<n;j++) {
+        int a=j+D<n?j+D:n-1;
+        int pa=(order[a]&EN_KEEP)-1;   /* -1 keeps its sign bit: pa < 0, clamped */
+        __builtin_prefetch(&X[clamp0(pa)]);
+        int v=order[j];
+        if(v<0) continue;
+        cid+=(v>>29)&1;                /* CB of a filled slot */
+        if(v&FLAG) continue;
+        int p=(v&EN_KEEP)-1,x=X[p];
+        int h=IL_LST(x)!=cid;
+        IL_LST(x)=cid;
+        int k=IL_CUR(x)++;
+        prefetch_w(order,k+H_PW);
+        order[k]=p|predflag(s,p,x,1,0)|(h<<29);
+    }
+    PROBE(P_IND_L);
+    /* CL = (bucket end, last = -1) */
+    IL_HEADS_WALK(s->heads,n,{ IL_CUR(c)=hi; IL_LST(c)=-1; });
+    int ps=1,pb=1,lm=-1;  /* the previous scanned slot: small?, its CB; the cid of the previous boundary */
+    cid=0;
+    for(int j=n-1;j>=0;j--) {
+        int a=j-D>=0?j-D:0;
+        int pa=(order[a]&EN_KEEP)-1;
+        __builtin_prefetch(&X[clamp0(pa)]);
+        int v=order[j];
+        if(v<0) continue;              /* not reached: every slot is filled when this sweep reads it (as induce()) */
+        int is=(v>>28)&1,b=(v>>29)&1;
+        cid+=ps?(b|!is):pb;
+        ps=is; pb=b;
+        if(!(v&FLAG)) {
+            /* a large entry with a large predecessor (nothing to induce), or a boundary (small, predecessor large) */
+            if(is) { order[j]=(v&~EN_CB)|((cid!=lm)<<29); lm=cid; }
+            continue;
+        }
+        int q=v&EN_KEEP;
+        if(!q) continue;
+        int p=q-1,x=X[p];
+        int h=IL_LST(x)!=cid;
+        IL_LST(x)=cid;
+        int k=--IL_CUR(x);
+        prefetch_w(order,k-H_PW);
+        order[k]=p|predflag(s,p,x,1,1)|EN_SB|(h<<29);
+    }
+    PROBE(P_IND_S);
+#undef IL_CUR
+#undef IL_LST
+}
+/* CLAUDE 2026-12-26 (lane IL) IL-a: the compaction after induce_name_ids(): the one-thread loop of sort_level() (lane
+ * H's H4, lane N's N6: the small tail of bucket c, from its first small suffix to the bucket's end, boundaries kept in
+ * order), with the first small suffix from CL[2c] and the bucket's end from s->heads. Same slots, same order, same k. */
+INLINE int il_compact(Level *s,int32_t *order) {
+    const int32_t *CL=s->count;
+#define IL_CUR(x) CL[2*(x)]
+    int k=0,il_classes_=0;
+    IL_HEADS_WALK(s->heads,s->n,{
+        for(int i=IL_CUR(c);i<hi;i++) { int v=order[i]; order[k]=v; k+=!(v&FLAG); }
+    });
+#undef IL_CUR
+    (void)il_classes_;
+    return k;
+}
 /* CLAUDE 2026-12-17 C1: replaces Codex's same(). x and y are distinct boundaries with the same recorded
  * length len>0; the substrings cover x..x+len-1 and y..y+len-1, both closing boundaries included. */
 INLINE int equal(const Level *s,int x,int y,int len,const int wide) {
@@ -1464,9 +1601,11 @@ static void classify_bytes(Level *s,size_t words) {
  *  - the recount after the recursion (C8) reads the same bitmap again instead of R.
  * Memory: none added (the bitmap lives in an array the parent already holds; the count arrays are unchanged).
  * ==================================================================================================================== */
-static void classify_ids(const int32_t *T,int n,uint64_t *typ,size_t words) {
-    uint64_t cin=0;
-    for(size_t w=words;w-->0;) {
+/* CLAUDE 2026-12-26 (lane IL) IL-b: the loop on the words [wlo, whi) with the carry-in cin = the type of position
+ * 64*whi (0 at or past n), as classify_range() at the byte level, so that the team can classify chunks of words
+ * (pcls_ids_job()); classify_ids() is this on all words with cin = 0 (was: the loop below with words and cin = 0) */
+static void classify_ids_range(const int32_t *T,int n,uint64_t *typ,size_t wlo,size_t whi,uint64_t cin) {
+    for(size_t w=whi;w-->wlo;) {
         const int base=(int)(w<<6);
         const int32_t *a=T+base;
         uint64_t lt=0,eq=0;  /* bit 63-k: position base+k (as classify_range()) */
@@ -1491,6 +1630,7 @@ static void classify_ids(const int32_t *T,int n,uint64_t *typ,size_t words) {
         cin=types&1;
     }
 }
+static void classify_ids(const int32_t *T,int n,uint64_t *typ,size_t words) { classify_ids_range(T,n,typ,0,words,0); }
 /* count[c] = h_{c+1} - h_c over the set bits h_0 < h_1 < ... of heads[0..n) (h_0 = 0: the first sorted boundary always
  * starts a class), with h_classes = n. Returns the number of set bits, which the caller checks against its alphabet. */
 static int counts_from_heads(const uint64_t *heads,int n,int32_t *count,int classes) {
@@ -1506,6 +1646,85 @@ static int counts_from_heads(const uint64_t *heads,int n,int32_t *count,int clas
     if(c>=0 && c<classes) count[c]=n-prev;
     return c+1;
 }
+/* ====================================================================================================================
+ * CLAUDE 2026-12-26 (lane IL) IL-b: AN INTEGER LEVEL'S CLASSIFICATION AND COUNTS ON THE TEAM (pcls_ids), and the recount
+ * after its child the same way (same bits, same counts, same suffix array).
+ *
+ * Why: at four threads the integer levels of a block sort run on thread 0 while the other threads wait (lane K's team
+ * shares only the byte level's sweeps; lanes/E1.md "Serial pieces"; lanes/IL.md step 0 at p4j-r7c: 793 ms of the 30
+ * panel files' fast 4T encode, of it 79 ms classify, 11 ms recount, 49 ms final seeding). Classification (lane V's
+ * classify_ids()) and the counts from the parent's class bitmap (counts_from_heads()) read and write words and classes
+ * in order, so they split by word ranges:
+ *  - types: each thread classifies its words [wa, wb) with classify_ids_range(); the carry-in, the type of position
+ *    e = 64*wb, is resolved as lane K's pcls_job() does at the byte level: each thread follows the run of equal symbols
+ *    that starts at e into the next chunk (P->run[t]); thread 0 then sets P->kind[t] from the last chunk down (the run
+ *    ends inside the next chunk: R[e] < R[j]; it runs to the end of the text: large; it covers the next chunk: R[e]
+ *    against the symbol after it, or the next chunk's own kind when they are equal). Same bits as the one-thread scan
+ *    (the type rule of Nong, Zhang and Chan 2009/2011: i is small iff R[i] < R[i+1], or equal and i+1 small).
+ *  - counts: count[c] = h_{c+1} - h_c over the set bits h_c of s->heads (V1). Each thread counts the heads in its words
+ *    (popcount, P->part); an exclusive prefix sum (P->base) gives the class number of its first head; P->run[t] holds the
+ *    position of its first head (or -1); each thread writes the counts of its own classes, the last one up to the first
+ *    head of a later thread (or n). The total is the number of classes, which the caller checks as before.
+ * Only for levels with a team (s->par: integer levels of at least K_MIN symbols in a threaded sort); the one-thread code
+ * is unchanged. Uses Par's existing per-thread fields (run, kind, part, base, classes); no memory added.
+ * ==================================================================================================================== */
+typedef struct { Level *s; size_t words; int types; } ClsI;
+static void pcls_ids_job(void *ctx,int t,int T,kolmo_team *tm) {
+    ClsI *c=ctx;
+    Level *s=c->s;
+    Par *P=s->par;
+    const int32_t *X=s->ids;
+    const int n=s->n,W=(int)c->words;
+    const int wa=ksplit(0,W,t,T),wb=ksplit(0,W,t+1,T);
+    if(c->types) {
+        int e=wb*64<n?wb*64:n,lim=ksplit(0,W,t+2>T?T:t+2,T)*64;
+        if(lim>n) lim=n;
+        /* the run of equal symbols that starts at this chunk's end, followed inside the next chunk */
+        if(e<n) { int j=e+1; while(j<lim && X[j]==X[e]) j++; P->run[t]=j; }
+        kolmo_team_barrier(tm);
+        if(!t) for(int u=T-1;u>=0;u--) {
+            int eu=ksplit(0,W,u+1,T)*64,lu=ksplit(0,W,u+2>T?T:u+2,T)*64;
+            if(eu>=n) { P->kind[u]=0; continue; }      /* chunk ends at the text's end: next is the terminal */
+            if(lu>n) lu=n;
+            int j=P->run[u];
+            if(j<lu) P->kind[u]=X[eu]<X[j];           /* the run ends inside the next chunk */
+            else if(lu>=n) P->kind[u]=0;                /* runs into the terminal: large */
+            else P->kind[u]=X[eu]==X[lu]?P->kind[u+1]:X[eu]<X[lu];
+        }
+        kolmo_team_barrier(tm);
+        classify_ids_range(X,n,s->types,(size_t)wa,(size_t)wb,e<n?(uint64_t)P->kind[t]:0);
+        kolmo_team_barrier(tm);  /* P->run is reused below */
+    }
+    /* the counts: this thread's heads (bits at or above n are 0 in s->heads, see counts_from_heads()) */
+    const uint64_t *hd=s->heads;
+    int64_t k=0;
+    int first=-1;
+    for(int w=wa;w<wb;w++) if(hd[w]) { if(first<0) first=(w<<6)+__builtin_ctzll(hd[w]); k+=__builtin_popcountll(hd[w]); }
+    P->part[t]=k;
+    P->run[t]=first;
+    kolmo_team_barrier(tm);
+    if(!t) { int64_t z=0; for(int u=0;u<T;u++) { P->base[u]=z; z+=P->part[u]; } P->classes=(int)z; }
+    kolmo_team_barrier(tm);
+    int next=n;
+    for(int u=t+1;u<T;u++) if(P->run[u]>=0) { next=P->run[u]; break; }
+    int cl=(int)P->base[t],prev=-1;
+    const int A=s->alphabet;
+    int32_t *count=s->count;
+    for(int w=wa;w<wb;w++) for(uint64_t b=hd[w];b;b&=b-1) {
+        int h=(w<<6)+__builtin_ctzll(b);
+        if(prev>=0 && cl-1<A) count[cl-1]=h-prev;
+        cl++;
+        prev=h;
+    }
+    if(prev>=0 && cl-1<A) count[cl-1]=next-prev;
+}
+/* classification (types = 1) and counts of an integer level on the team; returns the number of classes (the set bits of
+ * s->heads), which must equal s->alphabet */
+static int pcls_ids(Level *s,size_t words,int types) {
+    ClsI c={.s=s,.words=words,.types=types};
+    kolmo_crew_run(s->par->crew,s->par->T,pcls_ids_job,&c);
+    return s->par->classes;
+}
 static int sort_ids(Level s,int32_t *order);
 INLINE int sort_level(Level s,int32_t *order,const int wide) {
     int n=s.n;
@@ -1520,6 +1739,11 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
     /* CLAUDE 2026-12-18 (lane K) K1: with a thread team (s.par) a level of at least K_MIN symbols runs the threaded
      * steps; shorter levels, and every level of a one-thread sort, run the code below unchanged. */
     if(s.par && n<K_MIN) s.par=NULL;
+    /* CLAUDE 2026-12-26 (lane IL) IL-a: an integer level on one thread with the parent's class bitmap names during its
+     * first induction (induce_name_ids()); 0 at the byte level (a constant there: its code is unchanged) */
+    /* CLAUDE 2026-12-26 (lane IL) IL-a: integer levels on one thread whose alphabet is at most IL_AMAX classes
+     * (induce_name_ids(); see there) */
+    const int fw=wide && !s.par && s.heads && s.alphabet<=IL_AMAX;
     int m=0;
     if(s.par && !wide) m=pclassify(&s,order,words);  /* K1: classification, bitmap, clearing, seeding */
     else {
@@ -1527,6 +1751,8 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
     if(!wide) classify_bytes(&s,words);
     /* CLAUDE 2026-12-24 (lane V) V1: integer levels: word-parallel types and counts from the parent's class bitmap
      * (see classify_ids()); Codex's loop below stays for an integer level without that bitmap (none today) */
+    /* CLAUDE 2026-12-26 (lane IL) IL-b: with a team, both on the team (pcls_ids(); same bits and counts) */
+    else if(s.heads && s.par) { if(pcls_ids(&s,words,1)!=s.alphabet) { result=-1; goto done; } }
     else if(s.heads) {
         classify_ids(s.ids,n,s.types,words);
         if(counts_from_heads(s.heads,n,s.count,s.alphabet)!=s.alphabet) { result=-1; goto done; }
@@ -1577,6 +1803,8 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
     /* CLAUDE 2026-12-25 (lane EN) EN1: the byte level's first induction on one thread also names (induce_name()); was
      * induce(&s,order,0,P_IND_L,0,0) as at the integer levels */
     else if(m>1 && !wide) induce_name(&s,order);
+    /* CLAUDE 2026-12-26 (lane IL) IL-a: the integer levels on one thread too (induce_name_ids()); was induce() below */
+    else if(m>1 && fw) induce_name_ids(&s,order);
     else if(m>1) induce(&s,order,wide,P_IND_L,0,0);
     else if(!wide && s.col) induce(&s,order,0,P_IND_L,1,0);
     else induce(&s,order,wide,P_IND_L,0,1);
@@ -1592,6 +1820,8 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
         /* CLAUDE 2026-12-24 (lane E1) E1b: with a thread team the compaction runs on it (pcomp(): same boundaries in
          * the same order in order[0..m), same lc[]); was always the one-thread loop below */
         if(s.par) k=pcomp(&s,order,lc,wide);
+        /* CLAUDE 2026-12-26 (lane IL) IL-a: after induce_name_ids() the cursors are in CL (il_compact()); same result */
+        else if(fw) k=il_compact(&s,order);
         else
         for(int c=0;c<s.alphabet;c++) {
             end+=s.count[c];
@@ -1645,6 +1875,30 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
             int v=order[j],y=v&EN_KEEP;
 #ifdef EN_CHECK
             { int len=sublen(&s,y,words); if(nc!=(!j || newclass(&s,ck_prev,ck_len,y,len,0))) abort(); ck_prev=y; ck_len=len; }
+#endif
+            order[j]=y;
+            classes+=nc;
+            hw|=(uint64_t)nc<<(j&63);
+            if((j&63)==63) { s.types[j>>6]=hw; hw=0; }
+            order[m+y/2]=classes-1;
+            nc=(v>>29)&1;
+        }
+        if(m&63) s.types[(m-1)>>6]=hw;
+        }
+        else if(fw) {
+        /* CLAUDE 2026-12-26 (lane IL) IL-a: lane EN's loop above for an integer level named by induce_name_ids(): "new
+         * class" from the d bit (EN_CB) of the previous sorted boundary, no sublen(), no read of the names. The same
+         * names and head bits as the loop below; the bits are stripped from order[j]. */
+        uint64_t hw=0;
+        int nc=1;
+#ifdef IL_CHECK
+        int ck_prev=0,ck_len=0;
+#endif
+        for(int j=0;j<m;j++) {
+            if(j+H_PFN<m) prefetch_w(order,m+(order[j+H_PFN]&EN_KEEP)/2);
+            int v=order[j],y=v&EN_KEEP;
+#ifdef IL_CHECK
+            { int len=sublen(&s,y,words); if(nc!=(!j || newclass(&s,ck_prev,ck_len,y,len,wide))) abort(); ck_prev=y; ck_len=len; }
 #endif
             order[j]=y;
             classes+=nc;
@@ -1715,7 +1969,9 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
                 if(lvl_count_again(&s)) { result=-2; goto done; }
                 /* CLAUDE 2026-12-24 (lane V) V1: the recount reads the parent's class bitmap (counts_from_heads()), as
                  * the classification did; Codex's histogram of R stays for a level without it */
-                if(s.heads) counts_from_heads(s.heads,n,s.count,s.alphabet);
+                /* CLAUDE 2026-12-26 (lane IL) IL-b: with a team, on the team (pcls_ids() without the types) */
+                if(s.heads && s.par) pcls_ids(&s,words,0);
+                else if(s.heads) counts_from_heads(s.heads,n,s.count,s.alphabet);
                 else for(int i=0;i<n;i++) s.count[symbol(&s,i,1)]++;
             }
             PROBE(P_RECOUNT);
@@ -1732,6 +1988,10 @@ INLINE int sort_level(Level s,int32_t *order,const int wide) {
             }
             }
         } else if(s.par) pmap(&s,order,m,words,0); /* CLAUDE 2026-12-18 (lane K) K1: threaded clearing only */
+        /* CLAUDE 2026-12-26 (lane IL) IL-a: induce_name_ids() used count[] as CL; a level without a child (all names
+         * distinct) reads count[] in its final seeding below, so it is written again from the parent's class bitmap
+         * (the same values classify gave it; a level with a child did this in its recount above) */
+        else if(fw) counts_from_heads(s.heads,n,s.count,s.alphabet);
         PROBE(P_MAPBACK);
         /* CLAUDE 2026-12-18 (lane N) N2: the final seeding of the byte level without reading the text. order[0..m)
          * holds the boundaries in sorted order, so those with first byte c form one block, the c-th in byte order,

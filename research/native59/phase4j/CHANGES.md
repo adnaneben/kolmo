@@ -3168,3 +3168,51 @@ from p4j-r7 in gt_wt_free and plan_encode only. Speed against p4j-r7 (two 1T ses
 | `probes-r7/vab_r7.sh` | exit statuses of check, tiny, asan |
 | `probes-r7c/` (new) | session.sh + chain.sh + benchsum.py (bench sessions), mkcand.sh + dec.order (alignment candidates), decplace.py, peaks.py + pksum.py (per-run peaks), memab.sh, stagesum.py, fnsize.py + fnstages.sh, straddle.py, encfuncs.sh + textpages.py (executed functions' pages), proofs_r7c.sh; logs |
 | `CHANGES.md`, `README.md` | this section; README "Lane DR" wording, "Round 7 merged" peaks, "Lane R7C" |
+
+## Lane IL, 2026-12-26 (round 8): the integer levels of the suffix sort, one thread and the team (same frames)
+
+Report: `lanes/IL.md`. Every change carries a comment `CLAUDE 2026-12-26 (lane IL)`. Base `claude/p4j-r7c` (ef762266).
+
+**IL-a** (sort.c: new `induce_name_ids()`, `il_compact()`, `IL_HEADS_WALK`, `IL_AMAX`; the integer branches of
+`sort_level()`'s first induction, compaction and naming; same suffix arrays, same names, same frames). Lane EN's
+difference-bit naming during the first induction (after eSAIS: Bingmann, Fischer and Osipov, ALENEX 2013 / ACM JEA 21,
+2016; SA-IS: Nong, Zhang and Chan, 2009/2011) on the integer levels that run on one thread and have at most
+IL_AMAX = 2^18 classes. last[] is interleaved with the cursor in the count+cursor allocation (8 bytes per class, as
+before); bucket bounds come from the parent's class bitmap (lane V's V1). count[] is written again from the bitmap
+where the final seeding reads it. `IL_CHECK` builds recompute the old test for every boundary and abort. Above 2^18
+classes the levels keep `induce()` and the old naming loop (the interleaved array misses the caches there; measured).
+
+**IL-b** (sort.c: new `classify_ids_range()`, `pcls_ids()`, `pcls_ids_job()`; `classify_ids()` now calls the range
+function; the integer classification and the recount after the child in `sort_level()` take `pcls_ids()` when the level
+has a team). Types by word ranges with the carry-in resolved as lane K's `pcls_job()` does; counts by word ranges with
+popcount prefix sums. Par's existing fields only (run, kind, part, base, classes); no memory added.
+
+Tried and dropped: IL-c (the final seeding's symbol reads on the team in windows: fseed 0.21 -> 0.24 ns/B at 4T);
+IL-a on every integer level (no gain beyond A/A at 0.6-3.9 million classes, +1.1 to 2.4% instructions); IL-a with
+separate cursor and last[] arrays (IL_ILV=0; within noise of the interleaved version).
+
+Object code (probes-d2/fncmp.sh, 146 functions of p4j-r7c): every enc_*, dec_*, pjm_dec_* function same; sort_ids
+differs (the integer path); sort_bytes differs only in two equivalent compares (`cmp #1; b.le` -> `cmp #2; b.lt`, the
+test m > 1); classify_range, kolmo_krans_compress_lim and rule_place differ by layout only; pcls_ids and pcls_ids_job
+are new.
+
+Numbers (lanes/IL.md): IL-a on the eight panel files with integer levels of at most 2^18 classes, sort cycles -3.25%
+(A/A +0.37%, load 8.6-9.1); on the six large step-0 files only webster's level 1 qualifies (L1+ 6.17 -> 5.44 ns/B,
+A/A 5.98). IL-b at 4T (timeline, fast, 30 files, load 3.3-5.3): integer classification on thread 0 73 -> 49 ms, recount
+10 -> 0.6 ms, integer stages 916 -> 890 ms. bench.py 1T, two sessions both orders, A/A: within noise (session 2, load
+3.3-5: lite -0.04%, fast -0.36%; A/A -0.06%, -0.04%); the lite -1.0% and fast -0.7% gates are not met. pw.py 4T fast:
+-100 ms (A/A -90) and 0 ms (A/A +150): not beyond A/A. Encoder ru_maxrss +16-48 KiB on most cells: image layout of
++5.6 KB of code (a build with IL-a disabled at run time shows the same; the A/A arm 0), no data buffer grows.
+Proofs at the code commit fe91d6ae (probes-il/proofs_il.sh, logs in probes-il/logs/, every step rc=0): vab panel
+T = 1-16, IL_CHECK on the panel (cap and every level), tiny IL_CHECK T = 2-16, TSan 4T, ASan+UBSan 1T/4T; sa_par,
+sa_par_tiny, ls_check (3 builds) at 1T/4T; panel_cmp p4j-r7c -> p4j-il policies 7-12 threads 1 2 3 4 8 16 ALL SAME 1080;
+differential diffgen 0-399 + vgen (5136 cases) and R6FIX sets + xgen (862) same; GT guard sets 446 inputs ok; equiv
+pinned totals 15,549,277 / 7,005,801 / 26,335,271; suite; ttest; heap; damage 37,878 + 22,401 refused, damage_rows 0
+accepted; model 13/13; panel_builds ALL SAME 180; the R7 review's tests (guard sa sabig ring, fuzz ts lanes compact
+default big).
+
+| file | status |
+|---|---|
+| `sort.c` | changed (above) |
+| `probes-il/` (new) | build.sh, stage_lv.sh, cyc_ab.sh, tl_il.sh, tlsum.py, proofs_il.sh, chain_il.sh, session4t_il.sh, pw_il.py, six.txt, small.txt, logs/ |
+| `CHANGES.md`, `README.md` | this section; README "Lane IL" |

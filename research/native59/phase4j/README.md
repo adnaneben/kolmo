@@ -485,3 +485,12 @@ decoder preset maximum. heap_check now counts frame.c's direct mappings too, wit
 gt_wt_prep() maps its two sample buffers as one (lite 4T peak on the 32-64 MiB rule-8 inputs +96 KiB over p4j-r6fix,
 was +160 KiB; no measured speed cost). walk1_test.c reaches the one-thread walk's mode 1 under every policy. The
 encoder's remaining image-page rises are attributed in R7C.md for the owner. Development rows, not timing.
+
+## Lane IL (round 8): the integer levels of the suffix sort (same frames)
+
+CLAUDE 2026-12-26 (lane IL). Report `.../native-perf-20261217/lanes/IL.md`; change record `CHANGES.md`, section "Lane
+IL". sort.c only. One thread: the integer levels with at most 2^18 classes name their LMS substrings during the first
+induction (lane EN's difference bits, after eSAIS: Bingmann, Fischer and Osipov 2013/2016), with last[] interleaved
+with the cursors in the existing count+cursor array; larger alphabets keep the old path (measured: no gain there). Team:
+an integer level's classification, counts and recount run on all threads (pcls_ids()). Same suffix arrays, same frames.
+Development rows, not timing.

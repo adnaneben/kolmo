@@ -1,0 +1,18 @@
+# round 1 load 8.79 8.01 6.52
+# round 2 load 8.57 7.98 6.51
+# round 3 load 9.00 8.08 6.56
+# round 4 load 9.00 8.09 6.57
+# round 5 load 9.00 8.11 6.58
+# round 6 load 9.00 8.11 6.58
+# round 7 load 9.08 8.14 6.60
+file                             vab_all:base          vab_all:new         vab_amax:new          vab_aa:base
+container__kennedy-xls       51.15 c   239.0 i     52.26 c   241.5 i     51.15 c   241.5 i     51.48 c   239.6 i
+tar__canterbury              47.43 c   207.8 i     46.66 c   210.2 i     47.02 c   210.4 i     47.74 c   208.0 i
+users_noindex_16k.db         54.05 c   226.7 i     53.24 c   230.8 i     53.39 c   231.0 i     53.89 c   226.6 i
+genomics__srr835775          58.18 c   209.1 i     57.97 c   211.7 i     58.26 c   211.8 i     58.19 c   209.2 i
+log__loghub-1m               58.62 c   247.3 i     58.12 c   249.9 i     57.88 c   249.9 i     59.37 c   247.4 i
+loghub_all.log               51.85 c   231.8 i     50.93 c   234.2 i     50.87 c   234.2 i     51.78 c   231.8 i
+xml__silesia-xml-1m          60.42 c   249.3 i     59.42 c   251.8 i     59.17 c   251.7 i     60.85 c   249.3 i
+webster                      69.48 c   221.6 i     67.75 c   225.0 i     66.52 c   223.3 i     69.81 c   221.7 i
+SUM c/B, i/B                 63.78 c   222.6 i     62.46 c   225.8 i     61.71 c   224.7 i     64.02 c   222.6 i
+vs first arm                +0.00% c  +0.00% i    -2.06% c  +1.44% i    -3.25% c  +0.97% i    +0.37% c  +0.03% i
