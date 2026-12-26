@@ -1,0 +1,29 @@
+diff --git a/research/native59/phase4j/inverse.c b/research/native59/phase4j/inverse.c
+index 37134f70..65142c7d 100644
+--- a/research/native59/phase4j/inverse.c
++++ b/research/native59/phase4j/inverse.c
+@@ -1150,6 +1150,24 @@ int b4_inverse(const uint8_t *src,uint8_t *out,int32_t *a,int n,int step,const i
+         }
+         if(base-j.starts[c]>MOD) j.wide=1;
+     }
++    /* CLAUDE 2026-12-26 (lane HW, part C): above 2^24 rows (and not wide), the links are built WITHOUT the starts and
++     * walked in lane D1's mode 4 (Jobs.lf: next row = starts[c] + occ + 1), as b4_inverse_links() already does for the
++     * fused path. Was mode 1: links rank << 8 | c with rank = starts[c] + occ (its low 24 bits), and the walk recovering
++     * the high bits at every step, first + (((v >> 8) - first) & (MOD - 1)) + 1: the same load of starts[c], two more
++     * operations on the chain. Every tile's bin is seeded with its prefix count within byte c (bins minus starts[c]),
++     * so links() writes occ << 8 | c with occ < count[c] <= MOD: it fits the 24 bits, and starts[c] + occ is the rank
++     * mode 1 recovers, so the same rows are visited and the same bytes written (a damaged frame's chains stay within
++     * 1..n as before: starts[c] + occ + 1 <= n). One pass over the tiles x 256 bins, no pass over the n links.
++     * Measured on devstral's two 20.4 MB blocks (the panel's column-path files above 2^24 rows): lanes/HW.md part C.
++     * D1.md measured mode 4 against mode 1 under load (owid_co2.db -18.6%, fastq -7.8% of the walk); round 9 asked
++     * for the quiet measurement after lane DW's prefetching walk. INV_HW_LF 0 restores mode 1. */
++#ifndef INV_HW_LF
++#define INV_HW_LF 1
++#endif
++    if(INV_HW_LF && n>MOD && !j.wide) {
++        for(int id=0;id<j.tiles;id++) for(int c=0;c<256;c++) j.bins[id][c]-=j.starts[c];
++        j.lf=1;
++    }
+     /* Even for inconsistent in-range samples, the hole maps to a valid
+      * rank. Never read uninitialised scratch during the bounded walk. */
+     kolmo_par_for(threads,threads,links,&j); /* CLAUDE 2026-12-18 (lane M) M3: SUB tiles per task; was j.tiles tasks */
