@@ -14,3 +14,10 @@ negative control (expected FAIL): two_blocks_enc policy=8 n=50331648 threads=1 f
 trial_heap: every two-block frame encoded within b4_encode_heap (threads 1, 2, 4; same frame) and decoded within b4_decode_heap (threads 1-4)
 + cc -std=c11 -Wall -Wextra -Werror -O3 -mcpu=native -ffp-contract=off -Wno-unused-function -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/src -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/tests/independence exheap.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/src/algo/krans.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/src/algo/par.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/build/p4j/exheap
 + nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/build/p4j/exheap big
+exheap: 432 checks, every b4_unpack_ex() with a release within b4_decode_heap()
++ cc -std=c11 -Wall -Wextra -Werror -O3 -mcpu=native -ffp-contract=off -DP4J_TEST_SCALE -Wno-unused-function -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/src -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/tests/independence exheap.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/src/algo/krans.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/src/algo/par.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/build/p4j/exheap_ts
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-1/build/p4j/exheap_ts
+exheap: 384 checks, every b4_unpack_ex() with a release within b4_decode_heap()
+phase4j build.sh: heap done
+rc=0
+end 2026-12-26T06:16:48Z
