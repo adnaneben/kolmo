@@ -1,0 +1,4 @@
+318:        atomic_store(&g->ready[s],(k+1)|mark);
++ cc -std=c11 -Wall -Wextra -Wno-unused-function -O1 -g -fsanitize=thread -I/private/tmp/claude-501/s/022577916842/scratchpad/dc/proofs/trees/my/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/dc/proofs/trees/my/src /private/tmp/claude-501/s/022577916842/scratchpad/dc/proofs/trees/my/research/native59/phase4j/probes-gt/ringstress.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/dc/proofs/r7review/ringstress_tsan
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/dc/proofs/r7review/ringstress_tsan 400 20261225 1048576
+RINGSTRESS PASS 400 runs; kinds 57 52 64 61 49 58 59; helpers 0-15: 35 25 28 29 31 24 24 19 25 20 23 27 17 30 27 16; cond waits 11423, ended by the 1 ms timeout 5240, of them owed 8

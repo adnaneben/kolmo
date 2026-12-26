@@ -183,6 +183,16 @@ enum { LEAN_MAXD = 21 };
 #ifndef PJM_DEC_FILL8
 #define PJM_DEC_FILL8(preset) ((preset) == PJM_LITE)
 #endif
+/* CLAUDE 2026-12-26 (lane DC): 1 for a preset = the DECODER updates the recency list (c1, c2, c3, rcls; seg_run()) in
+ * the encoder's branch-free form (lane J) instead of lane D's chain of branches on the decoded symbol, which the branch
+ * predictor misses whenever the new head is not the likeliest one. Lane DR's candidate (probes-dr/pjm_candidates.c,
+ * PJM_DEC_RSEL; lanes/DR.md: fast about -1.1% of the model, measured under load); re-measured by lane DC (lanes/DC.md):
+ * fast, model decoder alone, paired in-process A/B in both orders, links path -1.0% (12 fused strings), column path
+ * (see DC.md). Lane G had measured a branch-free form within the noise for every preset in round 1 (before the lean
+ * walk). Fast only. Lite keeps no list. Same list and rcls (the first match wins in both forms), same bytes. */
+#ifndef PJM_DEC_RSEL
+#define PJM_DEC_RSEL(preset) ((preset) == PJM_FAST)
+#endif
 /* CLAUDE 2026-12-17 (lane G): how the decoder applies lane D's skip rule (update the counters and weights only
  * when the mixer was off by SKIP_ERR or more): 1 through a mask (no branch on the decoded bit), 0 through a
  * branch as the encoder does. Same values either way. Measured on four block-sorted strings (lanes/G.md): the
@@ -1344,8 +1354,21 @@ enum { PJM_SINK_PLAIN = 2, PJM_SINK_COMPACT = 3 };
  *    plain writer stores 4 entries with one 16-byte store; the compiler's own vector loops are disabled (their
  *    dispatch cost more per short run than they saved);
  *  - fast and strong: links_seek(), the compiler's choice to inline it or not (it was not: the decoder's SegL is then
- *    in memory around the slow path's call), 4 scalar stores, the compiler's loops. */
-#define PJM_LK_HOT(preset) ((preset) == PJM_LITE || (preset) == PJM_MIX)
+ *    in memory around the slow path's call), 4 scalar stores, the compiler's loops.
+ * [CLAUDE 2026-12-26 (lane DC): fast now takes the first variant (lite, mix and fast); strong keeps the second.] */
+/* CLAUDE 2026-12-26 (lane DC): fast takes the lite/mix variant too (was lite and mix only). Why: with links_seek()
+ * called (not inlined) the decoder's local SegL has its address taken, so the compiler keeps the whole SegL, the coder
+ * included, in memory: dec_fast_lp / dec_fast_lc loaded lo, hi and code from the stack and stored lo and hi back at
+ * every head level and every length decision (2 loads and 1 store on the coder's chain, served by store-to-load
+ * forwarding; otool of p4j-r7c, lanes/DC.md step 0), while dec_fast (column), whose Seg does not escape, kept them in
+ * registers. With the slow path's state returned as values (links_slow() -> links_set(), inlined) nothing takes the
+ * SegL's address and the coder stays in registers. D1 had chosen w1 for fast by instructions (w4: +0.6% on fastq,
+ * +2% on webster); by cycles w4 is faster: model decoder alone, pjm_dec_links() plain on the 12 fused panel strings,
+ * paired in-process A/B in both orders (probes-dc/pjlpair.c), -2.6% (A/A -0.2%), instructions +1.7%. Strong keeps
+ * w1. Overridable (-D) for A/B builds. Same entries, same bytes. */
+#ifndef PJM_LK_HOT
+#define PJM_LK_HOT(preset) ((preset) == PJM_LITE || (preset) == PJM_MIX || (preset) == PJM_FAST)
+#endif
 #if defined(__clang__)
 #define PJM_NOVEC _Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
 #else
@@ -1660,7 +1683,14 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
          * (lite -3%, mix +0.7%, fast -1% decode cycles; lanes/G.md) and not kept. */
         /* CLAUDE 2026-12-18 (lane Q): lite's DECODER now skips it too, as lite's encoder has since lane J (see
          * below: lite reads neither the list nor rcls). Measured: lite decode -2.6% (53.2 against 54.6 c/B). */
-        if (dec) {
+        if (dec && PJM_DEC_RSEL(preset) && preset != PJM_LITE) {
+            /* CLAUDE 2026-12-26 (lane DC): PJM_DEC_RSEL: the encoder's branch-free update below (lane J), same values */
+            const unsigned e1 = sym == g->c1, e2 = sym == g->c2, e3 = sym == g->c3;
+            g->rcls = e1 ? 0u : e2 ? 1u : e3 ? 2u : 3u;
+            g->c3 = (e1 | e2) ? g->c3 : g->c2;
+            g->c2 = e1 ? g->c2 : g->c1;
+            g->c1 = cur;
+        } else if (dec) {
             if (preset != PJM_LITE) {
                 if (sym == g->c1) { g->rcls = 0; g->c1 = cur; }
                 else if (sym == g->c2) { g->rcls = 1; g->c2 = g->c1; g->c1 = cur; }

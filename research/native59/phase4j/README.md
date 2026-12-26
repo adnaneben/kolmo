@@ -504,3 +504,11 @@ model needs; seg_run() stays the model's one definition for the decoders, strong
 and -2.8% (mix) cycles on a quiet machine; whole 1T encode on the 30 files -1.4..-1.9% (lite) and -1.1..-1.3% (mix).
 Fast's version (`-DPJM_EL_FAST=1`) saved 5.9% of instructions but only 1.2% of cycles, short of the step-1 gate, so it
 is off and fast's code is unchanged. Probes and logs in `probes-el/`.
+
+## Lane DC (round 8): the fast links decoder's coder in registers (same frames)
+
+CLAUDE 2026-12-26 (lane DC). Report `.../native-perf-20261217/lanes/DC.md`; change record `CHANGES.md`, section
+"Lane DC". Same frames as p4j-r7c (encoders' machine code identical). Fast's fused links decoders kept the arithmetic
+coder in memory (the SegL's address escaped through links_seek()); fast now takes lite/mix's by-value slow path
+(PJM_LK_HOT), which keeps it in registers, and the decoder's recency update is branch-free (PJM_DEC_RSEL, fast).
+Development rows, not timing.

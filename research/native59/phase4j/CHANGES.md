@@ -3355,3 +3355,45 @@ on the encoder at 2, 4, 8 threads: 21 cases, 0 warnings; walk1 rc 0.
 | `model/DESIGN.md` | section 7.8 |
 | `probes-el/` (new) | elcyc.c, mkel.sh, elab.py, quietab.sh (encoder cycles, A/A); elcount.c, fit.py, takeout.py, prof12.py (step 0); deepgen.py, elmaxd.c (tree depths); proofs_el.sh, eldiff.py, tsan_el.sh, fncmp_el.sh, peaks_el.sh (proofs); chain_el.sh (bench sessions); logs/ |
 | `CHANGES.md`, `README.md` | this section; README "Lane EL" |
+
+## Lane DC, 2026-12-26 (round 8): the fast decoder's coder in registers on the fused-links path (same frames)
+
+CLAUDE 2026-12-26 (lane DC). Branch `claude/p4j-dc` (local, not pushed), start `claude/p4j-r7c` (ef762266). Report
+with all tables: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/DC.md`. Same frames: every
+encoder function compiles to the same machine code as bench/bin/p4j-r7c (143 of 146 functions identical; the three
+that differ are dec_fast, dec_fast_lp and dec_fast_lc).
+
+**Step 0 (read).** In p4j-r7c the fast links decoders (dec_fast_lp, dec_fast_lc) kept the arithmetic coder's lo, hi and
+code in the stack SegL: 2 loads and 1 store on the coder's chain at every head level and every length step. Cause:
+links_slow_g() calls links_seek(&one) for fast and strong (not inlined), so the SegL's address escapes. The column
+decoder (dec_fast) and lite/mix's links decoders keep the coder in registers. Model decoder alone (probes-dc/pjlcyc.c,
+fast, the 12 fused panel strings): links path +2.3% cycles over the column path for +0.9% instructions.
+
+**Step 1 (pjm.c, decoder only).**
+- PJM_LK_HOT(preset) now includes fast (was lite and mix): the slow path's state comes back by value (links_slow() ->
+  links_set()) and nothing takes the SegL's address, so the coder stays in registers (brief items a and b: the coder in
+  locals is what w4 gives; the explicit copies, candidates PJM_DEC_CLOC 1 and 2, measured slower and were dropped).
+  Strong keeps w1. PJM_LK_HOT is now overridable (-D).
+- PJM_DEC_RSEL(preset) (new, fast): the decoder's recency-list update in the encoder's branch-free form (lane J's),
+  lane DR's candidate.
+- Model decoder alone, paired in-process A/B in both orders (probes-dc/pjlpair.c, 12 fused strings, load1 6-18):
+  links path hot -2.7 / -2.5%, RSEL -0.9 / -1.2%, both -3.2 / -3.1% (A/A -0.2 / -0.2%); column path RSEL -1.9 / -1.1%.
+  Proofs at the step commit: fncmp of every function against p4j-r7c; panel_cmp policies 10 and 12, threads 1 and 4,
+  ALL SAME 120 cases (probes-dc/logs/s1-panel_cmp-fast-auto.log). The full proof set runs at the lane's final commit.
+
+| file | change |
+|---|---|
+| `model/pjm.c` | PJM_LK_HOT includes fast, overridable; PJM_DEC_RSEL (new) and its branch-free update in seg_run() |
+| `probes-dc/` (new) | pjlcyc.c + mk.sh + dccyc.py (model decoder, column vs links, alternated), pjlpair.c + mkpair.sh (paired in-process A/B), pjm_candidates.c (the candidates' source: PJM_DEC_CLOC, PJM_LK_VAL, PJM_DEC_RNB, PJM_DEC_LIKELY), logs |
+| `CHANGES.md`, `README.md` | this section; README "Lane DC" |
+
+**Step 2 and FILL8 (no codec change).** The likely-child walk (brief step 2; only the child the decision's own p
+favours is predicted during the decision, the other after a miss; Roth and Sohi, HPCA 2001; p from Mahoney 2005's
+adaptive probability map): +33% cycles for -10.9% instructions, +6.4% gated to confident decisions: dropped, source in
+probes-dc/pjm_likely.c. PJM_DEC_FILL8 for fast: the two orders did not agree on the repeat: not kept.
+
+**Result.** Whole codec, fast 1T decode, development min of 7 (load1 3-4, A/A +0.26%): -1.44% on the 29 files
+(123.21 -> 121.43 c/B), -2.69% on the 12 fused files, webster -2.87%. The bar of F1-29 (-3.0%, 120.84 c/B in both
+sessions) is **not met**: the two bench.py sessions (load1 3-4.5) read 127.18 and 126.87 c/B (-0.11 / -0.50%, A/A
++0.84 / -0.07%); pw 1T fast decode on 29 files -0.49% (A/A -0.24%), still +1.49% over c18. Lite, mix and strong
+decoders and every encoder function: the same machine code.
