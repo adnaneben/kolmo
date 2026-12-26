@@ -1656,7 +1656,10 @@ PJM_INLINE int seg_run(const Tables *S, Seg *gp, const int preset, const int dec
  * CLAUDE 2026-12-26 (lane EL): THE ENCODER'S OWN RUN LOOP (seg_run_enc(); mix, fast and lite; plan/ROUND8.md lane
  * EL steps 1 and 3). Same model, same arithmetic, same decisions in the same order, same queue lag: the bytes are
  * identical. Only how the encoder holds and finds things changed. seg_run() stays the one definition of the model for
- * the decoder, for strong, and for fast trees deeper than LEAN_MAXD; seg_encode() chooses.
+ * the decoder, for strong, and for fast trees deeper than LEAN_MAXD; seg_encode() chooses. Fast's path is built only
+ * with -DPJM_EL_FAST=1: on a quiet machine it cut fast's model encode by 1.23% (A/A 0.11%) for 5.9% fewer
+ * instructions, short of the step-1 gate's 3%, so by default fast keeps seg_run() and its machine code (see
+ * seg_encode()); mix -2.78%, lite -3.88%.
  * Why: the compiled seg_run() encoder of fast spent about 116 instructions and 21.9 cycles per head level (lane EL
  * step 0: least squares over the 33 block-sorted strings, lanes/EL.md), 79% of its model encode, and the loop kept
  * more values live than the core's registers: four stack reloads (the stretch table, `ins`, c2, `apt`), four
@@ -2013,16 +2016,24 @@ PJM_INLINE int seg_run_enc(const Tables *S, Seg *const g, const int preset) {
 
 /* Whole segment, encoder. The tree and the nodes are set up by the caller. Returns 0, or -1 (does not happen
  * for a correct encoder; kept for symmetry). */
-/* CLAUDE 2026-12-26 (lane EL): lite, mix, and fast with trees of at most LEAN_MAXD levels, take seg_run_enc()
- * (above); strong and deeper fast trees keep seg_run(). The diagnostic build (PJ_STATS, which counts decisions by class
- * inside seg_run()) and an A/B build without the queue (PJM_ENC_LAG 0) keep seg_run() for every preset; -DPJM_EL_OFF
- * does so too (lane EL's A/B arm). */
+/* CLAUDE 2026-12-26 (lane EL): lite and mix take seg_run_enc() (above), and fast with trees of at most LEAN_MAXD
+ * levels when PJM_EL_FAST is 1 (off by default: the step-1 gate failed for fast); strong keeps seg_run(). The
+ * diagnostic build (PJ_STATS, which counts decisions by class inside seg_run()) and an A/B build without the queue
+ * (PJM_ENC_LAG 0) keep seg_run() for every preset; -DPJM_EL_OFF does so too (lane EL's A/B arm). */
 #if !defined(PJM_EL_OFF) && !defined(PJ_STATS) && PJM_ENC_LAG
-/* PJM_EL_LITE 0: lite keeps seg_run() (lane EL's A/B arm for step 3) */
+/* PJM_EL_LITE 0: lite keeps seg_run() (lane EL's A/B arm for step 3).
+ * PJM_EL_FAST 1: fast takes seg_run_enc() too. Off: at lane EL's step-1 gate (quiet machine, load1 3.2-4.4, elcyc on
+ * the 33 strings, 5 x 3 alternated with an A/A arm) fast's model encode moved -1.23% (A/A +0.11%) for -5.9%
+ * instructions, short of the gate's -3%: the gate failed and fast keeps seg_run() and the base's machine code
+ * (lanes/EL.md). Mix -2.78% and lite -3.88% (A/A +0.15%, +0.01%) passed their bars. */
 #ifndef PJM_EL_LITE
 #define PJM_EL_LITE 1
 #endif
-#define PJM_ENC_LEAN(preset) ((preset) == PJM_MIX || (preset) == PJM_FAST || (PJM_EL_LITE && (preset) == PJM_LITE))
+#ifndef PJM_EL_FAST
+#define PJM_EL_FAST 0
+#endif
+#define PJM_ENC_LEAN(preset)                                                                                          \
+    ((preset) == PJM_MIX || (PJM_EL_FAST && (preset) == PJM_FAST) || (PJM_EL_LITE && (preset) == PJM_LITE))
 #else
 #define PJM_ENC_LEAN(preset) 0
 #endif
