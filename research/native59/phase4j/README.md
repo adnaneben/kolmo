@@ -485,3 +485,11 @@ decoder preset maximum. heap_check now counts frame.c's direct mappings too, wit
 gt_wt_prep() maps its two sample buffers as one (lite 4T peak on the 32-64 MiB rule-8 inputs +96 KiB over p4j-r6fix,
 was +160 KiB; no measured speed cost). walk1_test.c reaches the one-thread walk's mode 1 under every policy. The
 encoder's remaining image-page rises are attributed in R7C.md for the owner. Development rows, not timing.
+
+## Lane DC (round 8): the fast links decoder's coder in registers (same frames)
+
+CLAUDE 2026-12-26 (lane DC). Report `.../native-perf-20261217/lanes/DC.md`; change record `CHANGES.md`, section
+"Lane DC". Same frames as p4j-r7c (encoders' machine code identical). Fast's fused links decoders kept the arithmetic
+coder in memory (the SegL's address escaped through links_seek()); fast now takes lite/mix's by-value slow path
+(PJM_LK_HOT), which keeps it in registers, and the decoder's recency update is branch-free (PJM_DEC_RSEL, fast).
+Development rows, not timing.

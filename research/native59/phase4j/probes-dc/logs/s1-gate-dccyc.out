@@ -1,0 +1,58 @@
+round 0 base       load1 3.63  t 80.17  p 82.45  (27 s)
+round 0 aa         load1 4.49  t 82.52  p 84.73  (29 s)
+round 0 c1         load1 4.81  t 78.71  p 82.28  (24 s)
+round 0 c2         load1 4.31  t 78.69  p 82.92  (24 s)
+round 0 v          load1 3.72  t 79.43  p 79.40  (24 s)
+round 0 c2v        load1 3.46  t 78.61  p 79.41  (25 s)
+round 0 hot        load1 3.38  t 79.05  p 79.12  (25 s)
+round 0 rsel       load1 3.32  t 78.16  p 79.49  (26 s)
+round 1 base       load1 3.71  t 78.72  p 80.54  (26 s)
+round 1 rsel       load1 4.01  t 77.63  p 79.92  (26 s)
+round 1 hot        load1 4.21  t 79.69  p 80.02  (26 s)
+round 1 c2v        load1 4.03  t 81.04  p 81.34  (28 s)
+round 1 v          load1 4.29  t 87.92  p 90.13  (32 s)
+round 1 c2         load1 5.53  t 86.11  p 89.14  (32 s)
+round 1 c1         load1 6.23  t 83.48  p 87.16  (29 s)
+round 1 aa         load1 6.12  t 79.27  p 81.39  (25 s)
+round 2 c1         load1 5.32  t 82.12  p 85.13  (28 s)
+round 2 c2         load1 5.50  t 86.63  p 90.47  (32 s)
+round 2 v          load1 6.17  t 89.09  p 90.01  (32 s)
+round 2 c2v        load1 6.61  t 87.47  p 89.70  (32 s)
+round 2 hot        load1 6.65  t 84.85  p 85.75  (30 s)
+round 2 rsel       load1 7.29  t 79.82  p 81.18  (26 s)
+round 2 base       load1 6.70  t 78.49  p 80.63  (24 s)
+round 2 aa         load1 5.61  t 79.20  p 81.19  (24 s)
+arm	t_c/B	t_i/B	t_vs_first	p_c/B	p_i/B	p_vs_first	links/col
+base	78.72	388.2	+0.00%	80.63	391.7	+0.00%	+2.43%
+aa	79.27	388.2	+0.70%	81.39	391.7	+0.94%	+2.67%
+c1	82.12	388.5	+4.32%	85.13	399.5	+5.58%	+3.67%
+c2	86.11	388.1	+9.39%	89.14	406.9	+10.55%	+3.52%
+v	87.92	388.2	+11.69%	90.01	400.9	+11.63%	+2.38%
+c2v	81.04	388.1	+2.95%	81.34	401.8	+0.88%	+0.37%
+hot	79.69	388.2	+1.23%	80.02	398.4	-0.76%	+0.41%
+rsel	78.16	391.9	-0.71%	79.92	392.3	-0.88%	+2.25%
+per file (median over rounds, c/B; change against the first arm), mode by mode
+webster.b0	t	73.06	aa +0.59%	c1 +1.30%	c2 +9.54%	v +9.13%	c2v +0.86%	hot +1.18%	rsel -1.49%
+webster.b0	p	74.54	aa +0.85%	c1 +2.71%	c2 +10.48%	v +7.03%	c2v -1.17%	hot -0.72%	rsel -1.52%
+akiyo_cif.y4m.b0	t	81.98	aa +0.95%	c1 -0.11%	c2 +11.34%	v +11.32%	c2v +1.88%	hot +1.55%	rsel -1.33%
+akiyo_cif.y4m.b0	p	84.39	aa +0.75%	c1 +1.59%	c2 +11.86%	v +8.02%	c2v -1.50%	hot -1.01%	rsel -1.79%
+owid_co2.db.b0	t	73.81	aa +0.93%	c1 +0.18%	c2 +9.52%	v +13.66%	c2v +0.33%	hot +0.80%	rsel +0.15%
+owid_co2.db.b0	p	75.22	aa +1.66%	c1 +4.25%	c2 +15.18%	v +15.98%	c2v +0.65%	hot -0.12%	rsel -0.08%
+SRR835775.fastq.b0	t	93.64	aa +0.99%	c1 +1.80%	c2 +7.95%	v +9.72%	c2v +1.24%	hot +1.48%	rsel -1.91%
+SRR835775.fastq.b0	p	95.57	aa +1.29%	c1 +2.91%	c2 +7.77%	v +7.96%	c2v -2.28%	hot -1.55%	rsel -1.18%
+users_noindex_16k.db.b0	t	94.38	aa +0.43%	c1 +6.16%	c2 +7.16%	v +13.19%	c2v +7.33%	hot +1.26%	rsel -0.89%
+users_noindex_16k.db.b0	p	96.48	aa +1.22%	c1 +4.13%	c2 +11.43%	v +8.60%	c2v +4.63%	hot +0.44%	rsel -0.30%
+tar__canterbury.b0	t	90.04	aa +0.34%	c1 +1.84%	c2 +5.45%	v +11.62%	c2v +6.69%	hot +1.94%	rsel -0.68%
+tar__canterbury.b0	p	92.59	aa +0.52%	c1 +2.07%	c2 +10.42%	v +15.49%	c2v +1.46%	hot -1.21%	rsel -0.93%
+genomics__srr835775.b0	t	97.19	aa +0.58%	c1 +4.38%	c2 +0.64%	v +12.16%	c2v +6.64%	hot +1.11%	rsel -1.87%
+genomics__srr835775.b0	p	99.92	aa +0.27%	c1 +6.16%	c2 +7.06%	v +9.57%	c2v +3.50%	hot -1.11%	rsel -1.78%
+loghub_all.log.b0	t	31.70	aa +0.44%	c1 +8.36%	c2 +6.72%	v +9.78%	c2v +3.91%	hot +1.01%	rsel -1.04%
+loghub_all.log.b0	p	32.70	aa +1.22%	c1 +1.13%	c2 +3.98%	v +9.72%	c2v +2.05%	hot -0.76%	rsel -0.92%
+ooffice.b0	t	169.75	aa +0.74%	c1 +3.39%	c2 +10.00%	v +13.56%	c2v +1.35%	hot +0.81%	rsel -0.32%
+ooffice.b0	p	174.30	aa +0.81%	c1 +5.63%	c2 +9.96%	v +15.44%	c2v -0.42%	hot -0.65%	rsel -1.40%
+exe__ooffice-x86.b0	t	176.21	aa +1.13%	c1 +2.88%	c2 +2.56%	v +7.83%	c2v +3.96%	hot +0.54%	rsel -0.08%
+exe__ooffice-x86.b0	p	180.69	aa +1.47%	c1 +7.65%	c2 +4.84%	v +8.02%	c2v -1.12%	hot -0.52%	rsel -0.70%
+sys_69071005_AppleGothic.ttf.ttf.b0	t	104.39	aa +0.75%	c1 +5.72%	c2 +5.63%	v +12.01%	c2v +4.02%	hot +1.17%	rsel +0.09%
+sys_69071005_AppleGothic.ttf.ttf.b0	p	106.94	aa +1.28%	c1 +7.12%	c2 +6.56%	v +10.09%	c2v +6.09%	hot -1.49%	rsel -0.82%
+owid_co2.uncompressed.feather.b0	t	33.23	aa +0.36%	c1 +2.86%	c2 +4.63%	v +10.77%	c2v +11.38%	hot +0.42%	rsel +0.21%
+owid_co2.uncompressed.feather.b0	p	34.33	aa +0.20%	c1 +7.89%	c2 +10.52%	v +15.82%	c2v +10.05%	hot -1.25%	rsel -0.90%
