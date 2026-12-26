@@ -7,6 +7,7 @@
 # removed at the end). Before each session it waits while an official timing runs (the quiet-window log's last line
 # lacks " end "), while another lane holds the lock, while RX or IL wants a 4T slot (their 4T sessions go first), and
 # while load1 is LOADMAX (default 4) or more.
+# PAUSE="pgid...": lane EL's own proof jobs, stopped (SIGSTOP) while a session holds the lock, resumed after.
 #   bash probes-el/chain_el.sh [SESSION...]     SESSION: 1 2 (default both)
 set -u
 H=$(cd "$(dirname "$0")/.." && pwd)
@@ -27,16 +28,20 @@ gate() {
   done
 }
 release() { rm -f $LK/owner; rmdir $LK; }
+pause() { for g in ${PAUSE:-}; do kill -$1 -"$g" 2> /dev/null; done; }
+trap 'pause CONT' EXIT
 arms() { for b in "$@"; do for p in runs lite mix fast strong auto; do printf '%s-%s ' "$b" "$p"; done; done; }
 rarms() { for b in "$@"; do for p in auto strong fast mix lite runs; do printf '%s-%s ' "$b" "$p"; done; done; }
 for s in ${*:-1 2}; do
   gate > $S/gate$s.log
+  pause STOP
   echo "# session $s start $(date -u +%FT%TZ) load $(uptime | sed 's/.*load averages*: //')" > $S/session$s.log
   case $s in
     1) THR=1 bash $H/probes-r7c/session.sh $B/rows-p4j-el-1.tsv $S/s1 $(arms p4j-r7c p4j-el p4j-r7c-aa) >> $S/session1.log 2>&1 ;;
     2) THR=1 bash $H/probes-r7c/session.sh $B/rows-p4j-el-2.tsv $S/s2 $(rarms p4j-el p4j-r7c) $(rarms p4j-r7c-aa) >> $S/session2.log 2>&1 ;;
   esac
   release
+  pause CONT
   echo "# session $s end $(date -u +%FT%TZ)" >> $S/session$s.log
 done
 echo CHAIN-DONE >> $S/session2.log
