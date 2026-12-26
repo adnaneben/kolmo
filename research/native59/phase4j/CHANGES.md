@@ -3191,4 +3191,28 @@ Tried and dropped: IL-c (the final seeding's symbol reads on the team in windows
 IL-a on every integer level (no gain beyond A/A at 0.6-3.9 million classes, +1.1 to 2.4% instructions); IL-a with
 separate cursor and last[] arrays (IL_ILV=0; within noise of the interleaved version).
 
-(Numbers and proofs: see below once final.)
+Object code (probes-d2/fncmp.sh, 146 functions of p4j-r7c): every enc_*, dec_*, pjm_dec_* function same; sort_ids
+differs (the integer path); sort_bytes differs only in two equivalent compares (`cmp #1; b.le` -> `cmp #2; b.lt`, the
+test m > 1); classify_range, kolmo_krans_compress_lim and rule_place differ by layout only; pcls_ids and pcls_ids_job
+are new.
+
+Numbers (lanes/IL.md): IL-a on the eight panel files with integer levels of at most 2^18 classes, sort cycles -3.25%
+(A/A +0.37%, load 8.6-9.1); on the six large step-0 files only webster's level 1 qualifies (L1+ 6.17 -> 5.44 ns/B,
+A/A 5.98). IL-b at 4T (timeline, fast, 30 files, load 3.3-5.3): integer classification on thread 0 73 -> 49 ms, recount
+10 -> 0.6 ms, integer stages 916 -> 890 ms. bench.py 1T, two sessions both orders, A/A: within noise (session 2, load
+3.3-5: lite -0.04%, fast -0.36%; A/A -0.06%, -0.04%); the lite -1.0% and fast -0.7% gates are not met. pw.py 4T fast:
+-100 ms (A/A -90) and 0 ms (A/A +150): not beyond A/A. Encoder ru_maxrss +16-48 KiB on most cells: image layout of
++5.6 KB of code (a build with IL-a disabled at run time shows the same; the A/A arm 0), no data buffer grows.
+Proofs at the code commit fe91d6ae (probes-il/proofs_il.sh, logs in probes-il/logs/, every step rc=0): vab panel
+T = 1-16, IL_CHECK on the panel (cap and every level), tiny IL_CHECK T = 2-16, TSan 4T, ASan+UBSan 1T/4T; sa_par,
+sa_par_tiny, ls_check (3 builds) at 1T/4T; panel_cmp p4j-r7c -> p4j-il policies 7-12 threads 1 2 3 4 8 16 ALL SAME 1080;
+differential diffgen 0-399 + vgen (5136 cases) and R6FIX sets + xgen (862) same; GT guard sets 446 inputs ok; equiv
+pinned totals 15,549,277 / 7,005,801 / 26,335,271; suite; ttest; heap; damage 37,878 + 22,401 refused, damage_rows 0
+accepted; model 13/13; panel_builds ALL SAME 180; the R7 review's tests (guard sa sabig ring, fuzz ts lanes compact
+default big).
+
+| file | status |
+|---|---|
+| `sort.c` | changed (above) |
+| `probes-il/` (new) | build.sh, stage_lv.sh, cyc_ab.sh, tl_il.sh, tlsum.py, proofs_il.sh, chain_il.sh, session4t_il.sh, pw_il.py, six.txt, small.txt, logs/ |
+| `CHANGES.md`, `README.md` | this section; README "Lane IL" |
