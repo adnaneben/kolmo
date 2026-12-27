@@ -3494,6 +3494,9 @@ sections above are folded in; their probes stay on their branches.
      - +EL: enc_lite and enc_mix (every dec_* the same);
      - +DC: dec_fast, dec_fast_lc and dec_fast_lp (every enc_* and encode_segment the same).
    - Base to merge: the union, 17 functions.
+   - [CLAUDE 2026-12-27 (lane R9): R8-verify-review nit N1. fncmp_np.py drops alignment padding; a plain comparison
+     finds 5 more functions with layout-only changes: links_seek, links_slow, rule_place (padding),
+     kolmo_krans_compress_lim (literal-load order), classify_range (same instructions, other order).]
 2. **sort.c: bf_emit_counted() out of line** (was INLINE; a94e7a65). This is lane BF's open option, taken for decision
    8.
    - The merge build raised ru_maxrss on all 180 encoder cells by +16..96 KiB against the base rebuilt the same day,
@@ -3509,6 +3512,9 @@ sections above are folded in; their probes stay on their branches.
    - fast 118.64 / 120.44 -> 117.32 / 118.29.
 
    Same bytes. Four threads: encode lite -2.06%, mix -1.67%, fast 0.00%; decode fast -0.27%.
+   [CLAUDE 2026-12-27 (lane R9): R8-measure's quiet sessions (lanes/R8-measure.md findings 1-3) read fast 1T decode
+   -1.49% (not -1.79%; also -1.49% on 29 files), 4T lite encode -1.50% (not -2.06%), and F2-30 encode as a tie with
+   codec 18 (-0.47% / -0.23%), not a win.]
 4. **Section 1 bars: none reached.**
    - F1-29: encode 121.12 against 118.33 c/B; decode 122.29 against 120.84, a tie with c18 at +0.39%.
    - F2-30 encode: 4T fast 0.00% against the base, -1.63% needed.

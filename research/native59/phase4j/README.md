@@ -527,7 +527,10 @@ same speed.
 
 **Frames and code.** No new frame or stream version: frames are byte-identical to p4j-r7c for policies 7-12 at 1, 2,
 3, 4, 8 and 16 threads, and on every differential set. The machine code differs from p4j-r7c in exactly the 17
-functions the lanes changed, plus the out-of-line bf_emit_counted.
+functions the lanes changed, plus the out-of-line bf_emit_counted. [CLAUDE 2026-12-27 (lane R9): R8-verify-review
+nit N1. That count is probes-r7/fncmp_np.py's, which drops alignment padding. A plain comparison finds 5 more
+functions that differ in layout only: links_seek, links_slow and rule_place (alignment padding),
+kolmo_krans_compress_lim (literal-load order) and classify_range (the same instructions in another order).]
 
 **Speed.** Development rows, not timing: two bench.py sessions at one thread and two 4T sessions, in opposite orders,
 with an A/A arm; CHANGES.md "Lane R8". One thread, p4j-r7c -> p4j-r8, encode / decode cycles per input byte:
@@ -539,6 +542,11 @@ with an A/A arm; CHANGES.md "Lane R8". One thread, p4j-r7c -> p4j-r8, encode / d
 | fast | 118.64 / 120.44 | 117.32 / 118.29 | -1.11% / -1.79% |
 
 Bytes are the same. Four threads, encode: lite -2.06%, mix -1.67%, fast 0.00%.
+
+[CLAUDE 2026-12-27 (lane R9): corrected by R8-measure's quiet sessions (lanes/R8-measure.md, findings 1-3). Fast 1T
+decode gained -1.49%, not -1.79% (-1.79% is the L2-text arm of R8's stacking session; the 29-file reading is also
+-1.49%, 124.25 -> 122.40 c/B). Four-thread lite encode gained -1.50%, not -2.06% (both orders). Four-thread fast
+encode against codec 18 (F2-30) is a tie, -0.47% and -0.23% in the two orders, not a win.]
 
 **Against the rivals.** Fast against codec 18 at one thread:
 - 30 files: encode -5.40%, decode -5.15%, size -1.13%.
