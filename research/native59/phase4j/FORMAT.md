@@ -456,3 +456,15 @@ reaches the same choices, plus one new choice:
   in bytes (lanes/R4F-verify.md section 3.3). The encoder's block count is lane L's rule alone, as in round 3, and the
   four-file input is one block again (16,437,750 bytes with mix; encoder peak in CHANGES.md, section "Lane R4G").
 - **Auto** (policy 12): unchanged (lanes/P.md, "Auto").
+
+## Lane SC (Claude 2026-12-27): no format change
+
+CLAUDE 2026-12-27 (lane SC). No new version and no new rule. The frame's CRC field (header bytes 12-15) holds the same
+value as before, `crc32c(check(header, entries, payloads), original bytes)`; lane SC only changes how it is computed
+when the caller also wants the CRC-32C of the original bytes (frame.h `b4_pack_crc()`, `b4_unpack_crc()`): one pass
+gives the raw register r(0, original bytes) and both values follow from it by CRC-32C's linearity (crc.h
+`p4j_crc32c_cat()`, the identity lane P's CRC thread has used since round 4). The research shell's KWB1 container
+(kwrap_p4j.h) is unchanged too: its last four bytes are still the CRC-32C of the original bytes, now taken from that
+shared pass (below 64 KiB from a second, short pass inside the wrapper; for stored, declined or failed segments from
+the shell's own chain). Whole .kwb files are
+byte-identical to round 9's (lanes/SC.md). The decoder still checks both values, the frame's and the container's.
