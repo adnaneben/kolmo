@@ -596,6 +596,26 @@ threaded sort, the parallel segment path, other callers) nothing changes. The co
 choose_depths()'s w[c] (the first byte of a segment heads a run); a BF_CHECK build verifies counts, depths, heads, run
 count and `shaped` on every counted segment. Numbers and proofs: CHANGES.md "Lane BF", lanes/BF.md.
 
+### 7.10 The fast column decoder's own head walk (lane HW, CLAUDE 2026-12-26)
+
+Fast's column decoder (dec_fast) spent most of its model time in lean_walk()'s head loop, which on p4j-r8 held more
+values than the core's registers: 221 instructions and 34 stack accesses per loop iteration (otool), the grandchildren
+ids, the table bases and the recency states going through the stack. `hw_walk_fast()` is lean_walk() for fast's column
+decoder only (lean_walk() calls it when `dec == 1`); same model, same arithmetic, same decisions, so the same bytes.
+Kept (PJM_HW_G, _CLAMP, _P1): the grandchildren as one 32-bit load per child (child[0] | child[1] << 16) and one select
+after the decision; the stretch clamp as two selects with the lower bound first; and the interpolation's pm + a0 + 1
+formed while the multiply runs. The loop is 213 instructions with 26 stack accesses; on the 33 block-sorted strings
+fast's model decode is 1.7% fewer cycles in the column mode (pjlpair, both orders, A/A +0.2%), 598.2 -> 580.7
+instructions per byte. Dropped, measured: one base for the four tables (+0.8%), the final-map address from the node
+array (+1.4%), the recency state recomputed after the decision (with the grandchildren word it was spilled: +5.5%),
+separate mixer products (+0.2%). The links decoders (dec_fast_lp/lc) were slower with that set (plain +0.8%,
+compact +0.4%), so they take hw_walk_fast() with their own set (PJM_HW_LK_*): the recency state recomputed after the
+decision (U & ~(Bk ^ m), not kept across it), the mixer's two products formed separately, the clamp as two selects;
+their loop goes from 225 instructions / 30 stack accesses to 169 / 19, and fast's model decode from -1.7% (plain
+links) to -1.4% (compact) cycles on the 33 strings. A memset-free run writer and a decoder-only len_bit() (part B) and mode 4 for column
+links above 2^24 rows (part C) were measured and not kept (patches in probes-hw/). Numbers: CHANGES.md "Lane HW",
+lanes/HW.md.
+
 ## 8. Tests (`test.sh`, logs summarised in lanes/D.md)
 
 | Step | What | Normal build | AddressSanitizer + UBSan |

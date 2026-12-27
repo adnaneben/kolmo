@@ -3632,3 +3632,82 @@ PLDI 1989 (writes partitioned by owner). Full numbers: lanes/IK.md in the review
 [CLAUDE 2026-12-27 (lane R9): lanes IK and IP folded in from `claude/p4j-ik` 48f56206 at integration; recorded, not merged
 (both stopped at their step-1 speed gates; sort.c, frame.c and model/ are identical to p4j-r8, so no codec file changed).
 The files these sections name (probes-ik/ with ik_step1.patch, probes-ip/ with ip_step1.patch) are on that branch only.]
+
+## Lane HW, 2026-12-26 (round 9): the fast column decoder's own head walk (same frames)
+
+CLAUDE 2026-12-26 (lane HW). Branch `claude/p4j-hw` (local, not pushed), start `claude/p4j-r8` (8e55f739). Report with
+all tables: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/HW.md`. Same frames: every
+function except dec_fast compiles to the same machine code as bench/bin/p4j-r8 (probes-r7/fncmp_np.py: 150 of 151
+same; lite, mix, dec_fast_lp/lc, strong and every encoder unchanged).
+
+**Part A (model/pjm.c, kept).** `hw_walk_fast()`: lean_walk() for fast's column decoder (dec == 1) with three changes
+to how the loop holds its values (switches PJM_HW_G, PJM_HW_CLAMP, PJM_HW_P1; PJM_HW_WALK 0 restores p4j-r8's code):
+the grandchildren as one 32-bit load per child and one select after the decision, the stretch clamp as two selects,
+the interpolation's sum formed during the multiply. Static: the hot loop 221 -> 213 instructions, 34 -> 26 stack
+accesses, 22 -> 20 mov. lean_walk() takes a new `dec` argument (its one call in seg_run() passes it). Gate (pjlpair,
+fast model decoder alone, 33 block-sorted strings, 5 rounds, both orders, A/A arm, load1 3.1-3.6, probes-hw/logs/gateA-GCP1*):
+
+| mode | fwd (B = HW) | rev (A = HW) | effect (fwd - rev) / 2 | A/A | instructions/B |
+|---|---:|---:|---:|---:|---|
+| t (column) | -1.95% | +1.45% | **-1.70%** (medians -1.81%) | +0.20% | 598.2 -> 580.7 |
+| p (plain links) | +1.07% | -0.50% | +0.79% | +0.01% | 609.2 -> 591.8 |
+| c (compact links) | +0.78% | +0.03% | +0.38% | +0.13% | 612.0 -> 594.6 |
+
+So the walk is taken by the column decoder only; dec_fast_lp/lc keep p4j-r8's machine code. Dropped switches (four
+strings, column mode, both orders): PJM_HW_TB one base for the four tables +0.8%, PJM_HW_KP final-map address from
+Model +1.4%, PJM_HW_U recency state recomputed -0.2% alone but +5.5% with G (U spilled), PJM_HW_DOT +0.2% (code kept
+under the switches, default 0).
+
+**Part B (not kept).** Fast's run writer without memset (PJM_HW_RUN 1: one 8-byte store then a loop; 2: lite's FILL8
+loop) and len_bit_dec() (decoder-only len_bit(), knots as one 32-bit word): on top of part A, pjlpair t on devstral
+b0/b1, bf16, hubble, parquet, 5 rounds, both orders (A/A +0.15%): FILL8 -0.07%, len_bit_dec +3.0%, both +3.3%
+(before part A, load 4-5: RUN 1 +1.0%). Gate -1.0%: NO-GO; the code is in probes-hw/partb-pjm.patch.
+
+**Part C (not kept).** b4_inverse() building column links without the starts above 2^24 rows (bins minus starts[c])
+and walking them in lane D1's mode 4: probes-hw/walkab_hw.c on devstral's two halves, 21 pairs, load1 2.1-2.5: walk
+1T -0.01% / -0.35% (min), +0.5% / +6.1% (median); 4T -2.5% / -5.5% (min). Gate walk -5% at one thread: NO-GO; the
+code is in probes-hw/partc-inverse.patch.
+
+| file | change |
+|---|---|
+| `model/pjm.c` | hw_walk_fast() and its helpers (hw_pred_fast, hw_update_fast, hw_sq, hw_rc, hw_t90, hw_kids, hw_st, hw_tb16), switches PJM_HW_*, lean_walk(... dec ...) |
+| `model/DESIGN.md` | section 7.10 |
+| `probes-hw/` (new) | mkvar.sh (candidate + pair builds), mkpair_hw.sh, gate.sh, gateb.sh, hotloop.py / loopstat.py (static loop counts), stage0_hw.sh, mkprof_hw.sh, walkab_hw.c, partc.sh, the part B/C patches, logs |
+| `CHANGES.md` | this section |
+
+**Part A, step 2 (model/pjm.c, kept): the links decoders' own switch set.** hw_walk_fast() takes `lk` (0 column, 1
+links) and each switch is chosen per decoder (HW_ON(); PJM_HW_LK 1 = dec_fast_lp/lc take it). For the links decoders:
+U (the recency state recomputed after the decision), DOT and CLAMP; their hot loop 225 -> 169 instructions, 30 -> 19
+stack accesses, 26 -> 19 mov. pjlpair against step 1 (part A as committed), 33 strings, 5 rounds, both orders, load1
+1.2-1.7 (probes-hw/logs/gateLK-UDC*, gateRT*):
+
+| mode | fwd | rev | effect | A/A |
+|---|---:|---:|---:|---:|
+| p (plain links) | -1.33% | +2.12% | **-1.73%** | -0.21% |
+| c (compact links) | -1.48% | +1.34% | **-1.41%** | +0.21% |
+| t (column; the refactor alone) | +0.30% | +0.17% | +0.07% (noise) | -0.49% |
+
+Screens (4 fused strings, p mode, 3 rounds): U -0.8 / -1.1%, U+CLAMP -1.1%, U+DOT+CLAMP -1.3 / -1.4%, U+DOT+CLAMP+P1
++2.2%, G +0.7%, TB 0.0%, KP +0.2%. Machine code: dec_fast, dec_fast_lp and dec_fast_lc differ from p4j-r8, the other
+148 functions are the same (lite, mix, strong decoders and every encoder).
+
+**Bench (lane HW's two FINAL 1T bench.py sessions, opposite orders, A/A arm p4j-hw-aa, c18 in-session, load1 1.4-1.6;
+rows `bench/rows-p4j-hw.tsv`).** Fast 1T decode, 29 files: p4j-r8 122.25 / 122.30 -> p4j-hw **120.53 / 120.57 c/B**
+(-1.41% / -1.41%; A/A arm 120.57 / 120.65), c18 121.85 / 121.82: **-1.08% / -1.03% against c18** (bar 121.11 met in
+both, stretch 120.84 met in both). 30 files -1.40 / -1.41%; webster -0.97 / -1.19%; fused 12 -0.91 / -1.18%; column
+17 -2.11 / -1.74%; encode -0.07 / 0.00%. pw.py walls: 1T 29-file decode 7.21 -> 7.11 / 7.10 s (c18 7.20); 4T F2-30
+decode 3.67 / 3.69 -> 3.63 / 3.62 s against c18 3.82 / 3.79 (stays won). Decoder peaks: one 16 KiB page above
+p4j-r8 on 24 of 30 files at 1T (panel maximum +16 KiB); partly the binary's name (ld64's ad-hoc signature), partly
+not explained (lanes/HW.md, "Memory"). Binary `bench/bin/p4j-hw` sha256 d0139c4b...1b87.
+
+**Proofs (ROUND9.md 3.0 at f572b1e2, probes-hw/proofs_hw.sh under proof-suite.lock, 2026-12-26T20:07:52Z to
+2026-12-27T00:16:47Z; logs probes-hw/logs/proofs/).** All pass: panel_cmp ALL SAME 360; equiv pinned totals
+15,549,277 / 7,005,801 / 26,335,271; suite, ttest, heap; damage 37,878 + 22,401 refused, 0 accepted; model 13/13 and
+tables; cli TEXT IDENTICAL to bench/bin/p4j-hw; panel_builds ALL SAME 180; fncmp 151 functions, 3 differ (dec_fast,
+dec_fast_lp, dec_fast_lc); gtdiff 446 ok; fd-sets 3,624 same (604 inputs); fd-r6fix 2,586 same (431 inputs); pjtest_links
+12/12; lcpanel 62 blocks same; linkdiff 2,304 blocks, 0 differ; walkdiff 1,813 cases, 0 fails; BF_CHECK 300 cases; R7
+review guard, ring, encheap, fuzz (5 variants). Three steps failed in the harness at the 8e55f739 base tree, not in HW's
+code: dc-deep (probes-dc/deeppatch.py's block occurs twice since lane BF's depths_from_counts()) and review sa / sabig
+(verify-r7-review/verify.sh does not rename BF's b4_forward_col_counted, so the link fails). Round 8 ran them with
+ef762266 as base; probes-hw/proofs_ef_hw.sh does the same: deep 12/12 runs on the deep path, columns exact; sa_en quick
+17,158 sorts and big 3 sorts, 0 failures. Both scripts need a fix for R8+ base trees (integrator).

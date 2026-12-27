@@ -1,0 +1,101 @@
+--- a/research/native59/phase4j/model/pjm.c
++++ b/research/native59/phase4j/model/pjm.c
+@@ -182,6 +182,10 @@
+  * bytes either way. */
+ #ifndef PJM_DEC_FILL8
+ #define PJM_DEC_FILL8(preset) ((preset) == PJM_LITE)
++#endif
++/* CLAUDE 2026-12-26 (lane HW, part B): fast's column decoder writes runs by 8-byte stores (dec_put_run()): 1 = one store, then a loop for runs above 8 bytes; 2 = lite's FILL8 loop */
++#ifndef PJM_HW_RUN
++#define PJM_HW_RUN 0
+ #endif
+ /* CLAUDE 2026-12-26 (lane DC): 1 for a preset = the DECODER updates the recency list (c1, c2, c3, rcls; seg_run()) in
+  * the encoder's branch-free form (lane J) instead of lane D's chain of branches on the decoded symbol, which the branch
+@@ -1468,6 +1472,45 @@
+     return bit;
+ }
+ 
++/* CLAUDE 2026-12-26 (lane HW, part B): len_bit() for the FAST DECODER only (seg_run()'s decoder branch calls it when
++ * PJM_HW_LEN is 1; the encoders keep len_bit(), whose machine code is unchanged). Same arithmetic, same values: lane G's
++ * selects (coder_bit()'s decoder half), the skip rule by a branch as fast's decoder had it (PJM_DEC_MASK is 0 for fast),
++ * and the final map's two knots read and written as one 32-bit word (knots_get()/knots_put(), lane Q item 5; was two
++ * 16-bit loads and two 16-bit stores per decision of the first 8 exponent steps). */
++#ifndef PJM_HW_LEN
++#define PJM_HW_LEN 0
++#endif
++#if PJM_HW_LEN
++PJM_INLINE int len_bit_dec(const Tables *S, Coder *c, uint32_t *p0, uint32_t *p1, int32_t *w, uint16_t *apm) {
++    const int s0 = S->st[*p0 >> 20], s1 = S->st[*p1 >> 20];
++    const int x = clamp_x((int64_t)w[0] * s0 + (int64_t)w[1] * s1);
++    const int pm = S->sq[x + 2816];
++    int bit;
++    if (apm) {
++        const int u = x + 2816, fr = u & 127;
++        uint16_t *const kp = apm + (u >> 7);
++        const uint32_t kn = knots_get(kp);
++        const int a0 = (int)(kn & 0xFFFF), a1 = (int)(kn >> 16);
++        const int pa = a0 + (((a1 - a0) * fr) >> 7);
++        bit = coder_bit(c, (uint32_t)((pm + pa + 1) >> 1), 0, 1);
++        const int target = bit ? 65535 : 0;
++        const uint32_t n0 = (uint16_t)(a0 + ((target - a0) >> APM_RATE));
++        const uint32_t n1 = (uint16_t)(a1 + ((target - a1) >> APM_RATE));
++        knots_put(kp, n0 | n1 << 16);
++    } else {
++        bit = coder_bit(c, (uint32_t)pm, 0, 1);
++    }
++    const int err = (bit << 16) - pm;
++    if (err >= SKIP_ERR || err <= -SKIP_ERR) {
++        w[0] = w_step(w[0], s0, err);
++        w[1] = w_step(w[1], s1, err);
++        *p0 = ctr_update(S, *p0, bit, LIM_LA);
++        *p1 = ctr_update(S, *p1, bit, LIM_LB);
++    }
++    return bit;
++}
++#endif
++
+ /* Run-length class used as context: 1, 2, 3-4, 5-8, 9-16, 17-32, 33-128, longer. */
+ /* CLAUDE 2026-12-18 (lane J): the compiler turned lane D's chain of comparisons into a chain of branches, which
+  * the predictor misses about once per run. Same classes from a table indexed by the bit length of L-1 (0 for
+@@ -1791,7 +1834,28 @@
+      * per byte WORSE in every preset on the development subset (DESIGN.md, "Rejected"). */
+     /* CLAUDE 2026-12-17 (lane G): two 8-byte stores for runs of at most 16 bytes instead of memset were
+      * measured again in cycles: within the noise (lite -2%, mix +2%, fast +1.5%); not kept. */
+-    if (PJM_DEC_FILL8(preset)) {
++    if (PJM_HW_RUN == 1 && preset == PJM_FAST) {
++        /* CLAUDE 2026-12-26 (lane HW, part B): fast's column decoder writes a run without a call of memset() (which
++         * cost the call, its size dispatch, and spills and reloads of about ten values around the call in dec_fast:
++         * otool of p4j-r8). One 8-byte store of the repeated symbol covers every run of at most 8 bytes (on the
++         * column-path files, noise-like strings of about 0.8 runs per byte, almost all of them), then 8-byte stores
++         * for longer runs; as lite's FILL8 (lane Q), the stores may run past the run's end but never past the
++         * segment's (room >= L, checked by seg_run() before the call): those bytes belong to later runs, which
++         * overwrite them. Within 8 bytes of the segment's end the bytes are written one at a time. Same bytes. */
++        uint8_t *const d = g->x + g->at;
++        const size_t room = g->n - g->at;
++        const uint64_t pat = (uint64_t)cur * 0x0101010101010101ull;
++        if (PJM_UNLIKELY(room < 8)) {
++            for (size_t i = 0; i < L; i++) d[i] = (uint8_t)cur;
++            return;
++        }
++        memcpy(d, &pat, 8);
++        if (PJM_UNLIKELY(L > 8)) {
++            size_t i = 8;
++            for (; i < L && room - i >= 8; i += 8) memcpy(d + i, &pat, 8);
++            for (; i < L; i++) d[i] = (uint8_t)cur;
++        }
++    } else if (PJM_DEC_FILL8(preset) || (PJM_HW_RUN == 2 && preset == PJM_FAST)) { /* CLAUDE 2026-12-26 (lane HW): PJM_HW_RUN 2 = lite's loop for fast */
+         /* CLAUDE 2026-12-18 (lane Q): the run is written by 8-byte stores of the repeated symbol, which may
+          * run past the run's end but never past the segment's (room): those bytes belong to later runs and
+          * are overwritten by them. The last few bytes of a segment are written one at a time. This replaces
+@@ -1839,6 +1903,11 @@
+             PJ_CLS(e ? 2 : 1);
+             if (preset == PJM_LITE)
+                 bit = direct_bit(S, &g->c, &M->la[e][cur][ll], LIM_LA, (int)(e < e_true), dec);
++#if PJM_HW_LEN
++            else if (dec && preset == PJM_FAST) /* CLAUDE 2026-12-26 (lane HW, part B): len_bit_dec() */
++                bit = len_bit_dec(S, &g->c, &M->la[e][cur][ll], &M->lb[e][g->rcls][g->plc], M->wl[e][g->rcls],
++                                  e < 8 ? M->apl[e][cur] : NULL);
++#endif
+             else
+                 bit = len_bit(S, &g->c, &M->la[e][cur][ll], &M->lb[e][g->rcls][g->plc], M->wl[e][g->rcls],
+                               preset != PJM_MIX && e < 8 ? M->apl[e][cur] : NULL, (int)(e < e_true), preset, dec);
