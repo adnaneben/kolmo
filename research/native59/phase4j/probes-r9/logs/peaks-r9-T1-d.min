@@ -1,0 +1,31 @@
+== min over runs
+p4j-r8 vs p4j-r9-b0: cells 180, rss change KiB min -32 max 16, cells >= +16 KiB: 1, cells <= -16 KiB: 163
+   preset maxima (KiB): p7 -16, p8 -16, p9 -16, p10 -16, p11 -32, p12 -16
+   per-cell histogram (KiB: cells): -32: 11, -16: 152, +0: 16, +16: 1
+   rise audio__esc50-1-100032                    p10 +16
+p4j-r9 vs p4j-r9-b0: cells 180, rss change KiB min -16 max 32, cells >= +16 KiB: 22, cells <= -16 KiB: 7
+   preset maxima (KiB): p7 +0, p8 +0, p9 +0, p10 +0, p11 +0, p12 +0
+   per-cell histogram (KiB: cells): -16: 7, +0: 151, +16: 21, +32: 1
+   rise audio__esc50-1-100032                    p10 +16 p8 +16
+   rise code__flac-c-16k                         p8 +16
+   rise container__kennedy-xls                   p8 +16
+   rise corpus-grp3.bzip2.zip                    p7 +16
+   rise csv__energy-130col-16k                   p7 +16 p8 +16
+   rise genomics__srr835775                      p12 +16
+   rise kv_small_1k.db                           p12 +16 p8 +16
+   rise log__loghub-16k                          p8 +16
+   rise log__loghub-1m                           p8 +32
+   rise loghub_all.log                           p8 +16
+   rise numeric__population-i64                  p8 +16
+   rise owid_energy.snappy_v2_nodict.parquet     p8 +16 p9 +16
+   rise pdf_337e58bc_digital_govt_architecture_2 p11 +16
+   rise pdf_4c38192a_hold_highway.7.ttf          p8 +16
+   rise real-brew-test.mp3                       p8 +16
+   rise real_devstral_vblk0.gguf                 p8 +16
+   rise weights__bf16-10mb                       p8 +16
+   rise xml__silesia-xml-1m                      p8 +16
+== max over runs
+p4j-r8 vs p4j-r9-b0: cells 180, rss change KiB min -16 max 0, cells >= +16 KiB: 0, cells <= -16 KiB: 148
+   preset maxima (KiB): p7 -16, p8 -16, p9 -16, p10 -16, p11 -16, p12 -16
+p4j-r9 vs p4j-r9-b0: cells 180, rss change KiB min 0 max 16, cells >= +16 KiB: 15, cells <= -16 KiB: 0
+   preset maxima (KiB): p7 +0, p8 +0, p9 +0, p10 +0, p11 +0, p12 +0

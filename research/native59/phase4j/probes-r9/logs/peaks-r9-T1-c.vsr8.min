@@ -1,0 +1,65 @@
+== min over runs
+p4j-r9 vs p4j-r8: cells 180, rss change KiB min -16 max 48, cells >= +16 KiB: 128, cells <= -16 KiB: 6
+   preset maxima (KiB): p7 +16, p8 +16, p9 +16, p10 +16, p11 +16, p12 +16
+   per-cell histogram (KiB: cells): -16: 6, +0: 46, +16: 123, +32: 4, +48: 1
+   rise SRR835775.fastq                          p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise akiyo_cif.y4m                            p10 +16 p8 +16 p9 +16
+   rise audio__esc50-1-100032                    p8 +16
+   rise code__flac-c-16k                         p10 +16 p11 +16 p12 +16 p7 +16
+   rise container__kennedy-xls                   p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise csv__energy-130col-16k                   p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise exe__ooffice-x86                         p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise genomics__srr835775                      p10 +32 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise img8__hubble                             p10 +32 p12 +16 p7 +16 p8 +16
+   rise kv_small_1k.db                           p10 +16 p11 +16 p7 +16 p8 +16 p9 +16
+   rise log__loghub-1m                           p11 +16
+   rise loghub_all.log                           p10 +16 p11 +16 p8 +16 p9 +16
+   rise numeric__population-i64                  p9 +16
+   rise ooffice                                  p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise owid_co2.db                              p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise owid_co2.uncompressed.feather            p10 +16 p11 +16
+   rise owid_energy.snappy_v2_nodict.parquet     p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise p07_ectl_search_loupe@2x.giflib.gif      p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise pdf_337e58bc_digital_govt_architecture_2 p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise pdf_4c38192a_hold_highway.7.ttf          p12 +16
+   rise real-brew-test.mp3                       p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise real_devstral_vblk0.gguf                 p10 +16 p11 +48 p12 +16 p7 +16 p8 +16 p9 +16
+   rise sys_69071005_AppleGothic.ttf.ttf         p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +32
+   rise tar__canterbury                          p10 +16 p11 +32 p12 +16 p7 +16 p8 +16 p9 +16
+   rise users_noindex_16k.db                     p10 +16 p11 +16 p12 +16 p7 +16 p9 +16
+   rise webster                                  p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise weights__bf16-10mb                       p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise xml__silesia-xml-1m                      p11 +16
+p4j-r9-b0 vs p4j-r8: cells 180, rss change KiB min -32 max 32, cells >= +16 KiB: 119, cells <= -16 KiB: 21
+   preset maxima (KiB): p7 +16, p8 +16, p9 +16, p10 +16, p11 +16, p12 +16
+   per-cell histogram (KiB: cells): -32: 5, -16: 16, +0: 40, +16: 114, +32: 5
+   rise SRR835775.fastq                          p10 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise akiyo_cif.y4m                            p10 +16 p8 +16 p9 +16
+   rise audio__esc50-1-100032                    p8 +16
+   rise code__flac-c-16k                         p10 +16 p11 +16 p12 +16 p7 +16 p8 +16
+   rise container__kennedy-xls                   p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise csv__energy-130col-16k                   p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise exe__ooffice-x86                         p10 +16 p11 +16 p12 +16 p8 +16 p9 +16
+   rise genomics__srr835775                      p10 +32 p11 +16 p7 +16 p8 +16 p9 +16
+   rise img8__hubble                             p8 +16
+   rise kv_small_1k.db                           p10 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise loghub_all.log                           p10 +16 p11 +16 p7 +16 p8 +16 p9 +16
+   rise ooffice                                  p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise owid_co2.db                              p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise owid_co2.uncompressed.feather            p10 +16 p11 +16
+   rise owid_energy.snappy_v2_nodict.parquet     p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise p07_ectl_search_loupe@2x.giflib.gif      p10 +16 p11 +16 p12 +16 p7 +16 p9 +16
+   rise pdf_337e58bc_digital_govt_architecture_2 p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise real-brew-test.mp3                       p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise real_devstral_vblk0.gguf                 p10 +16 p11 +32 p12 +16 p7 +16 p8 +16 p9 +16
+   rise sys_69071005_AppleGothic.ttf.ttf         p10 +16 p11 +16 p12 +16 p8 +16 p9 +32
+   rise tar__canterbury                          p10 +16 p11 +32 p12 +16 p7 +16 p8 +16 p9 +16
+   rise users_noindex_16k.db                     p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise webster                                  p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise weights__bf16-10mb                       p10 +16 p11 +16 p12 +16 p7 +32 p8 +16 p9 +16
+   rise xml__silesia-xml-1m                      p11 +16
+== max over runs
+p4j-r9 vs p4j-r8: cells 180, rss change KiB min -16 max 32, cells >= +16 KiB: 119, cells <= -16 KiB: 1
+   preset maxima (KiB): p7 +16, p8 +16, p9 +16, p10 +16, p11 +32, p12 +16
+p4j-r9-b0 vs p4j-r8: cells 180, rss change KiB min -32 max 32, cells >= +16 KiB: 113, cells <= -16 KiB: 12
+   preset maxima (KiB): p7 +16, p8 +16, p9 +16, p10 +16, p11 +16, p12 +16
