@@ -3597,3 +3597,24 @@ stack accesses, 26 -> 19 mov. pjlpair against step 1 (part A as committed), 33 s
 Screens (4 fused strings, p mode, 3 rounds): U -0.8 / -1.1%, U+CLAMP -1.1%, U+DOT+CLAMP -1.3 / -1.4%, U+DOT+CLAMP+P1
 +2.2%, G +0.7%, TB 0.0%, KP +0.2%. Machine code: dec_fast, dec_fast_lp and dec_fast_lc differ from p4j-r8, the other
 148 functions are the same (lite, mix, strong decoders and every encoder).
+
+**Bench (lane HW's two FINAL 1T bench.py sessions, opposite orders, A/A arm p4j-hw-aa, c18 in-session, load1 1.4-1.6;
+rows `bench/rows-p4j-hw.tsv`).** Fast 1T decode, 29 files: p4j-r8 122.25 / 122.30 -> p4j-hw **120.53 / 120.57 c/B**
+(-1.41% / -1.41%; A/A arm 120.57 / 120.65), c18 121.85 / 121.82: **-1.08% / -1.03% against c18** (bar 121.11 met in
+both, stretch 120.84 met in both). 30 files -1.40 / -1.41%; webster -0.97 / -1.19%; fused 12 -0.91 / -1.18%; column
+17 -2.11 / -1.74%; encode -0.07 / 0.00%. pw.py walls: 1T 29-file decode 7.21 -> 7.11 / 7.10 s (c18 7.20); 4T F2-30
+decode 3.67 / 3.69 -> 3.63 / 3.62 s against c18 3.82 / 3.79 (stays won). Decoder peaks: one 16 KiB page above
+p4j-r8 on 24 of 30 files at 1T (panel maximum +16 KiB); partly the binary's name (ld64's ad-hoc signature), partly
+not explained (lanes/HW.md, "Memory"). Binary `bench/bin/p4j-hw` sha256 d0139c4b...1b87.
+
+**Proofs (ROUND9.md 3.0 at f572b1e2, probes-hw/proofs_hw.sh under proof-suite.lock, 2026-12-26T20:07:52Z to
+2026-12-27T00:16:47Z; logs probes-hw/logs/proofs/).** All pass: panel_cmp ALL SAME 360; equiv pinned totals
+15,549,277 / 7,005,801 / 26,335,271; suite, ttest, heap; damage 37,878 + 22,401 refused, 0 accepted; model 13/13 and
+tables; cli TEXT IDENTICAL to bench/bin/p4j-hw; panel_builds ALL SAME 180; fncmp 151 functions, 3 differ (dec_fast,
+dec_fast_lp, dec_fast_lc); gtdiff 446 ok; fd-sets 3,624 same (604 inputs); fd-r6fix 2,586 same (431 inputs); pjtest_links
+12/12; lcpanel 62 blocks same; linkdiff 2,304 blocks, 0 differ; walkdiff 1,813 cases, 0 fails; BF_CHECK 300 cases; R7
+review guard, ring, encheap, fuzz (5 variants). Three steps failed in the harness at the 8e55f739 base tree, not in HW's
+code: dc-deep (probes-dc/deeppatch.py's block occurs twice since lane BF's depths_from_counts()) and review sa / sabig
+(verify-r7-review/verify.sh does not rename BF's b4_forward_col_counted, so the link fails). Round 8 ran them with
+ef762266 as base; probes-hw/proofs_ef_hw.sh does the same: deep 12/12 runs on the deep path, columns exact; sa_en quick
+17,158 sorts and big 3 sorts, 0 failures. Both scripts need a fix for R8+ base trees (integrator).

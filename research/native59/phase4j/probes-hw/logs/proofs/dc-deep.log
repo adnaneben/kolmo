@@ -1,0 +1,7 @@
+start 2026-12-26T21:44:39Z load { 2.75 2.67 2.83 }: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_056ca711-e51-1/research/native59/phase4j/probes-dc/deep.sh /private/tmp/claude-501/s/022577916842/scratchpad/hw/proofs/basetree/research/native59/phase4j/model/pjm.c /private/tmp/claude-501/s/022577916842/scratchpad/hw/proofs/deep
+Traceback (most recent call last):
+  File "/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_056ca711-e51-1/research/native59/phase4j/probes-dc/deeppatch.py", line 21, in <module>
+    assert s.count(old) == 1
+           ^^^^^^^^^^^^^^^^^
+AssertionError
+rc=1 end 2026-12-26T21:44:39Z load { 2.75 2.67 2.83 }
