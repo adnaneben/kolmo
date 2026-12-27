@@ -558,6 +558,9 @@ left to the owner. The official numbers come from the quiet session that follows
 
 ## Round 9 merged: lane HW (the fast column decoder's own head walk); BW, IK and IP recorded; DQ's facts (lane R9)
 
+(CLAUDE 2026-12-27 (lane R10): the head walk serves all three fast decoders, the column decoder dec_fast and the links
+decoders dec_fast_lp / dec_fast_lc (PJM_HW_LK), not the column decoder only, as the heading says; R9-verify-review N1.)
+
 CLAUDE 2026-12-27 (lane R9). Report `.../native-perf-20261217/lanes/R9.md`. Change record `CHANGES.md`, sections
 "Lane BW", "Lane IK", "Lane IP", "Lane HW", "Lane DQ" and "Lane R9".
 

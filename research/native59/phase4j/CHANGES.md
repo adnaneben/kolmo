@@ -3340,6 +3340,8 @@ two sessions: lite +0.20 / +0.61%, mix +3.80 / +2.05%, fast -1.51 / -1.86%, all 
 Memory (peaks.py, max of 3): 1T encoder cells -496..+560 KiB, preset maxima +16..+48 KiB (text pages: __text +13,440 B);
 4T bimodal 1.1 MiB swings in both binaries; 1T decoder +16 KiB on 174 cells. Stack: encode_after_trial +7,216 B,
 sort_bytes +1,968 B. Full report: `$O/lanes/BF.md` (O = the native-perf-20261217 review folder).
+[CLAUDE 2026-12-27 (lane R10) note, the section otherwise unchanged: "sort_bytes +1,968 B" holds for the build in which
+sort_bytes is inlined into its caller only (R8-verify-frames; lanes/R8.md finding 2); R9-verify-review N3.]
 
 ## Lane EL, 2026-12-26 (round 8): the encoder's own run loop for lite and mix (same frames)
 
@@ -3645,6 +3647,8 @@ CLAUDE 2026-12-26 (lane HW). Branch `claude/p4j-hw` (local, not pushed), start `
 all tables: `Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/lanes/HW.md`. Same frames: every
 function except dec_fast compiles to the same machine code as bench/bin/p4j-r8 (probes-r7/fncmp_np.py: 150 of 151
 same; lite, mix, dec_fast_lp/lc, strong and every encoder unchanged).
+[CLAUDE 2026-12-27 (lane R10) note: superseded by "Part A, step 2" below: the links decoders take hw_walk_fast() too, so
+3 of 151 functions differ (dec_fast, dec_fast_lp, dec_fast_lc), as R9.md's fncmp shows; R9-verify-review N2.]
 
 **Part A (model/pjm.c, kept).** `hw_walk_fast()`: lean_walk() for fast's column decoder (dec == 1) with three changes
 to how the loop holds its values (switches PJM_HW_G, PJM_HW_CLAMP, PJM_HW_P1; PJM_HW_WALK 0 restores p4j-r8's code):
