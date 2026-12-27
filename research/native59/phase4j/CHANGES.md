@@ -4023,3 +4023,55 @@ On GT's 449 inputs, 1 MiB moves fast by +0.012% and mix by +0.003%.
 |---|---|
 | `probes-sq/` (new) | mkprobe_sq.py, mksq.sh, textcmp.sh, pwsq.py, slot1.sh, session.sh, pwana_sq.py, scale_sq.py, slot2.sh, rowsana_sq.py, bytes_sq.py, b30ana_sq.py, setsana_sq.py, mkcodecs_sq.py, proofs_sq.sh, others_sq.sh, logs/ |
 | CHANGES.md | this section |
+
+## Lane R10, 2026-12-27: round-10 integration (SC merged; LC and LS recorded; SQ facts folded; same frames)
+
+CLAUDE 2026-12-27 (lane R10): plan/ROUND10.md section 5 and the round's task. Report lanes/R10.md, probes and logs in
+probes-r10/.
+
+**Base and merges.** Base `claude/p4j-r9` 895f715b. Plan order SC, LC, LS. SC (claude/p4j-sc 74e1e3a5, code
+ef94dd1d) merged in 05f0304e with no conflict; after the merge `git diff claude/p4j-sc HEAD` is empty. LC (claude/p4j-lc
+b4c50156, step-0 gate NO-GO) and LS (claude/p4j-ls 8cbbd6fc, step-1 gate NO-GO) changed no codec file: recorded, not
+merged; their probes, CHANGES sections and LC's DESIGN.md 7.12 are folded in (5b056e57, 95e24b11). SQ (claude/p4j-sq
+e61a4503) is facts for decision 10: probes-sq/ and its section folded in (63407b5e).
+
+1. **Machine code** (probes-r10/codecheck.sh): bench/bin/p4j-r10 is text identical to p4j-sc (fncmp 154 of 154 the
+   same); against p4j-r9 exactly SC's functions differ (b4_pack_limited, b4_unpack_ex, main; new b4_pack_crc,
+   b4_unpack_crc, sc_word). The base rebuilt today (p4j-r10-b0), p4j-lc and p4j-ls are text identical to p4j-r9.
+2. **SC's headline on the integrated tree** (two bench.py sessions in opposite orders, A/A arm, load1 1.05-1.95):
+   fast 1T encode -0.37% (-0.37 / -0.37), decode -0.28% (-0.22 / -0.34), -0.65 / -0.59 instructions per byte; lite
+   -0.68% / -0.74%; mix -0.59% / -0.50%; A/A fast +0.08% / +0.22%. SC's own sessions: -0.47% / -0.32%. Under the 0.6%
+   noise line; the instruction drop is the certain part.
+3. **Stacking.** 1T encode and decode stacks (base, SC, LC, SC+LC = SC, integrated; lite, mix, fast): no stack worse
+   than its best single lane by 0.3% or more (largest +0.09%). 4T (pw, two sessions): fast encode +0.12% (A/A +0.12%),
+   decode -0.68%; lite -0.60% / -0.71%; mix -0.26% / -1.23%. Lite 4T encode reads +0.30% against SC alone (10 ms, one
+   timer tick; SC alone has the integrated build's machine code), so nothing can be dropped: kept.
+4. **Against the rivals (development; decision 11 with / without SC's saving).** F1-30 won (enc -5.92%, dec -6.81%,
+   size -1.13%). F1-29 encode lost +1.12% / +1.49%; F1-29 decode won -1.42% / -1.14%. F2-30 encode -0.81% / -0.92%
+   (won on the mean, a tie in one session; dev aim 0.985 x c18 not met), decode won -5.10% / -4.45%. F2-29 lost
+   (+6.07% / +5.99% with SC). F4 encode lost +9.41% / +10.17%. Nothing changes side.
+5. **Proofs** (probes-r10/proofs_r10.sh, under proof-suite.lock, three chains): 37 steps, all rc 0. panel_cmp p4j-r9 -> p4j-r10 at
+   policies 7-12 and threads 1, 2, 3, 4, 8, 16: ALL SAME, 1,080 cases (whole KWB1 files); TSan at 4, 8, 16 threads 48
+   cases and SC's CRC-thread cases 12, 0 failures, 0 warnings; equiv's pinned totals; frames verifiers (R7F sets 3,624
+   rows, R6FIX sets 2,586 rows, GT 446) all same; damage, heap, model 13/13, panel_builds 180, BF_CHECK 300, R7 review
+   tests, verify-r9-review obj + hwx, deep.sh; SC's CRC identity, container damage and 128 MiB edge files; old frames
+   120. Bytes changed: 0.
+6. **Peaks** (decision 8, every rise in lanes/R10.md section 6). Against the base rebuilt the same session, 1T preset
+   maxima of ru_maxrss rise +32 KiB on every decoder policy and +16 KiB on the encoders (+32 lite): SC's new text
+   (+1,344 B) and its thread-local storage (new __thread_vars / __thread_bss sections), no allocation. One 16 KiB page
+   above the plan's +16 KiB allowance on the decoder side: the owner's decision 8. 4T maxima: encoder +16 KiB, decoder
+   inside the base's own spread.
+7. **R9 record findings fixed.** (1) DESIGN.md 7.10 and the README's Round 9 heading: hw_walk_fast() serves all three
+   fast decoders; (2) note on CHANGES "Lane HW"'s first paragraph (3 of 151 functions differ); (3) note on CHANGES "Lane
+   BF"'s sort_bytes +1,968 B (inlined build only); (4) HW's dropped switch values kept, covered by verify-r9-review's
+   obj and hwx targets in proofs_r10.sh; (5) deeppatch.py already fixed by R9 (deep.sh re-run), and
+   probes-r10/r7review_tree.sh makes the verify-r7-review rename for R8+ base trees repeatable.
+
+| file | change |
+|---|---|
+| frame.c, frame.h, cli.c, kwrap_p4j.h, FORMAT.md | lane SC's, by the merge |
+| CHANGES.md | SC's section by the merge; LC, LS and SQ sections folded in; notes on Lane HW and Lane BF; this section |
+| model/DESIGN.md | LC's 7.12 (record); 7.10 wording (R9 finding 1, 2) |
+| README.md | Round 9 note (finding 1); "Round 10 merged" section |
+| `probes-sc/`, `probes-lc/`, `probes-ls/`, `probes-sq/` | the lanes' probes (records) |
+| `probes-r10/` (new) | mkstage.sh, mkjson.py, codecheck.sh, stack_chain.sh, pw_r10.py, stack_r10.py, peaks_r10.sh, pkabs.py, rises.py, proofs_r10.sh, r7review_tree.sh, logs/ |

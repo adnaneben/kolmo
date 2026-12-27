@@ -582,3 +582,30 @@ session that follows this lane.
 
 **Peaks.** No 1T preset maximum of ru_maxrss rises against the base rebuilt the same day. Single files rise by one or
 two 16 KiB image pages; every rise is listed in lanes/R9.md (decision 8).
+
+## Round 10 merged: lane SC (one CRC pass shared by the frame and the shell); LC and LS recorded; SQ's facts (lane R10)
+
+CLAUDE 2026-12-27 (lane R10). Report `.../native-perf-20261217/lanes/R10.md`. Change record `CHANGES.md`, sections
+"Lane SC", "Lane LC", "Lane LS", "Lane SQ" and "Lane R10".
+
+**What was merged.** Start `claude/p4j-r9` (895f715b). SC is merged (one merge commit). LC stopped at its step-0 gate
+and LS at its step-1 gate; neither changed a codec file, so they are recorded, not merged. SQ measured quiet facts
+for the owner's decision 10 (1 MiB model segments) and changed no codec file.
+
+**Frames and code.** No new frame or stream version: frames and whole KWB1 files are byte-identical to p4j-r9 for
+policies 7-12 at 1, 2, 3, 4, 8 and 16 threads, and on every differential set. The machine code differs from p4j-r9
+only in SC's functions (b4_pack_limited, b4_unpack_ex, main, and the new b4_pack_crc, b4_unpack_crc, sc_word); every
+encoder, decoder, model and sort function is p4j-r9's.
+
+**Speed.** Development rows, not timing (two sessions in opposite orders, with an A/A arm). One thread: fast encode
+-0.37%, decode -0.28% (-0.6 instructions per byte each way: the shell's own CRC pass is gone); lite -0.68% / -0.74%;
+mix -0.59% / -0.50%. Four threads: fast decode -0.68%, encode unchanged; lite -0.60% / -0.71%.
+
+**Against the rivals.** Nothing changes side. Fast against codec 18 at one thread, 29 files: encode +1.12% (lost; +1.49%
+without SC's saving, decision 11), decode -1.42% (won). 30 files: encode -5.92%, decode -6.81%, size -1.13%. Four
+threads, 30 files: encode -0.81% (at the won/tie line), decode -5.10%; 29 files lost (+6.1% / +6.0%: decision 10).
+Lite against bsc at one thread: encode +9.41% (lost). The official numbers come from the quiet session that follows.
+
+**Peaks.** 1T preset maxima of ru_maxrss rise by one or two 16 KiB pages against the base rebuilt the same day
+(decoders +32 KiB, encoders +16 KiB): SC's new code and its thread-local storage, no new allocation (decision 8).
+Every rise is listed in lanes/R10.md.
