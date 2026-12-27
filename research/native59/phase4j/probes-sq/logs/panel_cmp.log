@@ -1,0 +1,7 @@
+# proofs_sq begin 2026-12-27T17:40:45Z
+# lock taken 2026-12-27T18:19:46Z load 1.66 1.84 1.88
+policies 7 8 rc=0 ALL SAME: 360 cases (frames identical, both decoders exact)
+policies 9 10 rc=0 ALL SAME: 360 cases (frames identical, both decoders exact)
+policies 11 12 rc=0 ALL SAME: 360 cases (frames identical, both decoders exact)
+# proofs_sq end 2026-12-27T18:25:23Z
+# proof-suite.lock released 2026-12-27T18:25:23Z

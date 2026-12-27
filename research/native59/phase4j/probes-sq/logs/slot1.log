@@ -1,0 +1,92 @@
+# slot1 begin 2026-12-27T12:18:15Z load 1.29 1.19 1.33
+# load 2026-12-27T12:18:15Z 1.29 1.19 1.33
+# pw T=4 forward start 2026-12-27T12:18:15Z 1.29 1.19 1.33
+T=4 container__kennedy-xls done
+T=4 tar__canterbury done
+T=4 exe__ooffice-x86 done
+T=4 kv_small_1k.db done
+T=4 users_noindex_16k.db done
+T=4 pdf_4c38192a_hold_highway.7.ttf done
+T=4 genomics__srr835775 done
+# load 2026-12-27T12:18:45Z 1.74 1.30 1.36
+T=4 img8__hubble done
+T=4 log__loghub-16k done
+T=4 log__loghub-1m done
+T=4 loghub_all.log done
+T=4 audio__esc50-1-100032 done
+T=4 csv__energy-130col-16k done
+T=4 owid_energy.snappy_v2_nodict.parquet done
+T=4 code__flac-c-16k done
+T=4 xml__silesia-xml-1m done
+T=4 numeric__population-i64 done
+# load 2026-12-27T12:19:15Z 1.94 1.39 1.40
+T=4 weights__bf16-10mb done
+T=4 ooffice done
+T=4 owid_co2.db done
+T=4 pdf_337e58bc_digital_govt_architecture_2 done
+# load 2026-12-27T12:19:45Z 2.83 1.64 1.48
+T=4 sys_69071005_AppleGothic.ttf.ttf done
+# load 2026-12-27T12:20:15Z 2.84 1.77 1.54
+T=4 SRR835775.fastq done
+T=4 p07_ectl_search_loupe@2x.giflib.gif done
+T=4 corpus-grp3.bzip2.zip done
+T=4 real-brew-test.mp3 done
+# load 2026-12-27T12:20:45Z 3.70 2.08 1.65
+T=4 akiyo_cif.y4m done
+T=4 owid_co2.uncompressed.feather done
+# load 2026-12-27T12:21:15Z 3.89 2.25 1.73
+# load 2026-12-27T12:21:45Z 4.30 2.50 1.84
+T=4 webster done
+# load 2026-12-27T12:22:15Z 4.32 2.66 1.92
+# load 2026-12-27T12:22:45Z 4.10 2.75 1.97
+T=4 real_devstral_vblk0.gguf done
+# pw T=4 forward end 2026-12-27T12:22:53Z rc=0 4.02 2.77 1.99
+# load 2026-12-27T12:23:15Z 3.56 2.74 1.99
+# load 2026-12-27T12:23:45Z 2.55 2.57 1.96
+# pw T=4 reversed start 2026-12-27T12:23:53Z 2.31 2.52 1.95
+T=4 container__kennedy-xls done
+T=4 tar__canterbury done
+T=4 exe__ooffice-x86 done
+T=4 kv_small_1k.db done
+# load 2026-12-27T12:24:15Z 2.66 2.58 1.98
+T=4 users_noindex_16k.db done
+T=4 pdf_4c38192a_hold_highway.7.ttf done
+T=4 genomics__srr835775 done
+T=4 img8__hubble done
+T=4 log__loghub-16k done
+T=4 log__loghub-1m done
+T=4 loghub_all.log done
+T=4 audio__esc50-1-100032 done
+T=4 csv__energy-130col-16k done
+# load 2026-12-27T12:24:45Z 2.90 2.64 2.02
+T=4 owid_energy.snappy_v2_nodict.parquet done
+T=4 code__flac-c-16k done
+T=4 xml__silesia-xml-1m done
+T=4 numeric__population-i64 done
+T=4 weights__bf16-10mb done
+T=4 ooffice done
+# load 2026-12-27T12:25:15Z 3.29 2.77 2.09
+T=4 owid_co2.db done
+T=4 pdf_337e58bc_digital_govt_architecture_2 done
+# load 2026-12-27T12:25:45Z 4.35 3.07 2.22
+T=4 sys_69071005_AppleGothic.ttf.ttf done
+# load 2026-12-27T12:26:15Z 3.88 3.08 2.25
+T=4 SRR835775.fastq done
+T=4 p07_ectl_search_loupe@2x.giflib.gif done
+T=4 corpus-grp3.bzip2.zip done
+T=4 real-brew-test.mp3 done
+# load 2026-12-27T12:26:45Z 4.44 3.30 2.36
+T=4 akiyo_cif.y4m done
+# load 2026-12-27T12:27:15Z 4.98 3.54 2.48
+T=4 owid_co2.uncompressed.feather done
+# load 2026-12-27T12:27:45Z 5.00 3.67 2.56
+T=4 webster done
+# load 2026-12-27T12:28:15Z 5.43 3.91 2.69
+# load 2026-12-27T12:28:45Z 5.49 4.08 2.79
+T=4 real_devstral_vblk0.gguf done
+# pw T=4 reversed end 2026-12-27T12:29:10Z rc=0 5.67 4.23 2.88
+# slot1 done 2026-12-27T12:29:10Z
+probes-sq/slot1.sh: line 36:  2373 Terminated: 15          ( while true; do
+    echo "# load $(now) $(L)"; sleep 30;
+done )
+# locks removed 2026-12-27T12:29:10Z load 5.67 4.23 2.88

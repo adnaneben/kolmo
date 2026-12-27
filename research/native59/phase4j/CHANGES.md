@@ -3960,3 +3960,62 @@ Full numbers: lanes/LS.md in the review folder.
 | `probes-ls/` (new) | ok.sh, mk.sh (TF's), build.sh, lspatch.py and lsframe.py (probe copies with switches), stage_ls.c, vab_ls.c, cands.sh, chain.sh, inputs.sh, stages_ls.py / stsum_ls.py (stage table), ladsum.py, ledger.py, c18.sh, bsccurve.sh / bscsum.py, lockslot.sh / lockslot2.sh, logs/ |
 | `CHANGES.md` | this section |
 | everything else | unchanged |
+
+
+## Lane SQ, 2026-12-27 (round 10): quiet facts for decision 10 (no codec change)
+
+CLAUDE 2026-12-27 (lane SQ). Facts only; report: native-perf-20261217/lanes/SQ.md. No codec file changed. p4j-sq is
+895f715b rebuilt, and its `__text` is identical to p4j-r9's (295d8c1600f4da24).
+
+Base proof: panel_cmp p4j-r9 vs p4j-sq, policies 7-12 x threads 1 2 3 4 8 16, ALL SAME on 1,080 cases (under the
+proof-suite lock).
+
+Oracle builds, applied in scratch only (the probe switches are under `#ifdef`):
+- p4j-sq-o1m: `-DPJM_SEG_BYTES=(1u<<20)`.
+- p4j-sq-o1mK4: SQ_K4, K in {1,2,3,4,8}.
+- p4j-sq-o2m: 2 MiB.
+- p4j-sq-ht: DQ_HT. Garsia and Wachs 1977; Hu and Tucker 1971; Knuth TAOCP 3, 6.2.2.
+
+4T, pw.py, fast, 29 files: one clean pass (reversed order); the other three passes were disturbed by other lanes' jobs.
+
+| build | enc / dec (s) | x c18 |
+|---|---|---|
+| p4j-r9 | 4.29 / 3.65 | |
+| 1 MiB | 3.67 / 2.69 | 0.904 / 0.784 |
+| 2 MiB | 3.90 / 3.04 | |
+| c18 | 4.06 / 3.43 | |
+
+- Gain of 1 MiB vs p4j-r9 in all four passes: encode -0.60 / -0.60 / -0.70 / -0.62 s, decode -0.99 / -0.99 / -0.98 /
+  -0.96 s.
+- Scaled onto the official r9 sums, F2-29:
+  - 1 MiB: encode 3,700 ms, decode 2,685 ms (bars 4,007.2 / 3,399.8).
+  - 2 MiB: encode 3,932 ms, decode 3,035 ms.
+- K4 rule: K4 encode is -0.24..-0.80% vs plain 1 MiB, against a 0.6% bar, so plain 1 MiB.
+- 4T per-file decoder peaks above c18 with 1 MiB: ooffice, users_noindex, canterbury, bf16. With 2 MiB: none new.
+
+Bytes vs p4j-r9 (1T, every round trip checked with cmp):
+
+| build | runs | lite | mix | fast | strong | auto |
+|---|---|---|---|---|---|---|
+| 1 MiB, 30 files | 0 | +29,756 | -11,052 | +25,702 | +25,938 | +25,427 |
+| 2 MiB, 30 files | | | | +9,222 | | |
+| HT, 30 files | | -31,267 | -34,626 | -23,997 | -25,275 | -23,951 |
+
+On GT's 449 inputs, 1 MiB moves fast by +0.012% and mix by +0.003%.
+
+1T bench.py, both orders (rows bench/rows-p4j-sq*.tsv), cycles per byte, 1 MiB vs p4j-r9:
+
+| preset | encode | decode |
+|---|---|---|
+| lite | -0.75% | -2.01% |
+| mix | -0.71% | -1.72% |
+| fast | -0.91% | -1.72% |
+| strong | -1.32% | -2.52% |
+
+- HT fast: encode -0.14%, decode -0.74%.
+- Noise checks: A/A +0.06% / +0.04%; same-day rebuild +0.19% / +0.00%.
+
+| file | what |
+|---|---|
+| `probes-sq/` (new) | mkprobe_sq.py, mksq.sh, textcmp.sh, pwsq.py, slot1.sh, session.sh, pwana_sq.py, scale_sq.py, slot2.sh, rowsana_sq.py, bytes_sq.py, b30ana_sq.py, setsana_sq.py, mkcodecs_sq.py, proofs_sq.sh, others_sq.sh, logs/ |
+| CHANGES.md | this section |
