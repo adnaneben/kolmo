@@ -1,0 +1,12 @@
+start 2026-12-27T17:05:59Z load { 2.53 2.02 2.16 }: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_5f5e4cf1-7c7-2/research/native59/phase4j/probes-sc/sc_test.sh /private/tmp/claude-501/s/022577916842/scratchpad/sc/proofs/sctest
+native gen1 rc=0: SCCRC PASS gen cases=791 fails=0
+native gen2 rc=0: SCCRC PASS gen cases=791 fails=0
+native gen3 rc=0: SCCRC PASS gen cases=791 fails=0
+native big rc=0: SCCRC PASS big cases=10 fails=0
+native files rc=0: SCCRC PASS files cases=390 fails=0
+scalar gen4 rc=0: SCCRC PASS gen cases=791 fails=0
+scalar big rc=0: SCCRC PASS big cases=10 fails=0
+san gen5 rc=0: SCCRC PASS gen cases=791 fails=0
+san big rc=0: SCCRC PASS big cases=10 fails=0
+tsan big rc=0: SCCRC PASS big cases=10 fails=0
+rc=0 end 2026-12-27T17:33:34Z load { 2.32 2.58 2.36 }

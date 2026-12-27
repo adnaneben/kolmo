@@ -3845,3 +3845,23 @@ already credited in crc.h), so one pass now gives both.
 | `probes-sc/` (new) | sc0.c/sh (step 0), sc_crc_test.c + sc_test.sh (CRC identity), sc_damage.py, sc_big.sh, tsan_sc.sh, mkstage.sh, mkjson.py, bench_sc.sh, pw_sc.py, sc_ana.py, proofs_sc.sh, logs/ |
 
 Numbers and proofs: appended below as they are measured.
+
+Numbers (FINAL sessions under final-session.lock; lanes/SC.md has the tables; logs in probes-sc/logs/):
+
+- Bytes: identical to p4j-r9 in every preset (bench.py rows, 30 files).
+- 1T, bench.py, two sessions in opposite orders (rows-p4j-sc.tsv, rows-p4j-sc-2.tsv), fast 29 files: encode 121.61 ->
+  121.04 c/B (-0.47%; -0.36 / -0.58), decode 120.84 -> 120.45 c/B (-0.32%; -0.36 / -0.28); A/A enc -0.16%, dec +0.08%.
+  Instructions -0.6 i/B per direction in every preset. Lite enc -0.82% / dec -0.52%, mix -0.54% / -0.51%.
+  Decision 11: F1 (fast vs c18, 29 files) encode +1.28% as measured, +1.76% with SC's saving added back; decode -1.47% /
+  -1.16%.
+- 4T, pw, two sessions (pw-p4j-sc-T4*.tsv): fast encode 4.305 -> 4.290 s (-0.35%, inside A/A +0.23%), decode 3.665 ->
+  3.630 s (-0.95%); not slower.
+- Peaks: +16..64 KiB per file (new text pages and the TLS block; nothing allocated), decision 8.
+- Proofs (probes-sc/proofs_sc.sh, logs/proofs/summary.txt, all 35 steps rc 0): panel_cmp 1,080 ALL SAME (policies 7-12,
+  threads 1 2 3 4 8 16); fdiff7.py 3,624 + 2,586 rows same (diffgen 0-399, vgen, oos, own6, own7, host, R6FIX sets,
+  xgen); equiv part 6 15,549,277 / 7,005,801, part 5 26,335,271; suite, ttest, heap, damage (ASan+UBSan), model 13/13,
+  cli text identical, panel_builds 180 ALL SAME, fncmp (6 functions differ or new, none enc_/dec_/pjm_/sort), TSan
+  (CRC thread at 3-8 threads) 0 warnings, GT 446 ok, BF_CHECK 300 PASS, R7 review tests; lane SC: CRC identity
+  (native, scalar, ASan+UBSan, TSan) 0 fails, container damage SCDMG PASS (swap and CRC-word cases all refused,
+  verdicts equal to p4j-r9), big and edge files (128 MiB -1/0/+1, 130 MiB, stored, empty, 1 byte) 96 ALL SAME, old
+  frames 120 cases 0 failures.

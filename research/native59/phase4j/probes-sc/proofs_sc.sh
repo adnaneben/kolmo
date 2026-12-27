@@ -97,6 +97,9 @@ toucher=$!
 trap 'kill $toucher 2>/dev/null; rm -rf "$LOCK"' EXIT
 git -C "$W" rev-parse HEAD > "$L/proofs-head.txt"; git -C "$W" status --short >> "$L/proofs-head.txt"
 chains=${*:-one two three}
-for c in $chains; do ( chain_$c; echo "CHAIN $c DONE $(date -u +%FT%TZ)" >> "$L/summary.txt" ) & done
-wait
+pids=
+for c in $chains; do ( chain_$c; echo "CHAIN $c DONE $(date -u +%FT%TZ)" >> "$L/summary.txt" ) & pids="$pids $!"; done
+# CLAUDE 2026-12-27 (lane SC): wait for the chains only (a bare wait also waited for the lock toucher, which never ends;
+# the first run's driver returned when the toucher was stopped by hand at 18:19Z, 40 s after the last chain)
+wait $pids
 echo "PROOFS DONE $(date -u +%FT%TZ) ($chains)" >> "$L/summary.txt"
