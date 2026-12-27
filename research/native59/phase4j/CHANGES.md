@@ -3865,3 +3865,50 @@ Numbers (FINAL sessions under final-session.lock; lanes/SC.md has the tables; lo
   (native, scalar, ASan+UBSan, TSan) 0 fails, container damage SCDMG PASS (swap and CRC-word cases all refused,
   verdicts equal to p4j-r9), big and edge files (128 MiB -1/0/+1, 130 MiB, stored, empty, 1 byte) 96 ALL SAME, old
   frames 120 cases 0 failures.
+
+## Lane LC, 2026-12-27 (round 10): the encoders' coder on (lo, r) and a branch-free first renormalisation step; step-0 gate NO-GO (no codec change)
+
+CLAUDE 2026-12-27 (lane LC): plan/ROUND10.md section 3 "Lane LC". The idea: (i) carry the encoders' coder as (lo, r)
+with the queue entry E = bit ? p << 48 | 1 : ~(p << 48), so that the new range is r' = umulh(r, E) for both bits (one
+multiply-high on the loop-carried chain; lo moves by r - r' for a coded 0); (ii) take the first renormalisation step
+without a branch. Step-0 gate: the best real form at least -2.0% of lite's model encode and -1.0% of fast's (elcyc).
+Lite missed it by a wide margin, so the lane stopped there. model/pjm.c at the branch tip is p4j-r9's (895f715b),
+byte for byte; the measured forms are kept as `probes-lc/lc-forms.patch` (on the base pjm.c; switches PJM_LC bit 1
+(lo, r) in EncL, bit 2 branch-free step in EncL, bit 4 the same in enc_code(); PJM_LC=0 compiles to p4j-r9's text).
+Full numbers: lanes/LC.md in the review folder.
+
+Proofs of the forms (all hold; they matter only if a later round takes a form up):
+- Identity (written proof in the patch, "THE ENCODERS' CODER ON (lo, r)"): `probes-lc/lcid.c`, every p in 1..65535
+  against boundary r (1, 2, 3, 255, 256, 2^16 +- 1, 2^24 +- 1, 2^31, 2^32 - 2, 2^32 - 1), every p against 1,000 random
+  r, 10^6 random (r, p), and the no-int128 fallback: 0 failures (logs/lcid.log).
+- Coder equivalence (`probes-lc/lcreplay.c -t`): 419,700 random and adversarial streams (p = 1, 2, 65534, 65535 with
+  the unlikely bit; cascades; buffer-full at lim = length -5..+5, 0, 1): base, (lo, r) and the branch-free forms give
+  the same bytes, length, final lo and "does not fit"; nothing is written at or past lim.
+- Streams: every elcyc arm (lite, mix, fast, strong; also with -DPJM_EL_FAST=1) equals the base on the 33 strings,
+  0 round-trip failures. fncmp (elcyc build, (lo, r) form): only enc_lite and enc_mix change; 57 of 59 functions the same.
+
+Measured (cycles per decision or per input byte; 5 alternated rounds x 3, A/A arm):
+- Coder alone (`lcreplay`, lane J's replay of the recorded queues, 525.8 M decisions of the 33 strings): base 8.21
+  c/decision, (lo, r) 6.62 (-19%), base + branch-free first step 10.79 (+31%), both 12.67 (+54%); ceilings: no
+  carried chain 3.0, no chain and no branch 1.4. Alone, the coder is chain-bound, and the branch-free step puts the
+  renormalisation test on the chain and adds 10-11 instructions per decision.
+- Inside the encoder (elcyc, model encode, 33 strings, session 1, load1 2.0-3.5): lite base 39.23 c/B, A/A -0.07%,
+  (lo, r) **+3.30%** (+5.0% instructions), branch-free first step (selects) **-0.22%** (+20.1% instructions), both
+  +11.4%; mix: (lo, r) +2.32%, branch-free step -2.69% (+16.9% instructions), both +1.59%. Ceilings (wrong bytes):
+  no coder -30.4% (lite) / -24.3% (mix); renormalisation on a fixed schedule -17.7% / -11.8%.
+- The branch-free step written as shifts by 0 or 8 (the compiler had turned the selects of a second version back into
+  a branch): +13.5% in lite (+24% instructions; session 2, load1 up to 10, direction only).
+- Gate: lite's best real form -0.22% against -2.0% required: NO-GO (the gate is lite AND fast, so fast does not
+  change the verdict). Why: inside the encoder the loop is not limited by the coder's range chain (the model's work
+  runs beside it), so the 3-cycle shorter chain buys nothing while (lo, r) costs +9.3 i/B (lo + r for the test, r - r'
+  for a coded 0); the branch-free step removes mispredicts worth up to 7 c/B in lite but adds +37 i/B and puts the test
+  on the chain. The fallback EQ (lock step) does not apply: the chain is not the limit, and EQ edits
+  pjm_enc_tx_counted(), which this lane may not touch.
+- Not run: step 1, step 2 (no bench rows, no 4T session), the base proofs (the branch's machine code is p4j-r9's:
+  bench/bin/p4j-lc textcmp TEXT IDENTICAL, fncmp 151 functions 0 differ, logs/textcmp-p4j-lc.log).
+- Record: elcyc session 1 and the byte checks ran beside lane SC's FINAL 1T sessions 1 and 2 (12:48Z-13:11Z, quiet
+  request present); probes-lc/gate.sh now waits while bench/locks/quiet-request exists.
+- Files: probes-lc/ (lcrec.py, lcreplay.c, mkrep.sh, lcid.c, lcceil.py, lcceil2.py, gate.sh, proofs_lc.sh (unused:
+  written for step 1), mkstage.sh, mkjson.py, lc-forms.patch, logs/), model/DESIGN.md 7.12.
+- Not measured: a third elcyc session (fast inside the encoder; a register lag-2 ceiling for EQ) waited 13:41Z-14:44Z
+  for load1 below 3.5 (other lanes' proof suites kept it at 5-10) and was stopped (logs/gate3.log).

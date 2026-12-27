@@ -616,6 +616,24 @@ links) to -1.4% (compact) cycles on the 33 strings. A memset-free run writer and
 links above 2^24 rows (part C) were measured and not kept (patches in probes-hw/). Numbers: CHANGES.md "Lane HW",
 lanes/HW.md.
 
+### 7.12 The encoders' coder: forms measured and not kept (lane LC, CLAUDE 2026-12-27)
+
+The encoders' coder is p4j-r9's (section 7.1, lane J's queue): r = hi - lo, t = umulh(r, p << 48 | bit), a select,
+and a branched renormalisation. Two other forms code the same bytes and were measured (patch and proofs in
+`probes-lc/`; numbers CHANGES.md "Lane LC", lanes/LC.md):
+- (lo, r) with the entry E = bit ? p << 48 | 1 : ~(p << 48): umulh(r, ~(p << 48)) = r - 1 - t for 1 <= r < 2^32
+  (proved in the patch; checked exhaustively over p), so r' = umulh(r, E) for both bits and the range's
+  loop-carried chain is one multiply-high. Alone, on lane J's recorded queues, the coder is 19% fewer cycles per
+  decision. Inside the encoder it is slower (elcyc: lite +3.3%, mix +2.3%): the loop is not limited by that chain
+  (the model's own work runs beside it), and the form costs three to four instructions per decision more (lo + r for
+  the renormalisation test, r - r' for a coded 0).
+- The first renormalisation step without a branch (store the byte at pos always, advance pos by the condition, shift
+  lo and hi by selects or by 0 or 8 bits, a rarely taken loop for further steps): 10-11 more instructions per
+  decision and the test on the range's chain. Lite -0.2% (selects) and +13.5% (shifts, disturbed session), mix
+  -2.7%. The mispredicts are real (renormalisation on a fixed schedule: lite -17.7%, mix -11.8%, wrong bytes), but
+  no branch-free form recovers more than a small part of them in lite.
+The step-0 gate (lite -2.0% and fast -1.0%) failed, so neither form is in the codec.
+
 ## 8. Tests (`test.sh`, logs summarised in lanes/D.md)
 
 | Step | What | Normal build | AddressSanitizer + UBSan |

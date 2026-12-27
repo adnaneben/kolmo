@@ -1,0 +1,50 @@
+round 0 base           load1 2.10  enc 39.290 c/B  185.135 i/B  (7 s)
+round 0 aa             load1 2.10  enc 39.178 c/B  185.135 i/B  (8 s)
+round 0 v2             load1 2.08  enc 40.371 c/B  194.402 i/B  (8 s)
+round 0 lc1            load1 2.07  enc 40.478 c/B  194.404 i/B  (8 s)
+round 0 lc2            load1 2.06  enc 39.139 c/B  222.328 i/B  (7 s)
+round 0 lc3            load1 2.06  enc 43.670 c/B  234.566 i/B  (8 s)
+round 0 nocoder        load1 2.05  enc 27.277 c/B  149.441 i/B  (5 s)
+round 0 pred           load1 2.04  enc 32.278 c/B  190.635 i/B  (6 s)
+round 1 base           load1 2.28  enc 39.174 c/B  185.131 i/B  (7 s)
+round 1 pred           load1 2.40  enc 32.297 c/B  190.635 i/B  (6 s)
+round 1 nocoder        load1 2.36  enc 27.265 c/B  149.440 i/B  (5 s)
+round 1 lc3            load1 2.50  enc 43.676 c/B  234.566 i/B  (8 s)
+round 1 lc2            load1 2.57  enc 39.112 c/B  222.321 i/B  (7 s)
+round 1 lc1            load1 2.53  enc 40.487 c/B  194.404 i/B  (8 s)
+round 1 v2             load1 2.60  enc 40.360 c/B  194.401 i/B  (8 s)
+round 1 aa             load1 2.56  enc 39.200 c/B  185.132 i/B  (7 s)
+round 2 v2             load1 2.47  enc 40.519 c/B  194.401 i/B  (8 s)
+round 2 lc1            load1 2.43  enc 40.448 c/B  194.401 i/B  (8 s)
+round 2 lc2            load1 2.61  enc 39.121 c/B  222.322 i/B  (7 s)
+round 2 lc3            load1 2.64  enc 43.679 c/B  234.564 i/B  (8 s)
+round 2 nocoder        load1 2.54  enc 27.325 c/B  149.439 i/B  (5 s)
+round 2 pred           load1 2.57  enc 32.313 c/B  190.635 i/B  (6 s)
+round 2 base           load1 2.69  enc 39.283 c/B  185.133 i/B  (8 s)
+round 2 aa             load1 2.58  enc 39.259 c/B  185.140 i/B  (8 s)
+round 3 v2             load1 2.54  enc 40.570 c/B  194.412 i/B  (8 s)
+round 3 aa             load1 2.61  enc 39.336 c/B  185.145 i/B  (8 s)
+round 3 base           load1 2.56  enc 39.180 c/B  185.137 i/B  (7 s)
+round 3 pred           load1 2.64  enc 32.305 c/B  190.638 i/B  (6 s)
+round 3 nocoder        load1 2.59  enc 27.296 c/B  149.441 i/B  (5 s)
+round 3 lc3            load1 2.62  enc 43.678 c/B  234.567 i/B  (8 s)
+round 3 lc2            load1 2.52  enc 39.163 c/B  222.324 i/B  (7 s)
+round 3 lc1            load1 2.64  enc 40.450 c/B  194.409 i/B  (8 s)
+round 4 lc2            load1 2.62  enc 39.153 c/B  222.326 i/B  (8 s)
+round 4 lc3            load1 2.73  enc 43.690 c/B  234.571 i/B  (8 s)
+round 4 nocoder        load1 2.61  enc 27.314 c/B  149.446 i/B  (5 s)
+round 4 pred           load1 2.56  enc 32.272 c/B  190.639 i/B  (6 s)
+round 4 base           load1 2.60  enc 39.226 c/B  185.135 i/B  (7 s)
+round 4 aa             load1 2.59  enc 39.186 c/B  185.142 i/B  (8 s)
+round 4 v2             load1 2.54  enc 40.616 c/B  194.410 i/B  (8 s)
+round 4 lc1            load1 2.46  enc 40.502 c/B  194.409 i/B  (8 s)
+load1 2.04..2.73
+arm	enc_c/B	enc_i/B	bytes	enc_vs_first	instr_vs_first	rounds
+base	39.226	185.135	78710907	+0.00%	+0.00%	39.290 39.174 39.283 39.180 39.226
+aa	39.200	185.140	78710907	-0.07%	+0.00%	39.178 39.200 39.259 39.336 39.186
+v2	40.519	194.402	78710907	+3.30%	+5.01%	40.371 40.360 40.519 40.570 40.616
+lc1	40.478	194.404	78710907	+3.19%	+5.01%	40.478 40.487 40.448 40.450 40.502
+lc2	39.139	222.324	78710907	-0.22%	+20.09%	39.139 39.112 39.121 39.163 39.153
+lc3	43.678	234.566	78710907	+11.35%	+26.70%	43.670 43.676 43.679 43.678 43.690
+nocoder	27.296	149.441	486	-30.41%	-19.28%	27.277 27.265 27.325 27.296 27.314
+pred	32.297	190.635	54948456	-17.66%	+2.97%	32.278 32.297 32.313 32.305 32.272
