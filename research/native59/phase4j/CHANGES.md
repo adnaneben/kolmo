@@ -3574,3 +3574,61 @@ Measured (probes-bw/tlbw.sh = probes-r8m/tl8.sh; 4T, base sources, load1 1.2-1.8
 [CLAUDE 2026-12-27 (lane R9): folded in from `claude/p4j-bw` 849ca37d at integration; recorded, not merged (step-0 NO-GO,
 no codec file changed; bench/bin/p4j-bw has text identical to p4j-r8). The files this section names (probes-bw/) are on
 that branch only.]
+
+## Lane IK, 2026-12-26 (round 9): integer levels with more than 2^18 classes, counters inside the suffix array; step 1 lost, exact ceiling below the gate: STOPPED (no codec change)
+
+CLAUDE 2026-12-26 (lane IK): plan/ROUND9.md "Lane IK". Base claude/p4j-r8 8e55f739. Step 0 (fold and pos ceilings,
+probes-ik/ceil.py) said GO (-0.98 / -0.71 ns/B six-file mean against a 0.4 ns/B gate). Step 1 was implemented in full
+(names relabelled to bucket start/end, the bucket counter in bits 26-29 of the bucket's head/tail slot, big buckets
+first in 7 four-bit digits beside the counter, then in a side array; one-thread compaction from the tail counters;
+team compaction through rewritten cursors and pcomp(); counter-free final seeding; IK_CHECK shadow of the old path) and
+was correct where checked, but the level-1 gate set (seed, ind_L, ind_S, fseed, find_L, find_S) of the five
+large-alphabet files went from 2.77-2.80 to 4.62 (+65%, digits) and 3.51-3.63 (+26..+30%, side array) ns/B. An EXACT
+free-cursor ceiling (probes-ik/ceil_exact.py: every insertion's slot recorded untimed, then induce()'s sweeps with the
+slots read sequentially; same writes, same suffix array, no cursor array) gives only -10.5% (2.77 -> 2.48; about
+-0.24 ns/B six-file mean): no cursor representation can reach the lane's -20%, and the step-0 ceilings were optimistic
+because they folded the insertions (and with them the order array's write misses), not only the counters. A staged
+prefetch of the old cursors loses too (+11%). The lane stops; sort.c, frame.c and model/ are unchanged (frames
+identical by construction). Per ROUND9.md the successor lane IP takes the slot in the same worktree. Literature: Nong,
+Zhang and Chan, "Two efficient algorithms for linear time suffix array construction", IEEE Trans. Computers 60(10),
+2011 (induced sorting); Nong, "Practical linear-time O(1)-workspace suffix sorting for constant alphabets", ACM TOIS
+31(3), 2013 (SACA-K: the relabelling to bucket positions and counters kept in the array; its counter representation was
+not used). Full numbers: lanes/IK.md in the review folder.
+
+| file | status |
+|---|---|
+| `probes-ik/` (new) | ceil.py, ceil_exact.py (ceilings), build.sh (stage_ik0/aa/f/p/x, stage_ik, vab*), ikcov.c/.sh (coverage), five.txt, ik_step1.patch (the step-1 sort.c, not in any binary), logs/ |
+| `CHANGES.md` | this section |
+| everything else | unchanged |
+
+## Lane IP, 2026-12-26 (round 9, IK's successor): integer inductions on the block's team at 4T; step 0 GO, step 1 lost: STOPPED (no codec change)
+
+CLAUDE 2026-12-26 (lane IP): plan/ROUND9.md "Successor IP", started in lane IK's worktree after IK stopped. Base
+claude/p4j-r8 8e55f739. Step 0 (probes-ip/ip0.*: every insertion of the integer levels that have a team, 12 large
+files block by block as fast splits them at 4T): 93.3% of the insertions land beyond the window of 16 Ki slots they are
+made in and come from slots filled before it (90.1% at 32 Ki, 85.9% at 64 Ki; webster 97-99%, akiyo 52-80%): GO.
+Step 1 (probes-ip/ip_step1.patch, not in any binary): pind_ids()/pind_ids_job(), fixed windows; phase 1 on all threads
+(words and buckets of the window's entries, far entries listed by the owner of their bucket's class range), phase 1b on
+thread 0 (near entries and slots filled inside the window, in scan order; insertions whose cursor has left the window
+deferred), phase 2 on all threads (each owner's insertions merged by rank); the window arrays in lane K's buffer
+(Par.cw), b4_sort_par_heap() unchanged; a second version with its own spin barrier and a near test on the class heads
+(no cursor read in phase 1). Same suffix arrays where checked (vab 4T, tiny build 3T). But the team version does about
+3.4 times the sequential sweep's CPU work (webster, 32 MiB, team of 4: 375 ms of thread time against about 109 ms on
+thread 0 alone; probes-ip/iptm.*): every insertion's word and bucket move between cores. Development timings of the
+whole sort (vab time, 32 MiB, nice -n 10): webster 4T +9.7%, 2T +14.8%; first version +16.7..+21.4%. With teams of 2
+(webster, akiyo, devstral at fast 4T) it cannot win; with teams of 4 at most about 15% of those levels with free
+barriers. The lane stops; sort.c, frame.c and model/ are unchanged (frames identical by construction). Literature:
+Nong, Zhang and Chan, IEEE Trans. Computers 60(10), 2011 (induced sorting); Labeit, Shun and Blelloch, "Parallel
+lightweight wavelet tree, suffix array and FM-index construction", J. Discrete Algorithms 43, 2017 (block-wise
+parallel induction with deferred writes); Rogers and Pingali, "Process decomposition through locality of reference",
+PLDI 1989 (writes partitioned by owner). Full numbers: lanes/IK.md in the review folder (IK and IP share it).
+
+| file | status |
+|---|---|
+| `probes-ip/` (new) | ip0.py/.c/.sh (step 0), ip_step1.patch (step 1 sort.c), iptm.py/.c/.sh (phase timer, on the patched tree), build.sh, ok.sh (lock check), ipgen.c (adversarial integer levels; never built or run), two.txt, logs/ |
+| `CHANGES.md` | this section |
+| everything else | unchanged |
+
+[CLAUDE 2026-12-27 (lane R9): lanes IK and IP folded in from `claude/p4j-ik` 48f56206 at integration; recorded, not merged
+(both stopped at their step-1 speed gates; sort.c, frame.c and model/ are identical to p4j-r8, so no codec file changed).
+The files these sections name (probes-ik/ with ik_step1.patch, probes-ip/ with ip_step1.patch) are on that branch only.]
