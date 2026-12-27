@@ -1,0 +1,14 @@
+lock taken 2026-12-27T18:50:00Z
+bench session 1 start 2026-12-27T18:50:00Z load 1.68 1.68 1.88
+bench session 1 end 2026-12-27T19:01:17Z load 1.44 1.42 1.62
+bench session 2 start 2026-12-27T19:01:17Z load 1.44 1.42 1.62
+bench session 2 end 2026-12-27T19:12:35Z load 1.19 1.18 1.36
+lock released 2026-12-27T19:12:35Z
+lock taken 2026-12-27T19:12:35Z
+pw 4T session a start 2026-12-27T19:12:35Z load 1.19 1.18 1.36
+pw 4T session a end 2026-12-27T19:20:43Z load 3.25 2.73 2.07 rc=0
+load1 3.25 or proof-suite lock present, waiting 2026-12-27T19:20:43Z
+pw 4T session b start 2026-12-27T19:21:43Z load 2.13 2.49 2.02
+pw 4T session b end 2026-12-27T19:29:51Z load 3.44 2.77 2.29 rc=0
+lock released 2026-12-27T19:29:51Z
+STACK CHAIN DONE 2026-12-27T19:29:51Z

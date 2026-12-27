@@ -1,0 +1,53 @@
+== min over runs
+p4j-r10 vs p4j-r9: cells 180, rss change KiB min -128 max 64, cells >= +16 KiB: 66, cells <= -16 KiB: 44
+   preset maxima (KiB): p7 -32, p8 +32, p9 +0, p10 -64, p11 +16, p12 +64
+   per-cell histogram (KiB: cells): -128: 1, -64: 1, -48: 2, -32: 7, -16: 33, +0: 70, +16: 48, +32: 13, +48: 2, +64: 3
+   rise SRR835775.fastq                          p11 +16 p12 +32 p7 +32 p8 +32 p9 +16
+   rise akiyo_cif.y4m                            p10 +48 p9 +64
+   rise audio__esc50-1-100032                    p10 +16
+   rise container__kennedy-xls                   p10 +16
+   rise corpus-grp3.bzip2.zip                    p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise csv__energy-130col-16k                   p10 +16
+   rise exe__ooffice-x86                         p11 +16 p12 +16
+   rise genomics__srr835775                      p10 +16 p11 +16 p7 +16 p9 +16
+   rise img8__hubble                             p7 +16
+   rise kv_small_1k.db                           p10 +16
+   rise log__loghub-16k                          p11 +16
+   rise loghub_all.log                           p10 +16 p12 +16 p7 +16
+   rise ooffice                                  p10 +16
+   rise owid_co2.db                              p10 +64 p11 +32 p12 +16 p8 +32 p9 +32
+   rise owid_co2.uncompressed.feather            p11 +16 p7 +48 p9 +16
+   rise owid_energy.snappy_v2_nodict.parquet     p9 +16
+   rise p07_ectl_search_loupe@2x.giflib.gif      p10 +16 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise pdf_337e58bc_digital_govt_architecture_2 p7 +16 p8 +16
+   rise pdf_4c38192a_hold_highway.7.ttf          p9 +16
+   rise real_devstral_vblk0.gguf                 p10 +16 p11 +16 p7 +32
+   rise sys_69071005_AppleGothic.ttf.ttf         p11 +32
+   rise tar__canterbury                          p10 +32 p11 +16 p12 +32 p7 +32 p9 +16
+   rise users_noindex_16k.db                     p10 +32 p11 +16 p12 +16 p7 +16 p9 +16
+   rise webster                                  p11 +16 p12 +64 p8 +32
+   rise weights__bf16-10mb                       p12 +16 p9 +16
+p4j-r10-b0 vs p4j-r9: cells 180, rss change KiB min -144 max 64, cells >= +16 KiB: 27, cells <= -16 KiB: 56
+   preset maxima (KiB): p7 -48, p8 -48, p9 +16, p10 -64, p11 +0, p12 +48
+   per-cell histogram (KiB: cells): -144: 1, -128: 1, -96: 1, -64: 3, -48: 6, -32: 16, -16: 28, +0: 97, +16: 19, +32: 6, +48: 1, +64: 1
+   rise SRR835775.fastq                          p7 +16 p8 +32
+   rise akiyo_cif.y4m                            p10 +32 p7 +16 p8 +32 p9 +64
+   rise container__kennedy-xls                   p10 +16
+   rise csv__energy-130col-16k                   p10 +16
+   rise exe__ooffice-x86                         p11 +16 p12 +16
+   rise kv_small_1k.db                           p10 +16
+   rise log__loghub-16k                          p11 +16
+   rise ooffice                                  p10 +16
+   rise owid_co2.db                              p8 +16 p9 +32
+   rise owid_co2.uncompressed.feather            p7 +16 p8 +16 p9 +16
+   rise owid_energy.snappy_v2_nodict.parquet     p12 +32
+   rise pdf_4c38192a_hold_highway.7.ttf          p9 +16
+   rise sys_69071005_AppleGothic.ttf.ttf         p9 +16
+   rise tar__canterbury                          p11 +16 p7 +16 p8 +32
+   rise users_noindex_16k.db                     p11 +16
+   rise webster                                  p12 +48 p9 +16
+== max over runs
+p4j-r10 vs p4j-r9: cells 180, rss change KiB min -80 max 64, cells >= +16 KiB: 62, cells <= -16 KiB: 40
+   preset maxima (KiB): p7 +0, p8 -32, p9 -16, p10 +16, p11 -64, p12 +32
+p4j-r10-b0 vs p4j-r9: cells 180, rss change KiB min -96 max 32, cells >= +16 KiB: 26, cells <= -16 KiB: 54
+   preset maxima (KiB): p7 +0, p8 -16, p9 +16, p10 +16, p11 -48, p12 +16
