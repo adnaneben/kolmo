@@ -3717,3 +3717,41 @@ code: dc-deep (probes-dc/deeppatch.py's block occurs twice since lane BF's depth
 (verify-r7-review/verify.sh does not rename BF's b4_forward_col_counted, so the link fails). Round 8 ran them with
 ef762266 as base; probes-hw/proofs_ef_hw.sh does the same: deep 12/12 runs on the deep path, columns exact; sa_en quick
 17,158 sorts and big 3 sorts, 0 failures. Both scripts need a fix for R8+ base trees (integrator).
+
+## Lane DQ, 2026-12-26 (round 9): measured facts for owner decisions 1, 9, 10 and 2/3 (no codec change)
+
+CLAUDE 2026-12-26 (lane DQ). Facts only: no codec file changed (pjm.c, frame.c, sort.c, inverse.c, headers untouched).
+Everything is in `probes-dq/`: `mkprobe.py` applies the probe switches (DQ_HT, DQ_HT_FLOOR, DQ_FS, DQ_NF; all under
+`#ifdef`) to a SCRATCH copy of p4j-r8's tree, `mkdq.sh` builds the bench command line and pjcyc from it. With no switch
+the patched tree's `__text` is byte-identical to bench/bin/p4j-r8 (otool -t). Report: lanes/DQ.md.
+
+1. **Decision 9 (head tree), item 1.** `htfacts.c` (offline): head decisions = sum of run-head count x leaf depth per
+   encoder segment of the 33 mkbwt strings; reproduces DR's 113,073,641 runs and 716.5 M decisions. The optimal
+   alphabetic tree (Garsia and Wachs 1977 = Hu and Tucker 1971) on today's floored weights: -1.391% decisions on the 29
+   files' strings (-1.375% weighted by fast's model decode cycles); without floor / floor 16: -1.50% (-1.498% /
+   -1.496% weighted). **Plan threshold -1.5% weighted: not met.** Depth cap 21 is free (deepest optimal leaf 13).
+   Probe DQ_HT (pjcyc, 33 strings): bytes -0.027% to -0.040% on every preset; fast model instructions -0.89% encode,
+   -1.06% decode (floor 16: -1.22% decode).
+   Paired cycles (htpair.c, 33 strings, both orders, true A/A): fast model decode -1.00% / -0.78% (A/A -0.52%), encode
+   -0.85% / -0.56% (A/A -0.02%); 30 files whole codec (bytes30.py): lite -0.040%, mix -0.045%, fast -0.031%.
+2. **Decision 1 for fast (FS), item 2.** Probe DQ_FS: fast splits where lane L keeps one block, lite's guard splits
+   and lane L's mean is in [LO, HI). 158 candidate inputs (tune/held/oos/ho, GT's, host): every forced frame decodes
+   with p4j-r8. No band separates webster (mean 4.95: +3.41% bytes, encode -7.6%) from tune's worst violator
+   (pf_b_text_40M, 4.95: +3.48%, -3.0%); band [4.90, 5.00): 0 violations on the checks, 2 on tune. On the 30 files
+   only webster changes: fast +221,896 B (+0.29%), 0.20% above bzip3 -b 128; fast's 1T encoder maximum becomes akiyo
+   (177.9 MiB). Host rand_zero_40M: one block costs 6.44 Gc to encode vs 0.19 Gc split.
+3. **Decisions 2/3 (NF), item 3.** Model term of fusing is positive (links loop slower than the column loop: fast
+   +2.3% / +3.6%, mix +7.3% / +7.6%, A/A under 0.1%). Devstral forced fused at 1T: decoder max RSS 125.93 -> 129.29 MB
+   (fast), 125.11 -> 128.60 MB (mix): +3.4 MB, not +5.5; decode cycles +0.5% (fast), +2.3% (mix).
+4. **Decision 10 (SG), item 4.** PJM_SEG_BYTES 512 KiB / 1 MiB / 2 MiB (one -D on the untouched tree): bytes on the
+   30 files lite +0.048 / +0.038 / +0.008%, mix -0.017 / -0.014 / -0.025%, fast +0.043 / +0.034 / +0.012%; every
+   preset stays ahead of its rival. 4T (two sessions, both orders): walls -7% to -14% encode and -15% to -29% decode
+   (fast and mix); preset maxima unchanged; per-file 4T peaks of files below 32 MiB rise up to +6.6 MiB (512 KiB),
+   +6.5 (1 MiB), +3.0 (2 MiB). 1T (bench.py, both orders): 1 MiB fast decode -2.0% / -1.9%, encode -1.3% / -0.7%.
+5. **Final.** bench/bin/p4j-dq (5a865277...) has p4j-r8's `__text`; panel_cmp p4j-r8 vs p4j-dq, policies 7-12,
+   threads 1 and 4: ALL SAME, 360 cases. Rows bench/rows-p4j-dq.tsv (+ -rev), pw-p4j-dq-T4.tsv (+ -rev). Item 5 (BK)
+   not done.
+
+[CLAUDE 2026-12-27 (lane R9): folded in from `claude/p4j-dq` e09a9711 at integration; facts only, nothing merged (no codec
+file changed; bench/bin/p4j-dq has text identical to p4j-r8). The files this section names (probes-dq/) are on that
+branch only.]

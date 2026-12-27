@@ -8,14 +8,14 @@
 # 39). Every step waits for the quiet-window log to end in " end " and for bench/locks/quiet-request to be absent.
 # One log per step in probes-r9/logs/proofs/; summary.txt has every step's rc.
 #   bash probes-r9/proofs_r9.sh [CHAIN...]      chains: one two three (default all three, in parallel)
+#   (chains balanced by lane HW's step times: fd-r6fix alone took 2.6 h, fd-sets 1.5 h, walkdiff 45 min)
 #   one    build.sh equiv suite ttest heap damage; model/test.sh; build.sh cli CLI_NAMES=r9 and its text against
-#          bench/bin/p4j-r9; panel_builds -scalar -x86 -x86-scalar; fncmp of every function against p4j-r8; TSan at
-#          4, 8 and 16 threads (probes-r9/tsan_r9.sh)
-#   two    panel_cmp p4j-r8 -> p4j-r9, policies 7-12, threads 1 2 3 4 8 16 (1,080 cases: frames identical, both
-#          decoders exact at each thread count); verify-r7f's fdiff7.py (scratch copy) NEW p4j-r9 BASE p4j-r8: diffgen
-#          0-399, vgen, oos, own6, own7, host; R6FIX's tune/held/oos/ho, xgen; old frames (p4j-r4g, p4j-sf) decoded
-#          by p4j-r9 at 1-16 threads (probes-r9/olddec.sh)
-#   three  lane GT's gtdiff.py (446 guard inputs); lane D1/DC's links checks (pjtest_links, lcpanel 1T/4T, linkdiff),
+#          bench/bin/p4j-r9; panel_builds -scalar -x86 -x86-scalar; fncmp of every function against p4j-r8;
+#          verify-r7f's fdiff7.py (scratch copy) NEW p4j-r9 BASE p4j-r8: diffgen 0-399, vgen, oos, own6, own7, host
+#   two    the same fdiff7.py on R6FIX's tune/held/oos/ho, xgen; old frames (p4j-r4g, p4j-sf) decoded by p4j-r9 at
+#          1-16 threads (probes-r9/olddec.sh)
+#   three  panel_cmp p4j-r8 -> p4j-r9, policies 7-12, threads 1 2 3 4 8 16 (1,080 cases: frames identical, both
+#          decoders exact at each thread count); TSan at 4, 8 and 16 threads (probes-r9/tsan_r9.sh); lane GT's gtdiff.py (446 guard inputs); lane D1/DC's links checks (pjtest_links, lcpanel 1T/4T, linkdiff),
 #          DW's walkdiff -O2, DC's deep.sh (probes-dc/deeppatch.py fixed by R9 for R8+ base trees); BF_CHECK over the
 #          panel; the R7 review tests (verify-r7-review/verify.sh from claude/p4j-r7-review, with R9's fix for R8+
 #          base trees: lane BF's b4_forward_col_counted is renamed in the base sort.o too)
@@ -52,18 +52,18 @@ chain_one() {
   step "$L/cli-text.log" sh -c "TMPDIR='$S' sh '$H/probes-r6/textcmp.sh' '$W/build/p4j/p4j-r9' '$NEW'; shasum -a 256 '$W/build/p4j/p4j-r9' '$NEW'"
   step "$L/panel_builds.log" sh "$H/panel_builds.sh" "$W/build/p4j/p4j-r9" "$S/pb" "$FILES" -- "$W/build/p4j/p4j-r9-scalar" "$W/build/p4j/p4j-r9-x86" "$W/build/p4j/p4j-r9-x86-scalar"
   step "$L/fncmp-all.log" python3 -I "$H/probes-r7/fncmp_np.py" "$BASE" "$NEW"
-  step "$L/tsan.log" env TMP_T=$S/tsan sh "$H/probes-r9/tsan_r9.sh" "$L/tsan.out"
-}
-chain_two() {
-  step "$L/panel_cmp.log" env POLICIES="7 8 9 10 11 12" THREADS="1 2 3 4 8 16" sh "$H/panel_cmp.sh" "$BASE" "$NEW" "$S/pc" "$FILES"
   step "$L/fd-sets.log" env NEW=$NEW BASE=$BASE TMP=$S/fd ENC="1 4" DEC="1 4" JOBS=1 \
       python3 -I "$VF" "$L/fd-sets.tsv" diffgen:0-399 vgen oos own6 own7 host
+}
+chain_two() {
   step "$L/fd-r6fix.log" env NEW=$NEW BASE=$BASE TMP=$S/fd6 ENC="1 4" DEC="1 4" JOBS=1 \
       python3 -I "$VF" "$L/fd-r6fix.tsv" r6fix:tune r6fix:held r6fix:oos r6fix:ho xgen
   step "$L/olddec.log" sh "$H/probes-r9/olddec.sh" "$NEW" "$S/olddec" "$FILES" "$B/p4j-r4g" "$B/p4j-sf"
 }
 chain_three() {
   basetree
+  step "$L/panel_cmp.log" env POLICIES="7 8 9 10 11 12" THREADS="1 2 3 4 8 16" sh "$H/panel_cmp.sh" "$BASE" "$NEW" "$S/pc" "$FILES"
+  step "$L/tsan.log" env TMP_T=$S/tsan sh "$H/probes-r9/tsan_r9.sh" "$L/tsan.out"
   step "$L/gt-build.log" sh "$H/probes-r6fix/build_probe.sh" probes-gt/gtcheck.c "$S/gtcheck"
   step "$L/gt-gtdiff.log" env NEW=$NEW PROBE=$S/gtcheck JOBS=1 TMP=$S/gtdiff python3 -I "$H/probes-gt/gtdiff.py" "$L/gt-gtdiff.tsv" tune held oos ho x host
   step "$L/dc-pjlinks.log" sh -c "nice -n 10 sh '$H/probes-d1/build.sh' pjtest '$S/pjt' && sh '$H/probes-d1/pjtest_links.sh' '$S/pjt' '$BWT' '$S/pjlinks'; r=\$?; for f in '$S'/pjlinks/*.log; do echo \"\$(basename \$f .log): \$(tail -n 1 \$f)\"; done; exit \$r"
