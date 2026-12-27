@@ -1,0 +1,7 @@
+start 2026-12-27T03:58:32Z load { 5.12 4.63 4.49 }: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_056ca711-e51-5/research/native59/phase4j/probes-dc/deep.sh /private/tmp/claude-501/s/022577916842/scratchpad/r9/proofs/basetree/research/native59/phase4j/model/pjm.c /private/tmp/claude-501/s/022577916842/scratchpad/r9/proofs/deep
+duplicate symbol '_pjm_enc_tx_counted' in:
+    /private/var/folders/49/878pnk_s2zndt7qccsbx8fs80000gn/T/dcpair.WlsD6d/pairB.o
+    /private/var/folders/49/878pnk_s2zndt7qccsbx8fs80000gn/T/dcpair.WlsD6d/pairA.o
+ld: 1 duplicate symbols
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+rc=1 end 2026-12-27T03:58:36Z load { 5.03 4.62 4.48 }

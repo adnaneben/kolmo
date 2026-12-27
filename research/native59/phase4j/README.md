@@ -555,3 +555,27 @@ encode against codec 18 (F2-30) is a tie, -0.47% and -0.23% in the two orders, n
 **Peaks.** These are image pages, not data. 1T preset maxima of ru_maxrss are +16 KiB over the base rebuilt the same
 day on every encoder policy (-16..+16 KiB on the decoder), and cells range from -32 to +64 KiB. This is decision 8,
 left to the owner. The official numbers come from the quiet session that follows this lane.
+
+## Round 9 merged: lane HW (the fast column decoder's own head walk); BW, IK and IP recorded; DQ's facts (lane R9)
+
+CLAUDE 2026-12-27 (lane R9). Report `.../native-perf-20261217/lanes/R9.md`. Change record `CHANGES.md`, sections
+"Lane BW", "Lane IK", "Lane IP", "Lane HW", "Lane DQ" and "Lane R9".
+
+**What was merged.** Start `claude/p4j-r8` (8e55f739). HW is merged (one merge commit). BW stopped at step 0, IK and
+its successor IP at step 1, and none of them changed a codec file, so they are recorded, not merged. DQ measured
+facts for the owner's decisions 1, 9, 10 and 2/3 and changed no codec file.
+
+**Frames and code.** No new frame or stream version: frames are byte-identical to p4j-r8 for policies 7-12 at 1, 2,
+3, 4, 8 and 16 threads, and on every differential set. The machine code differs from p4j-r8 in exactly HW's three
+functions: dec_fast, dec_fast_lc and dec_fast_lp. Every encoder is p4j-r8's.
+
+**Speed.** Development rows, not timing (two sessions in opposite orders, with an A/A arm). Fast's model decode on the
+33 strings: column -2.14%, plain links -2.52%, compact links -1.35%. Whole codec, fast decode: -1.46% at one thread,
+-1.22% at four. Lite and mix decode and every encoder are unchanged.
+
+**Against the rivals.** Fast against codec 18 at one thread, 29 files: decode -0.92% (a narrow win, from a tie),
+encode +1.51% (lost). 30 files: encode -5.54%, decode -6.37%, size -1.13%. The official numbers come from the quiet
+session that follows this lane.
+
+**Peaks.** No 1T preset maximum of ru_maxrss rises against the base rebuilt the same day. Single files rise by one or
+two 16 KiB image pages; every rise is listed in lanes/R9.md (decision 8).

@@ -12,7 +12,9 @@ out=$1; a=$2; b=$3
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/dcpair.XXXXXX")
 for p in A B; do
   : > "$tmp/rename_$p.h"
-  for s in pjm_bound pjm_dec pjm_dec_links pjm_dec_t pjm_enc pjm_enc_ex pjm_enc_preset pjm_enc_t pjm_enc_tx pjm_enc_ws pjm_segments pjm_state_bytes; do
+  # CLAUDE 2026-12-27 (lane R9): pjm_enc_tx_counted added (lane BF's extern, round 8): without it two copies of a
+  # pjm.c from claude/p4j-r8 on both define it and the link fails (deep.sh on the R8 base tree, R9's proofs).
+  for s in pjm_bound pjm_dec pjm_dec_links pjm_dec_t pjm_enc pjm_enc_ex pjm_enc_preset pjm_enc_t pjm_enc_tx pjm_enc_tx_counted pjm_enc_ws pjm_segments pjm_state_bytes; do
     echo "#define $s ${p}_$s" >> "$tmp/rename_$p.h"
   done
 done

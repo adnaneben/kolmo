@@ -3755,3 +3755,58 @@ the patched tree's `__text` is byte-identical to bench/bin/p4j-r8 (otool -t). Re
 [CLAUDE 2026-12-27 (lane R9): folded in from `claude/p4j-dq` e09a9711 at integration; facts only, nothing merged (no codec
 file changed; bench/bin/p4j-dq has text identical to p4j-r8). The files this section names (probes-dq/) are on that
 branch only.]
+
+## Lane R9, 2026-12-27: round-9 integration (HW merged; BW, IK, IP recorded; DQ facts folded; same frames)
+
+CLAUDE 2026-12-27 (lane R9): plan/ROUND9.md section 5 and the round's task. Report lanes/R9.md, probes and logs in
+probes-r9/.
+
+**Base and merges.** Base `claude/p4j-r8` 8e55f739. Plan order BW, IK (IP), HW. BW (claude/p4j-bw 849ca37d) stopped
+at step 0, IK and its successor IP (claude/p4j-ik 48f56206) at step 1: no codec change, so recorded, not merged; their
+CHANGES sections are folded in above (6db95847, 4e59bd26). HW (claude/p4j-hw 948d8e4e) merged in c3a99194; only
+CHANGES.md conflicted (both sides kept, HW's section verbatim). DQ (claude/p4j-dq e09a9711) changes no codec: its
+section is folded in, nothing merged.
+
+1. **Merge checked.**
+   - model/pjm.c (311 lines) and model/DESIGN.md (20 lines) equal HW's own diff (probes-r8/hunkcmp.sh); after the
+     merge `git diff claude/p4j-hw HEAD` shows CHANGES.md only.
+   - Machine code (probes-r9/fnsteps.sh): p4j-r8 -> p4j-r9 differ in dec_fast, dec_fast_lc and dec_fast_lp only (148
+     of 151 functions identical); p4j-hw -> p4j-r9 text identical; p4j-bw, p4j-dq and the base rebuilt today
+     (p4j-r9-b0) are text identical to p4j-r8.
+2. **HW's headline on the integrated tree** (probes-r9/headline_hw.sh, lane DC's pjlpair, 33 strings, both orders and
+   A/A): fast model decode, column -2.14% (A/A +0.09%), plain links -2.52% (A/A +0.58%), compact links -1.35% (A/A
+   -0.19%). HW's own gate read -1.70 / -1.73 / -1.41%.
+3. **Stacking** (development rows, not timing; two sessions in opposite orders with an A/A arm each):
+   - 1T decode (base, HW alone, integrated): fast -1.33% (HW alone) and -1.46% (integrated; -1.73 / -1.19 by session),
+     A/A -0.17%; mix -0.19%; lite +0.01%. Kept.
+   - 1T encode (IK's table): lite +0.01%, mix -0.03%, fast -0.11%; A/A +0.02 / +0.05 / +0.04%: no lane changed an
+     encoder.
+   - 4T encode (base, BW, IK, BW+IK): the four arms carry the base's machine code; all within the A/A arm (+0.35%).
+     Kept. 4T fast decode -1.22% (A/A +0.68%).
+   - No stack is worse than its best single lane by 0.3% or more.
+4. **Against the rivals (development).** F1-29 decode (fast vs codec 18, 1T, 29 files) moves from tie to won:
+   -0.92% (-0.85 / -1.00), under both the in-session and section 1's fixed bar. F1-29 encode stays lost (+1.51%), F2-30
+   encode stays a tie (-0.58%), F4 encode stays lost (+10.20%). The official numbers come from the quiet session.
+5. **Proofs.** panel_cmp p4j-r8 -> p4j-r9 at policies 7-12 and threads 1, 2, 3, 4, 8, 16: ALL SAME, 1,080 cases;
+   TSan at 4, 8, 16 threads: 48 cases, 0 failures, 0 warnings; equiv's pinned totals; frames verifiers (R7F sets 3,624
+   rows, R6FIX sets, GT's 446 guard inputs) all same; links, walk, deep-tree and BF checks; R7 review tests. Bytes
+   changed: 0.
+6. **Peaks** (decision 8, every rise reported in lanes/R9.md section 6). Against the base rebuilt the same day, no 1T
+   preset maximum of ru_maxrss rises (decoder or encoder, min of 3 runs); single cells rise by one or two 16 KiB pages,
+   mostly in code HW did not touch. Against the long-used p4j-r8 every 1T preset maximum reads +16 KiB, but so does the
+   rebuilt base with p4j-r8's text: freshly linked image pages, not code. 4T cells move by -64..+96 KiB both ways, as
+   the base's own two builds do.
+7. **Record fixes (R8).** README and CHANGES "Lane R8" and lanes/R8.md: N1 (5 more functions differ in layout only),
+   R8-measure's corrections (fast 1T decode -1.49%, 4T lite encode -1.50%, F2-30 encode a tie).
+8. **Harness fixes for base trees from claude/p4j-r8 on** (HW's items): probes-dc/deeppatch.py matches inside
+   choose_depths() only; probes-dc/mkpair.sh renames pjm_enc_tx_counted too; verify-r7-review/verify.sh needs
+   b4_forward_col_counted renamed in the base's sort.o (a patch file, probes-r9/verify-r7-review-r8base.patch, applied
+   to a scratch copy; the review branch is not this lane's).
+
+| file | change |
+|---|---|
+| CHANGES.md | BW, IK, IP and DQ sections folded in; HW's section by the merge; R8 record notes; this section |
+| README.md | R8 record notes; "Round 9 merged" |
+| model/pjm.c, model/DESIGN.md | lane HW's, by the merge |
+| probes-dc/deeppatch.py, probes-dc/mkpair.sh | harness fixes for R8+ base trees (CLAUDE 2026-12-27 (lane R9) comments) |
+| `probes-r9/` (new) | mkstage.sh, fnsteps.sh, mkjson.py, headline_hw.sh, stack_chain.sh, stack_r9.py, pw_r9.py, peaks_r9.sh, olddec.sh, tsan_r9.sh, proofs_r9.sh, deep_r9.sh, verify-r7-review-r8base.patch, logs/ |
