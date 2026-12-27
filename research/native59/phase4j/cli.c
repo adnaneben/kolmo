@@ -19,12 +19,23 @@ static size_t kw_cap(size_t n) { return b4_bound(n); }
 #ifndef P4J_CLI_POLICY
 #define P4J_CLI_POLICY B4_P4J
 #endif
-static size_t kw_enc(const uint8_t *x, size_t n, uint8_t *y, size_t cap, int threads) {
+/* CLAUDE 2026-12-27 (lane SC): the policy choice of kw_enc(), now shared with kw_enc_crc() (same rule) */
+static int kw_policy(void) {
     int policy = kw_env_int("KW_POLICY", P4J_CLI_POLICY);
     /* CLAUDE 2026-12-17 (lane E): KW_POLICY=8..12 selects the PJM column coder (B4_PJM_LITE .. B4_PJM_AUTO, P4J2
      * frames); p4j-e is built with -DP4J_CLI_POLICY=B4_PJM_MIX. Was: policy > B4_P4J fell back to the default. */
     if (policy < B4_SMALL || policy > B4_PJM_AUTO) policy = P4J_CLI_POLICY;
-    return b4_pack(x, n, y, cap, policy, threads);
+    return policy;
+}
+/* CLAUDE 2026-12-27 (lane SC): unused since lane SC (kw_enc_crc() below); kept for kwrap.h's contract. Its policy lines
+ * moved to kw_policy(), unchanged. */
+__attribute__((unused)) static size_t kw_enc(const uint8_t *x, size_t n, uint8_t *y, size_t cap, int threads) {
+    return b4_pack(x, n, y, cap, kw_policy(), threads);
+}
+/* CLAUDE 2026-12-27 (lane SC): the shell's encoder (kwrap_p4j.h kw_compress()): kw_enc() that also extends the shell's
+ * CRC from the frame's own CRC pass (frame.h b4_pack_crc()); the same frame bytes */
+static size_t kw_enc_crc(const uint8_t *x, size_t n, uint8_t *y, size_t cap, int threads, uint32_t *crc) {
+    return b4_pack_crc(x, n, y, cap, kw_policy(), threads, crc);
 }
 /* CLAUDE 2026-12-24 (lane U): unused since kwrap_p4j.h (kw_dec_rel() below); kept for kwrap.h's contract */
 __attribute__((unused)) static int kw_dec(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads) {
@@ -32,7 +43,14 @@ __attribute__((unused)) static int kw_dec(const uint8_t *y, size_t z, uint8_t *x
 }
 /* CLAUDE 2026-12-24 (lane U): the shell's decoder (kwrap_p4j.h): b4_unpack_ex() releases the compressed segment after
  * phase 1 (frame.c); same output bytes as kw_dec() */
-static int kw_dec_rel(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads, void (*release)(void *),
-                      void *ctx) {
+/* CLAUDE 2026-12-27 (lane SC): unused since lane SC (kw_dec_rel_crc() below); kept for the lane-U contract */
+__attribute__((unused)) static int kw_dec_rel(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads,
+                                              void (*release)(void *), void *ctx) {
     return b4_unpack_ex(y, z, x, n, threads, SIZE_MAX, release, ctx);
+}
+/* CLAUDE 2026-12-27 (lane SC): the shell's decoder (kwrap_p4j.h kw_decompress()): kw_dec_rel() that also extends the
+ * shell's CRC from the pass that checks the frame's CRC (frame.h b4_unpack_crc()); the same output bytes */
+static int kw_dec_rel_crc(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads, void (*release)(void *),
+                          void *ctx, uint32_t *crc) {
+    return b4_unpack_crc(y, z, x, n, threads, SIZE_MAX, release, ctx, crc);
 }

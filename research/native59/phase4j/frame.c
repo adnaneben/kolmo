@@ -2298,6 +2298,51 @@ static void *crc_main(void *arg) {
     c->raw=p4j_crc_raw(c->src,c->n);
     return NULL;
 }
+/* CLAUDE 2026-12-27 (lane SC): ONE CRC PASS SHARED BY THE FRAME AND THE SHELL (plan/ROUND10.md, lane SC). The frame's
+ * check word is crc32c(check(header, entries, payloads), input), and the command-line shell (kwrap_p4j.h) then put
+ * crc32c(0, input) in its container: two passes over the same n bytes (the shell's is one dependent chain of the CRC
+ * instruction, 0.375 cycles per byte, probes-sc/sc0.c). Both values follow from the input's raw register r(0, input)
+ * (crc.h p4j_crc_raw()) by crc.h p4j_crc32c_cat() (the combination step of zlib's crc32_combine(), Mark Adler; about
+ * 1 us per call here):
+ *     frame word  = p4j_crc32c_cat(check(...), raw, n)   (the identity lane P's crc_par path has used since round 4)
+ *     shell value = p4j_crc32c_cat(prev, raw, n)          (prev = the shell's CRC of the bytes before this segment, 0
+ *                                                          for the first: the CRC-32C of everything so far)
+ * so one pass gives both. Only b4_pack_crc() and b4_unpack_crc() (below) ask for the shell value; they point sc_enc /
+ * sc_dec (per thread, so concurrent callers do not mix) at their ScCrc for the duration of one b4_pack() /
+ * b4_unpack_ex() call, and the check-word statements (pack_j(), pack_limited(), b4_unpack_ex()) call sc_word() /
+ * sc_verify(). With the pointer NULL (every other caller: b4_pack(), b4_unpack*(), the tests, the self-check)
+ * sc_word() and sc_verify() compute exactly what those statements computed before. Below SC_MIN (64 KiB, crc.h's
+ * P4J_CRC_MIN, also in builds without the CRC instruction) the pass is short and the two combinations are not worth
+ * it: today's statement runs and the wrapper computes the shell value with a second pass, as the shell did. The
+ * frame's bytes never change: the word is the same value either way. */
+enum { SC_MIN=1<<16 };
+typedef struct { uint32_t crc; int have; } ScCrc;
+static _Thread_local ScCrc *sc_enc,*sc_dec;
+/* CLAUDE 2026-12-27 (lane SC): the frame's check word crc32c(h, src[0..n)); `raw` is the CRC thread's r(0, src) when
+ * it ran (pack_j()'s crc_par), else NULL. Was, in the callers: crc_par ? p4j_crc32c_cat(h, raw, n) :
+ * p4j_crc32c(h, src, n) (pack_j()), p4j_crc32c(h, src, n) (pack_limited()). */
+static uint32_t sc_word(uint32_t h,const uint8_t *src,size_t n,const uint32_t *raw) {
+    if(sc_enc && n>=SC_MIN) {
+        uint32_t r=raw?*raw:p4j_crc_raw(src,n);
+        sc_enc->crc=p4j_crc32c_cat(sc_enc->crc,r,n);
+        sc_enc->have=1;
+        return p4j_crc32c_cat(h,r,n);
+    }
+    return raw?p4j_crc32c_cat(h,*raw,n):p4j_crc32c(h,src,n);
+}
+/* CLAUDE 2026-12-27 (lane SC): b4_unpack_ex()'s last check, 0 when want == crc32c(h, out[0..n)), else -1; with sc_dec
+ * set (n >= SC_MIN) the same pass also gives the shell value. Was, in b4_unpack_ex():
+ * want==p4j_crc32c(h,out,n)?0:-1. */
+static int sc_verify(uint32_t want,uint32_t h,const uint8_t *out,size_t n) {
+    if(sc_dec && n>=SC_MIN) {
+        uint32_t r=p4j_crc_raw(out,n);
+        if(want!=p4j_crc32c_cat(h,r,n)) return -1;
+        sc_dec->crc=p4j_crc32c_cat(sc_dec->crc,r,n);
+        sc_dec->have=1;
+        return 0;
+    }
+    return want==p4j_crc32c(h,out,n)?0:-1;
+}
 /* CLAUDE 2026-12-24 (lane T): `seq` added: 1 when the blocks are coded one after another on the calling thread (T2b
  * above). pack_limited() passes j_seq(). */
 static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int threads,size_t budget,size_t need,
@@ -2399,8 +2444,11 @@ static size_t pack_j(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int thr
     }
     P4J_PROF_IN(PS_CRC);
     /* CLAUDE 2026-12-18 (lane P): P6: with the CRC thread, only the combination is left here */
-    if(crc_par) write32(out+12,p4j_crc32c_cat(check(out,z),crc.raw,n));
-    else write32(out+12,p4j_crc32c(check(out,z),src,n)); /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
+    /* CLAUDE 2026-12-27 (lane SC): sc_word() (above), the same word; with b4_pack_crc() the same pass (or the CRC
+     * thread's raw) also gives the shell's value. Was:
+     *     if(crc_par) write32(out+12,p4j_crc32c_cat(check(out,z),crc.raw,n));
+     *     else write32(out+12,p4j_crc32c(check(out,z),src,n)); [lane L: p4j_crc32c(); was kolmo_crc32c()] */
+    write32(out+12,sc_word(check(out,z),src,n,crc_par?&crc.raw:NULL));
     P4J_PROF_OUT();
     return z;
 }
@@ -2437,7 +2485,9 @@ static size_t pack_limited(const uint8_t *src,size_t n,uint8_t *out,size_t cap,i
         z+=b->z;
     }
     fz_free(tmp,n?n:1);
-    write32(out+12,p4j_crc32c(check(out,z),src,n)); /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
+    /* CLAUDE 2026-12-27 (lane SC): sc_word(), the same word (see pack_j()). Was:
+     *     write32(out+12,p4j_crc32c(check(out,z),src,n)); [lane L: p4j_crc32c(); was kolmo_crc32c()] */
+    write32(out+12,sc_word(check(out,z),src,n,NULL));
     return z;
 }
 /* CLAUDE 2026-12-17 (lane F): ENCODER SELF-CHECK, a debug option. Built with -DP4J_SELFCHECK, every frame that
@@ -2862,5 +2912,32 @@ int b4_unpack_ex(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,s
         if(!esc) return -1;
     }
     /* CLAUDE 2026-12-18 (lane L): p4j_crc32c() (crc.h), same value; was kolmo_crc32c() */
-    return want==p4j_crc32c(release?head:check(src,z),out,n)?0:-1;
+    /* CLAUDE 2026-12-27 (lane SC): sc_verify() (before pack_j()), the same verdict; with b4_unpack_crc() the same
+     * pass also gives the shell's value. Was: return want==p4j_crc32c(release?head:check(src,z),out,n)?0:-1; */
+    return sc_verify(want,release?head:check(src,z),out,n);
+}
+/* CLAUDE 2026-12-27 (lane SC): b4_pack() that also returns the shell's CRC (frame.h). *crc holds the CRC-32C of the
+ * bytes the caller has seen before src (0 to start); when the frame is written (z > 0) it becomes the CRC-32C of
+ * those bytes followed by src[0..n), from the frame's own pass (sc_word()) or, below SC_MIN, from a second pass;
+ * otherwise it is left as it was. The frame is b4_pack()'s, byte for byte. */
+size_t b4_pack_crc(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads,uint32_t *crc) {
+    ScCrc s={.crc=*crc,.have=0};
+    sc_enc=&s;
+    size_t z=b4_pack(src,n,out,cap,policy,threads);
+    sc_enc=NULL;
+    if(z) *crc=s.have?s.crc:p4j_crc32c(*crc,src,n);
+    return z;
+}
+/* CLAUDE 2026-12-27 (lane SC): b4_unpack_ex() that also returns the shell's CRC (frame.h): on success (0) *crc
+ * becomes the CRC-32C of the bytes before (its value on entry) followed by out[0..n), from the pass that checked the
+ * frame (sc_verify()) or, below SC_MIN, from a second pass; otherwise it is left as it was. Same output, return value
+ * and release() call as b4_unpack_ex(). */
+int b4_unpack_crc(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget,
+                  void (*release)(void *),void *ctx,uint32_t *crc) {
+    ScCrc s={.crc=*crc,.have=0};
+    sc_dec=&s;
+    int r=b4_unpack_ex(src,z,out,n,threads,budget,release,ctx);
+    sc_dec=NULL;
+    if(!r) *crc=s.have?s.crc:p4j_crc32c(*crc,out,n);
+    return r;
 }

@@ -53,6 +53,16 @@ int b4_unpack(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads);
  * validation and the budget, and the decoder never reads src after it.] */
 int b4_unpack_ex(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget,
                  void (*release)(void *),void *ctx);
+/* CLAUDE 2026-12-27 (lane SC): the frame's CRC pass shared with the caller's own CRC (frame.c, sc_word()). Both take
+ * *crc = the CRC-32C (Castagnoli, kolmo_crc32c()'s value) of the bytes the caller has handled before this call, 0 to
+ * start, and on success replace it with the CRC-32C of those bytes followed by the n input bytes (b4_pack_crc(),
+ * success: a frame was written, z > 0) or the n output bytes (b4_unpack_crc(), success: 0); on failure *crc is
+ * unchanged. The frame, the output, the return values and the release() call are b4_pack()'s and b4_unpack_ex()'s.
+ * From 64 KiB on the value comes from the pass that computes (or checks) the frame's own CRC word, so the caller
+ * need not read the bytes a second time (kwrap_p4j.h's container CRC). */
+size_t b4_pack_crc(const uint8_t *src,size_t n,uint8_t *out,size_t cap,int policy,int threads,uint32_t *crc);
+int b4_unpack_crc(const uint8_t *src,size_t z,uint8_t *out,size_t n,int threads,size_t budget,
+                  void (*release)(void *),void *ctx,uint32_t *crc);
 /* CLAUDE 2026-12-17 (lane F): P4J frames whose run-coded streams hold a run of 2^23-1 bytes or more are written
  * as version 3 (P4J1 layout, policy B4_P4J) or 4 (P4J2 layout, policies 8-12) with the run coder's long-run
  * escape (FORMAT.md, "Long runs"); every other frame keeps version 1 or 2 and its bytes. The decoder reads all

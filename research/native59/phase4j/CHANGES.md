@@ -3810,3 +3810,58 @@ section is folded in, nothing merged.
 | model/pjm.c, model/DESIGN.md | lane HW's, by the merge |
 | probes-dc/deeppatch.py, probes-dc/mkpair.sh | harness fixes for R8+ base trees (CLAUDE 2026-12-27 (lane R9) comments) |
 | `probes-r9/` (new) | mkstage.sh, fnsteps.sh, mkjson.py, headline_hw.sh, stack_chain.sh, stack_r9.py, pw_r9.py, peaks_r9.sh, olddec.sh, tsan_r9.sh, proofs_r9.sh, deep_r9.sh, verify-r7-review-r8base.patch, logs/ |
+## Lane SC, 2026-12-27 (round 10): one CRC pass shared by the frame and the shell (same frames, same KWB1 files)
+
+CLAUDE 2026-12-27 (lane SC): plan/ROUND10.md section 3 "Lane SC". Report lanes/SC.md; probes and logs in probes-sc/.
+
+**What and why.** phase4j's program read the same bytes twice for CRC-32C in each direction: the frame's check word
+(`crc32c(check(header, entries, payloads), input)`, crc.h's three-stream pass, 0.127 c/B) and then the shell's
+container CRC (kwrap_p4j.h `kw_crc32c()`, one dependent chain of the CRC instruction, 0.375 c/B; probes-sc/sc0.c on
+cold buffers). Both values follow from one raw register r(0, input) by CRC-32C's linearity (crc.h `p4j_crc_raw()`,
+`p4j_crc32c_cat()`; Gopal et al., Intel white paper 2011; the combination step of zlib's crc32_combine, Mark Adler,
+already credited in crc.h), so one pass now gives both.
+
+- **Step 0 (gate): GO.** kw_crc32c() 0.375 c/B on the cold 41 MB webster (gate >= 0.3); p4j_crc32c_cat() 0.5-0.85 us
+  per call (gate <= 1 ms).
+- **frame.c** (new functions sc_word(), sc_verify(), b4_pack_crc(), b4_unpack_crc(); per-thread pointers sc_enc /
+  sc_dec): the check-word statements of pack_j() and pack_limited() call sc_word(), b4_unpack_ex()'s last check calls
+  sc_verify(). With the pointer NULL (b4_pack(), b4_unpack*(), every test) they compute exactly what the old statements
+  computed. b4_pack_crc() / b4_unpack_crc() set the pointer for one call: from 64 KiB on, the frame's pass (or, at
+  three or more threads, the CRC thread's raw register, lane P's crc_par, whose start rule is untouched) also yields
+  the CRC-32C of the input continued from the caller's running value. Below 64 KiB the old statement runs and the
+  wrapper makes a second short pass. The frame word is the same value either way.
+- **frame.h**: the two prototypes. **cli.c**: adapters kw_enc_crc() / kw_dec_rel_crc() (kw_enc()'s policy lines moved
+  to kw_policy(), unchanged; kw_enc() and kw_dec_rel() kept, unused). **kwrap_p4j.h**: kw_compress() / kw_decompress()
+  keep a running CRC across kwrap segments, taken from the codec for coded segments and from the shell's own chain
+  (new kw_crc32c_more(), the same chain continued) for stored, declined or failed ones; kw_crc32c() unchanged (the
+  value's definition and the tests' oracle). The decoder still checks both CRCs.
+- **FORMAT.md**: a note (no format change).
+
+| file | change |
+|---|---|
+| frame.c, frame.h | sc_word(), sc_verify(), b4_pack_crc(), b4_unpack_crc(); the three check statements call them |
+| kwrap_p4j.h, cli.c | the shell's running CRC from the codec; kw_crc32c_more(); adapters kw_enc_crc(), kw_dec_rel_crc() |
+| FORMAT.md | lane SC note |
+| `probes-sc/` (new) | sc0.c/sh (step 0), sc_crc_test.c + sc_test.sh (CRC identity), sc_damage.py, sc_big.sh, tsan_sc.sh, mkstage.sh, mkjson.py, bench_sc.sh, pw_sc.py, sc_ana.py, proofs_sc.sh, logs/ |
+
+Numbers and proofs: appended below as they are measured.
+
+Numbers (FINAL sessions under final-session.lock; lanes/SC.md has the tables; logs in probes-sc/logs/):
+
+- Bytes: identical to p4j-r9 in every preset (bench.py rows, 30 files).
+- 1T, bench.py, two sessions in opposite orders (rows-p4j-sc.tsv, rows-p4j-sc-2.tsv), fast 29 files: encode 121.61 ->
+  121.04 c/B (-0.47%; -0.36 / -0.58), decode 120.84 -> 120.45 c/B (-0.32%; -0.36 / -0.28); A/A enc -0.16%, dec +0.08%.
+  Instructions -0.6 i/B per direction in every preset. Lite enc -0.82% / dec -0.52%, mix -0.54% / -0.51%.
+  Decision 11: F1 (fast vs c18, 29 files) encode +1.28% as measured, +1.76% with SC's saving added back; decode -1.47% /
+  -1.16%.
+- 4T, pw, two sessions (pw-p4j-sc-T4*.tsv): fast encode 4.305 -> 4.290 s (-0.35%, inside A/A +0.23%), decode 3.665 ->
+  3.630 s (-0.95%); not slower.
+- Peaks: +16..64 KiB per file (new text pages and the TLS block; nothing allocated), decision 8.
+- Proofs (probes-sc/proofs_sc.sh, logs/proofs/summary.txt, all 35 steps rc 0): panel_cmp 1,080 ALL SAME (policies 7-12,
+  threads 1 2 3 4 8 16); fdiff7.py 3,624 + 2,586 rows same (diffgen 0-399, vgen, oos, own6, own7, host, R6FIX sets,
+  xgen); equiv part 6 15,549,277 / 7,005,801, part 5 26,335,271; suite, ttest, heap, damage (ASan+UBSan), model 13/13,
+  cli text identical, panel_builds 180 ALL SAME, fncmp (6 functions differ or new, none enc_/dec_/pjm_/sort), TSan
+  (CRC thread at 3-8 threads) 0 warnings, GT 446 ok, BF_CHECK 300 PASS, R7 review tests; lane SC: CRC identity
+  (native, scalar, ASan+UBSan, TSan) 0 fails, container damage SCDMG PASS (swap and CRC-word cases all refused,
+  verdicts equal to p4j-r9), big and edge files (128 MiB -1/0/+1, 130 MiB, stored, empty, 1 byte) 96 ALL SAME, old
+  frames 120 cases 0 failures.

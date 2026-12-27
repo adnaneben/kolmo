@@ -15,12 +15,24 @@
  * so before its release it counts in the peak footprint and in the resident size exactly as kwrap.h's malloc does:
  * the saving measured is the release, nothing else. The codec 18 control (bench/wrappers/c18.c) still uses kwrap.h,
  * whose decoder holds the whole compressed file until the end: say so beside any memory comparison.
+ * CLAUDE 2026-12-27 (lane SC): a SECOND change, on both sides: the container's CRC-32C of the original bytes is no longer
+ * computed by a pass of its own over the whole input (compression) or output (decompression). For each coded segment
+ * the codec extends the shell's running CRC from the pass it makes anyway for its frame's CRC word (kw_enc_crc(),
+ * kw_dec_rel_crc(); frame.h b4_pack_crc(), b4_unpack_crc()); stored, declined or failed segments are covered by the
+ * shell's own chain (kw_crc32c_more()). The container bytes are identical (the same CRC value), and the decoder still
+ * checks both CRCs, the frame's and the container's; only the pass is shared. kw_crc32c() stays (the value's
+ * definition and the tests' oracle). Why: the shell's chain cost 0.375 cycles per byte in each direction
+ * (probes-sc/sc0.c; plan/ROUND10.md lane SC). Unlike phase4j, the codec 18 control (c18.c, kwrap.h) still makes its
+ * own pass: whether the saving counts against codec 18 is the owner's decision 11.
  * Adapter contract: kwrap.h's, plus
  *     static int kw_dec_rel(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads,
  *                           void (*release)(void *), void *ctx);
  *                                            kw_dec() that calls release(ctx) at most once, when it no longer reads y;
  *                                            release may be NULL (then exactly kw_dec(): the shell passes NULL when it
  *                                            has nothing to free, a file or payload below 1 MiB)
+ *     static size_t kw_enc_crc(..., int threads, uint32_t *crc);       CLAUDE 2026-12-27 (lane SC): kw_enc() and
+ *     static int kw_dec_rel_crc(..., void *ctx, uint32_t *crc);        kw_dec_rel() that also extend the shell's
+ *                                            running CRC-32C *crc over the segment on success (see their prototypes)
  *
  * kwrap.h: one command-line shell for every native research codec body.
  *
@@ -78,6 +90,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* CLAUDE 2026-12-27 (lane SC): kw_crc32c() (three branches, unchanged) is no longer called by the shell itself (see
+ * kw_crc32c_more() and the head of this file); it stays as the value's definition and the tests' oracle, so it is
+ * declared unused here to keep the build free of warnings. */
+static uint32_t kw_crc32c(const uint8_t *p, size_t n) __attribute__((unused));
 #if defined(__aarch64__) && defined(__ARM_FEATURE_CRC32)
 #include <arm_acle.h>
 #define KW_CRC_KIND "hw"
@@ -87,11 +103,26 @@ static uint32_t kw_crc32c(const uint8_t *p, size_t n) {
     for (; n; p++, n--) c = __crc32cb(c, *p);
     return ~c;
 }
+/* CLAUDE 2026-12-27 (lane SC): kw_crc32c_more(crc, p, n): the CRC-32C of the bytes that gave crc followed by p[0..n)
+ * (crc = 0 to start: kw_crc32c_more(0, p, n) == kw_crc32c(p, n)); the same chain as kw_crc32c(). In each of the three
+ * branches. The shell uses it for the segments whose CRC the codec did not give (stored, declined, failed). */
+static uint32_t kw_crc32c_more(uint32_t crc, const uint8_t *p, size_t n) {
+    uint32_t c = ~crc;
+    for (; n >= 8; p += 8, n -= 8) { uint64_t v; memcpy(&v, p, 8); c = __crc32cd(c, v); }
+    for (; n; p++, n--) c = __crc32cb(c, *p);
+    return ~c;
+}
 #elif defined(__x86_64__) && defined(__SSE4_2__)
 #include <nmmintrin.h>
 #define KW_CRC_KIND "hw"
 static uint32_t kw_crc32c(const uint8_t *p, size_t n) {
     uint64_t c = 0xffffffffu;
+    for (; n >= 8; p += 8, n -= 8) { uint64_t v; memcpy(&v, p, 8); c = _mm_crc32_u64(c, v); }
+    for (; n; p++, n--) c = _mm_crc32_u8((uint32_t)c, *p);
+    return ~(uint32_t)c;
+}
+static uint32_t kw_crc32c_more(uint32_t crc, const uint8_t *p, size_t n) { /* CLAUDE 2026-12-27 (lane SC), as above */
+    uint64_t c = ~crc;
     for (; n >= 8; p += 8, n -= 8) { uint64_t v; memcpy(&v, p, 8); c = _mm_crc32_u64(c, v); }
     for (; n; p++, n--) c = _mm_crc32_u8((uint32_t)c, *p);
     return ~(uint32_t)c;
@@ -106,6 +137,18 @@ static uint32_t kw_crc32c(const uint8_t *p, size_t n) {
         t[i] = c;
     }
     uint32_t c = 0xffffffffu;
+    for (; n; p++, n--) c = t[(c ^ *p) & 255] ^ (c >> 8);
+    return ~c;
+}
+static uint32_t kw_crc32c_more(uint32_t crc, const uint8_t *p, size_t n) { /* CLAUDE 2026-12-27 (lane SC), as above */
+    if (!crc) return kw_crc32c(p, n);
+    static uint32_t t[256];
+    if (!t[1]) for (uint32_t i = 0; i < 256; i++) {
+        uint32_t c = i;
+        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0x82f63b78u & (0u - (c & 1)));   /* Castagnoli, reflected */
+        t[i] = c;
+    }
+    uint32_t c = ~crc;
     for (; n; p++, n--) c = t[(c ^ *p) & 255] ^ (c >> 8);
     return ~c;
 }
@@ -144,6 +187,14 @@ static int kw_dec(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads)
 /* CLAUDE 2026-12-24 (lane U): the decoder with the release callback (see the head of this file) */
 static int kw_dec_rel(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads, void (*release)(void *),
                       void *ctx);
+/* CLAUDE 2026-12-27 (lane SC): the two adapters the shell now calls (cli.c), kw_enc() and kw_dec_rel() plus the CRC:
+ * *crc is the CRC-32C of the original bytes before this segment (0 for the first); when kw_enc_crc() returns a
+ * nonzero length (whether or not the shell keeps the payload) and when kw_dec_rel_crc() returns 0, *crc has become the
+ * CRC-32C of those bytes followed by this segment's original bytes, computed by the codec in the pass it makes for its
+ * own frame CRC (frame.h b4_pack_crc() / b4_unpack_crc()); otherwise *crc is unchanged and the shell computes it. */
+static size_t kw_enc_crc(const uint8_t *x, size_t n, uint8_t *y, size_t cap, int threads, uint32_t *crc);
+static int kw_dec_rel_crc(const uint8_t *y, size_t z, uint8_t *x, size_t n, int threads, void (*release)(void *),
+                          void *ctx, uint32_t *crc);
 
 /* CLAUDE 2026-12-24 (lane U): the whole compressed file in an anonymous mapping of *len bytes (whole pages), filled
  * with read(); NULL on error. *n = the file's length. Was kw_slurp() (malloc) for the decoder. A file below
@@ -203,9 +254,16 @@ static int kw_compress(const char *in, const char *out, int threads, int verbose
     uint8_t *y = malloc(cap ? cap : 1);
     if (!y) { free(x); fclose(f); return kw_fail(2, "out of memory", NULL); }
     size_t coded = 0, stored = 0, payload = 0, total = 16;
+    uint32_t crc = 0; /* CLAUDE 2026-12-27 (lane SC): the CRC-32C of x[0..at), segment by segment (see below) */
     for (size_t at = 0; at < n && !bad; at += seg) {
         size_t len = n - at < seg ? n - at : seg;
-        size_t z = kw_enc(x + at, len, y, kw_cap(len) <= cap ? kw_cap(len) : cap, threads);
+        /* CLAUDE 2026-12-27 (lane SC): kw_enc_crc() also extends crc over this segment from the codec's own frame CRC
+         * pass; when it returns 0 (declined or failed) crc is unchanged and the shell's chain covers the segment.
+         * Was: size_t z = kw_enc(x + at, len, y, ..., threads); and one kw_crc32c(x, n) over the whole input after
+         * the loop. */
+        uint32_t c = crc;
+        size_t z = kw_enc_crc(x + at, len, y, kw_cap(len) <= cap ? kw_cap(len) : cap, threads, &c);
+        crc = z ? c : kw_crc32c_more(crc, x + at, len);
         uint8_t word[4];
         if (z && z < len) {                                  /* the body's own stream */
             kw_put32(word, (uint32_t)z | 0x80000000u);
@@ -218,7 +276,9 @@ static int kw_compress(const char *in, const char *out, int threads, int verbose
         }
     }
     uint8_t tail[4];
-    kw_put32(tail, kw_crc32c(x, n));
+    /* CLAUDE 2026-12-27 (lane SC): crc from the loop (= kw_crc32c(x, n): for an empty input both are 0; after a write
+     * error the file is refused anyway). Was: kw_put32(tail, kw_crc32c(x, n)); */
+    kw_put32(tail, crc);
     bad |= fwrite(tail, 1, 4, f) != 4;
     bad |= fclose(f) != 0;
     total += 4;
@@ -250,6 +310,7 @@ static int kw_decompress(const char *in, const char *out, int threads, int verbo
     if (!x) { free_y(y); return kw_fail(2, "out of memory", NULL); }
     size_t pos = 16, end = z - 4, segments = 0;
     int bad = 0;
+    uint32_t crc = 0; /* CLAUDE 2026-12-27 (lane SC): the CRC-32C of x[0..at), segment by segment */
     for (size_t at = 0; at < n && !bad; at += seg, segments++) {
         size_t len = n - at < seg ? n - at : seg;
         if (end - pos < 4) { bad = 1; break; }
@@ -262,12 +323,16 @@ static int kw_decompress(const char *in, const char *out, int threads, int verbo
          * of 1 MiB or more; otherwise none, and the codec decodes exactly as kw_dec() (b4_unpack_ex() with release NULL
          * is b4_unpack_limited()): its two-pass schedule cost up to 4 pages more at 4 threads on such files (lanes/U.md) */
         void (*rf)(void *) = ylen && pz >= KW_MAP_MIN ? kw_release : NULL;
-        if (word >> 31) bad = pz >= len || kw_dec_rel(y + pos, pz, x + at, len, threads, rf, &rel) != 0;
+        /* CLAUDE 2026-12-27 (lane SC): kw_dec_rel_crc() extends crc over the decoded segment from the pass that checks
+         * the frame's own CRC; a stored segment is covered by the shell's chain. Was: kw_dec_rel(..., rf, &rel), and
+         * one kw_crc32c(x, n) over the whole output after the loop. */
+        if (word >> 31) bad = pz >= len || kw_dec_rel_crc(y + pos, pz, x + at, len, threads, rf, &rel, &crc) != 0;
         else if (pz != len) bad = 1;
-        else memcpy(x + at, y + pos, len);
+        else { memcpy(x + at, y + pos, len); crc = kw_crc32c_more(crc, x + at, len); }
         pos += pz;
     }
-    if (!bad && (pos != end || kw_get32(y + end) != kw_crc32c(x, n))) bad = 1;
+    /* CLAUDE 2026-12-27 (lane SC): crc (= kw_crc32c(x, n) when every segment decoded). Was: ... != kw_crc32c(x, n) */
+    if (!bad && (pos != end || kw_get32(y + end) != crc)) bad = 1;
     if (bad) { free(x); free_y(y); return kw_fail(3, "corrupt input or decoder refusal", in); }
     FILE *f = fopen(out, "wb");
     if (!f) { free(x); free_y(y); return kw_fail(2, "cannot write", out); }

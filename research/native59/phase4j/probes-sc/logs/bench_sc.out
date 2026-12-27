@@ -1,0 +1,24 @@
+lock taken 2026-12-27T12:47:30Z
+load1 3.80 or proof-suite lock present, waiting 2026-12-27T12:47:30Z
+bench session 1 start 2026-12-27T12:48:30Z load { 2.06 2.93 2.98 }
+bench session 1 end 2026-12-27T12:59:29Z load { 2.08 1.80 2.19 }
+lock released 2026-12-27T12:59:29Z
+lock taken 2026-12-27T12:59:29Z
+bench session 2 start 2026-12-27T12:59:29Z load { 2.08 1.80 2.19 }
+bench session 2 end 2026-12-27T13:11:01Z load { 3.75 3.07 2.62 }
+lock released 2026-12-27T13:11:01Z
+lock taken 2026-12-27T13:11:01Z
+load1 3.75 or proof-suite lock present, waiting 2026-12-27T13:11:01Z
+pw 4T session a start 2026-12-27T13:12:01Z load { 2.31 2.81 2.55 }
+pw 4T session a end rc=0 2026-12-27T13:17:56Z load { 3.78 3.03 2.67 }
+lock released 2026-12-27T13:17:56Z
+lock taken 2026-12-27T13:17:56Z
+load1 3.78 or proof-suite lock present, waiting 2026-12-27T13:17:56Z
+pw 4T session b start 2026-12-27T13:18:56Z load { 2.61 2.84 2.62 }
+pw 4T session b end rc=0 2026-12-27T13:24:48Z load { 3.90 3.24 2.85 }
+lock released 2026-12-27T13:24:48Z
+lock taken 2026-12-27T13:24:48Z
+load1 3.90 or proof-suite lock present, waiting 2026-12-27T13:24:48Z
+pw 1T start 2026-12-27T13:25:48Z load { 2.79 3.09 2.82 }
+pw 1T end rc=0 2026-12-27T13:31:50Z load { 1.55 1.91 2.31 }
+lock released 2026-12-27T13:31:50Z
