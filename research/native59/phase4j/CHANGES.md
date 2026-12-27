@@ -3912,3 +3912,51 @@ Measured (cycles per decision or per input byte; 5 alternated rounds x 3, A/A ar
   written for step 1), mkstage.sh, mkjson.py, lc-forms.patch, logs/), model/DESIGN.md 7.12.
 - Not measured: a third elcyc session (fast inside the encoder; a register lag-2 ceiling for EQ) waited 13:41Z-14:44Z
   for load1 below 3.5 (other lanes' proof suites kept it at 5-10) and was stopped (logs/gate3.log).
+
+## Lane LS, 2026-12-27 (round 10): the sort ledger and webster's large block; step-1 gate failed: NO-GO (no codec change)
+
+CLAUDE 2026-12-27 (lane LS): plan/ROUND10.md section 3 "Lane LS". Base claude/p4j-r9 895f715b.
+
+**Step 0 (facts).**
+- Method check: TF's stage table at p4j-r7c reproduces lite 87.86 c/B (TF 87.89).
+- p4j-r9 1T stage table, two sessions, with each block's prefilter output length (probe switch LS_BLK on a copy of
+  frame.c): lite 84.73 / 84.83 c/B (sort 51%), fast 116.82 / 116.82 (sort 39%). Files >= 1 MiB: 21.3% removed before
+  the sort.
+- The sorter alone (stage_ls.c, the counted sweep included) on a block-size ladder of seven files, against codec 18 as a
+  black box (membench "bwt" stage, per byte of its LZP output), all in quiet conditions:
+  - phase4j costs 1.34-1.52x codec 18 per byte sorted at every size from 4 to 41.5 MiB (webster 48.9 against 36.2 c/B
+    at 4 MiB, 64.6 against 46.0 whole).
+  - Both codecs grow with block size (webster +32% and +27%; bsc 3.4.0 -b4 -> -b48 +14%), so the gap is a constant
+    per byte, not a large-block effect.
+- Webster's large-block penalty (39.5 MiB against a 20 MiB prefix): +11.4 c/B of sort; L0 +7.7, L1 +3.1, L2+ +0.6.
+
+**Gate.** The candidates were timing switches on a probe copy of sort.c, each checked to give the same suffix array
+(vab_ls, 4320 checks per arm):
+- (a) byte-level look-ahead H_DIST 96-256 / H_PW 32-64
+- (b) H1b
+- (c) integer-level look-ahead LS_DW / LS_PWW, and IK's exact free-cursor ceiling
+
+The best combination (H1b + H_DIST 256 / H_PW 64) gains -0.71 c/B (-29 Mc) on webster's whole-block sort at load1
+1.3-1.6, with an A/A spread of 0.03 ns/B. The exact ceiling of (c) is about -0.7 c/B. The gate needs -2.8 c/B
+(-116 Mc): **NO-GO**. The readings at load 5-8 had shown the combination at -3.4 c/B; that was load.
+
+Round-11 recommendation:
+- No large-block programme: at most about 200-250 Mc on fast, 0 on lite.
+- A sorter programme only on the constant per-byte gap to codec 18: about 12-13 c/B, 3.35 Gc lite / 3.5 Gc fast at
+  parity.
+
+Step 1 (lb_* functions, size dispatch) not started; sort.c, frame.c and model/ are unchanged. bench/bin/p4j-ls built
+from this tree is byte-identical to p4j-r9 when given the same file name.
+
+Literature:
+- Nong, Zhang and Chan, "Two efficient algorithms for linear time suffix array construction", IEEE Trans. Computers
+  60(10), 2011 (induced sorting, the sorter measured).
+- Burrows and Wheeler, "A block-sorting lossless data compression algorithm", DEC SRC Research Report 124, 1994.
+
+Full numbers: lanes/LS.md in the review folder.
+
+| file | status |
+|---|---|
+| `probes-ls/` (new) | ok.sh, mk.sh (TF's), build.sh, lspatch.py and lsframe.py (probe copies with switches), stage_ls.c, vab_ls.c, cands.sh, chain.sh, inputs.sh, stages_ls.py / stsum_ls.py (stage table), ladsum.py, ledger.py, c18.sh, bsccurve.sh / bscsum.py, lockslot.sh / lockslot2.sh, logs/ |
+| `CHANGES.md` | this section |
+| everything else | unchanged |
