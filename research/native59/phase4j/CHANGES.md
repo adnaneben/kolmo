@@ -3539,3 +3539,38 @@ sections above are folded in; their probes stay on their branches.
    PJM_DEC_ALIGN comment, "Lane R7C" and lanes/R7C.md.
 
 Development rows, not timing. The quiet session R8-measure follows this lane.
+
+## Lane BW, 2026-12-26 (round 9): work-conserving thread shares and the CRC on a spare thread; step 0 NO-GO (no codec change)
+
+CLAUDE 2026-12-26 (lane BW): plan/ROUND9.md section 3 "Lane BW". The idea: at four threads, a two-block fast or mix
+frame gives each block threads / 2 workers (j_inner()); when one block finishes, its threads idle until the other ends
+(devstral: thread 0 "other" 106.3 ms in R8-measure 6.2). Step 1 was to let the later block claim the released threads
+just before its model (col_enc()'s thread count), step 1b to start the CRC thread on a thread the model leaves idle.
+Step 0 gate: at least 60 ms of the tail is block 1's model that extra workers could take, or model tail plus CRC
+overlap at least 40 ms. Nothing in the codec changed (frame.c, sort.c, model/ identical to claude/p4j-r8 8e55f739;
+frames identical by construction). Full numbers: lanes/BW.md in the review folder.
+
+Measured (probes-bw/tlbw.sh = probes-r8m/tl8.sh; 4T, base sources, load1 1.2-1.8, final-session lock held
+18:19:58-18:23:54Z; analysis probes-bw/blk.py, sim.py, crc30.py; logs in probes-bw/logs/):
+- devstral (the only multi-block frame of the 30 files at fast and mix: lane L's rule cuts only inputs above 32 MiB
+  of at least 5.5 bits per byte; webster and akiyo stay one block) is cut into two blocks of four PJM segments each.
+  Fast, 3 runs: block 1's sort ends 67-71 ms after block 0's (mix 60-69), so block 1 enters its model (col_enc()) at 431-464 ms,
+  while block 0 is still in its own model until 725-754 ms. When block 0 ends, block 1 has started all four of its
+  segment tasks; its tail (102-105 ms fast, 89-100 ms mix) is two running segment tasks of about 200 ms each.
+- So a claim at col_enc() finds an empty pool: the step-1 design gains 0.0 ms in all six devstral runs (sim.py
+  replays the measured segment tasks; its "share" schedule reproduces the measured end within 0.1 ms). The tail is
+  not a sort (the brief's stop case) but it is just as unreachable from frame.c: a segment task cannot be split, and
+  the model's task queue (pjm_enc_tx(), kolmo_par_for()) is not this lane's code.
+- The CRC: 17.8 ms on thread 0 over all 30 files at 4T (fast, one run); 5.5 ms of it in the 22 files where rule 1b
+  applies (one block whose model uses min(K, inner) < inner workers), 3.4 ms on devstral (where a finished block's
+  worker could take it). At most about 9 ms in total (0.2% of the 4.3 s sum), under the 0.6% noise bar and far
+  below the 40 ms gate, so step 1b is not built either.
+- Facts for a later round (they need pjm.c, which only lane HW may edit this round): one segment queue shared by both
+  blocks would gain 11-18 ms on devstral; longest-first segment order (Graham, "Bounds on multiprocessing timing
+  anomalies", SIAM J. Appl. Math. 17(2), 1969: LPT, with oracle durations) 35-47 ms on devstral, 18-23 ms on webster,
+  0-6 ms on akiyo. Webster's eight 4T segment tasks take 34-75 ms: their costs differ by 2x, so a cost estimate known
+  before the model could order them.
+
+[CLAUDE 2026-12-27 (lane R9): folded in from `claude/p4j-bw` 849ca37d at integration; recorded, not merged (step-0 NO-GO,
+no codec file changed; bench/bin/p4j-bw has text identical to p4j-r8). The files this section names (probes-bw/) are on
+that branch only.]
