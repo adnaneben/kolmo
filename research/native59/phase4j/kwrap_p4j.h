@@ -18,8 +18,12 @@
  * CLAUDE 2026-12-27 (lane SC): a SECOND change, on both sides: the container's CRC-32C of the original bytes is no longer
  * computed by a pass of its own over the whole input (compression) or output (decompression). For each coded segment
  * the codec extends the shell's running CRC from the pass it makes anyway for its frame's CRC word (kw_enc_crc(),
- * kw_dec_rel_crc(); frame.h b4_pack_crc(), b4_unpack_crc()); stored, declined or failed segments are covered by the
- * shell's own chain (kw_crc32c_more()). The container bytes are identical (the same CRC value), and the decoder still
+ * kw_dec_rel_crc(); frame.h b4_pack_crc(), b4_unpack_crc()); the shell's own chain (kw_crc32c_more()) covers, on the
+ * encoder side, the segments the codec declined or failed (kw_enc_crc() returned 0) and, on the decoder side, the
+ * stored segments. [CLAUDE 2026-12-28 (lane M1): wording made exact (lanes/R10-verify-review.md, nit N1). A segment the
+ * codec coded but the shell then stores (z >= len) gets its CRC from the codec's pass when it is compressed, and from
+ * the shell's chain when it is decompressed. Was: "stored, declined or failed segments are covered by the shell's own
+ * chain (kw_crc32c_more())".] The container bytes are identical (the same CRC value), and the decoder still
  * checks both CRCs, the frame's and the container's; only the pass is shared. kw_crc32c() stays (the value's
  * definition and the tests' oracle). Why: the shell's chain cost 0.375 cycles per byte in each direction
  * (probes-sc/sc0.c; plan/ROUND10.md lane SC). Unlike phase4j, the codec 18 control (c18.c, kwrap.h) still makes its
@@ -105,7 +109,8 @@ static uint32_t kw_crc32c(const uint8_t *p, size_t n) {
 }
 /* CLAUDE 2026-12-27 (lane SC): kw_crc32c_more(crc, p, n): the CRC-32C of the bytes that gave crc followed by p[0..n)
  * (crc = 0 to start: kw_crc32c_more(0, p, n) == kw_crc32c(p, n)); the same chain as kw_crc32c(). In each of the three
- * branches. The shell uses it for the segments whose CRC the codec did not give (stored, declined, failed). */
+ * branches. The shell uses it for the segments whose CRC the codec did not give (stored, declined, failed). [CLAUDE
+ * 2026-12-28 (lane M1), nit N1: that is, declined or failed when compressing, stored when decompressing.] */
 static uint32_t kw_crc32c_more(uint32_t crc, const uint8_t *p, size_t n) {
     uint32_t c = ~crc;
     for (; n >= 8; p += 8, n -= 8) { uint64_t v; memcpy(&v, p, 8); c = __crc32cd(c, v); }

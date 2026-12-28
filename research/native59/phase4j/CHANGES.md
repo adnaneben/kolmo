@@ -3838,7 +3838,10 @@ already credited in crc.h), so one pass now gives both.
   to kw_policy(), unchanged; kw_enc() and kw_dec_rel() kept, unused). **kwrap_p4j.h**: kw_compress() / kw_decompress()
   keep a running CRC across kwrap segments, taken from the codec for coded segments and from the shell's own chain
   (new kw_crc32c_more(), the same chain continued) for stored, declined or failed ones; kw_crc32c() unchanged (the
-  value's definition and the tests' oracle). The decoder still checks both CRCs.
+  value's definition and the tests' oracle). The decoder still checks both CRCs. [CLAUDE 2026-12-28 (lane M1), nit N1
+  of lanes/R10-verify-review.md: exactly, the shell's chain covers the segments the codec declined or failed when
+  compressing, and the stored segments when decompressing; a segment the codec coded but the shell stores takes its
+  CRC from the codec's pass when compressing.]
 - **FORMAT.md**: a note (no format change).
 
 | file | change |
@@ -3860,7 +3863,11 @@ Numbers (FINAL sessions under final-session.lock; lanes/SC.md has the tables; lo
   -1.16%.
 - 4T, pw, two sessions (pw-p4j-sc-T4*.tsv): fast encode 4.305 -> 4.290 s (-0.35%, inside A/A +0.23%), decode 3.665 ->
   3.630 s (-0.95%); not slower.
-- Peaks: +16..64 KiB per file (new text pages and the TLS block; nothing allocated), decision 8.
+- Peaks: +16..64 KiB per file (new text pages and the TLS block; nothing allocated), decision 8. [CLAUDE 2026-12-28
+  (lane M1), nit N2 of lanes/R10-verify-review.md: "nothing allocated" held for the codec's buffers, not for the
+  process: on Darwin the first access to the `_Thread_local` pointers made dyld allocate a 16-byte thread-local block
+  in every thread that called b4_pack() or b4_unpack*(). Since lane M1 the pointers are parameters: no thread-local
+  storage, and SC's path allocates nothing.]
 - Proofs (probes-sc/proofs_sc.sh, logs/proofs/summary.txt, all 35 steps rc 0): panel_cmp 1,080 ALL SAME (policies 7-12,
   threads 1 2 3 4 8 16); fdiff7.py 3,624 + 2,586 rows same (diffgen 0-399, vgen, oos, own6, own7, host, R6FIX sets,
   xgen); equiv part 6 15,549,277 / 7,005,801, part 5 26,335,271; suite, ttest, heap, damage (ASan+UBSan), model 13/13,
@@ -4075,3 +4082,40 @@ e61a4503) is facts for decision 10: probes-sq/ and its section folded in (63407b
 | README.md | Round 9 note (finding 1); "Round 10 merged" section |
 | `probes-sc/`, `probes-lc/`, `probes-ls/`, `probes-sq/` | the lanes' probes (records) |
 | `probes-r10/` (new) | mkstage.sh, mkjson.py, codecheck.sh, stack_chain.sh, pw_r10.py, stack_r10.py, peaks_r10.sh, pkabs.py, rises.py, proofs_r10.sh, r7review_tree.sh, logs/ |
+
+## Lane M1, 2026-12-28 (round 10 follow-up): SC's CRC state as a parameter, no thread-local storage (same frames, same KWB1 files)
+
+CLAUDE 2026-12-28 (lane M1). The round-10 lane named M1 after lanes/R10-verify-review.md's finding M1. It is not the
+round-6 lane M1 above, whose section and probes-m1/ folder are unchanged. Report: lanes/M1.md (the round-10 report
+comes first; the round-6 report follows it unchanged). Probes and logs: probes-r10m1/. Base `claude/p4j-r10` 3bd81304
+(bench/bin/p4j-r10, sha256 4e611c35...0cab); branch `claude/p4j-r10m1`.
+
+**What and why.** Lane SC carried the shell's running CRC (an `ScCrc` on the wrapper's stack) to the frame's check
+statements through two `_Thread_local` pointers, sc_enc and sc_dec, because its brief did not own the signatures in
+between. On Darwin, the first access to thread-local storage makes dyld allocate the thread's TLS block (a 16-byte
+malloc per thread). The image also gained `__thread_vars` and `__thread_bss`. R10-verify-review measured the cost as
+one 16 KiB page of ru_maxrss in each direction at one thread. On the decoder that page is the one above decision 8's
++16 KiB allowance. Now the pointer is a parameter:
+- **frame.c**: `sc` (an `ScCrc *`, NULL except for the CRC wrappers) is the last parameter of sc_word(), sc_verify(),
+  pack_j() and pack_limited(), and of two new internal entry points. pack_checked() is b4_pack_limited()'s body: the
+  profiler marks and the P4J_SELFCHECK decode, unchanged. unpack_ex() is b4_unpack_ex()'s body, unchanged.
+  b4_pack_limited() and b4_unpack_ex() call them with NULL. b4_pack_crc() calls pack_checked() with budget SIZE_MAX,
+  which is b4_pack()'s path, and b4_unpack_crc() calls unpack_ex(). Each passes its own ScCrc. The statics sc_enc and
+  sc_dec are gone. Each old statement stays in a comment. The values, the calls and their order, the frames and the
+  KWB1 files are all the same.
+- **Nits** of R10-verify-review. N1: the kwrap_p4j.h head comment, FORMAT.md "Lane SC", CHANGES "Lane SC" and
+  lanes/SC.md said that stored segments take the shell's chain. When compressing, only declined or failed segments
+  do. When decompressing, the stored segments do. All four now say this. N2: "no new allocation" (lanes/SC.md, lanes/
+  R10.md section 6, README "Round 10 merged", CHANGES "Lane SC") held for the codec's buffers but not for the process,
+  because of dyld's TLS block. Each place now has a marked note. Since this lane, SC's path has no thread-local
+  storage and allocates nothing.
+- **FORMAT.md**: a lane M1 note (no format change).
+
+| file | change |
+|---|---|
+| frame.c | `sc` parameter through sc_word(), sc_verify(), pack_j(), pack_limited(); new static pack_checked() and unpack_ex() (the old bodies); b4_pack_limited(), b4_unpack_ex() pass NULL; b4_pack_crc(), b4_unpack_crc() pass their ScCrc; sc_enc / sc_dec removed |
+| kwrap_p4j.h | comments only (N1) |
+| FORMAT.md, README.md, CHANGES.md | N1 / N2 notes; lane M1 note; this section |
+| `probes-r10m1/` (new) | mkstage.sh (held link name), mkjson.py, quickpk.sh, scripts and logs of the proofs, peaks and bench sessions |
+
+Numbers and proofs: appended below as they are measured.

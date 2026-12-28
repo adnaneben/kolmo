@@ -608,4 +608,8 @@ Lite against bsc at one thread: encode +9.41% (lost). The official numbers come 
 
 **Peaks.** 1T preset maxima of ru_maxrss rise by one or two 16 KiB pages against the base rebuilt the same day
 (decoders +32 KiB, encoders +16 KiB): SC's new code and its thread-local storage, no new allocation (decision 8).
-Every rise is listed in lanes/R10.md.
+Every rise is listed in lanes/R10.md. [CLAUDE 2026-12-28 (lane M1), nit N2 of lanes/R10-verify-review.md: "no new
+allocation" held for the codec's buffers only. On Darwin the first access to SC's `_Thread_local` pointers made dyld
+allocate a 16-byte thread-local block in each thread that called b4_pack() or b4_unpack*(). Lane M1 (section "Lane M1
+follow-up" below) passes the CRC state as a parameter. Since then there is no thread-local storage, SC allocates
+nothing, and the thread-local page is gone from both peaks.]

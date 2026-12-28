@@ -465,6 +465,15 @@ when the caller also wants the CRC-32C of the original bytes (frame.h `b4_pack_c
 gives the raw register r(0, original bytes) and both values follow from it by CRC-32C's linearity (crc.h
 `p4j_crc32c_cat()`, the identity lane P's CRC thread has used since round 4). The research shell's KWB1 container
 (kwrap_p4j.h) is unchanged too: its last four bytes are still the CRC-32C of the original bytes, now taken from that
-shared pass (below 64 KiB from a second, short pass inside the wrapper; for stored, declined or failed segments from
-the shell's own chain). Whole .kwb files are
+shared pass (below 64 KiB from a second, short pass inside the wrapper; from the shell's own chain for the segments
+the codec declined or failed when compressing, and for the stored segments when decompressing). Whole .kwb files are
 byte-identical to round 9's (lanes/SC.md). The decoder still checks both values, the frame's and the container's.
+CLAUDE 2026-12-28 (lane M1): the parenthesis above made exact (lanes/R10-verify-review.md, nit N1). Was: "for stored,
+declined or failed segments from the shell's own chain"; a segment the codec coded but the shell stores (frame not
+smaller than the segment) takes its CRC from the codec's pass when compressing.
+
+## Lane M1 (Claude 2026-12-28): no format change
+
+CLAUDE 2026-12-28 (lane M1). Lane SC's CRC state now reaches the frame's check statements as a function parameter
+instead of two thread-local pointers (frame.c, lanes/R10-verify-review.md finding M1). Nothing a frame or a KWB1 file
+holds changes: frames and whole .kwb files are byte-identical to p4j-r10's (lanes/M1.md).
