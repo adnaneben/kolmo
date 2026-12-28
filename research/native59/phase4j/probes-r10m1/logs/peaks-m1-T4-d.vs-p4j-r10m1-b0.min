@@ -1,0 +1,58 @@
+== min over runs
+p4j-r10 vs p4j-r10m1-b0: cells 180, rss change KiB min -80 max 112, cells >= +16 KiB: 28, cells <= -16 KiB: 57
+   preset maxima (KiB): p7 -48, p8 -32, p9 +32, p10 +32, p11 -48, p12 +32
+   per-cell histogram (KiB: cells): -80: 1, -64: 3, -48: 8, -32: 14, -16: 31, +0: 95, +16: 15, +32: 8, +48: 1, +64: 1, +80: 1, +96: 1, +112: 1
+   rise akiyo_cif.y4m                            p11 +64 p8 +80 p9 +32
+   rise audio__esc50-1-100032                    p10 +16 p11 +16
+   rise code__flac-c-16k                         p9 +16
+   rise genomics__srr835775                      p11 +32 p8 +48
+   rise loghub_all.log                           p12 +16
+   rise numeric__population-i64                  p12 +16
+   rise owid_co2.db                              p10 +32 p7 +16
+   rise owid_co2.uncompressed.feather            p11 +32 p12 +16 p7 +112 p9 +16
+   rise owid_energy.snappy_v2_nodict.parquet     p11 +96
+   rise real-brew-test.mp3                       p7 +16 p8 +16
+   rise tar__canterbury                          p11 +16 p12 +16 p9 +32
+   rise users_noindex_16k.db                     p10 +16 p7 +16
+   rise webster                                  p10 +32 p12 +32 p9 +32
+   rise xml__silesia-xml-1m                      p12 +16
+p4j-r10m1 vs p4j-r10m1-b0: cells 180, rss change KiB min -96 max 80, cells >= +16 KiB: 13, cells <= -16 KiB: 140
+   preset maxima (KiB): p7 -16, p8 -16, p9 +32, p10 +16, p11 -64, p12 +32
+   per-cell histogram (KiB: cells): -96: 1, -80: 1, -64: 4, -48: 6, -32: 15, -16: 113, +0: 27, +16: 6, +32: 2, +48: 3, +80: 2
+   rise akiyo_cif.y4m                            p11 +48 p9 +48
+   rise genomics__srr835775                      p8 +48
+   rise ooffice                                  p10 +16 p9 +16
+   rise owid_co2.uncompressed.feather            p11 +16 p7 +80 p9 +16
+   rise owid_energy.snappy_v2_nodict.parquet     p11 +80
+   rise webster                                  p10 +16 p12 +32 p9 +32
+   rise weights__bf16-10mb                       p11 +16
+p4j-r9 vs p4j-r10m1-b0: cells 180, rss change KiB min -80 max 96, cells >= +16 KiB: 30, cells <= -16 KiB: 77
+   preset maxima (KiB): p7 +0, p8 -16, p9 +32, p10 +16, p11 -64, p12 +32
+   per-cell histogram (KiB: cells): -80: 3, -64: 2, -48: 1, -32: 12, -16: 59, +0: 73, +16: 22, +32: 5, +64: 1, +80: 1, +96: 1
+   rise akiyo_cif.y4m                            p12 +16 p8 +16
+   rise audio__esc50-1-100032                    p9 +16
+   rise code__flac-c-16k                         p8 +16 p9 +16
+   rise container__kennedy-xls                   p8 +16
+   rise csv__energy-130col-16k                   p8 +16
+   rise genomics__srr835775                      p11 +16 p8 +64
+   rise kv_small_1k.db                           p8 +16
+   rise log__loghub-16k                          p10 +16 p8 +16
+   rise numeric__population-i64                  p12 +16 p8 +16
+   rise owid_co2.uncompressed.feather            p11 +16 p7 +96
+   rise owid_energy.snappy_v2_nodict.parquet     p11 +80
+   rise pdf_4c38192a_hold_highway.7.ttf          p8 +16
+   rise real-brew-test.mp3                       p7 +16 p8 +32
+   rise real_devstral_vblk0.gguf                 p7 +16 p8 +32
+   rise sys_69071005_AppleGothic.ttf.ttf         p8 +16
+   rise tar__canterbury                          p11 +16
+   rise users_noindex_16k.db                     p8 +16
+   rise webster                                  p10 +16 p12 +32 p9 +32
+   rise weights__bf16-10mb                       p11 +32
+   rise xml__silesia-xml-1m                      p8 +16
+== max over runs
+p4j-r10 vs p4j-r10m1-b0: cells 180, rss change KiB min -80 max 96, cells >= +16 KiB: 24, cells <= -16 KiB: 49
+   preset maxima (KiB): p7 -48, p8 -48, p9 -48, p10 -48, p11 -48, p12 +0
+p4j-r10m1 vs p4j-r10m1-b0: cells 180, rss change KiB min -96 max 48, cells >= +16 KiB: 10, cells <= -16 KiB: 151
+   preset maxima (KiB): p7 -48, p8 -32, p9 -32, p10 +0, p11 -32, p12 +32
+p4j-r9 vs p4j-r10m1-b0: cells 180, rss change KiB min -64 max 80, cells >= +16 KiB: 26, cells <= -16 KiB: 82
+   preset maxima (KiB): p7 -16, p8 -48, p9 -48, p10 +0, p11 -48, p12 +48
