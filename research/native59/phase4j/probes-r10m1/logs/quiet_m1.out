@@ -32,3 +32,13 @@ probes-r10m1/quiet_m1.sh: line 51: 91467 Terminated: 15          ( while [ -d "$
 done )
 lock released 2026-12-28T07:16:18Z
 QUIET DONE 2026-12-28T07:16:18Z
+lock taken 2026-12-28T09:48:46Z
+peaks9 T1 d start 2026-12-28T09:48:46Z load { 1.08 1.99 3.74 }
+peaks9 T1 d end rc=0 2026-12-28T09:56:00Z load { 1.98 2.05 3.11 }
+peaks9 T1 c start 2026-12-28T09:56:00Z load { 1.98 2.05 3.11 }
+peaks9 T1 c end rc=0 2026-12-28T10:02:11Z load { 1.88 1.74 2.55 }
+probes-r10m1/quiet_m1.sh: line 55: 99342 Terminated: 15          ( while [ -d "$LK" ]; do
+    sleep 600; grep -q '^M1 ' "$LK/owner" 2> /dev/null && touch "$LK";
+done )
+lock released 2026-12-28T10:02:11Z
+QUIET DONE 2026-12-28T10:02:11Z

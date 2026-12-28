@@ -1,0 +1,437 @@
+08:55:10Z load 9.18 10.65 10.37 native api 1 begin
+api cases 705 checks 5097
+SCTEST10 PASS api cases=705
+08:56:39Z native api 1 rc=0 89 s
+08:56:39Z load 11.30 10.81 10.44 native api 2 begin
+api cases 705 checks 5097
+SCTEST10 PASS api cases=705
+08:58:06Z native api 2 rc=0 87 s
+08:58:06Z load 10.43 10.75 10.46 native conc 1 begin
+conc cases 320 (8 OS threads)
+SCTEST10 PASS conc cases=320
+08:58:21Z native conc 1 rc=0 15 s
+08:58:21Z load 11.92 11.07 10.58 native conc 2 begin
+conc cases 320 (8 OS threads)
+SCTEST10 PASS conc cases=320
+08:58:33Z native conc 2 rc=0 12 s
+08:58:33Z load 13.24 11.42 10.72 scalar api 3 begin
+api cases 705 checks 5097
+SCTEST10 PASS api cases=705
+09:00:09Z scalar api 3 rc=0 96 s
+09:00:09Z load 11.46 11.32 10.75 scalar conc 3 begin
+conc cases 320 (8 OS threads)
+SCTEST10 PASS conc cases=320
+09:00:23Z scalar conc 3 rc=0 14 s
+09:00:23Z load 11.75 11.39 10.78 x86 api 3 begin
+api cases 705 checks 5097
+SCTEST10 PASS api cases=705
+09:02:18Z x86 api 3 rc=0 115 s
+09:02:18Z load 8.63 10.41 10.48 x86-sse4.2 api 3 begin
+api cases 705 checks 5097
+SCTEST10 PASS api cases=705
+09:04:13Z x86-sse4.2 api 3 rc=0 115 s
+09:04:14Z load 8.83 10.02 10.32 selfcheck api 3 begin
+api cases 705 checks 5097
+SCTEST10 PASS api cases=705
+09:05:43Z selfcheck api 3 rc=0 90 s
+09:05:43Z load 6.94 9.17 9.96 asan+ubsan api 3 begin
+api cases 705 checks 5097
+SCTEST10 PASS api cases=705
+09:08:08Z asan+ubsan api 3 rc=0 145 s
+09:08:08Z load 9.42 8.92 9.71 asan+ubsan conc 3 begin
+conc cases 320 (8 OS threads)
+SCTEST10 PASS conc cases=320
+09:08:32Z asan+ubsan conc 3 rc=0 24 s
+09:08:32Z load 10.96 9.35 9.84 tsan conc 4 begin
+conc cases 320 (8 OS threads)
+SCTEST10 PASS conc cases=320
+09:13:24Z tsan conc 4 rc=0 292 s
+09:13:24Z load 10.66 12.77 11.50 tsan api 4 begin
+api cases 705 checks 5097
+SCTEST10 PASS api cases=705
+09:30:57Z tsan api 4 rc=0 1053 s
+09:30:57Z load 5.39 6.77 8.19 asan+ubsan fuzz xml__silesia-xml-1m p7 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=7 t=1: flip any accepted 0 refused 22 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 20 (0)
+SCTEST10 PASS fuzz cases=60
+09:30:57Z asan+ubsan fuzz xml__silesia-xml-1m p7 t1 rc=0 0 s
+09:30:57Z load 5.39 6.77 8.19 asan+ubsan fuzz xml__silesia-xml-1m p7 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=7 t=4: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 22 (0)
+SCTEST10 PASS fuzz cases=60
+09:30:58Z asan+ubsan fuzz xml__silesia-xml-1m p7 t4 rc=0 1 s
+09:30:58Z load 5.39 6.77 8.19 asan+ubsan fuzz xml__silesia-xml-1m p8 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=8 t=1: flip any accepted 0 refused 22 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 21 (0)
+SCTEST10 PASS fuzz cases=60
+09:30:58Z asan+ubsan fuzz xml__silesia-xml-1m p8 t1 rc=0 0 s
+09:30:58Z load 5.39 6.77 8.19 asan+ubsan fuzz xml__silesia-xml-1m p8 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=8 t=4: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 22 (0)
+SCTEST10 PASS fuzz cases=60
+09:30:58Z asan+ubsan fuzz xml__silesia-xml-1m p8 t4 rc=0 0 s
+09:30:58Z load 5.39 6.77 8.19 asan+ubsan fuzz xml__silesia-xml-1m p9 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=9 t=1: flip any accepted 0 refused 26 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 16 (0)
+SCTEST10 PASS fuzz cases=60
+09:30:59Z asan+ubsan fuzz xml__silesia-xml-1m p9 t1 rc=0 1 s
+09:30:59Z load 5.39 6.77 8.19 asan+ubsan fuzz xml__silesia-xml-1m p9 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=9 t=4: flip any accepted 0 refused 22 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 19 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:00Z asan+ubsan fuzz xml__silesia-xml-1m p9 t4 rc=0 1 s
+09:31:00Z load 5.39 6.77 8.19 asan+ubsan fuzz xml__silesia-xml-1m p10 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=10 t=1: flip any accepted 0 refused 17 (wrong output 0); flip payload 0 / 23 (0); trunc 0 / 20 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:00Z asan+ubsan fuzz xml__silesia-xml-1m p10 t1 rc=0 0 s
+09:31:01Z load 5.39 6.77 8.19 asan+ubsan fuzz xml__silesia-xml-1m p10 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=10 t=4: flip any accepted 0 refused 15 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 27 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:01Z asan+ubsan fuzz xml__silesia-xml-1m p10 t4 rc=0 1 s
+09:31:01Z load 5.39 6.77 8.19 asan+ubsan fuzz xml__silesia-xml-1m p11 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=11 t=1: flip any accepted 0 refused 21 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 22 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:02Z asan+ubsan fuzz xml__silesia-xml-1m p11 t1 rc=0 1 s
+09:31:02Z load 5.28 6.72 8.17 asan+ubsan fuzz xml__silesia-xml-1m p11 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=11 t=4: flip any accepted 0 refused 15 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 26 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:03Z asan+ubsan fuzz xml__silesia-xml-1m p11 t4 rc=0 1 s
+09:31:03Z load 5.28 6.72 8.17 asan+ubsan fuzz xml__silesia-xml-1m p12 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=12 t=1: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 23 (0); trunc 0 / 19 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:04Z asan+ubsan fuzz xml__silesia-xml-1m p12 t1 rc=0 1 s
+09:31:04Z load 5.28 6.72 8.17 asan+ubsan fuzz xml__silesia-xml-1m p12 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/xml__silesia-xml-1m p=12 t=4: flip any accepted 0 refused 15 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 26 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:05Z asan+ubsan fuzz xml__silesia-xml-1m p12 t4 rc=0 1 s
+09:31:05Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p7 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=7 t=1: flip any accepted 0 refused 22 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 20 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:05Z asan+ubsan fuzz code__flac-c-128k p7 t1 rc=0 0 s
+09:31:05Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p7 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=7 t=4: flip any accepted 0 refused 24 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:05Z asan+ubsan fuzz code__flac-c-128k p7 t4 rc=0 0 s
+09:31:05Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p8 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=8 t=1: flip any accepted 0 refused 20 (wrong output 0); flip payload 0 / 15 (0); trunc 0 / 25 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:05Z asan+ubsan fuzz code__flac-c-128k p8 t1 rc=0 0 s
+09:31:05Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p8 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=8 t=4: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:05Z asan+ubsan fuzz code__flac-c-128k p8 t4 rc=0 0 s
+09:31:05Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p9 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=9 t=1: flip any accepted 0 refused 22 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 19 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:05Z asan+ubsan fuzz code__flac-c-128k p9 t1 rc=0 0 s
+09:31:05Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p9 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=9 t=4: flip any accepted 0 refused 16 (wrong output 0); flip payload 0 / 27 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:06Z asan+ubsan fuzz code__flac-c-128k p9 t4 rc=0 1 s
+09:31:06Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p10 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=10 t=1: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 21 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:06Z asan+ubsan fuzz code__flac-c-128k p10 t1 rc=0 0 s
+09:31:06Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p10 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=10 t=4: flip any accepted 0 refused 24 (wrong output 0); flip payload 0 / 15 (0); trunc 0 / 21 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:06Z asan+ubsan fuzz code__flac-c-128k p10 t4 rc=0 0 s
+09:31:06Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p11 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=11 t=1: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 22 (0); trunc 0 / 19 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:06Z asan+ubsan fuzz code__flac-c-128k p11 t1 rc=0 0 s
+09:31:06Z load 5.28 6.72 8.17 asan+ubsan fuzz code__flac-c-128k p11 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=11 t=4: flip any accepted 0 refused 15 (wrong output 0); flip payload 0 / 30 (0); trunc 0 / 15 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:07Z asan+ubsan fuzz code__flac-c-128k p11 t4 rc=0 1 s
+09:31:07Z load 5.09 6.66 8.14 asan+ubsan fuzz code__flac-c-128k p12 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=12 t=1: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 16 (0); trunc 0 / 25 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:07Z asan+ubsan fuzz code__flac-c-128k p12 t1 rc=0 0 s
+09:31:07Z load 5.09 6.66 8.14 asan+ubsan fuzz code__flac-c-128k p12 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/code__flac-c-128k p=12 t=4: flip any accepted 0 refused 26 (wrong output 0); flip payload 0 / 16 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:07Z asan+ubsan fuzz code__flac-c-128k p12 t4 rc=0 0 s
+09:31:07Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p7 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=7 t=1: flip any accepted 0 refused 21 (wrong output 0); flip payload 0 / 22 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:07Z asan+ubsan fuzz audio__esc50-1-100032 p7 t1 rc=0 0 s
+09:31:07Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p7 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=7 t=4: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:07Z asan+ubsan fuzz audio__esc50-1-100032 p7 t4 rc=0 0 s
+09:31:07Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p8 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=8 t=1: flip any accepted 0 refused 21 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 20 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:07Z asan+ubsan fuzz audio__esc50-1-100032 p8 t1 rc=0 0 s
+09:31:07Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p8 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=8 t=4: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 23 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:08Z asan+ubsan fuzz audio__esc50-1-100032 p8 t4 rc=0 1 s
+09:31:08Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p9 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=9 t=1: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 24 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:08Z asan+ubsan fuzz audio__esc50-1-100032 p9 t1 rc=0 0 s
+09:31:08Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p9 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=9 t=4: flip any accepted 0 refused 22 (wrong output 0); flip payload 0 / 21 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:08Z asan+ubsan fuzz audio__esc50-1-100032 p9 t4 rc=0 0 s
+09:31:08Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p10 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=10 t=1: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 24 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:08Z asan+ubsan fuzz audio__esc50-1-100032 p10 t1 rc=0 0 s
+09:31:08Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p10 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=10 t=4: flip any accepted 0 refused 24 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:08Z asan+ubsan fuzz audio__esc50-1-100032 p10 t4 rc=0 0 s
+09:31:08Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p11 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=11 t=1: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 28 (0); trunc 0 / 13 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:08Z asan+ubsan fuzz audio__esc50-1-100032 p11 t1 rc=0 0 s
+09:31:08Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p11 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=11 t=4: flip any accepted 0 refused 22 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 20 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:09Z asan+ubsan fuzz audio__esc50-1-100032 p11 t4 rc=0 1 s
+09:31:09Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p12 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=12 t=1: flip any accepted 0 refused 21 (wrong output 0); flip payload 0 / 23 (0); trunc 0 / 16 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:09Z asan+ubsan fuzz audio__esc50-1-100032 p12 t1 rc=0 0 s
+09:31:09Z load 5.09 6.66 8.14 asan+ubsan fuzz audio__esc50-1-100032 p12 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/audio__esc50-1-100032 p=12 t=4: flip any accepted 0 refused 20 (wrong output 0); flip payload 0 / 16 (0); trunc 0 / 24 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:09Z asan+ubsan fuzz audio__esc50-1-100032 p12 t4 rc=0 0 s
+09:31:09Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p7 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=7 t=1: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 16 (0); trunc 0 / 21 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:09Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p7 t1 rc=0 0 s
+09:31:09Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p7 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=7 t=4: flip any accepted 0 refused 25 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 15 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:09Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p7 t4 rc=0 0 s
+09:31:09Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p8 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=8 t=1: flip any accepted 0 refused 25 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:09Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p8 t1 rc=0 0 s
+09:31:09Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p8 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=8 t=4: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 25 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:10Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p8 t4 rc=0 1 s
+09:31:10Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p9 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=9 t=1: flip any accepted 0 refused 21 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 20 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:10Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p9 t1 rc=0 0 s
+09:31:10Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p9 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=9 t=4: flip any accepted 0 refused 17 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 26 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:10Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p9 t4 rc=0 0 s
+09:31:10Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p10 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=10 t=1: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:10Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p10 t1 rc=0 0 s
+09:31:10Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p10 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=10 t=4: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 13 (0); trunc 0 / 29 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:10Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p10 t4 rc=0 0 s
+09:31:10Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p11 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=11 t=1: flip any accepted 0 refused 17 (wrong output 0); flip payload 0 / 23 (0); trunc 0 / 20 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:10Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p11 t1 rc=0 0 s
+09:31:10Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p11 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=11 t=4: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 20 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p11 t4 rc=0 1 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p12 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=12 t=1: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 22 (0); trunc 0 / 15 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p12 t1 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p12 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/pdf_4c38192a_hold_highway.7.ttf p=12 t=4: flip any accepted 0 refused 13 (wrong output 0); flip payload 0 / 24 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz pdf_4c38192a_hold_highway.7.ttf p12 t4 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p7 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=7 t=1: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 16 (0); trunc 0 / 21 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p7 t1 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p7 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=7 t=4: flip any accepted 0 refused 22 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 20 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p7 t4 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p8 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=8 t=1: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p8 t1 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p8 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=8 t=4: flip any accepted 0 refused 21 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 19 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p8 t4 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p9 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=9 t=1: flip any accepted 0 refused 17 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p9 t1 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p9 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=9 t=4: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 22 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p9 t4 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p10 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=10 t=1: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 14 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p10 t1 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p10 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=10 t=4: flip any accepted 0 refused 12 (wrong output 0); flip payload 0 / 21 (0); trunc 0 / 27 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p10 t4 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p11 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=11 t=1: flip any accepted 0 refused 22 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 21 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p11 t1 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p11 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=11 t=4: flip any accepted 0 refused 21 (wrong output 0); flip payload 0 / 25 (0); trunc 0 / 14 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:11Z asan+ubsan fuzz csv__energy-130col-16k p11 t4 rc=0 0 s
+09:31:11Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p12 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=12 t=1: flip any accepted 0 refused 24 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 16 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:12Z asan+ubsan fuzz csv__energy-130col-16k p12 t1 rc=0 1 s
+09:31:12Z load 5.09 6.66 8.14 asan+ubsan fuzz csv__energy-130col-16k p12 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/csv__energy-130col-16k p=12 t=4: flip any accepted 0 refused 14 (wrong output 0); flip payload 0 / 27 (0); trunc 0 / 19 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:12Z asan+ubsan fuzz csv__energy-130col-16k p12 t4 rc=0 0 s
+09:31:12Z load 5.09 6.66 8.14 asan+ubsan fuzz kv_small_1k.db p7 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=7 t=1: flip any accepted 0 refused 11 (wrong output 0); flip payload 0 / 25 (0); trunc 0 / 24 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:12Z asan+ubsan fuzz kv_small_1k.db p7 t1 rc=0 0 s
+09:31:12Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p7 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=7 t=4: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:12Z asan+ubsan fuzz kv_small_1k.db p7 t4 rc=0 0 s
+09:31:12Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p8 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=8 t=1: flip any accepted 0 refused 13 (wrong output 0); flip payload 0 / 25 (0); trunc 0 / 22 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:12Z asan+ubsan fuzz kv_small_1k.db p8 t1 rc=0 0 s
+09:31:12Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p8 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=8 t=4: flip any accepted 0 refused 27 (wrong output 0); flip payload 0 / 16 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:12Z asan+ubsan fuzz kv_small_1k.db p8 t4 rc=0 0 s
+09:31:12Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p9 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=9 t=1: flip any accepted 0 refused 17 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 26 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:12Z asan+ubsan fuzz kv_small_1k.db p9 t1 rc=0 0 s
+09:31:12Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p9 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=9 t=4: flip any accepted 0 refused 17 (wrong output 0); flip payload 0 / 26 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:12Z asan+ubsan fuzz kv_small_1k.db p9 t4 rc=0 0 s
+09:31:12Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p10 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=10 t=1: flip any accepted 0 refused 27 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 16 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:12Z asan+ubsan fuzz kv_small_1k.db p10 t1 rc=0 0 s
+09:31:12Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p10 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=10 t=4: flip any accepted 0 refused 12 (wrong output 0); flip payload 0 / 30 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:13Z asan+ubsan fuzz kv_small_1k.db p10 t4 rc=0 1 s
+09:31:13Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p11 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=11 t=1: flip any accepted 0 refused 20 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:13Z asan+ubsan fuzz kv_small_1k.db p11 t1 rc=0 0 s
+09:31:13Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p11 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=11 t=4: flip any accepted 0 refused 17 (wrong output 0); flip payload 0 / 27 (0); trunc 0 / 16 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:13Z asan+ubsan fuzz kv_small_1k.db p11 t4 rc=0 0 s
+09:31:13Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p12 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=12 t=1: flip any accepted 0 refused 25 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:13Z asan+ubsan fuzz kv_small_1k.db p12 t1 rc=0 0 s
+09:31:13Z load 4.85 6.58 8.10 asan+ubsan fuzz kv_small_1k.db p12 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/kv_small_1k.db p=12 t=4: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:13Z asan+ubsan fuzz kv_small_1k.db p12 t4 rc=0 0 s
+09:31:13Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p7 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=7 t=1: flip any accepted 0 refused 30 (wrong output 0); flip payload 0 / 13 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:13Z asan+ubsan fuzz numeric__population-i64 p7 t1 rc=0 0 s
+09:31:13Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p7 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=7 t=4: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 19 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:14Z asan+ubsan fuzz numeric__population-i64 p7 t4 rc=0 1 s
+09:31:14Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p8 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=8 t=1: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:14Z asan+ubsan fuzz numeric__population-i64 p8 t1 rc=0 0 s
+09:31:14Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p8 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=8 t=4: flip any accepted 0 refused 21 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 22 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:14Z asan+ubsan fuzz numeric__population-i64 p8 t4 rc=0 0 s
+09:31:14Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p9 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=9 t=1: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 25 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:14Z asan+ubsan fuzz numeric__population-i64 p9 t1 rc=0 0 s
+09:31:14Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p9 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=9 t=4: flip any accepted 0 refused 15 (wrong output 0); flip payload 0 / 21 (0); trunc 0 / 24 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:14Z asan+ubsan fuzz numeric__population-i64 p9 t4 rc=0 0 s
+09:31:14Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p10 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=10 t=1: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:15Z asan+ubsan fuzz numeric__population-i64 p10 t1 rc=0 1 s
+09:31:15Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p10 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=10 t=4: flip any accepted 0 refused 25 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 15 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:15Z asan+ubsan fuzz numeric__population-i64 p10 t4 rc=0 0 s
+09:31:15Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p11 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=11 t=1: flip any accepted 0 refused 20 (wrong output 0); flip payload 0 / 21 (0); trunc 0 / 19 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:15Z asan+ubsan fuzz numeric__population-i64 p11 t1 rc=0 0 s
+09:31:15Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p11 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=11 t=4: flip any accepted 0 refused 19 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:16Z asan+ubsan fuzz numeric__population-i64 p11 t4 rc=0 1 s
+09:31:16Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p12 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=12 t=1: flip any accepted 0 refused 24 (wrong output 0); flip payload 0 / 23 (0); trunc 0 / 13 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:16Z asan+ubsan fuzz numeric__population-i64 p12 t1 rc=0 0 s
+09:31:16Z load 4.85 6.58 8.10 asan+ubsan fuzz numeric__population-i64 p12 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/numeric__population-i64 p=12 t=4: flip any accepted 0 refused 20 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 21 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:16Z asan+ubsan fuzz numeric__population-i64 p12 t4 rc=0 0 s
+09:31:16Z load 4.85 6.58 8.10 asan+ubsan fuzz log__loghub-1m p7 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=7 t=1: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 21 (0); trunc 0 / 21 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:17Z asan+ubsan fuzz log__loghub-1m p7 t1 rc=0 1 s
+09:31:17Z load 4.70 6.52 8.07 asan+ubsan fuzz log__loghub-1m p7 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=7 t=4: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 19 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:17Z asan+ubsan fuzz log__loghub-1m p7 t4 rc=0 0 s
+09:31:17Z load 4.70 6.52 8.07 asan+ubsan fuzz log__loghub-1m p8 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=8 t=1: flip any accepted 0 refused 15 (wrong output 0); flip payload 0 / 27 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:18Z asan+ubsan fuzz log__loghub-1m p8 t1 rc=0 1 s
+09:31:18Z load 4.70 6.52 8.07 asan+ubsan fuzz log__loghub-1m p8 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=8 t=4: flip any accepted 0 refused 21 (wrong output 0); flip payload 0 / 22 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:18Z asan+ubsan fuzz log__loghub-1m p8 t4 rc=0 0 s
+09:31:18Z load 4.70 6.52 8.07 asan+ubsan fuzz log__loghub-1m p9 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=9 t=1: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 23 (0); trunc 0 / 14 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:19Z asan+ubsan fuzz log__loghub-1m p9 t1 rc=0 1 s
+09:31:19Z load 4.70 6.52 8.07 asan+ubsan fuzz log__loghub-1m p9 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=9 t=4: flip any accepted 0 refused 17 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 23 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:19Z asan+ubsan fuzz log__loghub-1m p9 t4 rc=0 0 s
+09:31:19Z load 4.70 6.52 8.07 asan+ubsan fuzz log__loghub-1m p10 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=10 t=1: flip any accepted 0 refused 18 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 24 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:20Z asan+ubsan fuzz log__loghub-1m p10 t1 rc=0 1 s
+09:31:20Z load 4.70 6.52 8.07 asan+ubsan fuzz log__loghub-1m p10 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=10 t=4: flip any accepted 0 refused 20 (wrong output 0); flip payload 0 / 21 (0); trunc 0 / 19 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:21Z asan+ubsan fuzz log__loghub-1m p10 t4 rc=0 1 s
+09:31:21Z load 4.70 6.52 8.07 asan+ubsan fuzz log__loghub-1m p11 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=11 t=1: flip any accepted 0 refused 15 (wrong output 0); flip payload 0 / 20 (0); trunc 0 / 25 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:22Z asan+ubsan fuzz log__loghub-1m p11 t1 rc=0 1 s
+09:31:22Z load 4.70 6.52 8.07 asan+ubsan fuzz log__loghub-1m p11 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=11 t=4: flip any accepted 0 refused 24 (wrong output 0); flip payload 0 / 18 (0); trunc 0 / 18 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:23Z asan+ubsan fuzz log__loghub-1m p11 t4 rc=0 1 s
+09:31:23Z load 4.48 6.45 8.04 asan+ubsan fuzz log__loghub-1m p12 t1 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=12 t=1: flip any accepted 0 refused 26 (wrong output 0); flip payload 0 / 17 (0); trunc 0 / 17 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:24Z asan+ubsan fuzz log__loghub-1m p12 t1 rc=0 1 s
+09:31:24Z load 4.48 6.45 8.04 asan+ubsan fuzz log__loghub-1m p12 t4 begin
+fuzz /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev-small/log__loghub-1m p=12 t=4: flip any accepted 0 refused 23 (wrong output 0); flip payload 0 / 16 (0); trunc 0 / 21 (0)
+SCTEST10 PASS fuzz cases=60
+09:31:25Z asan+ubsan fuzz log__loghub-1m p12 t4 rc=0 1 s
+SC10 DONE 2026-12-28T09:31:25Z

@@ -4118,4 +4118,31 @@ one 16 KiB page of ru_maxrss in each direction at one thread. On the decoder tha
 | FORMAT.md, README.md, CHANGES.md | N1 / N2 notes; lane M1 note; this section |
 | `probes-r10m1/` (new) | mkstage.sh (held link name), mkjson.py, quickpk.sh, scripts and logs of the proofs, peaks and bench sessions |
 
-Numbers and proofs: appended below as they are measured.
+Numbers and proofs (lanes/M1.md has the tables; probes-r10m1/logs/ has the rows):
+- **Frames and KWB1 files** byte-identical to p4j-r10: panel_cmp policies 7-12 at 1, 2, 3, 4, 8 and 16 threads (ALL
+  SAME, 1080 cases); SC's generated sets: sc_big at 1, 2, 4, 8 and 16 threads (240 cases, whole .kwb) and genkwb (SC's
+  size classes as files, whole .kwb: policies 7-12 at 1, 2, 4, 8 and 16 threads, 0-6 at 1 and 4; 2288 cases);
+  fdiff7 sets diffgen:0-399, vgen, oos, own6, own7, host (3624 rows) and r6fix tune, held, oos, ho, xgen (2586 rows),
+  all same/ok, as many rows as R10; panel_builds (180 cases, 3 other builds); olddec (120 cases).
+- **Machine code**: fncmp p4j-r10 -> p4j-r10m1, 10 of 156 functions differ or are new, all frame.c entry points around
+  SC's check statements: b4_pack, b4_pack_limited, b4_pack_crc, b4_unpack, b4_unpack_limited, b4_unpack_ex,
+  b4_unpack_crc, sc_word; new pack_checked, unpack_ex. Every enc_*, dec_*, pjm_* and sort function, and main, is
+  p4j-r10's. No `__thread_vars` / `__thread_bss` section, no `__tlv_bootstrap` import; __text 330,004 B as p4j-r10.
+- **Proofs**, all rc 0 and every output that R10 also ran identical to R10's run apart from times and paths: equiv
+  (the pins 26335271, 15549277, 10814304, 7005801), suite, ttest, heap, damage (ASan+UBSan: every damaged decode
+  refused), sc-damage (frames and KWB1 files: the same verdict from p4j-r10 and p4j-r10m1 in every case), TSan
+  (tsan_sc at 3-16 threads, tsan_r9 at 4, 8 and 16), sc_test.sh (SCCRC PASS, native, scalar, ASan+UBSan, TSan), model/
+  test.sh (13 of 13, after a rerun on an intact block set: incident in lanes/M1.md), and verify-r10-review's and
+  verify-r10f's harnesses copied into probes-r10m1/vr and vf (thr, ffz/ffzts with the same verdicts as p4j-r10, kwfz,
+  crcbr, sctest10: 109 runs).
+- **Peaks** (quiet session, 30 files x policies 7-12, min of 3 alternated runs per cell; p4j-r10m1-b0 is 3bd81304
+  rebuilt under the same link name): against p4j-r10m1-b0 the per-cell median is -16 KiB at 1T and 4T, decoder and
+  encoder; the 1T preset maxima are -16 KiB at every preset in both directions, and no 1T cell rises. Against p4j-r10:
+  the same (one 1T encoder cell +16). Control p4j-r10 vs p4j-r10m1-b0 (same code, other link name): median 0.
+  Against the base, with p4j-r9's code linked under the same name (bench/bin/p4j-r10m1-r9): median cell +16 KiB in
+  both directions (R10's code: +32); 1T preset maxima decoder +16 to +48, encoder +16 to +32. That is decision 8's
+  subject, for the owner. Against p4j-r9 under its own name: decoder preset maxima +16, encoder +0 (lite +16).
+- **Speed** (1T, two bench.py sessions in opposite orders, A/A arm; mean of the two): lite encode +0.02%, decode
+  +0.02% (A/A +0.01% / +0.05%); fast encode -0.08%, decode -0.06% (A/A +0.02% / -0.05%); the same on 29 files. No
+  session cell beyond +0.07%: within the 0.3% bar. Instructions per byte change by -0.12 to +0.05 per session and
+  direction (the A/A arm, the same bytes: -0.07 to +0.09).

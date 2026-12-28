@@ -613,3 +613,32 @@ allocation" held for the codec's buffers only. On Darwin the first access to SC'
 allocate a 16-byte thread-local block in each thread that called b4_pack() or b4_unpack*(). Lane M1 (section "Lane M1
 follow-up" below) passes the CRC state as a parameter. Since then there is no thread-local storage, SC allocates
 nothing, and the thread-local page is gone from both peaks.]
+
+## Lane M1 follow-up: SC's CRC state as a parameter, no thread-local storage (same frames, same KWB1 files)
+
+CLAUDE 2026-12-28 (lane M1). Report `.../native-perf-20261217/lanes/M1.md` (the round-10 report comes first; the
+round-6 lane M1 report follows it unchanged). Change record: CHANGES.md "Lane M1, 2026-12-28 (round 10 follow-up)".
+Branch `claude/p4j-r10m1` from `claude/p4j-r10` 3bd81304; binary bench/bin/p4j-r10m1.
+
+**What.** Finding M1 of lanes/R10-verify-review.md: SC's two `_Thread_local` pointers (sc_enc, sc_dec) cost one
+16 KiB page of peak in each direction. frame.c now passes the shell's `ScCrc` as a parameter through sc_word(),
+sc_verify(), pack_j(), pack_limited() and two new internal entry points, pack_checked() and unpack_ex() (the old
+bodies of b4_pack_limited() and b4_unpack_ex()). The image has no thread-local section and no `__tlv_bootstrap`
+import, and SC's path allocates nothing. Nits N1 (which segments take the shell's CRC chain) and N2 ("no new
+allocation") are corrected where they were written, each with a marked note.
+
+**Frames and code.** No new frame or stream version: frames and whole KWB1 files are byte-identical to p4j-r10
+for policies 7-12 at 1, 2, 3, 4, 8 and 16 threads, on SC's
+generated sets at 1, 2, 4, 8 and 16 threads and on every differential set. fncmp against p4j-r10: 10 of 156 functions differ or are new, all frame.c entry points around SC's
+check statements (b4_pack, b4_pack_limited, b4_pack_crc, b4_unpack, b4_unpack_limited, b4_unpack_ex, b4_unpack_crc,
+sc_word; new pack_checked, unpack_ex). Every enc_*, dec_*, pjm_* and sort function, and main, is p4j-r10's.
+
+**Peaks.** One 16 KiB page less in each direction. Against p4j-r10 rebuilt the same day under the same link name, the
+median cell is -16 KiB at 1T and 4T, decoder and encoder, and every 1T preset maximum is -16 KiB. Against the base,
+p4j-r9 rebuilt under the same name, p4j-r10m1 sits +16 KiB at the median cell (decision 8's allowance), with 1T preset
+maxima up to +48 KiB (decoder) and +32 KiB (encoder); R10's code sits at +32 KiB median. Every rise is listed in
+lanes/M1.md.
+
+**Speed.** Development rows, not timing (two bench.py sessions in opposite orders, with an A/A arm, one thread):
+lite encode +0.02%, decode +0.02%; fast encode -0.08%, decode -0.06% (A/A arm within +-0.05%); no session cell
+beyond +0.07%.

@@ -1,0 +1,9 @@
+start 2026-12-28T09:00:43Z load { 11.05 11.25 10.74 }: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9dd71bd3-529-1/research/native59/phase4j/probes-r10m1/vr/verify.sh /private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/basetree /private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/vr-kwfz kwfz
+kwfz seg: KWFZ PASS inputs=9 mutated=990 accepted_mutants=17 sanitizer_reports=0 fails=0
+kwfz decline: KWFZ PASS inputs=9 mutated=990 accepted_mutants=17 sanitizer_reports=0 fails=0
+kwfz full: KWFZ PASS inputs=3 mutated=180 accepted_mutants=0 sanitizer_reports=0 fails=0
+paths seg mix: kwb SAME, segments=5 coded=5 stored=0
+paths seg rnd: kwb SAME, segments=3 coded=0 stored=3
+paths decline mix: kwb SAME, segments=5 coded=3 stored=2
+paths decline rnd: kwb SAME, segments=3 coded=0 stored=3
+rc=0 end 2026-12-28T09:03:16Z load { 9.05 10.32 10.44 }

@@ -33,7 +33,10 @@ B=$O/bench/bin
 H=$(cd "$(dirname "$0")/.." && pwd -P)
 W=$(cd "$H/../../.." && pwd -P)
 S=/private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs
-BWT=/private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt
+# CLAUDE 2026-12-28 (lane M1): was scratchpad/sv/bwt (probes-r10's path). That folder was emptied on 2026-12-28 near
+# 00:00 (one .idx left), so the first run's model step found no blocks (rc=3, logs/proofs/model.log). scratchpad/bwt
+# holds the same 33 block files (sha256 equal to r6fix/bwt, file for file); the step was rerun as chain `model`.
+BWT=/private/tmp/claude-501/s/022577916842/scratchpad/bwt
 VF=/private/tmp/claude-501/s/022577916842/scratchpad/r8/vf/research/native59/phase4j/verify-r7f/fdiff7.py
 L=$H/probes-r10m1/logs/proofs
 FILES=$V/levels-speed-20261216/files.tsv
@@ -63,6 +66,9 @@ chain_one() {
   step "$L/sc10.log" bash "$H/probes-r10m1/vf/sc10.sh" all "$L/sc10-run.log"
   step "$L/panel_builds.log" sh "$H/panel_builds.sh" "$W/build/p4j/p4j-r10m1" "$S/pb" "$FILES" -- "$W/build/p4j/p4j-r10m1-scalar" "$W/build/p4j/p4j-r10m1-x86" "$W/build/p4j/p4j-r10m1-x86-scalar"
   step "$L/olddec.log" sh "$H/probes-r9/olddec.sh" "$NEW" "$S/olddec" "$FILES" "$B/p4j-r4g" "$B/p4j-sf"
+}
+chain_model() { # the model step again, after the first run (see BWT above)
+  step "$L/model-rerun.log" sh -c "cd '$H/model' && nice -n 10 sh build.sh && sh test.sh '$BWT' '$S/model2'; r=\$?; for f in '$S'/model2/*.log; do echo \"\$(basename \$f .log): \$(tail -n 1 \$f)\"; done; exit \$r"
 }
 chain_two() {
   step "$L/fd-sets.log" env NEW=$NEW BASE=$BASE TMP=$S/fd ENC="1 4" DEC="1 4" JOBS=1 \

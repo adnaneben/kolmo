@@ -1,0 +1,6 @@
+start 2026-12-28T09:03:16Z load { 9.05 10.32 10.44 }: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9dd71bd3-529-1/research/native59/phase4j/probes-r10m1/vr/verify.sh /private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/basetree /private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/vr-crcbr crcbr
+crcbr hw: CRCBR PASS kind=hw arch=arm64 cases=2601 fails=0
+crcbr nocrc: CRCBR PASS kind=table arch=arm64 cases=2601 fails=0
+crcbr x86hw: CRCBR PASS kind=hw arch=x86_64 cases=2601 fails=0
+crcbr x86tab: CRCBR PASS kind=table arch=x86_64 cases=2601 fails=0
+rc=0 end 2026-12-28T09:03:41Z load { 8.87 10.18 10.39 }

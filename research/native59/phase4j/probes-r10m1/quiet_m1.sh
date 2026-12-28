@@ -12,6 +12,10 @@
 #   bench  bench.py BENCH_REPS=3, KW_THREADS=1, the 30 panel files, arms alternated file by file (probes-v/bench_alt.sh),
 #          two sessions in opposite arm orders: p4j-r10-lite, p4j-r10m1-lite, p4j-r10-fast, p4j-r10m1-fast and the A/A
 #          arms p4j-r10-aa-lite, p4j-r10-aa-fast (byte copies of p4j-r10). Rows bench/rows-p4j-r10m1-{1,2}.tsv.
+#   peaks9 (added after the first two groups) the 1T groups of `peaks` with three binaries all linked as p4j-r10m1:
+#          p4j-r10m1-r9 (claude/p4j-r9 895f715b, the round's base, rebuilt under that name: text identical to p4j-r9),
+#          p4j-r10m1-b0 and p4j-r10m1. Decision 8's allowance is counted from the base; this pair has no link-name
+#          difference. Rows probes-r10m1/logs/peaks9-m1-T1-{d,c}.tsv.
 # No 4T group starts while any bench/locks/*-wants-4T exists. Every group waits for the quiet-window log to end in
 # " end ", for no proof-suite lock (no heavy proof job of any lane) and for load1 < 3 (at most 30 minutes).
 #   bash probes-r10m1/quiet_m1.sh [peaks] [bench]
@@ -74,6 +78,15 @@ if [ "$g" = peaks ]; then
     done
   done
   python3 -I "$H/probes-r10/pkabs.py" "$L"/peaks-m1-T*-*.tsv > "$L/pkabs.txt" 2>&1
+fi
+if [ "$g" = peaks9 ]; then
+  qw; take "peaks9 T1"; lowload
+  for s in d c; do
+    echo "peaks9 T1 $s start $(date -u +%FT%TZ) load $(ld)"
+    python3 -I "$H/probes-r7c/peaks.py" "$L/peaks9-m1-T1-$s.tsv" $s 1 7,8,9,10,11,12 3 "$B/bin/p4j-r10m1-r9" "$B/bin/p4j-r10m1-b0" "$B/bin/p4j-r10m1" > "$L/peaks9-m1-T1-$s.log" 2>&1
+    echo "peaks9 T1 $s end rc=$? $(date -u +%FT%TZ) load $(ld)"
+  done
+  give
 fi
 if [ "$g" = bench ]; then
   arms_fwd=(p4j-r10-lite p4j-r10m1-lite p4j-r10-fast p4j-r10m1-fast p4j-r10-aa-lite p4j-r10-aa-fast)

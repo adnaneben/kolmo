@@ -7,14 +7,23 @@
 # link name), p4j-r10m1 vs p4j-r10, p4j-r10m1 vs p4j-r9, and the controls p4j-r10 vs p4j-r10m1-b0 (the base's two
 # builds) and p4j-r10m1-b0 vs p4j-r9 (round 10's own rise in this session).
 #   python3 -I pkm1.py LOGDIR      (reads LOGDIR/peaks-m1-T{1,4}-{d,c}.tsv)
+#   python3 -I pkm1.py LOGDIR r9held (quiet_m1.sh peaks9: reads LOGDIR/peaks9-m1-T1-{d,c}.tsv, where all three binaries
+#                                     are linked as p4j-r10m1: p4j-r10m1-r9 = claude/p4j-r9 895f715b, the round's base)
 import sys, collections
 D = sys.argv[1]
+R9 = len(sys.argv) > 2 and sys.argv[2] == "r9held"
 LAB = (("T1-d", "1T decoder"), ("T1-c", "1T encoder"), ("T4-d", "4T decoder"), ("T4-c", "4T encoder"))
 PAIRS = (("p4j-r10m1", "p4j-r10m1-b0"), ("p4j-r10m1", "p4j-r10"), ("p4j-r10m1", "p4j-r9"),
          ("p4j-r10", "p4j-r10m1-b0"), ("p4j-r10m1-b0", "p4j-r9"))
+ABS = ("p4j-r9", "p4j-r10m1-b0", "p4j-r10", "p4j-r10m1")
+PFX = "peaks-m1"
+if R9:
+    LAB = LAB[:2]; PFX = "peaks9-m1"
+    PAIRS = (("p4j-r10m1", "p4j-r10m1-r9"), ("p4j-r10m1-b0", "p4j-r10m1-r9"), ("p4j-r10m1", "p4j-r10m1-b0"))
+    ABS = ("p4j-r10m1-r9", "p4j-r10m1-b0", "p4j-r10m1")
 for k, lab in LAB:
     cell = collections.defaultdict(list)
-    for l in open("%s/peaks-m1-%s.tsv" % (D, k)):
+    for l in open("%s/%s-%s.tsv" % (D, PFX, k)):
         f, p, side, t, b, run, rss, fp = l.rstrip("\n").split("\t")
         cell[(f, int(p), b)].append(int(rss))
     keys = sorted({(f, p) for f, p, b in cell}); pols = sorted({p for f, p in keys})
@@ -41,5 +50,5 @@ for k, lab in LAB:
         print("- every cell of %s at +16 KiB or more against %s: %s" % (a, r, "; ".join("%s: %s" % (f, " ".join(v)) for f, v in sorted(byf.items())) or "none"))
     print("- absolute preset maxima (MiB, max over files of the min over runs): " + "; ".join(
         "%s %s" % (b, " ".join("%.2f" % (max(min(cell[(f, p, b)]) for f, q in keys if q == p) / 2**20) for p in pols))
-        for b in ("p4j-r9", "p4j-r10m1-b0", "p4j-r10", "p4j-r10m1")))
+        for b in ABS))
     print()
