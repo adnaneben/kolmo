@@ -1,0 +1,29 @@
+start 2026-12-28T08:10:02Z load { 12.81 12.61 12.00 }: sh -c cd '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9dd71bd3-529-1/research/native59/phase4j/model' && nice -n 10 sh build.sh && sh test.sh '/private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt' '/private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/model'; r=$?; for f in '/private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs'/model/*.log; do echo "$(basename $f .log): $(tail -n 1 $f)"; done; exit $r
+built: ../../../../build/p4j-model/pjbwt ../../../../build/p4j-model/pjdrive ../../../../build/p4j-model/pjdrive-stats ../../../../build/p4j-model/pjtest ../../../../build/p4j-model/pjtest-san ../../../../build/p4j-model/pjtest-seg ../../../../build/p4j-model/pjtest-seg-san ../../../../build/p4j-model/pjcyc ../../../../build/p4j-model/gentables
+tables: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+roundtrip: rc=2 /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory (0 ok lines, 0 FAIL lines)
+corrupt: rc=2 /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory (0 ok lines, 0 FAIL lines)
+seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-corrupt: rc=2 /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory (0 ok lines, 0 FAIL lines)
+san-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-corrupt: rc=2 /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory (0 ok lines, 0 FAIL lines)
+san-seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-corrupt: rc=2 /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory (0 ok lines, 0 FAIL lines)
+san-roundtrip: rc=2 /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory (0 ok lines, 0 FAIL lines)
+corrupt: /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory
+roundtrip: /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory
+san-corrupt: /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory
+san-roundtrip: /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory
+san-seeds: PASS
+san-seg-corrupt: /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory
+san-seg-seeds: PASS
+san-seg-segments: PASS
+seeds: PASS
+seg-corrupt: /private/tmp/claude-501/s/022577916842/scratchpad/sv/bwt/*.b[0-9]: No such file or directory
+seg-seeds: PASS
+seg-segments: PASS
+tables: PASS
+rc=3 end 2026-12-28T08:14:17Z load { 11.60 12.06 11.89 }

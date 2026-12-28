@@ -1,0 +1,35 @@
+# 1 container__kennedy-xls load 11.70
+# 2 tar__canterbury load 11.70
+# 3 exe__ooffice-x86 load 11.56
+# 4 kv_small_1k.db load 11.56
+# 5 users_noindex_16k.db load 11.56
+# 6 pdf_4c38192a_hold_highway.7.ttf load 11.56
+# 7 genomics__srr835775 load 11.56
+# 8 img8__hubble load 11.28
+# 9 log__loghub-16k load 11.28
+# 10 log__loghub-1m load 11.28
+# 11 loghub_all.log load 11.28
+# 12 audio__esc50-1-100032 load 11.28
+# 13 csv__energy-130col-16k load 11.28
+# 14 owid_energy.snappy_v2_nodict.parquet load 11.41
+# 15 code__flac-c-16k load 11.41
+# 16 xml__silesia-xml-1m load 11.41
+# 17 numeric__population-i64 load 11.41
+# 18 weights__bf16-10mb load 11.54
+# 19 ooffice load 11.50
+# 20 owid_co2.db load 11.22
+# 21 pdf_337e58bc_digital_govt_architecture_2022.12.cff load 11.22
+# 22 sys_69071005_AppleGothic.ttf.ttf load 11.52
+# 23 SRR835775.fastq load 11.65
+# 24 p07_ectl_search_loupe@2x.giflib.gif load 11.65
+# 25 corpus-grp3.bzip2.zip load 11.65
+# 26 real-brew-test.mp3 load 11.65
+# 27 akiyo_cif.y4m load 14.15
+# 28 owid_co2.uncompressed.feather load 13.74
+# 29 webster load 13.15
+# 30 real_devstral_vblk0.gguf load 12.28
+arm	30 c/B	vs	29 c/B	vs	webster c/B	vs	29 i/B	peak KiB max
+base	127.17	+0.00%	131.50	+0.00%	94.62	+0.00%	587.2	165168
+s1	123.02	-3.26%	127.20	-3.27%	89.25	-5.68%	595.2	165184
+s1f8	127.55	+0.30%	131.89	+0.30%	92.79	-1.93%	591.6	165184
+aa	128.37	+0.94%	132.73	+0.94%	91.61	-3.18%	587.1	165152

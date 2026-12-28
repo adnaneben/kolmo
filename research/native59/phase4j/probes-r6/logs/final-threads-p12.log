@@ -1,0 +1,33 @@
+start 2026-12-24T22:32:02Z load 12.77 14.48 17.13: env KW_POLICY=12 THREADS=1 2 3 4 8 16 sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-7/research/native59/phase4j/panel_threads.sh /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r6 /private/tmp/claude-501/s/022577916842/scratchpad/r6/pt /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/levels-speed-20261216/files.tsv
+ok archive container 1029744 54533 container__kennedy-xls
+ok archive tar 2846208 458117 tar__canterbury
+ok binary exe 4194304 1797629 exe__ooffice-x86
+ok binary exe 6152192 2547557 ooffice
+ok db sqlite:db 62464 15053 kv_small_1k.db
+ok db sqlite:db 4751360 896756 users_noindex_16k.db
+ok db sqlite:db 21450752 3760214 owid_co2.db
+ok fonts fonts:cff 478 497 pdf_337e58bc_digital_govt_architecture_2022.12.cff
+ok fonts fonts:ttf 179320 12909 pdf_4c38192a_hold_highway.7.ttf
+ok fonts fonts:ttf 15253080 4183809 sys_69071005_AppleGothic.ttf.ttf
+ok genomics genomics 4194264 858991 genomics__srr835775
+ok genomics genomics 22877790 4712307 SRR835775.fastq
+ok image lzw:gif 114 138 p07_ectl_search_loupe@2x.giflib.gif
+ok image img8 2616016 1290728 img8__hubble
+ok image lzw:zip 9044280 9044304 corpus-grp3.bzip2.zip
+ok logs log 16297 2973 log__loghub-16k
+ok logs log 1048468 109046 log__loghub-1m
+ok logs log 4458875 351244 loghub_all.log
+ok media mp3:mp3 360 106 real-brew-test.mp3
+ok media audio 441044 19391 audio__esc50-1-100032
+ok media video 45621044 8557824 akiyo_cif.y4m
+ok tabular csv 16054 3523 csv__energy-130col-16k
+ok tabular columnar:parquet 2963092 1985806 owid_energy.snappy_v2_nodict.parquet
+ok tabular columnar:feather 32592538 2489988 owid_co2.uncompressed.feather
+ok text code 16291 4068 code__flac-c-16k
+ok text xml 1048571 97098 xml__silesia-xml-1m
+ok text text 41458703 6501367 webster
+ok weights numeric 151152 41083 numeric__population-i64
+ok weights weights 4194304 2796517 weights__bf16-10mb
+ok weights weights:gguf 40710944 23975926 real_devstral_vblk0.gguf
+ALL SAME: 30 files (frames identical at threads 1 2 3 4 8 16, each decoded exactly at each)
+rc=0 end 2026-12-24T22:33:46Z load 11.98 13.60 16.47

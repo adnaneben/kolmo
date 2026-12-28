@@ -1,0 +1,137 @@
+# slot1 begin 2026-12-27T12:29:59Z load 3.85 3.95 2.85
+# load 2026-12-27T12:29:59Z 3.85 3.95 2.85
+# gate: load 3.85 3.95 2.85 2026-12-27T12:29:59Z
+# other:  99.4       01:25 ./lcreplay -p fast -R 5 -r 3 -c 48 bwt/SRR835775.fastq.b0 bwt/akiyo_cif.y4m.b0 bwt/akiyo_cif.y4m.b1 bw
+# other:  98.8       00:24 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native gen 1
+# load 2026-12-27T12:30:29Z 3.44 3.84 2.85
+# other: 100.0       01:55 ./lcreplay -p fast -R 5 -r 3 -c 48 bwt/SRR835775.fastq.b0 bwt/akiyo_cif.y4m.b0 bwt/akiyo_cif.y4m.b1 bw
+# other:  98.8       00:24 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native gen 2
+# gate: load 2.98 3.69 2.83 2026-12-27T12:30:59Z
+# load 2026-12-27T12:30:59Z 2.98 3.69 2.83
+# other: 100.0       02:25 ./lcreplay -p fast -R 5 -r 3 -c 48 bwt/SRR835775.fastq.b0 bwt/akiyo_cif.y4m.b0 bwt/akiyo_cif.y4m.b1 bw
+# other:  99.7       00:26 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native gen 3
+# load 2026-12-27T12:31:29Z 3.15 3.66 2.84
+# other: 101.7       00:27 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native big
+# other: 100.0       02:55 ./lcreplay -p fast -R 5 -r 3 -c 48 bwt/SRR835775.fastq.b0 bwt/akiyo_cif.y4m.b0 bwt/akiyo_cif.y4m.b1 bw
+# gate: load 3.33 3.66 2.87 2026-12-27T12:31:59Z
+# load 2026-12-27T12:31:59Z 3.33 3.66 2.87
+# other: 100.0       00:12 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# load 2026-12-27T12:32:30Z 2.52 3.43 2.82
+# other:  98.8       00:43 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# gate: load 2.75 3.39 2.82 2026-12-27T12:32:59Z
+# load 2026-12-27T12:33:00Z 2.75 3.39 2.82
+# other: 100.0       01:13 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# load 2026-12-27T12:33:30Z 2.34 3.23 2.78
+# other: 100.0       01:43 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# gate: load 2.97 3.32 2.83 2026-12-27T12:33:59Z
+# load 2026-12-27T12:34:00Z 2.97 3.32 2.83
+# other: 100.0       02:13 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# load 2026-12-27T12:34:30Z 2.37 3.15 2.78
+# other:  99.1       02:43 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# gate: load 2.79 3.17 2.80 2026-12-27T12:34:59Z
+# load 2026-12-27T12:35:00Z 2.79 3.17 2.80
+# other:  99.4       03:13 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# load 2026-12-27T12:35:30Z 2.59 3.08 2.78
+# other:  76.1 24-21:38:28 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper
+# other:  52.6       03:43 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# pw T=4 forward start 2026-12-27T12:35:59Z 2.07 2.91 2.73
+# load 2026-12-27T12:36:00Z 2.07 2.91 2.73
+# other:  97.8       04:13 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+T=4 container__kennedy-xls done
+T=4 tar__canterbury done
+T=4 exe__ooffice-x86 done
+T=4 kv_small_1k.db done
+T=4 users_noindex_16k.db done
+T=4 pdf_4c38192a_hold_highway.7.ttf done
+T=4 genomics__srr835775 done
+# load 2026-12-27T12:36:30Z 2.77 3.01 2.77
+# other:  98.8       04:43 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+T=4 img8__hubble done
+T=4 log__loghub-16k done
+T=4 log__loghub-1m done
+T=4 loghub_all.log done
+T=4 audio__esc50-1-100032 done
+T=4 csv__energy-130col-16k done
+T=4 owid_energy.snappy_v2_nodict.parquet done
+T=4 code__flac-c-16k done
+T=4 xml__silesia-xml-1m done
+T=4 numeric__population-i64 done
+# load 2026-12-27T12:37:00Z 3.91 3.27 2.87
+# other:  98.9       05:13 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+T=4 weights__bf16-10mb done
+T=4 ooffice done
+# load 2026-12-27T12:37:30Z 4.28 3.41 2.94
+# other:  99.6       05:43 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+T=4 owid_co2.db done
+T=4 pdf_337e58bc_digital_govt_architecture_2 done
+# load 2026-12-27T12:38:00Z 4.05 3.45 2.97
+# other: 100.0       06:13 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+T=4 sys_69071005_AppleGothic.ttf.ttf done
+T=4 SRR835775.fastq done
+T=4 p07_ectl_search_loupe@2x.giflib.gif done
+T=4 corpus-grp3.bzip2.zip done
+T=4 real-brew-test.mp3 done
+# load 2026-12-27T12:38:30Z 3.98 3.48 3.00
+# other: 100.0       06:43 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# load 2026-12-27T12:39:00Z 4.20 3.58 3.05
+# other:  99.8       07:13 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+T=4 akiyo_cif.y4m done
+T=4 owid_co2.uncompressed.feather done
+# load 2026-12-27T12:39:30Z 4.57 3.74 3.13
+# other:  99.6       07:43 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+# load 2026-12-27T12:40:00Z 4.82 3.88 3.19
+# other: 389.3       08:13 /private/tmp/claude-501/s/022577916842/scratchpad/sc/dev-test/sc_crc_native files /Users/adnanbenali/K
+T=4 webster done
+# load 2026-12-27T12:40:30Z 4.60 3.92 3.23
+# load 2026-12-27T12:41:00Z 3.96 3.83 3.22
+T=4 real_devstral_vblk0.gguf done
+# pw T=4 forward end 2026-12-27T12:41:08Z rc=0 3.91 3.82 3.23
+# load 2026-12-27T12:41:30Z 3.08 3.64 3.17
+# load 2026-12-27T12:42:00Z 2.21 3.37 3.09
+# pw T=4 reversed start 2026-12-27T12:42:08Z 2.11 3.33 3.08
+T=4 container__kennedy-xls done
+T=4 tar__canterbury done
+T=4 exe__ooffice-x86 done
+T=4 kv_small_1k.db done
+T=4 users_noindex_16k.db done
+T=4 pdf_4c38192a_hold_highway.7.ttf done
+# load 2026-12-27T12:42:31Z 2.11 3.22 3.05
+T=4 genomics__srr835775 done
+T=4 img8__hubble done
+T=4 log__loghub-16k done
+T=4 log__loghub-1m done
+T=4 loghub_all.log done
+T=4 audio__esc50-1-100032 done
+T=4 csv__energy-130col-16k done
+T=4 owid_energy.snappy_v2_nodict.parquet done
+T=4 code__flac-c-16k done
+T=4 xml__silesia-xml-1m done
+T=4 numeric__population-i64 done
+# load 2026-12-27T12:43:01Z 2.25 3.15 3.03
+T=4 weights__bf16-10mb done
+T=4 ooffice done
+# load 2026-12-27T12:43:31Z 2.28 3.06 3.00
+# other:  85.7       56:19 /usr/libexec/biomesyncd
+T=4 owid_co2.db done
+T=4 pdf_337e58bc_digital_govt_architecture_2 done
+T=4 sys_69071005_AppleGothic.ttf.ttf done
+# load 2026-12-27T12:44:01Z 3.10 3.18 3.04
+T=4 SRR835775.fastq done
+T=4 p07_ectl_search_loupe@2x.giflib.gif done
+T=4 corpus-grp3.bzip2.zip done
+T=4 real-brew-test.mp3 done
+# load 2026-12-27T12:44:31Z 3.01 3.14 3.03
+T=4 akiyo_cif.y4m done
+# load 2026-12-27T12:45:01Z 2.71 3.06 3.01
+T=4 owid_co2.uncompressed.feather done
+# load 2026-12-27T12:45:31Z 3.01 3.10 3.02
+T=4 webster done
+# load 2026-12-27T12:46:01Z 3.34 3.18 3.05
+# load 2026-12-27T12:46:31Z 3.49 3.23 3.07
+T=4 real_devstral_vblk0.gguf done
+# pw T=4 reversed end 2026-12-27T12:46:42Z rc=0 3.50 3.24 3.08
+# slot1 done 2026-12-27T12:46:42Z
+probes-sq/slot1.sh: line 41: 19369 Terminated: 15          ( while true; do
+    echo "# load $(now) $(L)"; ps -Ao pcpu,etime,command -r | awk 'NR>1 && $1>50 && $0 !~ /p4j-|c18|pwsq|time -l/ {print "# other: " substr($0,1,120)}'; sleep 30;
+done )
+# locks removed 2026-12-27T12:46:42Z load 3.50 3.24 3.08

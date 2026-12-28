@@ -1,0 +1,29 @@
+built: ../../../../build/p4j-model/pjbwt ../../../../build/p4j-model/pjdrive ../../../../build/p4j-model/pjdrive-stats ../../../../build/p4j-model/pjtest ../../../../build/p4j-model/pjtest-san ../../../../build/p4j-model/pjtest-seg ../../../../build/p4j-model/pjtest-seg-san ../../../../build/p4j-model/pjcyc ../../../../build/p4j-model/gentables
+33
+tables: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+roundtrip: rc=0 PASS (33 ok lines, 0 FAIL lines)
+corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-roundtrip: rc=0 PASS (33 ok lines, 0 FAIL lines)
+model rc=0
+corrupt.log: PASS
+roundtrip.log: PASS
+san-corrupt.log: PASS
+san-roundtrip.log: PASS
+san-seeds.log: PASS
+san-seg-corrupt.log: PASS
+san-seg-seeds.log: PASS
+san-seg-segments.log: PASS
+seeds.log: PASS
+seg-corrupt.log: PASS
+seg-seeds.log: PASS
+seg-segments.log: PASS
+tables.log: PASS

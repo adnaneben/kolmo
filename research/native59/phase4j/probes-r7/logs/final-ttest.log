@@ -1,0 +1,26 @@
+start 2026-12-25T14:31:09Z load 10.40 15.96 20.85: nice -n 10 bash /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/research/native59/phase4j/build.sh ttest
++ cc -std=c11 -Wall -Wextra -Werror -O3 -mcpu=native -ffp-contract=off -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/src -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/tests/independence sort.c inverse.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/src/algo/par.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/tests/independence/oracle.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/research/native59/phase4b/transform_test.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/build/p4j/ttest
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/build/p4j/ttest
+fixture,bytes,threads,checks,result
+exhaustive_binary,0-15,all,65535,pass
++ cc -std=c11 -Wall -Wextra -Werror -O3 -mcpu=native -ffp-contract=off -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/src -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/tests/independence transform_big.c sort.c inverse.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/src/algo/par.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/build/p4j/transform_big
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/build/p4j/transform_big
+fixture,bytes,threads,checks,result
+ramp2,16777215,2,2,pass
+ramp2,16777215,1,2,pass
+ramp2,16777215,4,2,pass
+ramp7,16777216,4,2,pass
+ramp7,16777216,1,2,pass
+ramp7,16777216,4,2,pass
+ramp3,16777217,8,2,pass
+ramp3,16777217,1,2,pass
+ramp3,16777217,4,2,pass
+ramp1,16777217,10,2,pass
+ramp1,16777217,1,2,pass
+ramp1,16777217,4,2,pass
+ramp256,134217728,16,2,pass
+ramp256,134217728,1,2,pass
+ramp256,134217728,4,2,pass
+transform_big: all pass
+phase4j build.sh: ttest done
+rc=0 end 2026-12-25T14:31:29Z load 10.01 15.51 20.58

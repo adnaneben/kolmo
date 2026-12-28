@@ -1,0 +1,4 @@
+diff_sf vgen: 306 cases, 0 different or wrong
+oosgen 1T policies 7-12 rc=0
+diff_sf vgen: 51 cases, 0 different or wrong
+oosgen 4T lite rc=0

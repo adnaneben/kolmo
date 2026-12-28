@@ -1,0 +1,1238 @@
+== webster policy 8 threads 1 split 0 n 41458703
+LALLOC malloc 39.54 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 39.54 MiB at kwrap.h:136 fp 42.2
+LTRACE +frame fp 42.2 peak 42.2 live_resident 39.5 zone_in_use 79.1 zone_allocated 91.1 stages shell
+LTRACE +trial fp 42.3 peak 42.3 live_resident 39.5 zone_in_use 79.1 zone_allocated 91.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 42.3
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 42.3
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 42.5
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 42.5
+LTRACE +alloc fp 42.6 peak 42.6 live_resident 39.5 zone_in_use 79.1 zone_allocated 95.1 stages frame>
+LALLOC malloc 158.15 MiB at frame_ledger.c:741 fp 42.6
+LTRACE +prefilter fp 42.6 peak 42.6 live_resident 39.8 zone_in_use 237.8 zone_allocated 257.3 stages frame>
+LTRACE +sort fp 47.8 peak 47.8 live_resident 44.5 zone_in_use 237.3 zone_allocated 257.3 stages frame>
+LALLOC calloc 4.94 MiB at sort.c:998 fp 47.8
+LALLOC calloc 4.94 MiB at sort.c:999 fp 47.8
+LALLOC calloc 1.52 MiB at sort.c:998 fp 216.0
+LALLOC calloc 1.52 MiB at sort.c:999 fp 216.0
+LALLOC calloc 1.41 MiB at sort.c:1000 fp 216.0
+LALLOC free 1.41 MiB at sort.c:1000 fp 220.0
+LALLOC calloc 13.60 MiB at sort.c:1000 fp 220.0
+LALLOC free 13.60 MiB at sort.c:1000 fp 234.1
+LALLOC calloc 13.60 MiB at sort.c:1142 fp 234.1
+LALLOC free 13.60 MiB at sort.c:1142 fp 234.1
+LALLOC calloc 1.41 MiB at sort.c:1142 fp 234.1
+LALLOC free 1.52 MiB at sort.c:998 fp 234.1
+LALLOC free 1.52 MiB at sort.c:999 fp 234.1
+LALLOC free 1.41 MiB at sort.c:1142 fp 234.1
+LALLOC free 4.94 MiB at sort.c:998 fp 234.1
+LALLOC free 4.94 MiB at sort.c:999 fp 234.1
+LTRACE +model fp 234.1 peak 234.1 live_resident 202.6 zone_in_use 237.3 zone_allocated 261.3 stages frame>
+LTRACE +alloc fp 235.6 peak 235.6 live_resident 204.1 zone_in_use 237.3 zone_allocated 261.3 stages frame>
+LALLOC free 158.15 MiB at frame_ledger.c:741 fp 235.6
+LTRACE +move fp 235.6 peak 235.6 live_resident 45.9 zone_in_use 79.1 zone_allocated 103.1 stages frame>
+LTRACE +crc fp 235.6 peak 235.6 live_resident 45.9 zone_in_use 79.1 zone_allocated 103.1 stages frame>
+LALLOC free 39.54 MiB at kwrap.h:107 fp 235.6
+LALLOC free 39.54 MiB at kwrap.h:136 fp 235.6
+LEDGER peak_fp 235.56 maxrss 236.14 fp_at_snapshot 235.56 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 39.55 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 6.38 live 39.54 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 158.16 live 158.15 count 1
+LEDGER small 0.00
+LEDGER other 31.48
+        1.32 real         1.25 user         0.06 sys
+           247627776  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15387  page reclaims
+                  18  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                 140  involuntary context switches
+         14462069310  instructions retired
+          5598112443  cycles elapsed
+           247005784  peak memory footprint
+roundtrip ok 6678158
+== webster policy 8 threads 1 split 1 n 41458703
+LALLOC malloc 39.54 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 39.54 MiB at kwrap.h:136 fp 42.2
+LTRACE +frame fp 42.2 peak 42.2 live_resident 39.5 zone_in_use 79.1 zone_allocated 95.1 stages shell
+LTRACE +trial fp 42.3 peak 42.3 live_resident 39.5 zone_in_use 79.1 zone_allocated 95.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 42.3
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 42.3
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 42.5
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 42.5
+LTRACE +alloc fp 42.6 peak 42.6 live_resident 39.5 zone_in_use 79.1 zone_allocated 99.1 stages frame>
+LALLOC malloc 79.08 MiB at frame_ledger.c:741 fp 42.6
+LTRACE +prefilter fp 42.6 peak 42.6 live_resident 39.8 zone_in_use 158.7 zone_allocated 178.3 stages frame>
+LTRACE +sort fp 45.3 peak 45.3 live_resident 42.0 zone_in_use 158.2 zone_allocated 178.3 stages frame>
+LALLOC calloc 2.47 MiB at sort.c:998 fp 45.3
+LALLOC calloc 2.47 MiB at sort.c:999 fp 45.3
+LALLOC calloc 7.37 MiB at sort.c:1000 fp 131.5
+LALLOC free 7.37 MiB at sort.c:1000 fp 138.8
+LALLOC calloc 7.37 MiB at sort.c:1142 fp 138.8
+LALLOC free 7.37 MiB at sort.c:1142 fp 138.8
+LALLOC free 2.47 MiB at sort.c:998 fp 138.8
+LALLOC free 2.47 MiB at sort.c:999 fp 138.8
+LTRACE +model fp 138.8 peak 138.8 live_resident 121.1 zone_in_use 158.2 zone_allocated 178.3 stages frame>
+LTRACE +alloc fp 139.7 peak 139.7 live_resident 121.9 zone_in_use 158.2 zone_allocated 178.3 stages frame>
+LALLOC free 79.08 MiB at frame_ledger.c:741 fp 139.7
+LTRACE +trial fp 139.7 peak 139.7 live_resident 42.8 zone_in_use 79.1 zone_allocated 99.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 139.7
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 139.7
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 139.7
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 139.7
+LTRACE +alloc fp 139.7 peak 139.7 live_resident 42.8 zone_in_use 79.1 zone_allocated 99.1 stages frame>
+LALLOC malloc 79.08 MiB at frame_ledger.c:741 fp 139.7
+LTRACE +prefilter fp 139.7 peak 139.7 live_resident 122.4 zone_in_use 158.7 zone_allocated 178.3 stages frame>
+LTRACE +sort fp 142.2 peak 142.2 live_resident 124.4 zone_in_use 158.2 zone_allocated 178.3 stages frame>
+LALLOC calloc 2.47 MiB at sort.c:998 fp 142.2
+LALLOC calloc 2.47 MiB at sort.c:999 fp 142.2
+LALLOC calloc 7.34 MiB at sort.c:1000 fp 142.2
+LALLOC free 7.34 MiB at sort.c:1000 fp 142.2
+LALLOC calloc 7.34 MiB at sort.c:1142 fp 142.2
+LALLOC free 7.34 MiB at sort.c:1142 fp 142.2
+LALLOC free 2.47 MiB at sort.c:998 fp 142.2
+LALLOC free 2.47 MiB at sort.c:999 fp 142.2
+LTRACE +model fp 142.2 peak 142.2 live_resident 124.4 zone_in_use 158.2 zone_allocated 178.3 stages frame>
+LTRACE +alloc fp 143.0 peak 143.0 live_resident 125.2 zone_in_use 158.2 zone_allocated 178.3 stages frame>
+LALLOC free 79.08 MiB at frame_ledger.c:741 fp 143.0
+LTRACE +move fp 143.0 peak 143.0 live_resident 46.2 zone_in_use 79.1 zone_allocated 99.1 stages frame>
+LTRACE +crc fp 146.3 peak 146.3 live_resident 49.5 zone_in_use 79.1 zone_allocated 99.1 stages frame>
+LALLOC free 39.54 MiB at kwrap.h:107 fp 146.3
+LALLOC free 39.54 MiB at kwrap.h:136 fp 146.3
+LEDGER peak_fp 146.30 maxrss 146.92 fp_at_snapshot 146.30 at -move stages frame>move>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 39.55 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 9.91 live 39.54 count 1
+LEDGER small 0.00
+LEDGER other 96.84
+        1.10 real         1.03 user         0.06 sys
+           154075136  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                9693  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  51  involuntary context switches
+         14601301546  instructions retired
+          4717950647  cycles elapsed
+           153403920  peak memory footprint
+roundtrip ok 6913769
+== webster policy 8 threads 4 split 0 n 41458703
+LALLOC malloc 39.54 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 39.54 MiB at kwrap.h:136 fp 42.2
+LTRACE +frame fp 42.2 peak 42.2 live_resident 39.5 zone_in_use 79.1 zone_allocated 95.1 stages shell
+LTRACE +trial fp 42.3 peak 42.3 live_resident 45.0 zone_in_use 79.6 zone_allocated 99.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 47.7
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 47.7
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 48.0
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 48.0
+LTRACE +alloc fp 48.0 peak 48.0 live_resident 45.0 zone_in_use 79.6 zone_allocated 99.1 stages frame>
+LALLOC malloc 158.15 MiB at frame_ledger.c:741 fp 48.0
+LTRACE +sort fp 48.0 peak 48.0 live_resident 44.5 zone_in_use 237.3 zone_allocated 257.3 stages frame>
+LALLOC malloc 2.50 MiB at sort.c:379 fp 48.0
+LALLOC malloc 2.47 MiB at sort.c:380 fp 48.0
+LALLOC calloc 4.94 MiB at sort.c:998 fp 48.1
+LALLOC calloc 4.94 MiB at sort.c:999 fp 48.1
+LALLOC calloc 1.52 MiB at sort.c:998 fp 220.3
+LALLOC calloc 1.52 MiB at sort.c:999 fp 220.3
+LALLOC calloc 1.41 MiB at sort.c:1000 fp 220.3
+LALLOC free 1.41 MiB at sort.c:1000 fp 224.1
+LALLOC calloc 13.60 MiB at sort.c:1000 fp 224.1
+LALLOC free 13.60 MiB at sort.c:1000 fp 238.3
+LALLOC calloc 13.60 MiB at sort.c:1142 fp 238.3
+LALLOC free 13.60 MiB at sort.c:1142 fp 238.3
+LALLOC calloc 1.41 MiB at sort.c:1142 fp 238.3
+LALLOC free 1.52 MiB at sort.c:998 fp 238.3
+LALLOC free 1.52 MiB at sort.c:999 fp 238.3
+LALLOC free 1.41 MiB at sort.c:1142 fp 238.3
+LALLOC free 4.94 MiB at sort.c:998 fp 238.3
+LALLOC free 4.94 MiB at sort.c:999 fp 238.3
+LALLOC free 2.50 MiB at sort.c:379 fp 238.2
+LALLOC free 2.47 MiB at sort.c:380 fp 238.2
+LTRACE +model fp 238.2 peak 238.3 live_resident 202.6 zone_in_use 237.3 zone_allocated 261.3 stages frame>
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 238.3
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 238.3
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 238.3
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 238.3
+LALLOC free 2.50 MiB at pjm.c:1548 fp 240.2
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 240.5
+LALLOC free 2.50 MiB at pjm.c:1548 fp 240.8
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 241.0
+LALLOC free 2.50 MiB at pjm.c:1548 fp 241.2
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 241.4
+LALLOC free 2.50 MiB at pjm.c:1548 fp 241.8
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 242.2
+LALLOC free 2.50 MiB at pjm.c:1548 fp 242.8
+LALLOC free 2.50 MiB at pjm.c:1548 fp 243.4
+LALLOC free 2.50 MiB at pjm.c:1548 fp 243.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 244.0
+LTRACE +alloc fp 244.5 peak 244.5 live_resident 208.4 zone_in_use 237.3 zone_allocated 261.3 stages frame>
+LALLOC free 158.15 MiB at frame_ledger.c:741 fp 244.5
+LTRACE +move fp 244.5 peak 244.5 live_resident 50.3 zone_in_use 79.1 zone_allocated 103.1 stages frame>
+LTRACE +crc fp 244.5 peak 244.5 live_resident 50.3 zone_in_use 79.1 zone_allocated 103.1 stages frame>
+LALLOC free 39.54 MiB at kwrap.h:107 fp 244.5
+LALLOC free 39.54 MiB at kwrap.h:136 fp 244.5
+LEDGER peak_fp 244.47 maxrss 245.05 fp_at_snapshot 244.47 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 39.55 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 10.72 live 39.54 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 158.16 live 158.15 count 1
+LEDGER small 0.00
+LEDGER other 36.05
+        0.87 real         1.86 user         0.15 sys
+           256966656  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               15987  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                6995  involuntary context switches
+         17984320714  instructions retired
+          8221562920  cycles elapsed
+           256344664  peak memory footprint
+roundtrip ok 6678158
+== webster policy 8 threads 4 split 1 n 41458703
+LALLOC malloc 39.54 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 39.54 MiB at kwrap.h:136 fp 42.2
+LTRACE +frame fp 42.2 peak 42.2 live_resident 39.5 zone_in_use 79.1 zone_allocated 91.1 stages shell
+LTRACE +trial fp 45.3 peak 45.3 live_resident 45.5 zone_in_use 80.1 zone_allocated 95.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 48.3
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 48.3
+LTRACE +trial fp 48.3 peak 48.3 live_resident 45.8 zone_in_use 82.1 zone_allocated 95.1 stages frame>trial>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 48.5
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 48.6
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 48.8
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 48.8
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 48.8
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 48.8
+LTRACE +alloc fp 48.8 peak 48.8 live_resident 45.5 zone_in_use 80.1 zone_allocated 99.1 stages frame>
+LALLOC malloc 79.08 MiB at frame_ledger.c:741 fp 48.8
+LTRACE +sort fp 48.8 peak 48.8 live_resident 45.0 zone_in_use 158.7 zone_allocated 178.3 stages frame>
+LALLOC malloc 1.54 MiB at sort.c:379 fp 48.8
+LALLOC malloc 1.24 MiB at sort.c:380 fp 48.8
+LTRACE +alloc fp 48.8 peak 48.8 live_resident 45.7 zone_in_use 161.5 zone_allocated 182.3 stages frame>sort>
+LALLOC malloc 79.08 MiB at frame_ledger.c:741 fp 48.9
+LTRACE +sort fp 48.9 peak 48.9 live_resident 45.2 zone_in_use 240.1 zone_allocated 261.4 stages frame>sort>
+LALLOC malloc 1.54 MiB at sort.c:379 fp 48.9
+LALLOC malloc 1.24 MiB at sort.c:380 fp 48.9
+LALLOC calloc 2.47 MiB at sort.c:998 fp 48.9
+LALLOC calloc 2.47 MiB at sort.c:999 fp 48.9
+LALLOC calloc 2.47 MiB at sort.c:998 fp 50.4
+LALLOC calloc 2.47 MiB at sort.c:999 fp 51.8
+LALLOC calloc 7.34 MiB at sort.c:1000 fp 226.0
+LALLOC calloc 7.37 MiB at sort.c:1000 fp 233.6
+LALLOC free 7.34 MiB at sort.c:1000 fp 241.5
+LALLOC calloc 7.34 MiB at sort.c:1142 fp 241.5
+LALLOC free 7.37 MiB at sort.c:1000 fp 241.5
+LALLOC calloc 7.37 MiB at sort.c:1142 fp 241.5
+LALLOC free 7.34 MiB at sort.c:1142 fp 241.5
+LALLOC free 7.37 MiB at sort.c:1142 fp 241.5
+LALLOC free 2.47 MiB at sort.c:998 fp 241.5
+LALLOC free 2.47 MiB at sort.c:999 fp 241.5
+LALLOC free 1.54 MiB at sort.c:379 fp 241.5
+LALLOC free 1.24 MiB at sort.c:380 fp 241.5
+LTRACE +model fp 241.5 peak 241.5 live_resident 209.9 zone_in_use 245.1 zone_allocated 274.6 stages frame>sort>
+LALLOC free 2.47 MiB at sort.c:998 fp 241.5
+LALLOC free 2.47 MiB at sort.c:999 fp 241.5
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 241.5
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 241.5
+LALLOC free 1.54 MiB at sort.c:379 fp 241.5
+LALLOC free 1.24 MiB at sort.c:380 fp 241.5
+LTRACE +model fp 241.5 peak 241.5 live_resident 202.7 zone_in_use 242.3 zone_allocated 274.8 stages frame>sort>
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 242.5
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 242.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 244.3
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 244.4
+LALLOC free 2.50 MiB at pjm.c:1548 fp 244.5
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 244.5
+LALLOC free 2.50 MiB at pjm.c:1548 fp 244.6
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 244.9
+LALLOC free 2.50 MiB at pjm.c:1548 fp 245.1
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 245.4
+LALLOC free 2.50 MiB at pjm.c:1548 fp 247.1
+LALLOC free 2.50 MiB at pjm.c:1548 fp 247.5
+LALLOC free 2.50 MiB at pjm.c:1548 fp 247.6
+LTRACE +alloc fp 248.6 peak 248.6 live_resident 208.4 zone_in_use 239.8 zone_allocated 272.1 stages frame>sort>
+LALLOC free 79.08 MiB at frame_ledger.c:741 fp 248.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 248.6
+LTRACE +alloc fp 249.4 peak 249.4 live_resident 129.8 zone_in_use 158.2 zone_allocated 190.3 stages frame>
+LALLOC free 79.08 MiB at frame_ledger.c:741 fp 249.4
+LTRACE +move fp 249.4 peak 249.4 live_resident 50.7 zone_in_use 79.1 zone_allocated 111.1 stages frame>
+LTRACE +crc fp 252.1 peak 252.1 live_resident 53.4 zone_in_use 79.1 zone_allocated 111.1 stages frame>
+LALLOC free 39.54 MiB at kwrap.h:107 fp 252.1
+LALLOC free 39.54 MiB at kwrap.h:136 fp 252.1
+LEDGER peak_fp 252.14 maxrss 252.69 fp_at_snapshot 252.14 at -move stages frame>move>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 39.55 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 13.84 live 39.54 count 1
+LEDGER small 0.00
+LEDGER other 198.75
+        0.69 real         1.78 user         0.20 sys
+           264978432  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               16475  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                4064  involuntary context switches
+         18377107602  instructions retired
+          8160287526  cycles elapsed
+           264389256  peak memory footprint
+roundtrip ok 6913769
+== akiyo_cif.y4m policy 8 threads 1 split 0 n 45621044
+LALLOC malloc 43.51 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 43.51 MiB at kwrap.h:136 fp 46.1
+LTRACE +frame fp 46.2 peak 46.2 live_resident 43.5 zone_in_use 87.0 zone_allocated 103.1 stages shell
+LTRACE +trial fp 46.2 peak 46.2 live_resident 43.5 zone_in_use 87.0 zone_allocated 103.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 46.2
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 46.3
+LTRACE +trialsort fp 46.5 peak 46.5 live_resident 43.8 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialrun fp 48.0 peak 48.0 live_resident 45.0 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialsort fp 48.4 peak 48.4 live_resident 45.4 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialrun fp 48.4 peak 48.4 live_resident 45.4 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 48.4
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 48.4
+LTRACE +alloc fp 48.4 peak 48.4 live_resident 43.5 zone_in_use 87.0 zone_allocated 107.1 stages frame>
+LALLOC malloc 174.03 MiB at frame_ledger.c:741 fp 48.4
+LTRACE +prefilter fp 48.5 peak 48.5 live_resident 44.0 zone_in_use 261.6 zone_allocated 281.2 stages frame>
+LTRACE +sort fp 73.6 peak 73.6 live_resident 68.7 zone_in_use 261.1 zone_allocated 281.2 stages frame>
+LALLOC calloc 3.14 MiB at sort.c:998 fp 73.6
+LALLOC calloc 3.14 MiB at sort.c:999 fp 73.6
+LALLOC calloc 15.07 MiB at sort.c:1000 fp 180.5
+LALLOC free 15.07 MiB at sort.c:1000 fp 195.8
+LALLOC calloc 15.07 MiB at sort.c:1142 fp 195.8
+LALLOC free 15.07 MiB at sort.c:1142 fp 195.8
+LALLOC free 3.14 MiB at sort.c:998 fp 195.8
+LALLOC free 3.14 MiB at sort.c:999 fp 195.8
+LTRACE +model fp 195.8 peak 195.8 live_resident 169.2 zone_in_use 261.1 zone_allocated 281.2 stages frame>
+LTRACE +alloc fp 195.8 peak 195.8 live_resident 169.2 zone_in_use 261.1 zone_allocated 281.2 stages frame>
+LALLOC free 174.03 MiB at frame_ledger.c:741 fp 195.8
+LTRACE +move fp 195.8 peak 195.8 live_resident 68.7 zone_in_use 87.0 zone_allocated 107.1 stages frame>
+LTRACE +crc fp 195.8 peak 195.8 live_resident 68.7 zone_in_use 87.0 zone_allocated 107.1 stages frame>
+LALLOC free 43.51 MiB at kwrap.h:107 fp 195.8
+LALLOC free 43.51 MiB at kwrap.h:136 fp 195.8
+LEDGER peak_fp 195.81 maxrss 196.34 fp_at_snapshot 195.81 at free stages frame>sort>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 43.52 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 25.14 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:998 resident 3.73 live 3.70 count 2
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:999 resident 3.73 live 3.70 count 2
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:1000 resident 15.08 live 15.07 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 100.52 live 174.03 count 1
+LEDGER small 0.00
+LEDGER other 4.09
+        0.85 real         0.79 user         0.05 sys
+           205963264  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               12858  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  30  involuntary context switches
+         12433896494  instructions retired
+          3616961863  cycles elapsed
+           205324888  peak memory footprint
+roundtrip ok 8698864
+== akiyo_cif.y4m policy 8 threads 1 split 1 n 45621044
+LALLOC malloc 43.51 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 43.51 MiB at kwrap.h:136 fp 46.1
+LTRACE +frame fp 46.2 peak 46.2 live_resident 43.5 zone_in_use 87.0 zone_allocated 103.1 stages shell
+LTRACE +trial fp 46.2 peak 46.2 live_resident 43.5 zone_in_use 87.0 zone_allocated 103.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 46.2
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 46.3
+LTRACE +trialsort fp 46.5 peak 46.5 live_resident 43.8 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialrun fp 47.8 peak 47.8 live_resident 45.0 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialsort fp 48.2 peak 48.2 live_resident 45.4 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialrun fp 48.4 peak 48.4 live_resident 45.4 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 48.4
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 48.4
+LTRACE +alloc fp 48.4 peak 48.4 live_resident 43.5 zone_in_use 87.0 zone_allocated 107.1 stages frame>
+LALLOC malloc 87.02 MiB at frame_ledger.c:741 fp 48.4
+LTRACE +prefilter fp 48.4 peak 48.4 live_resident 44.0 zone_in_use 174.6 zone_allocated 194.1 stages frame>
+LTRACE +sort fp 61.0 peak 61.0 live_resident 56.1 zone_in_use 174.1 zone_allocated 194.1 stages frame>
+LALLOC calloc 1.57 MiB at sort.c:998 fp 61.0
+LALLOC calloc 1.57 MiB at sort.c:999 fp 61.0
+LALLOC calloc 8.17 MiB at sort.c:1000 fp 112.6
+LALLOC free 8.17 MiB at sort.c:1000 fp 121.4
+LALLOC calloc 8.17 MiB at sort.c:1142 fp 121.4
+LALLOC free 8.17 MiB at sort.c:1142 fp 121.4
+LALLOC free 1.57 MiB at sort.c:998 fp 121.4
+LALLOC free 1.57 MiB at sort.c:999 fp 121.4
+LTRACE +model fp 121.4 peak 121.4 live_resident 106.5 zone_in_use 174.1 zone_allocated 194.1 stages frame>
+LTRACE +alloc fp 121.4 peak 121.4 live_resident 106.5 zone_in_use 174.1 zone_allocated 194.1 stages frame>
+LALLOC free 87.02 MiB at frame_ledger.c:741 fp 121.4
+LTRACE +trial fp 121.4 peak 121.4 live_resident 56.1 zone_in_use 87.0 zone_allocated 107.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 121.4
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 121.4
+LTRACE +trialsort fp 121.4 peak 121.4 live_resident 58.1 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialrun fp 121.4 peak 121.4 live_resident 58.1 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialsort fp 121.4 peak 121.4 live_resident 58.1 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialrun fp 121.4 peak 121.4 live_resident 58.1 zone_in_use 89.1 zone_allocated 107.1 stages frame>trial>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 121.4
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 121.4
+LTRACE +alloc fp 121.4 peak 121.4 live_resident 56.1 zone_in_use 87.0 zone_allocated 107.1 stages frame>
+LALLOC malloc 87.02 MiB at frame_ledger.c:741 fp 121.4
+LTRACE +prefilter fp 121.4 peak 121.4 live_resident 107.0 zone_in_use 174.6 zone_allocated 194.1 stages frame>
+LTRACE +sort fp 134.0 peak 134.0 live_resident 119.1 zone_in_use 174.1 zone_allocated 194.1 stages frame>
+LALLOC calloc 1.57 MiB at sort.c:998 fp 134.0
+LALLOC calloc 1.57 MiB at sort.c:999 fp 134.0
+LALLOC calloc 8.03 MiB at sort.c:1000 fp 134.0
+LALLOC free 8.03 MiB at sort.c:1000 fp 134.0
+LALLOC calloc 8.03 MiB at sort.c:1142 fp 134.0
+LALLOC free 8.03 MiB at sort.c:1142 fp 134.0
+LALLOC free 1.57 MiB at sort.c:998 fp 134.0
+LALLOC free 1.57 MiB at sort.c:999 fp 134.0
+LTRACE +model fp 134.0 peak 134.0 live_resident 119.1 zone_in_use 174.1 zone_allocated 194.1 stages frame>
+LTRACE +alloc fp 134.0 peak 134.0 live_resident 119.1 zone_in_use 174.1 zone_allocated 194.1 stages frame>
+LALLOC free 87.02 MiB at frame_ledger.c:741 fp 134.0
+LTRACE +move fp 134.0 peak 134.0 live_resident 68.7 zone_in_use 87.0 zone_allocated 107.1 stages frame>
+LTRACE +crc fp 134.0 peak 134.0 live_resident 68.7 zone_in_use 87.0 zone_allocated 107.1 stages frame>
+LALLOC free 43.51 MiB at kwrap.h:107 fp 134.0
+LALLOC free 43.51 MiB at kwrap.h:136 fp 134.0
+LEDGER peak_fp 133.97 maxrss 134.61 fp_at_snapshot 133.97 at -prefilter stages frame>prefilter>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 43.52 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 25.19 live 43.51 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 50.36 live 87.02 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:750 resident 0.50 live 0.50 count 1
+LEDGER small 0.00
+LEDGER other 14.41
+        0.89 real         0.81 user         0.07 sys
+           141164544  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                8903  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  49  involuntary context switches
+         13213646426  instructions retired
+          3770919265  cycles elapsed
+           140476944  peak memory footprint
+roundtrip ok 8943811
+== akiyo_cif.y4m policy 8 threads 4 split 0 n 45621044
+LALLOC malloc 43.51 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 43.51 MiB at kwrap.h:136 fp 46.1
+LTRACE +frame fp 46.2 peak 46.2 live_resident 43.5 zone_in_use 87.0 zone_allocated 103.1 stages shell
+LTRACE +trial fp 46.3 peak 46.3 live_resident 47.6 zone_in_use 87.5 zone_allocated 107.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 55.9
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 58.9
+LTRACE +trialsort fp 59.5 peak 59.5 live_resident 60.7 zone_in_use 89.6 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialrun fp 73.7 peak 73.7 live_resident 70.7 zone_in_use 89.6 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialsort fp 74.1 peak 74.1 live_resident 71.0 zone_in_use 89.6 zone_allocated 107.1 stages frame>trial>
+LTRACE +trialrun fp 74.1 peak 74.1 live_resident 71.0 zone_in_use 89.6 zone_allocated 107.1 stages frame>trial>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 74.1
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 74.1
+LTRACE +alloc fp 74.1 peak 74.1 live_resident 69.2 zone_in_use 87.5 zone_allocated 107.1 stages frame>
+LALLOC malloc 174.03 MiB at frame_ledger.c:741 fp 74.1
+LTRACE +sort fp 74.1 peak 74.1 live_resident 68.7 zone_in_use 261.1 zone_allocated 281.2 stages frame>
+LALLOC malloc 1.96 MiB at sort.c:379 fp 74.1
+LALLOC malloc 1.57 MiB at sort.c:380 fp 74.1
+LALLOC calloc 3.14 MiB at sort.c:998 fp 74.2
+LALLOC calloc 3.14 MiB at sort.c:999 fp 74.2
+LALLOC calloc 15.07 MiB at sort.c:1000 fp 181.3
+LALLOC free 15.07 MiB at sort.c:1000 fp 197.5
+LALLOC calloc 15.07 MiB at sort.c:1142 fp 197.5
+LALLOC free 15.07 MiB at sort.c:1142 fp 197.5
+LALLOC free 3.14 MiB at sort.c:998 fp 197.5
+LALLOC free 3.14 MiB at sort.c:999 fp 197.5
+LALLOC free 1.96 MiB at sort.c:379 fp 197.5
+LALLOC free 1.57 MiB at sort.c:380 fp 197.5
+LTRACE +model fp 197.5 peak 197.6 live_resident 169.2 zone_in_use 261.1 zone_allocated 285.2 stages frame>
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 197.5
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 197.5
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 197.5
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 197.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 198.7
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 198.7
+LALLOC free 2.50 MiB at pjm.c:1548 fp 198.7
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 198.7
+LALLOC free 2.50 MiB at pjm.c:1548 fp 198.7
+LALLOC free 2.50 MiB at pjm.c:1548 fp 198.7
+LALLOC free 2.50 MiB at pjm.c:1548 fp 198.7
+LALLOC free 2.50 MiB at pjm.c:1548 fp 198.6
+LTRACE +alloc fp 198.6 peak 198.7 live_resident 169.2 zone_in_use 261.1 zone_allocated 285.2 stages frame>
+LALLOC free 174.03 MiB at frame_ledger.c:741 fp 198.6
+LTRACE +move fp 198.6 peak 198.7 live_resident 68.7 zone_in_use 87.0 zone_allocated 111.1 stages frame>
+LTRACE +crc fp 198.6 peak 198.7 live_resident 68.7 zone_in_use 87.0 zone_allocated 111.1 stages frame>
+LALLOC free 43.51 MiB at kwrap.h:107 fp 198.6
+LALLOC free 43.51 MiB at kwrap.h:136 fp 198.6
+LEDGER peak_fp 198.69 maxrss 199.28 fp_at_snapshot 198.66 at free stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 43.52 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 25.14 live 43.51 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 100.52 live 174.03 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/model/pjm.c:1548 resident 1.09 live 5.00 count 2
+LEDGER small 0.00
+LEDGER other 28.39
+        0.57 real         1.03 user         0.13 sys
+           208961536  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               13053  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               15500  involuntary context switches
+         14618690915  instructions retired
+          4745384196  cycles elapsed
+           208339544  peak memory footprint
+roundtrip ok 8698864
+== akiyo_cif.y4m policy 8 threads 4 split 1 n 45621044
+LALLOC malloc 43.51 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 43.51 MiB at kwrap.h:136 fp 46.1
+LTRACE +frame fp 46.2 peak 46.2 live_resident 43.5 zone_in_use 87.0 zone_allocated 103.1 stages shell
+LTRACE +trial fp 50.1 peak 50.1 live_resident 57.3 zone_in_use 88.0 zone_allocated 107.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 70.4
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 72.5
+LTRACE +trial fp 72.6 peak 72.6 live_resident 70.0 zone_in_use 90.1 zone_allocated 107.1 stages frame>trial>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 72.8
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 72.8
+LTRACE +trialsort fp 72.8 peak 72.8 live_resident 70.2 zone_in_use 92.1 zone_allocated 111.1 stages frame>trial>trial>
+LTRACE +trialsort fp 73.1 peak 73.1 live_resident 71.2 zone_in_use 92.1 zone_allocated 111.1 stages frame>trial>trial>trialsort>
+LTRACE +trialrun fp 75.4 peak 75.4 live_resident 72.5 zone_in_use 92.1 zone_allocated 111.1 stages frame>trial>trial>trialsort>
+LTRACE +trialrun fp 75.7 peak 75.7 live_resident 72.8 zone_in_use 92.1 zone_allocated 111.1 stages frame>trial>trial>trialsort>
+LTRACE +trialsort fp 76.1 peak 76.1 live_resident 73.1 zone_in_use 92.1 zone_allocated 111.1 stages frame>trial>trial>trialsort>
+LTRACE +trialsort fp 76.5 peak 76.5 live_resident 73.6 zone_in_use 92.3 zone_allocated 111.1 stages frame>trial>trial>trialsort>
+LTRACE +trialrun fp 76.8 peak 76.8 live_resident 73.4 zone_in_use 92.1 zone_allocated 111.1 stages frame>trial>trial>trialsort>
+LTRACE +trialrun fp 76.8 peak 76.8 live_resident 73.4 zone_in_use 92.1 zone_allocated 111.1 stages frame>trial>trial>trialsort>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 76.8
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 76.8
+LTRACE +alloc fp 76.8 peak 76.8 live_resident 71.6 zone_in_use 90.1 zone_allocated 111.1 stages frame>trial>trial>
+LALLOC malloc 87.02 MiB at frame_ledger.c:741 fp 76.8
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 76.8
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 76.8
+LTRACE +sort fp 76.8 peak 76.8 live_resident 69.2 zone_in_use 174.6 zone_allocated 198.1 stages frame>
+LTRACE +alloc fp 76.8 peak 76.8 live_resident 70.8 zone_in_use 176.4 zone_allocated 198.1 stages frame>sort>
+LALLOC malloc 87.02 MiB at frame_ledger.c:741 fp 76.9
+LALLOC calloc 1.57 MiB at sort.c:998 fp 76.9
+LALLOC calloc 1.57 MiB at sort.c:999 fp 76.9
+LTRACE +sort fp 76.9 peak 76.9 live_resident 72.2 zone_in_use 266.1 zone_allocated 285.2 stages frame>sort>
+LALLOC calloc 1.57 MiB at sort.c:998 fp 128.6
+LALLOC calloc 1.57 MiB at sort.c:999 fp 128.8
+LALLOC calloc 8.17 MiB at sort.c:1000 fp 183.1
+LALLOC calloc 8.03 MiB at sort.c:1000 fp 191.9
+LALLOC free 8.17 MiB at sort.c:1000 fp 199.9
+LALLOC free 8.03 MiB at sort.c:1000 fp 199.9
+LALLOC calloc 8.17 MiB at sort.c:1142 fp 199.9
+LALLOC calloc 8.03 MiB at sort.c:1142 fp 199.9
+LALLOC free 8.17 MiB at sort.c:1142 fp 199.9
+LALLOC free 8.03 MiB at sort.c:1142 fp 199.9
+LALLOC free 1.57 MiB at sort.c:998 fp 199.9
+LALLOC free 1.57 MiB at sort.c:999 fp 199.9
+LALLOC free 1.57 MiB at sort.c:998 fp 199.9
+LALLOC free 1.57 MiB at sort.c:999 fp 199.9
+LTRACE +model fp 199.9 peak 199.9 live_resident 169.4 zone_in_use 261.1 zone_allocated 289.2 stages frame>sort>
+LTRACE +model fp 199.9 peak 199.9 live_resident 169.4 zone_in_use 261.1 zone_allocated 289.2 stages frame>sort>
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 199.9
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 199.9
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 200.0
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 201.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 202.2
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 202.2
+LALLOC free 2.50 MiB at pjm.c:1548 fp 202.2
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 202.2
+LALLOC free 2.50 MiB at pjm.c:1548 fp 202.2
+LALLOC free 2.50 MiB at pjm.c:1548 fp 202.2
+LALLOC free 2.50 MiB at pjm.c:1548 fp 202.2
+LTRACE +alloc fp 202.2 peak 202.2 live_resident 169.9 zone_in_use 263.6 zone_allocated 291.9 stages frame>sort>
+LALLOC free 87.02 MiB at frame_ledger.c:741 fp 202.2
+LALLOC free 2.50 MiB at pjm.c:1548 fp 202.2
+LTRACE +alloc fp 202.1 peak 202.2 live_resident 119.0 zone_in_use 174.1 zone_allocated 202.2 stages frame>
+LALLOC free 87.02 MiB at frame_ledger.c:741 fp 202.1
+LTRACE +move fp 202.1 peak 202.2 live_resident 68.7 zone_in_use 87.0 zone_allocated 115.1 stages frame>
+LTRACE +crc fp 202.1 peak 202.2 live_resident 68.7 zone_in_use 87.0 zone_allocated 115.1 stages frame>
+LALLOC free 43.51 MiB at kwrap.h:107 fp 202.1
+LALLOC free 43.51 MiB at kwrap.h:136 fp 202.1
+LEDGER peak_fp 202.19 maxrss 202.77 fp_at_snapshot 202.16 at -model stages frame>sort>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 43.52 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 25.19 live 43.51 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 100.67 live 174.03 count 2
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/model/pjm.c:1548 resident 0.55 live 2.50 count 1
+LEDGER small 0.00
+LEDGER other 32.23
+        0.46 real         0.98 user         0.17 sys
+           212615168  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               13276  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                6385  involuntary context switches
+         15338840869  instructions retired
+          4801824869  cycles elapsed
+           212009584  peak memory footprint
+roundtrip ok 8943811
+== four16 policy 8 threads 1 split 0 n 67108864
+LALLOC malloc 64.00 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 64.00 MiB at kwrap.h:136 fp 66.6
+LTRACE +frame fp 66.7 peak 66.7 live_resident 64.0 zone_in_use 128.0 zone_allocated 144.1 stages shell
+LTRACE +trial fp 66.7 peak 66.7 live_resident 64.0 zone_in_use 128.0 zone_allocated 144.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 66.7
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 66.8
+LTRACE +trialsort fp 67.0 peak 67.0 live_resident 64.2 zone_in_use 130.1 zone_allocated 148.1 stages frame>trial>
+LTRACE +trialrun fp 68.3 peak 68.3 live_resident 65.5 zone_in_use 130.1 zone_allocated 148.1 stages frame>trial>
+LTRACE +trialsort fp 68.7 peak 68.7 live_resident 65.9 zone_in_use 130.1 zone_allocated 148.1 stages frame>trial>
+LTRACE +trialrun fp 69.0 peak 69.0 live_resident 65.9 zone_in_use 130.1 zone_allocated 148.1 stages frame>trial>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 69.0
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 69.0
+LTRACE +alloc fp 69.0 peak 69.0 live_resident 64.0 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LALLOC malloc 256.00 MiB at frame_ledger.c:741 fp 69.0
+LTRACE +prefilter fp 69.0 peak 69.0 live_resident 64.5 zone_in_use 384.5 zone_allocated 404.1 stages frame>
+LTRACE +sort fp 77.0 peak 77.0 live_resident 72.0 zone_in_use 384.0 zone_allocated 404.1 stages frame>
+LALLOC calloc 8.00 MiB at sort.c:998 fp 77.0
+LALLOC calloc 8.00 MiB at sort.c:999 fp 77.0
+LALLOC calloc 1.80 MiB at sort.c:998 fp 349.2
+LALLOC calloc 1.80 MiB at sort.c:999 fp 349.2
+LALLOC calloc 25.12 MiB at sort.c:1000 fp 349.2
+LALLOC free 25.12 MiB at sort.c:1000 fp 375.8
+LALLOC calloc 25.12 MiB at sort.c:1142 fp 375.8
+LALLOC free 1.80 MiB at sort.c:998 fp 375.8
+LALLOC free 1.80 MiB at sort.c:999 fp 375.8
+LALLOC free 25.12 MiB at sort.c:1142 fp 375.8
+LALLOC free 8.00 MiB at sort.c:998 fp 375.8
+LALLOC free 8.00 MiB at sort.c:999 fp 375.8
+LTRACE +model fp 375.8 peak 375.8 live_resident 328.0 zone_in_use 384.0 zone_allocated 404.1 stages frame>
+LTRACE +alloc fp 383.8 peak 383.8 live_resident 335.9 zone_in_use 384.0 zone_allocated 404.1 stages frame>
+LALLOC free 256.00 MiB at frame_ledger.c:741 fp 383.8
+LTRACE +move fp 383.8 peak 383.8 live_resident 79.9 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LTRACE +crc fp 383.8 peak 383.8 live_resident 79.9 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LALLOC free 64.00 MiB at kwrap.h:107 fp 383.8
+LALLOC free 64.00 MiB at kwrap.h:136 fp 383.8
+LEDGER peak_fp 383.75 maxrss 384.28 fp_at_snapshot 383.75 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 64.00 live 64.00 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 15.89 live 64.00 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 256.00 live 256.00 count 1
+LEDGER small 0.00
+LEDGER other 47.86
+        1.91 real         1.80 user         0.10 sys
+           402964480  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               24884  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  83  involuntary context switches
+         25623179763  instructions retired
+          8140208660  cycles elapsed
+           402391736  peak memory footprint
+roundtrip ok 16653963
+== four16 policy 8 threads 1 split 1 n 67108864
+LALLOC malloc 64.00 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 64.00 MiB at kwrap.h:136 fp 66.6
+LTRACE +frame fp 66.7 peak 66.7 live_resident 64.0 zone_in_use 128.0 zone_allocated 140.1 stages shell
+LTRACE +trial fp 66.7 peak 66.7 live_resident 64.0 zone_in_use 128.0 zone_allocated 140.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 66.7
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 66.7
+LTRACE +trialsort fp 67.0 peak 67.0 live_resident 64.2 zone_in_use 130.1 zone_allocated 144.1 stages frame>trial>
+LTRACE +trialrun fp 68.5 peak 68.5 live_resident 65.5 zone_in_use 130.1 zone_allocated 148.1 stages frame>trial>
+LTRACE +trialsort fp 68.9 peak 68.9 live_resident 65.8 zone_in_use 130.1 zone_allocated 148.1 stages frame>trial>
+LTRACE +trialrun fp 68.9 peak 68.9 live_resident 65.8 zone_in_use 130.1 zone_allocated 148.1 stages frame>trial>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 69.0
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 69.0
+LTRACE +alloc fp 69.0 peak 69.0 live_resident 64.0 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LALLOC malloc 128.00 MiB at frame_ledger.c:741 fp 69.0
+LTRACE +prefilter fp 69.0 peak 69.0 live_resident 64.5 zone_in_use 256.5 zone_allocated 276.1 stages frame>
+LTRACE +sort fp 73.0 peak 73.0 live_resident 68.0 zone_in_use 256.0 zone_allocated 276.1 stages frame>
+LALLOC calloc 4.00 MiB at sort.c:998 fp 73.0
+LALLOC calloc 4.00 MiB at sort.c:999 fp 73.0
+LALLOC calloc 6.98 MiB at sort.c:1000 fp 209.1
+LALLOC free 6.98 MiB at sort.c:1000 fp 216.2
+LALLOC calloc 9.21 MiB at sort.c:1000 fp 216.2
+LALLOC free 9.21 MiB at sort.c:1000 fp 225.9
+LALLOC calloc 9.21 MiB at sort.c:1142 fp 225.9
+LALLOC free 9.21 MiB at sort.c:1142 fp 225.9
+LALLOC calloc 6.98 MiB at sort.c:1142 fp 225.9
+LALLOC free 6.98 MiB at sort.c:1142 fp 225.9
+LALLOC free 4.00 MiB at sort.c:998 fp 225.9
+LALLOC free 4.00 MiB at sort.c:999 fp 225.9
+LTRACE +model fp 225.9 peak 225.9 live_resident 196.0 zone_in_use 256.0 zone_allocated 276.1 stages frame>
+LTRACE +alloc fp 227.8 peak 227.8 live_resident 198.0 zone_in_use 256.0 zone_allocated 276.1 stages frame>
+LALLOC free 128.00 MiB at frame_ledger.c:741 fp 227.8
+LTRACE +trial fp 227.8 peak 227.8 live_resident 70.0 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 227.8
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 227.8
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 227.8
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 227.8
+LTRACE +alloc fp 227.8 peak 227.8 live_resident 70.0 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LALLOC malloc 128.00 MiB at frame_ledger.c:741 fp 227.8
+LTRACE +prefilter fp 227.8 peak 227.8 live_resident 198.5 zone_in_use 256.5 zone_allocated 276.1 stages frame>
+LTRACE +sort fp 231.8 peak 231.8 live_resident 201.9 zone_in_use 256.0 zone_allocated 276.1 stages frame>
+LALLOC calloc 4.00 MiB at sort.c:998 fp 231.8
+LALLOC calloc 4.00 MiB at sort.c:999 fp 231.8
+LALLOC calloc 18.21 MiB at sort.c:1000 fp 231.8
+LALLOC free 18.21 MiB at sort.c:1000 fp 250.1
+LALLOC calloc 18.21 MiB at sort.c:1142 fp 250.1
+LALLOC free 18.21 MiB at sort.c:1142 fp 250.1
+LALLOC free 4.00 MiB at sort.c:998 fp 250.1
+LALLOC free 4.00 MiB at sort.c:999 fp 250.1
+LTRACE +model fp 250.1 peak 250.1 live_resident 201.9 zone_in_use 256.0 zone_allocated 276.1 stages frame>
+LTRACE +alloc fp 255.8 peak 255.8 live_resident 207.6 zone_in_use 256.0 zone_allocated 276.1 stages frame>
+LALLOC free 128.00 MiB at frame_ledger.c:741 fp 255.8
+LTRACE +move fp 255.8 peak 255.8 live_resident 79.6 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LTRACE +crc fp 265.4 peak 265.4 live_resident 89.3 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LALLOC free 64.00 MiB at kwrap.h:107 fp 265.4
+LALLOC free 64.00 MiB at kwrap.h:136 fp 265.4
+LEDGER peak_fp 265.41 maxrss 265.98 fp_at_snapshot 265.41 at -move stages frame>move>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 64.00 live 64.00 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 25.27 live 64.00 count 1
+LEDGER small 0.00
+LEDGER other 176.14
+        1.85 real         1.71 user         0.13 sys
+           278921216  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               17312  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  62  involuntary context switches
+         25166937702  instructions retired
+          7829826809  cycles elapsed
+           278299248  peak memory footprint
+roundtrip ok 16364419
+== four16 policy 8 threads 4 split 0 n 67108864
+LALLOC malloc 64.00 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 64.00 MiB at kwrap.h:136 fp 66.6
+LTRACE +frame fp 66.7 peak 66.7 live_resident 64.0 zone_in_use 128.0 zone_allocated 140.1 stages shell
+LTRACE +trial fp 66.7 peak 66.7 live_resident 72.5 zone_in_use 128.5 zone_allocated 144.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 75.2
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 75.2
+LTRACE +trialsort fp 75.5 peak 75.5 live_resident 72.7 zone_in_use 130.6 zone_allocated 144.1 stages frame>trial>
+LTRACE +trialrun fp 76.8 peak 76.8 live_resident 74.0 zone_in_use 130.6 zone_allocated 144.1 stages frame>trial>
+LTRACE +trialsort fp 77.1 peak 77.1 live_resident 74.3 zone_in_use 130.6 zone_allocated 144.1 stages frame>trial>
+LTRACE +trialrun fp 77.5 peak 77.5 live_resident 74.3 zone_in_use 130.6 zone_allocated 148.1 stages frame>trial>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 77.5
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 77.5
+LTRACE +alloc fp 77.5 peak 77.5 live_resident 72.5 zone_in_use 128.5 zone_allocated 148.1 stages frame>
+LALLOC malloc 256.00 MiB at frame_ledger.c:741 fp 77.5
+LTRACE +sort fp 77.5 peak 77.5 live_resident 72.0 zone_in_use 384.0 zone_allocated 404.1 stages frame>
+LALLOC malloc 2.50 MiB at sort.c:379 fp 77.5
+LALLOC malloc 4.00 MiB at sort.c:380 fp 77.5
+LALLOC calloc 8.00 MiB at sort.c:998 fp 77.6
+LALLOC calloc 8.00 MiB at sort.c:999 fp 77.6
+LALLOC calloc 1.80 MiB at sort.c:998 fp 354.1
+LALLOC calloc 1.80 MiB at sort.c:999 fp 354.1
+LALLOC calloc 25.12 MiB at sort.c:1000 fp 354.1
+LALLOC free 25.12 MiB at sort.c:1000 fp 380.3
+LALLOC calloc 25.12 MiB at sort.c:1142 fp 380.3
+LALLOC free 1.80 MiB at sort.c:998 fp 380.3
+LALLOC free 1.80 MiB at sort.c:999 fp 380.3
+LALLOC free 25.12 MiB at sort.c:1142 fp 380.3
+LALLOC free 8.00 MiB at sort.c:998 fp 380.3
+LALLOC free 8.00 MiB at sort.c:999 fp 380.3
+LALLOC free 2.50 MiB at sort.c:379 fp 380.3
+LALLOC free 4.00 MiB at sort.c:380 fp 380.3
+LTRACE +model fp 380.3 peak 380.3 live_resident 328.0 zone_in_use 384.0 zone_allocated 404.1 stages frame>
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 380.3
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 380.3
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 380.3
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 380.3
+LALLOC free 2.50 MiB at pjm.c:1548 fp 380.3
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 380.3
+LALLOC free 2.50 MiB at pjm.c:1548 fp 388.0
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 388.4
+LALLOC free 2.50 MiB at pjm.c:1548 fp 388.8
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 389.3
+LALLOC free 2.50 MiB at pjm.c:1548 fp 389.7
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 390.3
+LALLOC free 2.50 MiB at pjm.c:1548 fp 391.0
+LALLOC free 2.50 MiB at pjm.c:1548 fp 394.5
+LALLOC free 2.50 MiB at pjm.c:1548 fp 396.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 397.4
+LTRACE +alloc fp 403.7 peak 403.7 live_resident 350.3 zone_in_use 384.0 zone_allocated 404.1 stages frame>
+LALLOC free 256.00 MiB at frame_ledger.c:741 fp 403.7
+LTRACE +move fp 403.7 peak 403.7 live_resident 94.3 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LTRACE +crc fp 403.7 peak 403.7 live_resident 94.3 zone_in_use 128.0 zone_allocated 148.1 stages frame>
+LALLOC free 64.00 MiB at kwrap.h:107 fp 403.7
+LALLOC free 64.00 MiB at kwrap.h:136 fp 403.7
+LEDGER peak_fp 403.70 maxrss 404.20 fp_at_snapshot 403.70 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 64.00 live 64.00 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 30.27 live 64.00 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 256.00 live 256.00 count 1
+LEDGER small 0.00
+LEDGER other 53.44
+        1.41 real         2.56 user         0.29 sys
+           423854080  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               26173  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               21980  involuntary context switches
+         30810441816  instructions retired
+         11057501306  cycles elapsed
+           423314152  peak memory footprint
+roundtrip ok 16653963
+== four16 policy 8 threads 4 split 1 n 67108864
+LALLOC malloc 64.00 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 64.00 MiB at kwrap.h:136 fp 66.6
+LTRACE +frame fp 66.7 peak 66.7 live_resident 64.0 zone_in_use 128.0 zone_allocated 144.1 stages shell
+LTRACE +trial fp 71.3 peak 71.3 live_resident 73.0 zone_in_use 129.0 zone_allocated 148.1 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 75.8
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 75.8
+LTRACE +trial fp 75.8 peak 75.8 live_resident 73.2 zone_in_use 131.1 zone_allocated 148.1 stages frame>trial>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 76.0
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 76.0
+LTRACE +trialsort fp 76.1 peak 76.1 live_resident 73.5 zone_in_use 133.1 zone_allocated 152.1 stages frame>trial>trial>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 77.4
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 77.4
+LTRACE +alloc fp 77.4 peak 77.4 live_resident 74.2 zone_in_use 131.1 zone_allocated 152.1 stages frame>trial>trial>
+LALLOC malloc 128.00 MiB at frame_ledger.c:741 fp 77.4
+LTRACE +sort fp 77.4 peak 77.4 live_resident 73.7 zone_in_use 258.6 zone_allocated 280.1 stages frame>trial>trial>
+LALLOC malloc 2.50 MiB at sort.c:379 fp 77.4
+LALLOC malloc 2.00 MiB at sort.c:380 fp 77.4
+LALLOC calloc 4.00 MiB at sort.c:998 fp 77.5
+LALLOC calloc 4.00 MiB at sort.c:999 fp 77.5
+LTRACE +trialrun fp 215.9 peak 215.9 live_resident 212.5 zone_in_use 271.1 zone_allocated 292.7 stages frame>trial>trial>
+LTRACE +trialsort fp 216.7 peak 216.7 live_resident 212.8 zone_in_use 271.1 zone_allocated 292.7 stages frame>trial>trial>
+LTRACE +trialrun fp 216.8 peak 216.8 live_resident 212.8 zone_in_use 271.1 zone_allocated 292.7 stages frame>trial>trial>
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 216.8
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 216.8
+LTRACE +alloc fp 216.8 peak 216.8 live_resident 211.0 zone_in_use 269.1 zone_allocated 292.7 stages frame>trial>
+LALLOC malloc 128.00 MiB at frame_ledger.c:741 fp 216.8
+LTRACE +sort fp 216.8 peak 216.8 live_resident 210.5 zone_in_use 396.6 zone_allocated 420.7 stages frame>trial>
+LALLOC malloc 2.50 MiB at sort.c:379 fp 216.8
+LALLOC malloc 2.00 MiB at sort.c:380 fp 216.8
+LALLOC calloc 4.00 MiB at sort.c:998 fp 216.8
+LALLOC calloc 4.00 MiB at sort.c:999 fp 216.9
+LALLOC calloc 18.21 MiB at sort.c:1000 fp 356.3
+LALLOC free 18.21 MiB at sort.c:1000 fp 375.1
+LALLOC calloc 18.21 MiB at sort.c:1142 fp 375.7
+LALLOC calloc 6.98 MiB at sort.c:1000 fp 375.7
+LALLOC free 18.21 MiB at sort.c:1142 fp 383.6
+LALLOC free 6.98 MiB at sort.c:1000 fp 383.6
+LALLOC calloc 9.21 MiB at sort.c:1000 fp 383.6
+LALLOC free 9.21 MiB at sort.c:1000 fp 383.9
+LALLOC calloc 9.21 MiB at sort.c:1142 fp 383.9
+LALLOC free 9.21 MiB at sort.c:1142 fp 383.9
+LALLOC calloc 6.98 MiB at sort.c:1142 fp 383.9
+LALLOC free 6.98 MiB at sort.c:1142 fp 383.9
+LALLOC free 4.00 MiB at sort.c:998 fp 383.9
+LALLOC free 4.00 MiB at sort.c:999 fp 383.9
+LALLOC free 2.50 MiB at sort.c:379 fp 383.9
+LALLOC free 2.00 MiB at sort.c:380 fp 383.9
+LTRACE +model fp 383.9 peak 383.9 live_resident 339.4 zone_in_use 396.6 zone_allocated 420.8 stages frame>trial>
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 383.9
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 383.9
+LALLOC free 2.50 MiB at pjm.c:1548 fp 383.9
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 383.9
+LALLOC free 2.50 MiB at pjm.c:1548 fp 383.9
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 383.9
+LALLOC free 2.50 MiB at pjm.c:1548 fp 384.6
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 384.8
+LALLOC free 2.50 MiB at pjm.c:1548 fp 387.2
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 387.4
+LALLOC free 2.50 MiB at pjm.c:1548 fp 389.2
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 389.3
+LALLOC free 4.00 MiB at sort.c:998 fp 389.8
+LALLOC free 4.00 MiB at sort.c:999 fp 390.2
+LALLOC free 2.50 MiB at sort.c:379 fp 390.5
+LALLOC free 2.00 MiB at sort.c:380 fp 390.8
+LALLOC free 2.50 MiB at pjm.c:1548 fp 391.0
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 391.2
+LTRACE +model fp 391.5 peak 391.5 live_resident 341.3 zone_in_use 390.5 zone_allocated 414.6 stages frame>trial>
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 392.6
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 392.7
+LALLOC free 2.50 MiB at pjm.c:1548 fp 393.1
+LALLOC free 2.50 MiB at pjm.c:1548 fp 393.8
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 394.0
+LALLOC free 2.50 MiB at pjm.c:1548 fp 394.1
+LALLOC free 2.50 MiB at pjm.c:1548 fp 399.7
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 399.8
+LTRACE +alloc fp 400.0 peak 400.0 live_resident 349.4 zone_in_use 390.5 zone_allocated 414.7 stages frame>trial>
+LALLOC free 128.00 MiB at frame_ledger.c:741 fp 400.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 400.6
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 400.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 400.6
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 400.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 402.0
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 402.0
+LALLOC free 2.50 MiB at pjm.c:1548 fp 402.0
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 402.0
+LALLOC free 2.50 MiB at pjm.c:1548 fp 403.2
+LALLOC free 2.50 MiB at pjm.c:1548 fp 404.1
+LTRACE +alloc fp 405.6 peak 405.6 live_resident 221.7 zone_in_use 256.0 zone_allocated 280.1 stages frame>
+LALLOC free 128.00 MiB at frame_ledger.c:741 fp 405.6
+LTRACE +move fp 405.6 peak 405.6 live_resident 93.7 zone_in_use 128.0 zone_allocated 152.1 stages frame>
+LTRACE +crc fp 414.2 peak 414.2 live_resident 102.3 zone_in_use 128.0 zone_allocated 152.1 stages frame>
+LALLOC free 64.00 MiB at kwrap.h:107 fp 414.2
+LALLOC free 64.00 MiB at kwrap.h:136 fp 414.2
+LEDGER peak_fp 414.16 maxrss 414.66 fp_at_snapshot 414.16 at -move stages frame>move>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 64.00 live 64.00 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 38.27 live 64.00 count 1
+LEDGER small 0.00
+LEDGER other 311.89
+        1.23 real         2.49 user         0.50 sys
+           434814976  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               26840  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               13333  involuntary context switches
+         31146915361  instructions retired
+         11573095732  cycles elapsed
+           434275048  peak memory footprint
+roundtrip ok 16364419
+LEDGER RUN DONE
+== real_devstral_vblk0.gguf policy 8 threads 1 split 0 n 40710944
+LALLOC malloc 38.82 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 38.83 MiB at kwrap.h:136 fp 41.4
+LTRACE +frame fp 41.5 peak 41.5 live_resident 38.8 zone_in_use 77.7 zone_allocated 93.7 stages shell
+LTRACE +trial fp 41.5 peak 41.5 live_resident 38.8 zone_in_use 77.7 zone_allocated 93.7 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 41.5
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 41.5
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 41.8
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 41.8
+LTRACE +alloc fp 41.8 peak 41.8 live_resident 38.8 zone_in_use 77.7 zone_allocated 97.7 stages frame>
+LALLOC malloc 77.65 MiB at frame_ledger.c:741 fp 41.8
+LTRACE +prefilter fp 41.8 peak 41.8 live_resident 39.1 zone_in_use 155.8 zone_allocated 175.4 stages frame>
+LTRACE +sort fp 44.5 peak 44.5 live_resident 41.2 zone_in_use 155.3 zone_allocated 175.4 stages frame>
+LALLOC calloc 2.43 MiB at sort.c:998 fp 44.5
+LALLOC calloc 2.43 MiB at sort.c:999 fp 44.5
+LALLOC calloc 18.69 MiB at sort.c:1000 fp 127.1
+LALLOC free 18.69 MiB at sort.c:1000 fp 146.9
+LALLOC calloc 18.69 MiB at sort.c:1142 fp 146.9
+LALLOC free 18.69 MiB at sort.c:1142 fp 146.9
+LALLOC free 2.43 MiB at sort.c:998 fp 146.9
+LALLOC free 2.43 MiB at sort.c:999 fp 146.9
+LTRACE +model fp 146.9 peak 146.9 live_resident 118.9 zone_in_use 155.3 zone_allocated 175.4 stages frame>
+LTRACE +alloc fp 154.6 peak 154.6 live_resident 126.6 zone_in_use 155.3 zone_allocated 175.4 stages frame>
+LALLOC free 77.65 MiB at frame_ledger.c:741 fp 154.6
+LTRACE +trial fp 154.6 peak 154.6 live_resident 49.0 zone_in_use 77.7 zone_allocated 97.7 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 154.6
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 154.6
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 154.6
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 154.6
+LTRACE +alloc fp 154.6 peak 154.6 live_resident 49.0 zone_in_use 77.7 zone_allocated 97.7 stages frame>
+LALLOC malloc 77.65 MiB at frame_ledger.c:741 fp 154.6
+LTRACE +prefilter fp 154.6 peak 154.6 live_resident 127.1 zone_in_use 155.8 zone_allocated 175.4 stages frame>
+LTRACE +sort fp 157.0 peak 157.0 live_resident 129.1 zone_in_use 155.3 zone_allocated 175.4 stages frame>
+LALLOC calloc 2.43 MiB at sort.c:998 fp 157.0
+LALLOC calloc 2.43 MiB at sort.c:999 fp 157.0
+LALLOC calloc 19.84 MiB at sort.c:1000 fp 157.0
+LALLOC free 19.84 MiB at sort.c:1000 fp 177.1
+LALLOC calloc 19.84 MiB at sort.c:1142 fp 177.1
+LALLOC free 19.84 MiB at sort.c:1142 fp 177.1
+LALLOC free 2.43 MiB at sort.c:998 fp 177.1
+LALLOC free 2.43 MiB at sort.c:999 fp 177.1
+LTRACE +model fp 177.1 peak 177.1 live_resident 129.1 zone_in_use 155.3 zone_allocated 175.4 stages frame>
+LTRACE +alloc fp 187.8 peak 187.8 live_resident 139.8 zone_in_use 155.3 zone_allocated 175.4 stages frame>
+LALLOC free 77.65 MiB at frame_ledger.c:741 fp 187.8
+LTRACE +move fp 187.8 peak 187.8 live_resident 62.1 zone_in_use 77.7 zone_allocated 97.7 stages frame>
+LTRACE +crc fp 197.1 peak 197.1 live_resident 71.4 zone_in_use 77.7 zone_allocated 97.7 stages frame>
+LALLOC free 38.82 MiB at kwrap.h:107 fp 197.1
+LALLOC free 38.83 MiB at kwrap.h:136 fp 197.1
+LEDGER peak_fp 197.06 maxrss 197.67 fp_at_snapshot 197.06 at -move stages frame>move>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 38.83 live 38.82 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 32.55 live 38.83 count 1
+LEDGER small 0.00
+LEDGER other 125.69
+        1.82 real         1.74 user         0.07 sys
+           207290368  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               12941  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  90  involuntary context switches
+         25238701659  instructions retired
+          7467344663  cycles elapsed
+           206635560  peak memory footprint
+roundtrip ok 24412033
+== real_devstral_vblk0.gguf policy 8 threads 4 split 0 n 40710944
+LALLOC malloc 38.82 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 38.83 MiB at kwrap.h:136 fp 41.5
+LTRACE +frame fp 41.5 peak 41.5 live_resident 38.8 zone_in_use 77.7 zone_allocated 93.7 stages shell
+LTRACE +trial fp 44.5 peak 44.5 live_resident 44.7 zone_in_use 78.7 zone_allocated 97.7 stages frame>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 47.5
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 47.5
+LTRACE +trial fp 47.5 peak 47.5 live_resident 44.9 zone_in_use 80.7 zone_allocated 97.7 stages frame>trial>
+LALLOC malloc 1.00 MiB at frame_ledger.c:509 fp 47.7
+LALLOC malloc 1.00 MiB at frame_ledger.c:510 fp 47.8
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 48.0
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 48.0
+LTRACE +alloc fp 48.0 peak 48.0 live_resident 44.9 zone_in_use 80.7 zone_allocated 101.7 stages frame>trial>
+LALLOC malloc 77.65 MiB at frame_ledger.c:741 fp 48.0
+LTRACE +sort fp 48.0 peak 48.0 live_resident 44.4 zone_in_use 157.8 zone_allocated 179.4 stages frame>trial>
+LALLOC malloc 1.52 MiB at sort.c:379 fp 48.0
+LALLOC malloc 1.21 MiB at sort.c:380 fp 48.0
+LALLOC free 1.00 MiB at frame_ledger.c:509 fp 48.0
+LALLOC free 1.00 MiB at frame_ledger.c:510 fp 48.1
+LTRACE +alloc fp 48.0 peak 48.1 live_resident 44.4 zone_in_use 158.6 zone_allocated 179.4 stages frame>trial>
+LALLOC malloc 77.65 MiB at frame_ledger.c:741 fp 48.0
+LTRACE +sort fp 48.1 peak 48.1 live_resident 43.9 zone_in_use 235.8 zone_allocated 257.1 stages frame>trial>
+LALLOC malloc 1.52 MiB at sort.c:379 fp 48.1
+LALLOC malloc 1.21 MiB at sort.c:380 fp 48.1
+LALLOC calloc 2.43 MiB at sort.c:998 fp 48.1
+LALLOC calloc 2.43 MiB at sort.c:999 fp 48.1
+LALLOC calloc 2.43 MiB at sort.c:998 fp 49.4
+LALLOC calloc 2.43 MiB at sort.c:999 fp 50.4
+LALLOC calloc 18.69 MiB at sort.c:1000 fp 217.6
+LALLOC calloc 19.84 MiB at sort.c:1000 fp 237.1
+LALLOC free 18.69 MiB at sort.c:1000 fp 258.6
+LALLOC calloc 18.69 MiB at sort.c:1142 fp 258.6
+LALLOC free 19.84 MiB at sort.c:1000 fp 258.6
+LALLOC calloc 19.84 MiB at sort.c:1142 fp 258.6
+LALLOC free 18.69 MiB at sort.c:1142 fp 258.6
+LALLOC free 19.84 MiB at sort.c:1142 fp 258.6
+LALLOC free 2.43 MiB at sort.c:998 fp 258.6
+LALLOC free 2.43 MiB at sort.c:999 fp 258.6
+LALLOC free 1.52 MiB at sort.c:379 fp 258.6
+LALLOC free 1.21 MiB at sort.c:380 fp 258.6
+LTRACE +model fp 258.6 peak 258.6 live_resident 206.2 zone_in_use 240.7 zone_allocated 266.2 stages frame>trial>
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 258.6
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 258.6
+LALLOC free 2.50 MiB at pjm.c:1548 fp 261.4
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 261.5
+LALLOC free 2.43 MiB at sort.c:998 fp 263.1
+LALLOC free 2.43 MiB at sort.c:999 fp 263.3
+LALLOC free 1.52 MiB at sort.c:379 fp 263.6
+LALLOC free 1.21 MiB at sort.c:380 fp 263.9
+LTRACE +model fp 264.2 peak 264.2 live_resident 204.9 zone_in_use 238.0 zone_allocated 266.5 stages frame>trial>
+LALLOC free 2.50 MiB at pjm.c:1548 fp 264.7
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 264.8
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 265.0
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 266.0
+LALLOC free 2.50 MiB at pjm.c:1548 fp 269.3
+LALLOC free 2.50 MiB at pjm.c:1548 fp 272.9
+LTRACE +alloc fp 277.2 peak 277.2 live_resident 216.8 zone_in_use 238.0 zone_allocated 266.5 stages frame>trial>
+LALLOC free 77.65 MiB at frame_ledger.c:741 fp 277.8
+LALLOC free 2.50 MiB at pjm.c:1548 fp 277.8
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 277.8
+LALLOC free 2.50 MiB at pjm.c:1548 fp 277.8
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 277.8
+LALLOC free 2.50 MiB at pjm.c:1548 fp 284.4
+LALLOC free 2.50 MiB at pjm.c:1548 fp 284.4
+LTRACE +alloc fp 287.7 peak 287.7 live_resident 148.2 zone_in_use 155.3 zone_allocated 183.4 stages frame>
+LALLOC free 77.65 MiB at frame_ledger.c:741 fp 287.7
+LTRACE +move fp 287.7 peak 287.7 live_resident 70.5 zone_in_use 77.7 zone_allocated 105.7 stages frame>
+LTRACE +crc fp 291.9 peak 291.9 live_resident 74.7 zone_in_use 77.7 zone_allocated 105.7 stages frame>
+LALLOC free 38.82 MiB at kwrap.h:107 fp 291.9
+LALLOC free 38.83 MiB at kwrap.h:136 fp 291.9
+LEDGER peak_fp 291.86 maxrss 292.42 fp_at_snapshot 291.86 at -move stages frame>move>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 38.83 live 38.82 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 35.89 live 38.83 count 1
+LEDGER small 0.00
+LEDGER other 217.14
+        0.91 real         2.14 user         0.21 sys
+           306642944  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               19019  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                5871  involuntary context switches
+         28945802534  instructions retired
+          9305998813  cycles elapsed
+           306037360  peak memory footprint
+roundtrip ok 24412033
+== sys_69071005_AppleGothic.ttf.ttf policy 8 threads 1 split 0 n 15253080
+LALLOC malloc 14.55 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 14.55 MiB at kwrap.h:136 fp 17.2
+LTRACE +frame fp 17.2 peak 17.2 live_resident 14.5 zone_in_use 29.1 zone_allocated 41.1 stages shell
+LTRACE +trial fp 17.2 peak 17.2 live_resident 14.5 zone_in_use 29.1 zone_allocated 45.1 stages frame>
+LTRACE +alloc fp 17.5 peak 17.5 live_resident 14.5 zone_in_use 29.1 zone_allocated 49.1 stages frame>
+LALLOC malloc 58.19 MiB at frame_ledger.c:741 fp 17.5
+LTRACE +prefilter fp 17.5 peak 17.5 live_resident 14.8 zone_in_use 87.8 zone_allocated 107.4 stages frame>
+LTRACE +sort fp 30.6 peak 30.6 live_resident 27.3 zone_in_use 87.3 zone_allocated 107.4 stages frame>
+LALLOC calloc 1.82 MiB at sort.c:998 fp 30.6
+LALLOC calloc 1.82 MiB at sort.c:999 fp 30.6
+LALLOC calloc 4.61 MiB at sort.c:1000 fp 91.9
+LALLOC free 4.61 MiB at sort.c:1000 fp 97.9
+LALLOC calloc 6.81 MiB at sort.c:1000 fp 97.9
+LALLOC free 6.81 MiB at sort.c:1000 fp 105.1
+LALLOC calloc 6.81 MiB at sort.c:1142 fp 105.1
+LALLOC free 6.81 MiB at sort.c:1142 fp 105.1
+LALLOC calloc 4.61 MiB at sort.c:1142 fp 105.1
+LALLOC free 4.61 MiB at sort.c:1142 fp 105.1
+LALLOC free 1.82 MiB at sort.c:998 fp 105.1
+LALLOC free 1.82 MiB at sort.c:999 fp 105.1
+LTRACE +model fp 105.1 peak 105.1 live_resident 85.5 zone_in_use 87.3 zone_allocated 111.4 stages frame>
+LTRACE +alloc fp 105.1 peak 105.1 live_resident 85.5 zone_in_use 87.3 zone_allocated 111.4 stages frame>
+LALLOC free 58.19 MiB at frame_ledger.c:741 fp 105.1
+LTRACE +move fp 105.1 peak 105.1 live_resident 27.3 zone_in_use 29.1 zone_allocated 53.1 stages frame>
+LTRACE +crc fp 105.1 peak 105.1 live_resident 27.3 zone_in_use 29.1 zone_allocated 53.1 stages frame>
+LALLOC free 14.55 MiB at kwrap.h:107 fp 105.1
+LALLOC free 14.55 MiB at kwrap.h:136 fp 105.1
+LEDGER peak_fp 105.11 maxrss 105.70 fp_at_snapshot 105.11 at free stages frame>sort>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 14.55 live 14.55 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 12.73 live 14.55 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 58.19 live 58.19 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:998 resident 2.67 live 2.66 count 3
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:999 resident 2.67 live 2.66 count 3
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/sort.c:1000 resident 6.83 live 6.81 count 1
+LEDGER small 0.00
+LEDGER other 7.47
+        0.42 real         0.39 user         0.02 sys
+           110919680  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                7058  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  30  involuntary context switches
+          6720099262  instructions retired
+          1777034761  cycles elapsed
+           110215648  peak memory footprint
+roundtrip ok 4268820
+== sys_69071005_AppleGothic.ttf.ttf policy 8 threads 4 split 0 n 15253080
+LALLOC malloc 14.55 MiB at kwrap.h:107 fp 2.6
+LALLOC malloc 14.55 MiB at kwrap.h:136 fp 17.2
+LTRACE +frame fp 17.2 peak 17.2 live_resident 14.5 zone_in_use 29.1 zone_allocated 41.1 stages shell
+LTRACE +trial fp 17.2 peak 17.2 live_resident 18.1 zone_in_use 29.6 zone_allocated 45.1 stages frame>
+LTRACE +alloc fp 30.8 peak 30.8 live_resident 27.8 zone_in_use 29.6 zone_allocated 45.1 stages frame>
+LALLOC malloc 58.19 MiB at frame_ledger.c:741 fp 30.8
+LTRACE +sort fp 30.8 peak 30.8 live_resident 27.3 zone_in_use 87.3 zone_allocated 103.4 stages frame>
+LALLOC malloc 1.14 MiB at sort.c:379 fp 30.8
+LALLOC calloc 1.82 MiB at sort.c:998 fp 30.9
+LALLOC calloc 1.82 MiB at sort.c:999 fp 30.9
+LALLOC calloc 4.61 MiB at sort.c:1000 fp 93.8
+LALLOC free 4.61 MiB at sort.c:1000 fp 99.8
+LALLOC calloc 6.81 MiB at sort.c:1000 fp 99.8
+LALLOC free 6.81 MiB at sort.c:1000 fp 107.0
+LALLOC calloc 6.81 MiB at sort.c:1142 fp 107.0
+LALLOC free 6.81 MiB at sort.c:1142 fp 107.0
+LALLOC calloc 4.61 MiB at sort.c:1142 fp 107.0
+LALLOC free 4.61 MiB at sort.c:1142 fp 107.0
+LALLOC free 1.82 MiB at sort.c:998 fp 107.0
+LALLOC free 1.82 MiB at sort.c:999 fp 107.0
+LALLOC free 1.14 MiB at sort.c:379 fp 107.0
+LTRACE +model fp 107.0 peak 107.0 live_resident 85.5 zone_in_use 87.3 zone_allocated 111.4 stages frame>
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 107.0
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 107.0
+LALLOC malloc 2.50 MiB at pjm.c:1548 fp 107.0
+LALLOC free 2.50 MiB at pjm.c:1548 fp 108.1
+LALLOC free 2.50 MiB at pjm.c:1548 fp 108.1
+LALLOC free 2.50 MiB at pjm.c:1548 fp 108.1
+LTRACE +alloc fp 108.1 peak 108.1 live_resident 85.5 zone_in_use 87.3 zone_allocated 111.4 stages frame>
+LALLOC free 58.19 MiB at frame_ledger.c:741 fp 108.1
+LTRACE +move fp 108.1 peak 108.1 live_resident 27.3 zone_in_use 29.1 zone_allocated 53.1 stages frame>
+LTRACE +crc fp 108.1 peak 108.1 live_resident 27.3 zone_in_use 29.1 zone_allocated 53.1 stages frame>
+LALLOC free 14.55 MiB at kwrap.h:107 fp 108.1
+LALLOC free 14.55 MiB at kwrap.h:136 fp 108.1
+LEDGER peak_fp 108.13 maxrss 108.78 fp_at_snapshot 108.11 at free stages frame>model>
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:107 resident 14.55 live 14.55 count 1
+LEDGER site /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/wrappers/kwrap.h:136 resident 12.73 live 14.55 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/t/ledger/frame_ledger.c:741 resident 58.19 live 58.19 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_33b1ef45-323-1/research/native59/phase4j/model/pjm.c:1548 resident 0.55 live 2.50 count 1
+LEDGER small 0.00
+LEDGER other 22.09
+        0.29 real         0.50 user         0.05 sys
+           114065408  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                7260  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                6730  involuntary context switches
+          7955241640  instructions retired
+          2256015716  cycles elapsed
+           113377760  peak memory footprint
+roundtrip ok 4268820
+LEDGER RUN DONE

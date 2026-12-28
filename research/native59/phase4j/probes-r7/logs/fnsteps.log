@@ -1,0 +1,24 @@
+== p4j-r6fix -> p4j-r7-s1: 136 same, 9 differ:
+g2_decide g2_keep g2_rules16 g2_scan8_t gt_task gt_task_ab gt_wt_free plan_encode trial 
+== p4j-r7-s1 -> p4j-r7-s2: 143 same, 2 differ:
+b4_inverse_heap mask_walk 
+== p4j-r7-s2 -> p4j-r7-s3: 145 same, 0 differ:
+
+== p4j-r7-s3 -> p4j-r7: 144 same, 1 differ:
+sort_bytes 
+== p4j-r6fix -> p4j-r7: 133 same, 12 differ:
+b4_inverse_heap g2_decide g2_keep g2_rules16 g2_scan8_t gt_task gt_task_ab gt_wt_free mask_walk plan_encode sort_bytes trial 
+== p4j-gt -> p4j-r7-s1: 145 same, 0 differ:
+
+== p4j-dw -> p4j-r7-s2: 136 same, 9 differ:
+g2_decide g2_keep g2_rules16 g2_scan8_t gt_task gt_task_ab gt_wt_free plan_encode trial 
+== p4j-dr -> p4j-r7-s3: 134 same, 11 differ:
+b4_inverse_heap g2_decide g2_keep g2_rules16 g2_scan8_t gt_task gt_task_ab gt_wt_free mask_walk plan_encode trial 
+== p4j-en -> p4j-r7: 134 same, 11 differ:
+b4_inverse_heap g2_decide g2_keep g2_rules16 g2_scan8_t gt_task gt_task_ab gt_wt_free mask_walk plan_encode trial 
+== p4j-da -> p4j-r6fix: 139 same, 0 differ:
+
+== p4j-dw -> p4j-r7-dwdr: 139 same, 0 differ:
+
+== p4j-dr -> p4j-r7-dwdr: 137 same, 2 differ:
+b4_inverse_heap mask_walk 

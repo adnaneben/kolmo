@@ -1,0 +1,236 @@
+diff --git a/research/native59/phase4j/model/pjm.c b/research/native59/phase4j/model/pjm.c
+index e96464ef..6fac6eea 100644
+--- a/research/native59/phase4j/model/pjm.c
++++ b/research/native59/phase4j/model/pjm.c
+@@ -654,6 +654,13 @@ static int pj_cls;
+ #error "PJM_ENC_LAG must be 0..8 (seg_begin queues at least 8 decisions)"
+ #endif
+ #define PJM_QBUF 512
++/* CLAUDE 2026-12-27 (lane LC): the lane's switches (see "THE ENCODERS' CODER ON (lo, r)" after enc_code()) */
++#ifndef PJM_LC
++#define PJM_LC 1
++#endif
++#define PJM_LC_CHAIN (PJM_LC & 1)
++#define PJM_LC_BF (PJM_LC & 2)     /* EncL: branch-free first renormalisation step (base interval form) */
++#define PJM_LC_BFC (PJM_LC & 4)    /* the same in enc_code() (Coder: fast, strong, seg_begin(), tail flush) */
+ PJM_INLINE uint64_t enc_entry(uint32_t p1, int bit) { return (uint64_t)p1 << 48 | (uint64_t)(unsigned)bit; }
+ PJM_INLINE void enc_code(Coder *c, uint64_t e) {
+     const uint32_t r = c->hi - c->lo;
+@@ -665,6 +672,26 @@ PJM_INLINE void enc_code(Coder *c, uint64_t e) {
+     const uint32_t cut = c->lo + t;
+     if (e & 1) c->hi = cut;
+     else c->lo = cut + 1;
++#if PJM_LC_BFC
++    {
++        /* CLAUDE 2026-12-27 (lane LC): enc_code_l()'s branch-free first renormalisation step (see there), on the Coder */
++        const uint32_t x = c->lo ^ c->hi;
++        const uint32_t due = (x & 0xFF000000u) == 0, sh = due << 3; /* shift by 0 or 8 (the compiler turned selects into a branch) */
++        if (c->pos < c->lim) c->out[c->pos] = (uint8_t)(c->lo >> 24);
++        c->pos += due;
++        c->hi = c->hi << sh | ((1u << sh) - 1u);
++        c->lo = c->lo << sh;
++        if (PJM_UNLIKELY((x & 0xFFFF0000u) == 0)) {
++            do {
++                if (c->pos < c->lim) c->out[c->pos] = (uint8_t)(c->lo >> 24);
++                c->pos++;
++                c->lo <<= 8;
++                c->hi = c->hi << 8 | 255u;
++            } while (((c->lo ^ c->hi) >> 24) == 0);
++        }
++        return;
++    }
++#endif
+     if (PJM_UNLIKELY(((c->lo ^ c->hi) >> 24) == 0)) {
+         do {
+             if (c->pos < c->lim) c->out[c->pos] = (uint8_t)(c->lo >> 24);
+@@ -674,6 +701,48 @@ PJM_INLINE void enc_code(Coder *c, uint64_t e) {
+         } while (((c->lo ^ c->hi) >> 24) == 0);
+     }
+ }
++/* CLAUDE 2026-12-27 (lane LC): THE ENCODERS' CODER ON (lo, r) (plan/ROUND10.md, lane LC; lanes/LC.md; DESIGN.md 7.12).
++ * Used by seg_run_enc()'s coder (EncL: lite and mix, and fast when built with PJM_EL_FAST=1). Same decisions, same
++ * arithmetic, same bytes; only the form of the queue entry and of the interval update changed. enc_entry() and
++ * enc_code() above (the Coder: seg_begin(), seg_run() for fast and strong, the tail flush) are p4j-r9's, unchanged.
++ *  - Identity. With r = hi - lo (1 <= r < 2^32 at every coded decision: the renormalisation leaves the top bytes of lo
++ *    and hi different, so hi != lo) and t = umulh(r, p << 48 | 1) = floor(r p / 2^16) (lane J's no-carry argument
++ *    at the queue), the base codes bit 1 as hi = lo + t (new range t) and bit 0 as lo = lo + t + 1 (new range
++ *    r - 1 - t). For bit 0 take E = ~(p << 48) = 2^64 - 1 - p 2^48: r E = r 2^64 - (r p 2^48 + r); write r p =
++ *    A 2^16 + B with 0 <= B < 2^16 (A = t), then r p 2^48 + r = A 2^64 + (B 2^48 + r) with 0 < B 2^48 + r <=
++ *    2^64 - 2^48 + 2^32 - 1 < 2^64, so floor(r E / 2^64) = r - A - 1 = r - 1 - t. So with the queue entry
++ *    E = bit ? p << 48 | 1 : ~(p << 48), the new range is r' = umulh(r, E) for both bits: ONE multiply-high is the whole
++ *    loop-carried range chain (the base's was subtract, multiply-high, add, select: lanes/J.md, about 7 cycles), and
++ *    lo moves only for a coded 0, by r - r'. Both entries have bit 0 set; bit 1 of E is 1 exactly for a coded 0
++ *    (p << 48 has zero low bits, ~(p << 48) all ones). probes-lc/lcid.c checks the identity exhaustively over p.
++ *  - The renormalisation is the base's, on (lo, hi = lo + r): while the top bytes of lo and lo + r are equal, emit
++ *    lo >> 24, lo <<= 8, r = r << 8 | 255 (= (hi << 8 | 255) - (lo << 8), r < 2^24 there).
++ *  - The queue holds base entries (e = p << 48 | bit) outside seg_run_enc(): seg_begin() queues with enc_entry() and
++ *    the tail flush in encode_segment() codes with enc_code(). lc_l_load() converts the PJM_ENC_LAG pending entries to
++ *    E entries when seg_run_enc() starts, lc_l_store() converts them back when it returns (8 entries per segment).
++ *  - PJM_LC 0 builds p4j-r9's EncL coder statement for statement (the A/B arm; the step-0 arms of commit 30e38405 also
++ *    had this form in the Coder and a branch-free first renormalisation step: lanes/LC.md, both dropped).
++ * Literature: G. N. N. Martin, "Range encoding: an algorithm for removing redundancy from a digitised message", Video
++ * and Data Recording Conference, Southampton, 1979 (range coding). The carry-less renormalisation and the decision queue
++ * are phase4j's own (lanes D and J); no library coder was consulted. */
++#if PJM_LC_CHAIN
++/* the E entry of (p1, bit): bit 1: p << 48 | 1; bit 0: (p << 48) ^ all ones = ~(p << 48) (its bit 0 is already 1) */
++PJM_INLINE uint64_t lc_entry(uint32_t p1, int bit) {
++    return ((uint64_t)p1 << 48 ^ ((uint64_t)(unsigned)bit - 1u)) | 1u;
++}
++/* a base entry e as an E entry and back */
++PJM_INLINE uint64_t lc_to_e(uint64_t e) { return ((e & ~(uint64_t)1) ^ ((e & 1) - 1u)) | 1u; }
++PJM_INLINE uint64_t lc_from_e(uint64_t E) { return E & 2 ? ~E & ~(uint64_t)0xFFFFFFFFFFFFu : E; }
++/* the new range r' = umulh(r, E); without a 128-bit type the same value from t = (r p) >> 16 */
++PJM_INLINE uint32_t lc_range(uint32_t r, uint64_t E) {
++#if defined(__SIZEOF_INT128__)
++    return (uint32_t)(((unsigned __int128)r * E) >> 64);
++#else
++    const uint32_t t = (uint32_t)(((uint64_t)r * (uint32_t)((E & 2 ? ~E : E) >> 48)) >> 16);
++    return E & 2 ? r - 1u - t : t;
++#endif
++}
++#endif
+ PJM_INLINE void enc_room(Coder *c) {
+ #if PJM_ENC_LAG
+     if (PJM_UNLIKELY(c->q > c->qbase + (PJM_QBUF - 128))) {
+@@ -2079,13 +2148,58 @@ _Static_assert(PJM_EL_MAXD <= LEAN_MAXD, "seg_run_enc()'s spread table holds LEA
+ #ifndef PJM_EL_PACK
+ #define PJM_EL_PACK (1 << PJM_MIX)
+ #endif
++/* CLAUDE 2026-12-27 (lane LC): with PJM_LC_CHAIN the loop's coder carries (lo, r), r = hi - lo, so that the range's
++ * loop-carried chain is one multiply-high per decision (see "THE ENCODERS' CODER ON (lo, r)" after enc_code()); hi is
++ * formed only where the renormalisation test needs it (lo + r) and when the state goes back to the Coder
++ * (lc_l_store()). EncL is encoder-only (no decoder reads it). */
+ typedef struct {
++#if PJM_LC_CHAIN
++    uint32_t lo, r;  /* the coder's interval: Coder.lo and Coder.hi - Coder.lo */
++#else
+     uint32_t lo, hi; /* the coder's interval (Coder.lo, Coder.hi) */
++#endif
+     uint64_t *q;     /* the decision queue's next free entry (Coder.q) */
+     size_t pos;      /* bytes written (Coder.pos) */
+ } EncL;
+-/* enc_code() on the loop's locals; same statements */
++/* CLAUDE 2026-12-27 (lane LC): the interval from the Coder into EncL and back (seg_run_enc()'s first and last coder
++ * statements; were k.lo = c.lo, k.hi = c.hi and the reverse). With PJM_LC_CHAIN also the PJM_ENC_LAG queued, not yet
++ * coded entries [q - PJM_ENC_LAG, q) change form: base entries (seg_begin()'s) to E entries on the way in, back on the
++ * way out (the tail flush codes them with enc_code()). seg_begin() always leaves at least PJM_ENC_LAG entries queued
++ * (lane J's "THE ENCODER'S DECISION QUEUE"), so the range lies inside the queue buffer. */
++PJM_INLINE void lc_l_load(EncL *k, const Coder *c) {
++    k->lo = c->lo;
++#if PJM_LC_CHAIN
++    k->r = c->hi - c->lo;
++    for (uint64_t *e = c->q - PJM_ENC_LAG; e < c->q; e++) *e = lc_to_e(*e);
++#else
++    k->hi = c->hi;
++#endif
++}
++PJM_INLINE void lc_l_store(const EncL *k, Coder *c) {
++    c->lo = k->lo;
++#if PJM_LC_CHAIN
++    c->hi = k->lo + k->r;
++    for (uint64_t *e = k->q - PJM_ENC_LAG; e < k->q; e++) *e = lc_from_e(*e);
++#else
++    c->hi = k->hi;
++#endif
++}
++/* enc_code() on the loop's locals; same statements (PJM_LC_CHAIN: on (lo, r) with an E entry, same interval) */
+ PJM_INLINE void enc_code_l(EncL *k, uint8_t *const out, const size_t lim, const uint64_t e) {
++#if PJM_LC_CHAIN
++    /* CLAUDE 2026-12-27 (lane LC): r' = umulh(r, E) is the whole range chain; lo moves by r - r' for a coded 0 */
++    const uint32_t r1 = lc_range(k->r, e);
++    if (e & 2) k->lo += k->r - r1;
++    k->r = r1;
++    if (PJM_UNLIKELY(((k->lo ^ (k->lo + k->r)) >> 24) == 0)) { /* the top bytes of lo and hi = lo + r are equal */
++        do {
++            if (k->pos < lim) out[k->pos] = (uint8_t)(k->lo >> 24);
++            k->pos++;
++            k->lo <<= 8;
++            k->r = k->r << 8 | 255u; /* (hi << 8 | 255) - (lo << 8): r < 2^24 when the top bytes are equal */
++        } while (((k->lo ^ (k->lo + k->r)) >> 24) == 0);
++    }
++#else
+     const uint32_t r = k->hi - k->lo;
+ #if defined(__SIZEOF_INT128__)
+     const uint32_t t = (uint32_t)(((unsigned __int128)r * e) >> 64);
+@@ -2095,6 +2209,31 @@ PJM_INLINE void enc_code_l(EncL *k, uint8_t *const out, const size_t lim, const
+     const uint32_t cut = k->lo + t;
+     if (e & 1) k->hi = cut;
+     else k->lo = cut + 1;
++#if PJM_LC_BF
++    {
++        /* CLAUDE 2026-12-27 (lane LC): THE FIRST RENORMALISATION STEP WITHOUT A BRANCH (PJM_LC_BF). x = lo ^ hi; a step
++         * is due when x < 2^24 (top bytes equal). The step's byte lo >> 24 is stored at out[pos] whatever the
++         * condition (when no step is due, the byte at pos is rewritten later by the next step or by the tail flush,
++         * which writes from pos), pos advances by the condition, and lo, hi shift by 0 or 8 bits (selects were turned
++         * back into a branch by the compiler). Nothing is written at
++         * or past lim (the store is skipped there, as before). A second step is due exactly when x < 2^16: after one
++         * step the new x is x << 8 ^ 255, whose top byte is x's bits 16-23; so the rare loop is entered on x alone. */
++        const uint32_t x = k->lo ^ k->hi;
++        const uint32_t due = (x & 0xFF000000u) == 0, sh = due << 3; /* shift by 0 or 8 (the compiler turned selects into a branch) */
++        if (k->pos < lim) out[k->pos] = (uint8_t)(k->lo >> 24);
++        k->pos += due;
++        k->hi = k->hi << sh | ((1u << sh) - 1u);
++        k->lo = k->lo << sh;
++        if (PJM_UNLIKELY((x & 0xFFFF0000u) == 0)) {
++            do {
++                if (k->pos < lim) out[k->pos] = (uint8_t)(k->lo >> 24);
++                k->pos++;
++                k->lo <<= 8;
++                k->hi = k->hi << 8 | 255u;
++            } while (((k->lo ^ k->hi) >> 24) == 0);
++        }
++    }
++#else
+     if (PJM_UNLIKELY(((k->lo ^ k->hi) >> 24) == 0)) {
+         do {
+             if (k->pos < lim) out[k->pos] = (uint8_t)(k->lo >> 24);
+@@ -2103,18 +2242,27 @@ PJM_INLINE void enc_code_l(EncL *k, uint8_t *const out, const size_t lim, const
+             k->hi = k->hi << 8 | 255u;
+         } while (((k->lo ^ k->hi) >> 24) == 0);
+     }
++#endif
++#endif
+ }
+ /* coder_bit()'s encoder half on the loop's locals: queue (p1, bit), code the decision queued PJM_ENC_LAG calls ago */
++/* CLAUDE 2026-12-27 (lane LC): with PJM_LC_CHAIN the queued entry is lc_entry()'s E form */
++#if PJM_LC_CHAIN
++#define LC_ENTRY lc_entry
++#else
++#define LC_ENTRY enc_entry
++#endif
+ PJM_INLINE void enc_bit_l(EncL *k, uint8_t *const out, const size_t lim, const uint32_t p1, const int bit) {
+ #if PJM_ENC_LAG
+     uint64_t *const q = k->q;
+-    *q = enc_entry(p1, bit);
++    *q = LC_ENTRY(p1, bit);
+     enc_code_l(k, out, lim, q[-PJM_ENC_LAG]);
+     k->q = q + 1;
+ #else
+-    enc_code_l(k, out, lim, enc_entry(p1, bit));
++    enc_code_l(k, out, lim, LC_ENTRY(p1, bit));
+ #endif
+ }
++#undef LC_ENTRY
+ /* enc_room() on the loop's locals */
+ PJM_INLINE void enc_room_l(EncL *k, uint64_t *const qbase) {
+ #if PJM_ENC_LAG
+@@ -2248,8 +2396,7 @@ PJM_INLINE int seg_run_enc(const Tables *S, Seg *const g, const int preset) {
+     const size_t lim = g->c.lim;
+     uint64_t *const qbase = g->c.qbase;
+     EncL k;
+-    k.lo = g->c.lo;
+-    k.hi = g->c.hi;
++    lc_l_load(&k, &g->c); /* CLAUDE 2026-12-27 (lane LC): was k.lo = g->c.lo; k.hi = g->c.hi (EncL may hold r) */
+     k.q = g->c.q;
+     k.pos = g->c.pos;
+     /* fast: the first LEAN_MAXD code bits of every symbol of the tree three bit positions apart (Model.spread's
+@@ -2374,8 +2521,7 @@ PJM_INLINE int seg_run_enc(const Tables *S, Seg *const g, const int preset) {
+ #undef EL_WL
+ #undef EL_C1
+ #undef EL_C2
+-    g->c.lo = k.lo;
+-    g->c.hi = k.hi;
++    lc_l_store(&k, &g->c); /* CLAUDE 2026-12-27 (lane LC): was g->c.lo = k.lo; g->c.hi = k.hi */
+     g->c.q = k.q;
+     g->c.pos = k.pos;
+     g->at = at;

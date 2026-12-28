@@ -1,0 +1,38 @@
+# load 1.29 1.82 2.81
+# 16 xml__silesia-xml-1m load 1.45
+# 17 numeric__population-i64 load 1.45
+# 18 weights__bf16-10mb load 1.49
+# 19 ooffice load 1.42
+# 20 owid_co2.db load 1.59
+# 21 pdf_337e58bc_digital_govt_architecture_2022.12.cff load 1.59
+# 22 sys_69071005_AppleGothic.ttf.ttf load 1.52
+# 23 SRR835775.fastq load 1.78
+# 24 p07_ectl_search_loupe@2x.giflib.gif load 1.78
+# 25 corpus-grp3.bzip2.zip load 1.78
+# 26 real-brew-test.mp3 load 1.78
+# 27 akiyo_cif.y4m load 2.04
+# 28 owid_co2.uncompressed.feather load 2.18
+# 29 webster load 2.19
+# 30 real_devstral_vblk0.gguf load 1.96
+arm	30 c/B	vs	29 c/B	vs	webster c/B	vs	29 i/B	peak KiB max
+base	118.92	+0.00%	122.98	+0.00%	90.25	+0.00%	586.8	165152
+r8	116.70	-1.87%	120.67	-1.87%	86.90	-3.71%	594.8	165168
+dc	116.69	-1.88%	120.66	-1.88%	87.16	-3.42%	594.8	165184
+aa	118.78	-0.12%	122.83	-0.12%	90.06	-0.20%	586.8	165168
+fused12 base 92.21 c/B r8 -2.98% dc -2.95% aa -0.08%
+other17 base 239.19 c/B r8 -0.26% dc -0.33% aa -0.18%
+akiyo_cif.y4m                        r8 -3.25% dc -3.00% aa +0.02% fused
+webster                              r8 -3.71% dc -3.42% aa -0.20% fused
+real_devstral_vblk0.gguf             r8 -0.11% dc -0.17% aa -0.22% 
+owid_co2.uncompressed.feather        r8 -1.32% dc -1.60% aa +0.13% fused
+SRR835775.fastq                      r8 -4.96% dc -5.20% aa -0.66% fused
+owid_co2.db                          r8 -1.44% dc -1.19% aa +0.08% fused
+sys_69071005_AppleGothic.ttf.ttf     r8 -1.92% dc -2.12% aa +0.20% fused
+corpus-grp3.bzip2.zip                r8 +0.57% dc -0.00% aa +0.57% 
+ooffice                              r8 -2.36% dc -2.53% aa +0.02% fused
+users_noindex_16k.db                 r8 -1.89% dc -2.40% aa +0.18% fused
+loghub_all.log                       r8 -2.68% dc -3.13% aa +0.14% fused
+exe__ooffice-x86                     r8 -1.97% dc -2.39% aa +0.09% fused
+weights__bf16-10mb                   r8 -1.03% dc -1.00% aa -0.04% 
+genomics__srr835775                  r8 -3.86% dc -3.80% aa -0.01% fused
+rc=0 load after 1.96 1.96 2.63

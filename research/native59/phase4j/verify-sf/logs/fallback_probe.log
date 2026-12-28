@@ -1,0 +1,102 @@
+pl300000.0 p=7 FRAME policy=7 n=4794258 z=1048976 blocks=1 [mode 1 R 8] INVERSE n=4794258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl300000.0 p=10 FRAME policy=10 n=4794258 z=980129 blocks=1 [mode 1 R 8] INVERSE n=4794258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl300000.1 p=7 FRAME policy=7 n=4794258 z=1048978 blocks=1 [mode 1 R 8] INVERSE n=4794258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl300000.1 p=10 FRAME policy=10 n=4794258 z=980175 blocks=1 [mode 1 R 8] INVERSE n=4794258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl400000.0 p=7 FRAME policy=7 n=4994258 z=1048975 blocks=1 [mode 1 R 8] INVERSE n=4994258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl400000.0 p=10 FRAME policy=10 n=4994258 z=980138 blocks=1 [mode 1 R 8] INVERSE n=4994258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl400000.1 p=7 FRAME policy=7 n=4994258 z=1048976 blocks=1 [mode 1 R 8] INVERSE n=4994258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl400000.1 p=10 FRAME policy=10 n=4994258 z=980135 blocks=1 [mode 1 R 8] INVERSE n=4994258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl450000.0 p=7 FRAME policy=7 n=5094258 z=1048977 blocks=1 [mode 1 R 8] INVERSE n=5094258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl450000.0 p=10 FRAME policy=10 n=5094258 z=980137 blocks=1 [mode 1 R 8] INVERSE n=5094258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl450000.1 p=7 FRAME policy=7 n=5094258 z=1048979 blocks=1 [mode 1 R 8] INVERSE n=5094258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl450000.1 p=10 FRAME policy=10 n=5094258 z=980168 blocks=1 [mode 1 R 8] INVERSE n=5094258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl500000.0 p=7 FRAME policy=7 n=5194258 z=1048978 blocks=1 [mode 1 R 8] INVERSE n=5194258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl500000.0 p=10 FRAME policy=10 n=5194258 z=980133 blocks=1 [mode 1 R 8] INVERSE n=5194258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl500000.1 p=7 FRAME policy=7 n=5194258 z=1048978 blocks=1 [mode 1 R 8] INVERSE n=5194258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl500000.1 p=10 FRAME policy=10 n=5194258 z=980185 blocks=1 [mode 1 R 8] INVERSE n=5194258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl600000.0 p=7 FRAME policy=7 n=5394258 z=1048977 blocks=1 [mode 1 R 8] INVERSE n=5394258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl600000.0 p=10 FRAME policy=10 n=5394258 z=980159 blocks=1 [mode 1 R 8] INVERSE n=5394258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl600000.1 p=7 FRAME policy=7 n=5394258 z=1048977 blocks=1 [mode 1 R 8] INVERSE n=5394258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl600000.1 p=10 FRAME policy=10 n=5394258 z=980177 blocks=1 [mode 1 R 8] INVERSE n=5394258 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl700000.0 p=7 FRAME policy=7 n=5594258 z=1044711 blocks=1 [mode 6 R 8] INVERSE n=4141645 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl700000.0 p=10 FRAME policy=10 n=5594258 z=975749 blocks=1 [mode 6 R 8] INVERSE n=4141645 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl700000.1 p=7 FRAME policy=7 n=5594258 z=1044709 blocks=1 [mode 6 R 8] INVERSE n=4141645 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl700000.1 p=10 FRAME policy=10 n=5594258 z=975747 blocks=1 [mode 6 R 8] INVERSE n=4141645 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pall300000 p=7 FRAME policy=7 n=6294258 z=1044746 blocks=1 [mode 6 R 8] INVERSE n=4141700 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pall300000 p=10 FRAME policy=10 n=6294258 z=975787 blocks=1 [mode 6 R 8] INVERSE n=4141700 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pall500000 p=7 FRAME policy=7 n=7694258 z=1044747 blocks=1 [mode 6 R 8] INVERSE n=4141700 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pall500000 p=10 FRAME policy=10 n=7694258 z=975790 blocks=1 [mode 6 R 8] INVERSE n=4141700 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pl16_300000 p=7 FRAME policy=7 n=17600000 z=2986117 blocks=1 [mode 1 R 16] INVERSE n=17600000 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pl16_300000 p=10 FRAME policy=10 n=17600000 z=2788493 blocks=1 [mode 1 R 16] INVERSE n=17600000 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pl16_700000 p=7 FRAME policy=7 n=18400000 z=2986117 blocks=1 [mode 1 R 16] INVERSE n=18400000 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pl16_700000 p=10 FRAME policy=10 n=18400000 z=2788136 blocks=1 [mode 1 R 16] INVERSE n=18400000 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pall16_500000 p=7 FRAME policy=7 n=24500000 z=2983050 blocks=1 [mode 6 R 16] INVERSE n=16915846 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pall16_500000 p=10 FRAME policy=10 n=24500000 z=2784766 blocks=1 [mode 6 R 16] INVERSE n=16915846 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+per64_3145728 p=7 FRAME policy=7 n=3145728 z=99 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per64_3145728 p=10 FRAME policy=10 n=3145728 z=99 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per64_17825792 p=7 FRAME policy=7 n=17825792 z=99 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per64_17825792 p=10 FRAME policy=10 n=17825792 z=99 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per64_34603008 p=7 FRAME policy=7 n=34603008 z=182 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per64_34603008 p=10 FRAME policy=10 n=34603008 z=182 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per64_67108864 p=7 FRAME policy=7 n=67108864 z=182 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per64_67108864 p=10 FRAME policy=10 n=67108864 z=182 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per128_3145728 p=7 FRAME policy=7 n=3145728 z=163 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per128_3145728 p=10 FRAME policy=10 n=3145728 z=163 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per128_17825792 p=7 FRAME policy=7 n=17825792 z=163 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per128_17825792 p=10 FRAME policy=10 n=17825792 z=163 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per128_34603008 p=7 FRAME policy=7 n=34603008 z=310 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per128_34603008 p=10 FRAME policy=10 n=34603008 z=310 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per128_67108864 p=7 FRAME policy=7 n=67108864 z=310 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per128_67108864 p=10 FRAME policy=10 n=67108864 z=310 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per256_3145728 p=7 FRAME policy=7 n=3145728 z=291 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per256_3145728 p=10 FRAME policy=10 n=3145728 z=291 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per256_17825792 p=7 FRAME policy=7 n=17825792 z=291 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per256_17825792 p=10 FRAME policy=10 n=17825792 z=291 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per256_34603008 p=7 FRAME policy=7 n=34603008 z=566 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per256_34603008 p=10 FRAME policy=10 n=34603008 z=566 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per256_67108864 p=7 FRAME policy=7 n=67108864 z=566 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per256_67108864 p=10 FRAME policy=10 n=67108864 z=566 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per1000_3145728 p=7 FRAME policy=7 n=3145728 z=1037 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per1000_3145728 p=10 FRAME policy=10 n=3145728 z=1037 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per1000_17825792 p=7 FRAME policy=7 n=17825792 z=1037 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per1000_17825792 p=10 FRAME policy=10 n=17825792 z=1037 blocks=1 [mode 5 R 0] DECODE rc=0 same bytes 
+per1000_34603008 p=7 FRAME policy=7 n=34603008 z=2058 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per1000_34603008 p=10 FRAME policy=10 n=34603008 z=2058 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per1000_67108864 p=7 FRAME policy=7 n=67108864 z=2058 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+per1000_67108864 p=10 FRAME policy=10 n=67108864 z=2058 blocks=2 [mode 5 R 0] [mode 5 R 0] DECODE rc=0 same bytes 
+pmod64_3145728 p=7 FRAME policy=7 n=3145728 z=74 blocks=1 [mode 4 R 8] INVERSE n=3145728 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod64_3145728 p=10 FRAME policy=10 n=3145728 z=79 blocks=1 [mode 4 R 8] INVERSE n=3145728 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod64_8912896 p=7 FRAME policy=7 n=8912896 z=79 blocks=1 [mode 4 R 8] INVERSE n=8912896 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod64_8912896 p=10 FRAME policy=10 n=8912896 z=94 blocks=1 [mode 4 R 8] INVERSE n=8912896 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod64_17825792 p=7 FRAME policy=7 n=17825792 z=112 blocks=1 [mode 4 R 16] INVERSE n=17825792 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod64_17825792 p=10 FRAME policy=10 n=17825792 z=154 blocks=1 [mode 4 R 16] INVERSE n=17825792 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod64_34603008 p=7 FRAME policy=7 n=34603008 z=113 blocks=1 [mode 4 R 16] INVERSE n=34603008 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod64_34603008 p=10 FRAME policy=10 n=34603008 z=210 blocks=1 [mode 4 R 16] INVERSE n=34603008 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod64_67108864 p=7 FRAME policy=7 n=67108864 z=113 blocks=1 [mode 4 R 16] INVERSE n=67108864 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod64_67108864 p=10 FRAME policy=10 n=67108864 z=211 blocks=1 [mode 4 R 16] INVERSE n=67108864 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_3145728 p=7 FRAME policy=7 n=3145728 z=74 blocks=1 [mode 4 R 8] INVERSE n=3145728 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_3145728 p=10 FRAME policy=10 n=3145728 z=79 blocks=1 [mode 4 R 8] INVERSE n=3145728 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_8912896 p=7 FRAME policy=7 n=8912896 z=79 blocks=1 [mode 4 R 8] INVERSE n=8912896 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_8912896 p=10 FRAME policy=10 n=8912896 z=94 blocks=1 [mode 4 R 8] INVERSE n=8912896 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_17825792 p=7 FRAME policy=7 n=17825792 z=113 blocks=1 [mode 4 R 16] INVERSE n=17825792 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_17825792 p=10 FRAME policy=10 n=17825792 z=155 blocks=1 [mode 4 R 16] INVERSE n=17825792 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_34603008 p=7 FRAME policy=7 n=34603008 z=113 blocks=1 [mode 4 R 16] INVERSE n=34603008 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_34603008 p=10 FRAME policy=10 n=34603008 z=211 blocks=1 [mode 4 R 16] INVERSE n=34603008 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_67108864 p=7 FRAME policy=7 n=67108864 z=113 blocks=1 [mode 4 R 16] INVERSE n=67108864 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+pmod128_67108864 p=10 FRAME policy=10 n=67108864 z=211 blocks=1 [mode 4 R 16] INVERSE n=67108864 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+rk4_300000.8m p=7 FRAME policy=7 n=8388608 z=1314704 blocks=1 [mode 6 R 8] INVERSE n=7155159 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+rk4_300000.8m p=10 FRAME policy=10 n=8388608 z=1231810 blocks=1 [mode 6 R 8] INVERSE n=7155159 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+rk4_300000.20m p=7 FRAME policy=7 n=20971520 z=3429864 blocks=1 [mode 1 R 16] INVERSE n=20971520 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+rk4_300000.20m p=10 FRAME policy=10 n=20971520 z=3200901 blocks=1 [mode 1 R 16] INVERSE n=20971520 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+rk4_700000.8m p=7 FRAME policy=7 n=8388608 z=1041797 blocks=1 [mode 6 R 8] INVERSE n=5558821 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+rk4_700000.8m p=10 FRAME policy=10 n=8388608 z=977678 blocks=1 [mode 6 R 8] INVERSE n=5558821 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+rk4_700000.20m p=7 FRAME policy=7 n=20971520 z=3163884 blocks=1 [mode 6 R 16] INVERSE n=18074001 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+rk4_700000.20m p=10 FRAME policy=10 n=20971520 z=2952872 blocks=1 [mode 6 R 16] INVERSE n=18074001 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+rk8_300000.8m p=7 FRAME policy=7 n=8388608 z=1112772 blocks=1 [mode 6 R 8] INVERSE n=5957688 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+rk8_300000.8m p=10 FRAME policy=10 n=8388608 z=1043920 blocks=1 [mode 6 R 8] INVERSE n=5957688 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+rk8_300000.20m p=7 FRAME policy=7 n=20971520 z=3227448 blocks=1 [mode 1 R 16] INVERSE n=20971520 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+rk8_300000.20m p=10 FRAME policy=10 n=20971520 z=3012860 blocks=1 [mode 1 R 16] INVERSE n=20971520 count=16 threads=1 mask_walk DECODE rc=0 same bytes 
+rk8_700000.8m p=7 FRAME policy=7 n=8388608 z=528658 blocks=1 [mode 6 R 8] INVERSE n=2781050 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+rk8_700000.8m p=10 FRAME policy=10 n=8388608 z=498837 blocks=1 [mode 6 R 8] INVERSE n=2781050 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+rk8_700000.20m p=7 FRAME policy=7 n=20971520 z=2702298 blocks=1 [mode 6 R 8] INVERSE n=15291111 count=8 threads=1 mask_walk DECODE rc=0 same bytes 
+rk8_700000.20m p=10 FRAME policy=10 n=20971520 z=2522763 blocks=1 [mode 6 R 8] INVERSE n=15291111 count=8 threads=1 mask_walk DECODE rc=0 same bytes 

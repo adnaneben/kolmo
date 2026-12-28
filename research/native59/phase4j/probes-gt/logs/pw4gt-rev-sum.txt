@@ -1,0 +1,8 @@
+p4j-gt-aa-lite         4.67
+p4j-gt-fast            5.83
+p4j-gt-lite            4.71
+p4j-gt-mix             5.26
+p4j-r6-lite            4.65
+p4j-r6fix-fast         5.83
+p4j-r6fix-lite         4.64
+p4j-r6fix-mix          5.24

@@ -1,0 +1,14 @@
+# round 1 load 4.34 5.09 3.95
+# round 2 load 5.26 5.25 4.02
+# round 3 load 5.38 5.27 4.05
+# round 4 load 5.80 5.37 4.10
+# round 5 load 6.46 5.54 4.18
+file                             vab_ila:base          vab_ila:new         vab_ila0:new          vab_aa:base
+webster                      81.62 c   221.2 i     81.21 c   224.4 i     79.03 c   224.2 i     87.17 c   221.1 i
+akiyo_cif.y4m                51.93 c   186.0 i     53.00 c   189.0 i     51.64 c   188.8 i     49.44 c   186.0 i
+real_devstral_vblk0.gguf     81.94 c   220.0 i     88.47 c   225.5 i     85.07 c   225.2 i     80.60 c   220.0 i
+SRR835775.fastq              68.45 c   201.1 i     67.26 c   203.6 i     69.47 c   203.5 i     67.20 c   201.1 i
+owid_co2.db                  63.61 c   193.1 i     56.37 c   195.6 i     59.02 c   195.5 i     57.28 c   193.1 i
+sys_69071005_AppleGothic     72.41 c   236.5 i     68.72 c   241.6 i     67.65 c   241.3 i     68.83 c   236.5 i
+SUM c/B, i/B                 70.30 c   208.4 i     70.32 c   212.0 i     69.43 c   211.8 i     69.29 c   208.4 i
+vs first arm                +0.00% c  +0.00% i    +0.02% c  +1.73% i    -1.24% c  +1.63% i    -1.44% c  -0.02% i

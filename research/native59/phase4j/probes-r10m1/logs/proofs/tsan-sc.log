@@ -1,0 +1,15 @@
+start 2026-12-28T07:33:41Z load { 8.98 8.72 6.71 }: env TMP_T=/private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/tsan-sc sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9dd71bd3-529-1/research/native59/phase4j/probes-sc/tsan_sc.sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9dd71bd3-529-1/research/native59/phase4j/probes-r10m1/logs/proofs/tsan-sc.out
+tsan webster policy=10 threads=3 frame=6501367 ok
+tsan webster policy=9 threads=3 frame=6589204 ok
+tsan webster policy=10 threads=5 frame=6501367 ok
+tsan akiyo_cif.y4m policy=10 threads=3 frame=8557824 ok
+tsan cat70M policy=9 threads=4 frame=15554975 ok
+tsan cat70M policy=10 threads=4 frame=15366373 ok
+tsan cat70M policy=8 threads=4 frame=15835226 ok
+tsan cat70M policy=10 threads=8 frame=15366373 ok
+tsan cat130M policy=10 threads=4 frame=35775713 ok
+tsan webster policy=10 threads=4 frame=6501367 ok
+tsan webster policy=10 threads=8 frame=6501367 ok
+tsan webster policy=10 threads=16 frame=6501367 ok
+TSAN-SC failures=0 warnings=0
+rc=0 end 2026-12-28T07:46:03Z load { 13.43 11.68 9.65 }

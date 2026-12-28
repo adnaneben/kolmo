@@ -1,0 +1,22 @@
+start 2026-12-26T05:18:27Z load 7.68 9.96 17.26: bash -c 
+    set -e
+    sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/probes-el/mkel.sh' '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/basetree/research/native59/phase4j/model/pjm.c' '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/el-base'
+    sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/probes-el/mkel.sh' '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/model/pjm.c' '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/el-new'
+    sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/probes-el/mkel.sh' '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/model/pjm.c' '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/el-md9' -DPJM_EL_MAXD=9
+    [ -d '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/deep' ] || python3 -I '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-2/research/native59/phase4j/probes-el/deepgen.py' '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/deep' 40 300000
+    bad=0
+    for p in lite mix fast strong; do
+      for b in base new md9; do rm -rf '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/o-'$b; mkdir -p '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/o-'$b; '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/el-'$b -p $p -r 1 -v -o '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/o-'$b '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes'/deep/*.bin '/private/tmp/claude-501/s/022577916842/scratchpad/el/bwt'/*.b[0-9] > /dev/null; done
+      for b in new md9; do d=0; t=0; for f in '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes'/o-base/*.pjm; do t=$((t+1)); cmp -s $f '/private/tmp/claude-501/s/022577916842/scratchpad/el/proofs/elbytes/o-'$b/$(basename $f) || d=$((d+1)); done; echo "$p $b differing $d of $t"; bad=$((bad+d)); done
+    done
+    echo "ELBYTES DONE differing=$bad"; [ $bad = 0 ]
+lite new differing 0 of 73
+lite md9 differing 0 of 73
+mix new differing 0 of 73
+mix md9 differing 0 of 73
+fast new differing 0 of 73
+fast md9 differing 0 of 73
+strong new differing 0 of 73
+strong md9 differing 0 of 73
+ELBYTES DONE differing=0
+rc=0 end 2026-12-26T05:21:49Z load 7.05 8.38 15.00

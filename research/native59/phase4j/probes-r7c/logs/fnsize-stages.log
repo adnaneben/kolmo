@@ -1,0 +1,76 @@
+== p4j-r6fix -> p4j-r7-s1
+_g2_decide                             0 ->     436     +436
+_g2_keep                            5400 ->     384    -5016
+_g2_rules16                            0 ->    4392    +4392
+_g2_scan8_t                            0 ->     372     +372
+_gt_task                               0 ->     524     +524
+_gt_task_ab                            0 ->       8       +8
+_gt_wt_free                            0 ->     228     +228
+_plan_encode                        5776 ->    9072    +3296
+_trial                              1908 ->    1952      +44
+__text 298660 -> 302944 (+4284 bytes, +4.2 KiB)
+== p4j-r7-s1 -> p4j-r7-s2
+_mask_walk                         27456 ->   41032   +13576
+__text 302944 -> 316520 (+13576 bytes, +13.3 KiB)
+== p4j-r7-s2 -> p4j-r7-s3
+__mh_execute_header                 1512 ->    1536      +24
+_dec_fast                           9232 ->    9280      +48
+_dec_fast_lc                        5328 ->    5376      +48
+_dec_fast_lp                        5880 ->    5888       +8
+_dec_lite_lc                        2724 ->    2752      +28
+_dec_mix                            5156 ->    5184      +28
+_dec_mix_lc                         3308 ->    3328      +20
+_dec_mix_lp                         3372 ->    3392      +20
+_dec_strong                         8544 ->    8576      +32
+_dec_strong_lc                      4632 ->    4672      +40
+_dec_strong_lp                      5144 ->    5184      +40
+_links_seek                          148 ->     200      +52
+_links_slow                          424 ->     464      +40
+_rule_place                          188 ->     212      +24
+__text 316520 -> 316948 (+428 bytes, +0.4 KiB)
+== p4j-r7-s3 -> p4j-r7
+_rule_place                          212 ->     248      +36
+_sort_bytes                        20312 ->   19636     -676
+__text 316948 -> 316308 (-640 bytes, -0.6 KiB)
+== p4j-r6fix -> p4j-r7
+__mh_execute_header                 1512 ->    1536      +24
+_dec_fast                           9232 ->    9280      +48
+_dec_fast_lc                        5328 ->    5376      +48
+_dec_fast_lp                        5880 ->    5888       +8
+_dec_lite_lc                        2724 ->    2752      +28
+_dec_mix                            5156 ->    5184      +28
+_dec_mix_lc                         3308 ->    3328      +20
+_dec_mix_lp                         3372 ->    3392      +20
+_dec_strong                         8544 ->    8576      +32
+_dec_strong_lc                      4632 ->    4672      +40
+_dec_strong_lp                      5144 ->    5184      +40
+_g2_decide                             0 ->     436     +436
+_g2_keep                            5400 ->     384    -5016
+_g2_rules16                            0 ->    4392    +4392
+_g2_scan8_t                            0 ->     372     +372
+_gt_task                               0 ->     524     +524
+_gt_task_ab                            0 ->       8       +8
+_gt_wt_free                            0 ->     228     +228
+_links_seek                          148 ->     200      +52
+_links_slow                          424 ->     464      +40
+_mask_walk                         27456 ->   41032   +13576
+_plan_encode                        5776 ->    9072    +3296
+_rule_place                          188 ->     248      +60
+_sort_bytes                        20312 ->   19636     -676
+_trial                              1908 ->    1952      +44
+__text 298660 -> 316308 (+17648 bytes, +17.2 KiB)
+== pages p4j-r6fix
+enc: 93 functions' pages: 14 (0 1 2 3 4 5 6 7 11 12 14 15 17 18)
+dec: 47 functions' pages: 15 (0 1 3 4 7 8 9 10 11 12 13 14 15 16 17)
+== pages p4j-r7-s1
+enc: 99 functions' pages: 14 (0 1 2 3 4 5 6 7 8 12 13 15 17 18)
+dec: 47 functions' pages: 13 (1 4 8 9 10 11 12 13 14 15 16 17 18)
+== pages p4j-r7-s2
+enc: 99 functions' pages: 15 (0 1 2 3 4 5 6 7 8 12 13 15 16 18 19)
+dec: 47 functions' pages: 14 (1 4 8 9 10 11 12 13 14 15 16 17 18 19)
+== pages p4j-r7-s3
+enc: 99 functions' pages: 15 (0 1 2 3 4 5 6 7 8 12 13 15 16 18 19)
+dec: 47 functions' pages: 14 (1 4 8 9 10 11 12 13 14 15 16 17 18 19)
+== pages p4j-r7
+enc: 99 functions' pages: 15 (0 1 2 3 4 5 6 7 8 12 13 15 16 18 19)
+dec: 47 functions' pages: 14 (1 4 8 9 10 11 12 13 14 15 16 17 18 19)

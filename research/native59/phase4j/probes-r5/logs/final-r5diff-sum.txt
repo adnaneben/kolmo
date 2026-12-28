@@ -1,0 +1,10 @@
+inputs 444, cases 5328, identical to p4j-sf 5202, changed 126 (all policy 8, 32-64 MiB: yes)
+every frame byte-identical to lane T's (bench/bin/p4j-t): yes
+every decode exact; frames thread-independent; changed frames read by p4j-sf and p4j-r4g: yes
+changed lite frames at the first thread count, by group: frames, bytes p4j-sf -> new
+  diffgen   34      136629855 ->     168968263 (+23.67%)
+  four16     1       16653963 ->      16364419 (-1.74%)
+  panel      2       15377022 ->      15857580 (+3.13%)
+  r4fv       6       33671286 ->      36621732 (+8.76%)
+  vgen      19      114291982 ->     121024183 (+5.89%)
+  wa         1       11753606 ->      11889841 (+1.16%)

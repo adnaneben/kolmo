@@ -1,0 +1,2 @@
+start 2026-12-27T02:14:40Z load { 7.87 9.25 8.51 }: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_056ca711-e51-5/research/native59/phase4j/probes-r6fix/build_probe.sh probes-gt/gtcheck.c /private/tmp/claude-501/s/022577916842/scratchpad/r9/proofs/gtcheck
+rc=0 end 2026-12-27T02:14:43Z load { 7.48 9.14 8.48 }

@@ -1,0 +1,17 @@
+start 2026-12-25T13:58:47Z load 28.56 27.96 18.80: sh /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/verify.sh /private/tmp/claude-501/s/022577916842/scratchpad/r7/basetree/research/native59/phase4j guard
++ cc -std=c11 -Wall -Wextra -Wno-unused-function -O2 -DP4J_G2_PROBE -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/guard_check.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/sort.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/inverse.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/model/pjm.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/guard_o2
++ cc -std=c11 -Wall -Wextra -Wno-unused-function -O1 -g -fsanitize=thread -DP4J_G2_PROBE -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/guard_check.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/sort.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/inverse.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/model/pjm.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/guard_tsan
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/guard_o2
+kind 0: lane L 1, guard keep 1, lite blocks 1, one 23791273345720 two 24699327631816 (two/one 1.0382), guard 8.7 ms (1.00x text)
+  frame 2273461 bytes, 1 blocks, identical at 1 and 4 threads, decodes
+kind 1: lane L 1, guard keep 0, lite blocks 2, one 20587470694008 two 20587470694008 (two/one 1.0000), guard 10.2 ms (1.18x text)
+  frame 5573844 bytes, 2 blocks, identical at 1 and 4 threads, decodes
+kind 2: lane L 1, guard keep 1, lite blocks 1, one 57378078720 two 57378078720 (two/one 1.0000), guard 5.7 ms (0.65x text)
+kind 3: lane L 1, guard keep 1, lite blocks 1, one 2105255106560 two 2180098785280 (two/one 1.0356), guard 50.5 ms (5.80x text)
+kind 4: lane L 2, guard keep 1, lite blocks 2, one 93987210578176 two 107824328320384 (two/one 1.1472), guard 45.4 ms (5.22x text)
+kind 5: lane L 1, guard keep 0, lite blocks 2, one 23018172579840 two 23018172579840 (two/one 1.0000), guard 6.9 ms (0.79x text)
+kind 6: lane L 1, guard keep 0, lite blocks 2, one 52634757103616 two 52634757103616 (two/one 1.0000), guard 7.2 ms (0.82x text)
+guard_check: failures 0
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/guard_tsan tsan
+guard_check tsan: 4 threads x 3 calls, failures 0
+rc=0 end 2026-12-25T13:59:12Z load 29.37 28.18 19.14

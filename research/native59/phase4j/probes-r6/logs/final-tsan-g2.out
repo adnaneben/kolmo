@@ -1,0 +1,19 @@
+tsan cli in=webster policy=8 threads=4 frame=6913769 ok
+tsan cli in=webster policy=8 threads=8 frame=6913769 ok
+/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster 41458703 threads 4 spare 0 keep 0 same
+tsan guard in=webster threads=4 spare=0 ok
+/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster 41458703 threads 4 spare 1 keep 0 same
+tsan guard in=webster threads=4 spare=1 ok
+tsan cli in=my_rshare1.5_33M policy=8 threads=4 frame=6108497 ok
+tsan cli in=my_rshare1.5_33M policy=8 threads=8 frame=6108497 ok
+/private/tmp/claude-501/s/022577916842/scratchpad/g2/tune/my_rshare1.5_33M 34603008 threads 4 spare 0 keep 1 same
+tsan guard in=my_rshare1.5_33M threads=4 spare=0 ok
+/private/tmp/claude-501/s/022577916842/scratchpad/g2/tune/my_rshare1.5_33M 34603008 threads 4 spare 1 keep 1 same
+tsan guard in=my_rshare1.5_33M threads=4 spare=1 ok
+tsan cli in=ab_ABA_51M policy=8 threads=4 frame=6522281 ok
+tsan cli in=ab_ABA_51M policy=8 threads=8 frame=6522281 ok
+/private/tmp/claude-501/s/022577916842/scratchpad/g2/held/ab_ABA_51M 53477376 threads 4 spare 0 keep 1 same
+tsan guard in=ab_ABA_51M threads=4 spare=0 ok
+/private/tmp/claude-501/s/022577916842/scratchpad/g2/held/ab_ABA_51M 53477376 threads 4 spare 1 keep 1 same
+tsan guard in=ab_ABA_51M threads=4 spare=1 ok
+ThreadSanitizer warnings: 0

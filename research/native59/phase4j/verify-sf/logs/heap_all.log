@@ -1,0 +1,145 @@
+s mix70m HEAP policy=7 n=73400320 blocks=2 block=36700160 threads=1 bound=117974468 peak=117973892 under by -576; b4_inverse_heap(block,1)=935444 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=7 n=73400320 blocks=2 block=36700160 threads=1 bound=117104224 peak=117104224 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=7 n=73400320 blocks=2 block=36700160 threads=2 bound=117974468 peak=117973892 under by -576; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=7 n=73400320 blocks=2 block=36700160 threads=2 bound=117844624 peak=117839888 under by -4736; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=7 n=73400320 blocks=2 block=36700160 threads=3 bound=118107152 peak=118102416 under by -4736; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=7 n=73400320 blocks=2 block=36700160 threads=3 bound=118107152 peak=118102416 under by -4736; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=7 n=73400320 blocks=2 block=36700160 threads=4 bound=118369680 peak=118364944 under by -4736; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=7 n=73400320 blocks=2 block=36700160 threads=4 bound=118369680 peak=118364944 under by -4736; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=8 n=73400320 blocks=2 block=36700160 threads=1 bound=120595476 peak=119725232 under by -870244; b4_inverse_heap(block,1)=935444 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=8 n=73400320 blocks=2 block=36700160 threads=1 bound=119725232 peak=119725232 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=8 n=73400320 blocks=2 block=36700160 threads=2 bound=123216484 peak=120594900 under by -2621584; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=8 n=73400320 blocks=2 block=36700160 threads=2 bound=123086640 peak=119725232 under by -3361408; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=8 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=120594900 under by -2754268; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=8 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=119725232 under by -3623936; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=8 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=8 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=9 n=73400320 blocks=2 block=36700160 threads=1 bound=120595476 peak=119725232 under by -870244; b4_inverse_heap(block,1)=935444 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=9 n=73400320 blocks=2 block=36700160 threads=1 bound=119725232 peak=119725232 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=9 n=73400320 blocks=2 block=36700160 threads=2 bound=123216484 peak=120594900 under by -2621584; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=9 n=73400320 blocks=2 block=36700160 threads=2 bound=123086640 peak=119725232 under by -3361408; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=9 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=120594900 under by -2754268; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=9 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=119725232 under by -3623936; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=9 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=9 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=10 n=73400320 blocks=2 block=36700160 threads=1 bound=120595476 peak=119725232 under by -870244; b4_inverse_heap(block,1)=935444 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=10 n=73400320 blocks=2 block=36700160 threads=1 bound=119725232 peak=119725232 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=10 n=73400320 blocks=2 block=36700160 threads=2 bound=123216484 peak=120594900 under by -2621584; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=10 n=73400320 blocks=2 block=36700160 threads=2 bound=123086640 peak=119725232 under by -3361408; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=10 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=120594900 under by -2754268; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=10 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=119725232 under by -3623936; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=10 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=10 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=11 n=73400320 blocks=2 block=36700160 threads=1 bound=120595476 peak=119725232 under by -870244; b4_inverse_heap(block,1)=935444 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=11 n=73400320 blocks=2 block=36700160 threads=1 bound=119725232 peak=119725232 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=11 n=73400320 blocks=2 block=36700160 threads=2 bound=123216484 peak=120594900 under by -2621584; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=11 n=73400320 blocks=2 block=36700160 threads=2 bound=123086640 peak=119725232 under by -3361408; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=11 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=120594900 under by -2754268; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=11 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=119725232 under by -3623936; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=11 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=11 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=12 n=73400320 blocks=2 block=36700160 threads=1 bound=120595476 peak=119725232 under by -870244; b4_inverse_heap(block,1)=935444 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=12 n=73400320 blocks=2 block=36700160 threads=1 bound=119725232 peak=119725232 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=12 n=73400320 blocks=2 block=36700160 threads=2 bound=123216484 peak=120594900 under by -2621584; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=12 n=73400320 blocks=2 block=36700160 threads=2 bound=123086640 peak=119725232 under by -3361408; b4_inverse_heap(block,2)=851352 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=12 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=120594900 under by -2754268; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=12 n=73400320 blocks=2 block=36700160 threads=3 bound=123349168 peak=119725232 under by -3623936; b4_inverse_heap(block,3)=1113880 b4_inverse_heap(block,1)=0
+s mix70m HEAP policy=12 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=935444
+r mix70m HEAP policy=12 n=73400320 blocks=2 block=36700160 threads=4 bound=128853712 peak=120463712 under by -8390000; b4_inverse_heap(block,4)=1376408 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=1 bound=1063042 peak=1062466 under by -576; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=1 bound=754110 peak=754110 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=2 bound=1063042 peak=1062466 under by -576; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=2 bound=804846 peak=802926 under by -1920; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=3 bound=1063042 peak=1062466 under by -576; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=3 bound=822126 peak=809966 under by -12160; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=4 bound=1063042 peak=1062466 under by -576; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=4 bound=829166 peak=827246 under by -1920; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts dk1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts dk1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=1 bound=1063042 peak=1062466 under by -576; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=1 bound=754110 peak=754110 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=2 bound=1063042 peak=1062466 under by -576; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=2 bound=804846 peak=802926 under by -1920; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=3 bound=1063042 peak=1062466 under by -576; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=3 bound=822126 peak=809966 under by -12160; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=4 bound=1063042 peak=1062466 under by -576; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=7 n=1000000 blocks=4 block=250000 threads=4 bound=829166 peak=827246 under by -1920; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=8 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=9 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=10 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=11 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=1 bound=3684050 peak=3375118 under by -308932; b4_inverse_heap(block,1)=308932 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=1 bound=3375118 peak=3375118 under by 0; b4_inverse_heap(block,1)=0 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=2 bound=6305058 peak=5996126 under by -308932; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=2 bound=6046862 peak=5996126 under by -50736; b4_inverse_heap(block,2)=50736 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=3 bound=8926066 peak=7863024 under by -1063042; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=3 bound=8685150 peak=7863024 under by -822126; b4_inverse_heap(block,3)=68016 b4_inverse_heap(block,1)=0
+s ts oo1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=4 bound=11547074 peak=10484032 under by -1063042; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=308932
+r ts oo1m HEAP policy=12 n=1000000 blocks=4 block=250000 threads=4 bound=11313198 peak=10484032 under by -829166; b4_inverse_heap(block,4)=75056 b4_inverse_heap(block,1)=0
+HEAPDONE

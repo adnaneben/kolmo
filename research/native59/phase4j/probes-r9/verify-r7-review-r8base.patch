@@ -1,0 +1,11 @@
+--- a/research/native59/phase4j/verify-r7-review/verify.sh
++++ b/research/native59/phase4j/verify-r7-review/verify.sh
+@@ -37,7 +37,7 @@
+     run nice -n 10 "$OUT/guard_fail" quick
+ }
+ sabuild() {
+-    REN="-Db4_sa=base_b4_sa -Db4_forward=base_b4_forward -Db4_forward_col=base_b4_forward_col -Db4_sort_par_heap=base_b4_sort_par_heap"
++    REN="-Db4_sa=base_b4_sa -Db4_forward=base_b4_forward -Db4_forward_col=base_b4_forward_col -Db4_forward_col_counted=base_b4_forward_col_counted -Db4_sort_par_heap=base_b4_sort_par_heap"
+     for v in o2 san; do
+         case $v in o2) F="-O2";; san) F=$SAN;; esac
+         run $CC $W $F $REN -I"$BASE" -I"$root/src" -c "$BASE/sort.c" -o "$OUT/base_sort_$v.o"

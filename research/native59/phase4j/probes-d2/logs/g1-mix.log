@@ -1,0 +1,17 @@
+round 0 base         load1 6.99  dec 85.50 c/B  enc 58.40 c/B  (30 s)
+round 0 aa           load1 7.58  dec 84.60 c/B  enc 58.50 c/B  (29 s)
+round 0 b            load1 7.53  dec 87.20 c/B  enc 58.90 c/B  (29 s)
+round 0 c            load1 7.48  dec 85.40 c/B  enc 58.10 c/B  (29 s)
+round 1 base         load1 6.46  dec 86.10 c/B  enc 58.90 c/B  (31 s)
+round 1 c            load1 6.02  dec 86.70 c/B  enc 58.60 c/B  (31 s)
+round 1 b            load1 6.02  dec 87.30 c/B  enc 58.30 c/B  (30 s)
+round 1 aa           load1 5.55  dec 84.90 c/B  enc 58.80 c/B  (30 s)
+round 2 b            load1 5.90  dec 87.10 c/B  enc 58.70 c/B  (29 s)
+round 2 c            load1 5.47  dec 86.00 c/B  enc 58.60 c/B  (31 s)
+round 2 base         load1 5.13  dec 88.60 c/B  enc 60.90 c/B  (33 s)
+round 2 aa           load1 5.87  dec 85.20 c/B  enc 58.50 c/B  (28 s)
+arm	dec_c/B	enc_c/B	dec_i/B	enc_i/B	dec_vs_first	enc_vs_first	dec_runs
+base	86.10	58.90	425.0	310.3	+0.00%	+0.00%	85.50 86.10 88.60
+aa	84.90	58.50	425.1	310.4	-1.39%	-0.68%	84.60 84.90 85.20
+b	87.20	58.70	424.9	310.3	+1.28%	-0.34%	87.20 87.30 87.10
+c	86.00	58.60	439.0	310.3	-0.12%	-0.51%	85.40 86.70 86.00

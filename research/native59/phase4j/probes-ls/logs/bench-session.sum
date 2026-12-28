@@ -1,0 +1,20 @@
+runs (30 files)
+  p4j-ls          enc    25701322762 -0.09%  dec    17076704687 +0.11%  sizes same
+  p4j-r9          enc    25723742071         dec    17058355669         sizes same
+lite (30 files)
+  p4j-ls          enc    23022271319 -0.10%  dec    18596404483 +0.00%  sizes same
+  p4j-ls-aa       enc    23022071649 -0.10%  dec    18598705990 +0.02%  sizes same
+  p4j-r9          enc    23045967142         dec    18595593492         sizes same
+mix (30 files)
+  p4j-ls          enc    27410059421 +0.03%  dec    24728101381 +0.33%  sizes same
+  p4j-r9          enc    27401378134         dec    24647892005         sizes same
+fast (30 files)
+  p4j-ls          enc    31597858601 +0.10%  dec    31551466955 -0.01%  sizes same
+  p4j-ls-aa       enc    31582936337 +0.05%  dec    31456321388 -0.31%  sizes same
+  p4j-r9          enc    31566933400         dec    31553065612         sizes same
+strong (30 files)
+  p4j-ls          enc    39145443408 +0.09%  dec    45983846106 -0.02%  sizes same
+  p4j-r9          enc    39108936988         dec    45990870785         sizes same
+auto (30 files)
+  p4j-ls          enc    31644086793 -0.02%  dec    31670082416 +0.19%  sizes same
+  p4j-r9          enc    31651762237         dec    31611411121         sizes same

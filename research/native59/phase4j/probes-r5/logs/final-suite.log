@@ -1,0 +1,5 @@
+team round trips 142, short-capacity refusals 62, changed frames refused 4960, mode mask 1ff
+suite: frame rows identical to phase4b/evidence/final-threads.csv
+team round trips 142, short-capacity refusals 62, changed frames refused 4960, mode mask 1ff
+suite_scalar: frame rows identical to phase4b/evidence/final-threads.csv
+phase4j build.sh: suite done

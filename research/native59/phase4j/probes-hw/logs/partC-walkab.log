@@ -1,0 +1,6 @@
+# start 2026-12-26T19:10:10Z load { 2.07 3.14 3.61 }
+/private/tmp/claude-501/s/022577916842/scratchpad/hw/data/devstral.h0 n 20355472 threads 1 | inverse A min 57.88 med 58.94 ms, B min 58.04 med 59.42 ms, B/A min +0.27% med +0.82% | walk A min 42.98 med 43.95, B min 42.98 med 44.18, B/A min -0.01% med +0.52%
+/private/tmp/claude-501/s/022577916842/scratchpad/hw/data/devstral.h1 n 20355472 threads 1 | inverse A min 61.93 med 64.56 ms, B min 61.76 med 67.91 ms, B/A min -0.27% med +5.19% | walk A min 50.36 med 52.94, B min 50.18 med 56.18, B/A min -0.35% med +6.11%
+/private/tmp/claude-501/s/022577916842/scratchpad/hw/data/devstral.h0 n 20355472 threads 4 | inverse A min 45.58 med 47.41 ms, B min 44.72 med 46.72 ms, B/A min -1.90% med -1.45% | walk A min 39.74 med 41.45, B min 38.74 med 40.86, B/A min -2.52% med -1.44%
+/private/tmp/claude-501/s/022577916842/scratchpad/hw/data/devstral.h1 n 20355472 threads 4 | inverse A min 49.08 med 52.09 ms, B min 46.67 med 50.65 ms, B/A min -4.90% med -2.77% | walk A min 44.27 med 46.33, B min 41.84 med 44.86, B/A min -5.48% med -3.17%
+# end 2026-12-26T19:10:21Z load { 2.51 3.18 3.61 }

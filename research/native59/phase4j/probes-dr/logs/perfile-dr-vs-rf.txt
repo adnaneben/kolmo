@@ -1,0 +1,42 @@
+lite p4j-rf-lite 19856 p4j-dr-lite 19578 -1.40%
+  webster                                     -96.0 Mc  base   2557.8 Mc  -3.75%  instr -4.47%  n=41458703
+  akiyo_cif.y4m                               -39.8 Mc  base   2752.9 Mc  -1.45%  instr +2.07%  n=45621044
+  SRR835775.fastq                             -27.9 Mc  base   1575.6 Mc  -1.77%  instr -0.69%  n=22877790
+  owid_co2.db                                 -27.8 Mc  base   1224.6 Mc  -2.27%  instr +0.24%  n=21450752
+  sys_69071005_AppleGothic.ttf.ttf            -23.7 Mc  base   1170.6 Mc  -2.03%  instr +0.53%  n=15253080
+  pdf_337e58bc_digital_govt_architecture_2     +0.0 Mc  base     14.6 Mc  +0.03%  instr +0.60%  n=478
+  corpus-grp3.bzip2.zip                        +0.0 Mc  base     28.0 Mc  +0.02%  instr +0.64%  n=9044280
+  xml__silesia-xml-1m                          +0.0 Mc  base     51.2 Mc  +0.01%  instr +0.06%  n=1048571
+  container__kennedy-xls                       +0.1 Mc  base     55.7 Mc  +0.21%  instr -0.04%  n=1029744
+  p07_ectl_search_loupe@2x.giflib.gif          +0.1 Mc  base     14.4 Mc  +0.86%  instr +0.62%  n=114
+  pdf_4c38192a_hold_highway.7.ttf              +0.2 Mc  base     19.4 Mc  +0.92%  instr +0.39%  n=179320
+  numeric__population-i64                      +0.2 Mc  base     25.5 Mc  +0.92%  instr +0.19%  n=151152
+  weights__bf16-10mb                           +0.5 Mc  base    619.6 Mc  +0.09%  instr -0.27%  n=4194304
+mix p4j-rf-mix 25588 p4j-dr-mix 25725 +0.54%
+  real_devstral_vblk0.gguf                    -52.2 Mc  base   7750.6 Mc  -0.67%  instr +0.01%  n=40710944
+  owid_energy.snappy_v2_nodict.parquet         -2.7 Mc  base    577.9 Mc  -0.46%  instr +0.02%  n=2963092
+  tar__canterbury                              -2.0 Mc  base    234.9 Mc  -0.86%  instr -1.45%  n=2846208
+  loghub_all.log                               -1.6 Mc  base    159.2 Mc  -1.03%  instr -2.86%  n=4458875
+  img8__hubble                                 -1.1 Mc  base    420.2 Mc  -0.27%  instr +0.05%  n=2616016
+  exe__ooffice-x86                            +12.6 Mc  base    603.5 Mc  +2.09%  instr -0.09%  n=4194304
+  owid_co2.uncompressed.feather               +15.8 Mc  base   1070.5 Mc  +1.47%  instr -1.05%  n=32592538
+  webster                                     +16.3 Mc  base   3344.5 Mc  +0.49%  instr -2.03%  n=41458703
+  sys_69071005_AppleGothic.ttf.ttf            +17.3 Mc  base   1489.1 Mc  +1.16%  instr -1.19%  n=15253080
+  SRR835775.fastq                             +18.0 Mc  base   2061.3 Mc  +0.87%  instr -2.95%  n=22877790
+  ooffice                                     +20.7 Mc  base    862.4 Mc  +2.40%  instr -0.12%  n=6152192
+  owid_co2.db                                 +25.6 Mc  base   1504.9 Mc  +1.70%  instr -0.98%  n=21450752
+  akiyo_cif.y4m                               +62.0 Mc  base   3530.0 Mc  +1.76%  instr -1.96%  n=45621044
+fast p4j-rf-fast 33388 p4j-dr-fast 33587 +0.60%
+  webster                                     -20.0 Mc  base   4072.9 Mc  -0.49%  instr -1.60%  n=41458703
+  users_noindex_16k.db                         -4.7 Mc  base    521.5 Mc  -0.89%  instr -1.55%  n=4751360
+  loghub_all.log                               -2.8 Mc  base    193.5 Mc  -1.42%  instr -2.17%  n=4458875
+  tar__canterbury                              -2.0 Mc  base    300.3 Mc  -0.68%  instr -1.58%  n=2846208
+  real-brew-test.mp3                           +0.0 Mc  base     15.1 Mc  +0.17%  instr +0.29%  n=360
+  owid_co2.uncompressed.feather                +7.5 Mc  base   1379.2 Mc  +0.55%  instr -1.70%  n=32592538
+  owid_energy.snappy_v2_nodict.parquet        +10.2 Mc  base    780.7 Mc  +1.30%  instr +0.01%  n=2963092
+  weights__bf16-10mb                          +11.5 Mc  base   1119.5 Mc  +1.03%  instr +0.01%  n=4194304
+  exe__ooffice-x86                            +12.1 Mc  base    798.5 Mc  +1.51%  instr -0.76%  n=4194304
+  ooffice                                     +14.8 Mc  base   1136.8 Mc  +1.30%  instr -0.83%  n=6152192
+  SRR835775.fastq                             +31.9 Mc  base   2587.8 Mc  +1.23%  instr -1.50%  n=22877790
+  akiyo_cif.y4m                               +42.2 Mc  base   4518.9 Mc  +0.93%  instr -1.51%  n=45621044
+  real_devstral_vblk0.gguf                    +76.4 Mc  base  10602.4 Mc  +0.72%  instr +0.01%  n=40710944

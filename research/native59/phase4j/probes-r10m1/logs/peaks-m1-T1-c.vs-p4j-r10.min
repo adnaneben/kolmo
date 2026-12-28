@@ -1,0 +1,33 @@
+== min over runs
+p4j-r10m1 vs p4j-r10: cells 180, rss change KiB min -48 max 16, cells >= +16 KiB: 1, cells <= -16 KiB: 163
+   preset maxima (KiB): p7 -16, p8 -16, p9 -16, p10 -16, p11 -16, p12 -16
+   per-cell histogram (KiB: cells): -48: 3, -32: 24, -16: 136, +0: 16, +16: 1
+   rise pdf_4c38192a_hold_highway.7.ttf          p11 +16
+p4j-r10m1-b0 vs p4j-r10: cells 180, rss change KiB min -16 max 16, cells >= +16 KiB: 21, cells <= -16 KiB: 11
+   preset maxima (KiB): p7 +0, p8 +0, p9 +0, p10 +0, p11 +0, p12 +0
+   per-cell histogram (KiB: cells): -16: 11, +0: 148, +16: 21
+   rise audio__esc50-1-100032                    p9 +16
+   rise genomics__srr835775                      p9 +16
+   rise img8__hubble                             p11 +16 p7 +16 p9 +16
+   rise kv_small_1k.db                           p8 +16
+   rise log__loghub-1m                           p7 +16
+   rise numeric__population-i64                  p12 +16
+   rise owid_co2.uncompressed.feather            p10 +16 p11 +16 p12 +16 p7 +16 p8 +16
+   rise owid_energy.snappy_v2_nodict.parquet     p7 +16
+   rise p07_ectl_search_loupe@2x.giflib.gif      p9 +16
+   rise pdf_337e58bc_digital_govt_architecture_2 p7 +16
+   rise pdf_4c38192a_hold_highway.7.ttf          p11 +16
+   rise real-brew-test.mp3                       p12 +16
+   rise tar__canterbury                          p12 +16
+   rise users_noindex_16k.db                     p9 +16
+   rise xml__silesia-xml-1m                      p10 +16
+p4j-r9 vs p4j-r10: cells 180, rss change KiB min -32 max 0, cells >= +16 KiB: 0, cells <= -16 KiB: 167
+   preset maxima (KiB): p7 -16, p8 -32, p9 -16, p10 -16, p11 -16, p12 -16
+   per-cell histogram (KiB: cells): -32: 24, -16: 143, +0: 13
+== max over runs
+p4j-r10m1 vs p4j-r10: cells 180, rss change KiB min -48 max 0, cells >= +16 KiB: 0, cells <= -16 KiB: 172
+   preset maxima (KiB): p7 -16, p8 -16, p9 -16, p10 -16, p11 -16, p12 -16
+p4j-r10m1-b0 vs p4j-r10: cells 180, rss change KiB min 0 max 16, cells >= +16 KiB: 8, cells <= -16 KiB: 0
+   preset maxima (KiB): p7 +0, p8 +0, p9 +0, p10 +0, p11 +0, p12 +0
+p4j-r9 vs p4j-r10: cells 180, rss change KiB min -32 max 0, cells >= +16 KiB: 0, cells <= -16 KiB: 176
+   preset maxima (KiB): p7 -16, p8 -32, p9 -16, p10 -16, p11 -16, p12 -16

@@ -1,0 +1,16 @@
+T=1
+VAB PASS 1319 checks (threads 1)
+T=2
+VAB PASS 1319 checks (threads 2)
+T=4
+VAB PASS 1319 checks (threads 4)
+T=8
+VAB PASS 1319 checks (threads 8)
+tsan T=2
+VAB PASS 972 checks (threads 2)
+tsan T=4
+VAB PASS 972 checks (threads 4)
+tsan T=8
+VAB PASS 972 checks (threads 8)
+ThreadSanitizer warnings: 0
+SORTCHECK DONE

@@ -1,0 +1,20 @@
+start 2026-12-25T21:21:54Z load 1.64 1.95 1.83: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bcaf0e72-d10-1/research/native59/phase4j/probes-r7/vab_r7.sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bcaf0e72-d10-1/research/native59/phase4j/probes-r7c/logs/vab
+VAB PASS 1319 checks (threads 1)
+names done rc=0
+check done rc=0
+tiny done rc=0
+tsan done rc=0
+asan done rc=0
+   2 VAB PASS 1319 checks (threads 1)
+   1 VAB PASS 1319 checks (threads 16)
+   1 VAB PASS 1319 checks (threads 2)
+   1 VAB PASS 1319 checks (threads 3)
+   1 VAB PASS 1319 checks (threads 4)
+   1 VAB PASS 1319 checks (threads 8)
+   1 VAB PASS 972 checks (threads 1)
+   1 VAB PASS 972 checks (threads 16)
+   1 VAB PASS 972 checks (threads 2)
+   1 VAB PASS 972 checks (threads 3)
+   3 VAB PASS 972 checks (threads 4)
+   1 VAB PASS 972 checks (threads 8)
+rc=0 end 2026-12-25T22:10:51Z load 5.25 5.49 6.84

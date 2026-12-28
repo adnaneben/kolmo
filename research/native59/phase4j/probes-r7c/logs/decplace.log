@@ -1,0 +1,64 @@
+== p4j-r7
+  _dec_head        0x100035340 mod64   0 mod128  64 size    528 pages 13-13
+  _dec_task        0x100035550 mod64  16 mod128  80 size   2440 pages 13-13
+  _dec_strong_lc   0x1000377c0 mod64   0 mod128  64 size   4672 pages 13-14
+  _dec_strong_lp   0x100038a00 mod64   0 mod128   0 size   5184 pages 14-14
+  _dec_fast_lc     0x100039e40 mod64   0 mod128  64 size   5376 pages 14-14
+  _dec_fast_lp     0x10003b340 mod64   0 mod128  64 size   5888 pages 14-15
+  _dec_mix_lc      0x10003ca40 mod64   0 mod128  64 size   3328 pages 15-15
+  _dec_mix_lp      0x10003d740 mod64   0 mod128  64 size   3392 pages 15-15
+  _dec_lite_lc     0x10003e480 mod64   0 mod128   0 size   2752 pages 15-15
+  _dec_lite_lp     0x10003ef40 mod64   0 mod128  64 size   2776 pages 15-15
+  _dec_strong      0x100043540 mod64   0 mod128  64 size   8576 pages 16-17
+  _dec_fast        0x1000456c0 mod64   0 mod128  64 size   9280 pages 17-17
+  _dec_mix         0x100047b00 mod64   0 mod128   0 size   5184 pages 17-18
+  _dec_lite        0x100048f40 mod64   0 mod128  64 size   4016 pages 18-18
+  pages of these 14 functions: 6 (13 14 15 16 17 18)
+== p4j-r7c
+  _dec_head        0x100035300 mod64   0 mod128   0 size    528 pages 13-13
+  _dec_task        0x100035510 mod64  16 mod128  16 size   2440 pages 13-13
+  _dec_strong_lc   0x100037780 mod64   0 mod128   0 size   4672 pages 13-14
+  _dec_strong_lp   0x1000389c0 mod64   0 mod128  64 size   5184 pages 14-14
+  _dec_fast_lc     0x100039e00 mod64   0 mod128   0 size   5376 pages 14-14
+  _dec_fast_lp     0x10003b300 mod64   0 mod128   0 size   5888 pages 14-15
+  _dec_mix_lc      0x10003ca00 mod64   0 mod128   0 size   3328 pages 15-15
+  _dec_mix_lp      0x10003d700 mod64   0 mod128   0 size   3392 pages 15-15
+  _dec_lite_lc     0x10003e440 mod64   0 mod128  64 size   2752 pages 15-15
+  _dec_lite_lp     0x10003ef00 mod64   0 mod128   0 size   2776 pages 15-15
+  _dec_strong      0x100043500 mod64   0 mod128   0 size   8576 pages 16-17
+  _dec_fast        0x100045680 mod64   0 mod128   0 size   9280 pages 17-17
+  _dec_mix         0x100047ac0 mod64   0 mod128  64 size   5184 pages 17-18
+  _dec_lite        0x100048f00 mod64   0 mod128   0 size   4016 pages 18-18
+  pages of these 14 functions: 6 (13 14 15 16 17 18)
+== p4j-r7c-a128
+  _dec_head        0x100035300 mod64   0 mod128   0 size    528 pages 13-13
+  _dec_task        0x100035510 mod64  16 mod128  16 size   2440 pages 13-13
+  _dec_strong_lc   0x100037780 mod64   0 mod128   0 size   4736 pages 13-14
+  _dec_strong_lp   0x100038a00 mod64   0 mod128   0 size   5248 pages 14-14
+  _dec_fast_lc     0x100039e80 mod64   0 mod128   0 size   5376 pages 14-14
+  _dec_fast_lp     0x10003b380 mod64   0 mod128   0 size   5888 pages 14-15
+  _dec_mix_lc      0x10003ca80 mod64   0 mod128   0 size   3328 pages 15-15
+  _dec_mix_lp      0x10003d780 mod64   0 mod128   0 size   3456 pages 15-15
+  _dec_lite_lc     0x10003e500 mod64   0 mod128   0 size   2816 pages 15-15
+  _dec_lite_lp     0x10003f000 mod64   0 mod128   0 size   2776 pages 15-15
+  _dec_strong      0x100043600 mod64   0 mod128   0 size   8576 pages 16-17
+  _dec_fast        0x100045780 mod64   0 mod128   0 size   9344 pages 17-17
+  _dec_mix         0x100047c00 mod64   0 mod128   0 size   5248 pages 17-18
+  _dec_lite        0x100049080 mod64   0 mod128   0 size   4016 pages 18-18
+  pages of these 14 functions: 6 (13 14 15 16 17 18)
+== p4j-r7c-a128o
+  _dec_lite_lp     0x100000600 mod64   0 mod128   0 size   2816 pages 0-0
+  _dec_mix_lp      0x100001100 mod64   0 mod128   0 size   3456 pages 0-0
+  _dec_fast_lp     0x100001e80 mod64   0 mod128   0 size   5888 pages 0-0
+  _dec_lite_lc     0x100003580 mod64   0 mod128   0 size   2816 pages 0-1
+  _dec_mix_lc      0x100004080 mod64   0 mod128   0 size   3328 pages 1-1
+  _dec_fast_lc     0x100004d80 mod64   0 mod128   0 size   5376 pages 1-1
+  _dec_lite        0x100006280 mod64   0 mod128   0 size   4096 pages 1-1
+  _dec_mix         0x100007280 mod64   0 mod128   0 size   5248 pages 1-2
+  _dec_fast        0x100008700 mod64   0 mod128   0 size   9344 pages 2-2
+  _dec_strong_lp   0x10000ab80 mod64   0 mod128   0 size   5248 pages 2-2
+  _dec_strong_lc   0x10000c000 mod64   0 mod128   0 size   4736 pages 3-3
+  _dec_strong      0x10000d280 mod64   0 mod128   0 size   8576 pages 3-3
+  _dec_head        0x100044100 mod64   0 mod128   0 size    528 pages 17-17
+  _dec_task        0x100044310 mod64  16 mod128  16 size   2440 pages 17-17
+  pages of these 14 functions: 5 (0 1 2 3 17)

@@ -1,0 +1,42 @@
+lite p4j-r6fix-lite 19560 p4j-dr-lite 19578 +0.09%
+  webster                                      -6.4 Mc  base   2468.2 Mc  -0.26%  instr -0.03%  n=41458703
+  owid_energy.snappy_v2_nodict.parquet         -1.7 Mc  base    442.5 Mc  -0.38%  instr -0.01%  n=2963092
+  owid_co2.db                                  -1.4 Mc  base   1198.1 Mc  -0.11%  instr -0.02%  n=21450752
+  exe__ooffice-x86                             -0.8 Mc  base    452.9 Mc  -0.17%  instr +0.03%  n=4194304
+  users_noindex_16k.db                         -0.6 Mc  base    291.0 Mc  -0.20%  instr +0.01%  n=4751360
+  genomics__srr835775                          +1.1 Mc  base    266.3 Mc  +0.41%  instr +0.03%  n=4194264
+  weights__bf16-10mb                           +1.4 Mc  base    618.8 Mc  +0.22%  instr +0.00%  n=4194304
+  owid_co2.uncompressed.feather                +1.8 Mc  base    843.8 Mc  +0.22%  instr +0.03%  n=32592538
+  ooffice                                      +2.4 Mc  base    653.8 Mc  +0.37%  instr +0.06%  n=6152192
+  sys_69071005_AppleGothic.ttf.ttf             +3.1 Mc  base   1143.7 Mc  +0.27%  instr -0.01%  n=15253080
+  akiyo_cif.y4m                                +3.4 Mc  base   2709.7 Mc  +0.13%  instr -0.01%  n=45621044
+  SRR835775.fastq                              +5.9 Mc  base   1541.7 Mc  +0.38%  instr -0.03%  n=22877790
+  real_devstral_vblk0.gguf                     +9.5 Mc  base   5958.3 Mc  +0.16%  instr +0.01%  n=40710944
+mix p4j-r6fix-mix 25668 p4j-dr-mix 25725 +0.22%
+  weights__bf16-10mb                           -1.6 Mc  base    814.9 Mc  -0.20%  instr -0.00%  n=4194304
+  exe__ooffice-x86                             -1.6 Mc  base    617.7 Mc  -0.25%  instr -0.01%  n=4194304
+  owid_energy.snappy_v2_nodict.parquet         -0.9 Mc  base    576.2 Mc  -0.16%  instr -0.00%  n=2963092
+  img8__hubble                                 -0.5 Mc  base    419.6 Mc  -0.11%  instr +0.03%  n=2616016
+  log__loghub-16k                              -0.3 Mc  base     16.3 Mc  -2.02%  instr -0.17%  n=16297
+  genomics__srr835775                          +1.8 Mc  base    371.5 Mc  +0.47%  instr -0.00%  n=4194264
+  ooffice                                      +2.2 Mc  base    880.9 Mc  +0.25%  instr +0.03%  n=6152192
+  owid_co2.db                                  +4.1 Mc  base   1526.4 Mc  +0.27%  instr +0.01%  n=21450752
+  owid_co2.uncompressed.feather                +6.8 Mc  base   1079.5 Mc  +0.63%  instr -0.00%  n=32592538
+  real_devstral_vblk0.gguf                     +6.9 Mc  base   7691.6 Mc  +0.09%  instr +0.03%  n=40710944
+  SRR835775.fastq                              +9.5 Mc  base   2069.8 Mc  +0.46%  instr +0.06%  n=22877790
+  akiyo_cif.y4m                               +11.7 Mc  base   3580.3 Mc  +0.33%  instr -0.01%  n=45621044
+  webster                                     +14.7 Mc  base   3346.1 Mc  +0.44%  instr +0.03%  n=41458703
+fast p4j-r6fix-fast 33547 p4j-dr-fast 33587 +0.12%
+  akiyo_cif.y4m                               -11.6 Mc  base   4572.7 Mc  -0.25%  instr -0.01%  n=45621044
+  webster                                     -11.0 Mc  base   4063.9 Mc  -0.27%  instr -0.03%  n=41458703
+  owid_co2.uncompressed.feather                -1.6 Mc  base   1388.4 Mc  -0.12%  instr +0.01%  n=32592538
+  ooffice                                      -1.6 Mc  base   1153.2 Mc  -0.14%  instr -0.01%  n=6152192
+  tar__canterbury                              -1.4 Mc  base    299.6 Mc  -0.46%  instr -0.01%  n=2846208
+  container__kennedy-xls                       +0.5 Mc  base     87.8 Mc  +0.62%  instr -0.02%  n=1029744
+  SRR835775.fastq                              +0.8 Mc  base   2618.9 Mc  +0.03%  instr -0.00%  n=22877790
+  sys_69071005_AppleGothic.ttf.ttf             +1.4 Mc  base   1910.4 Mc  +0.07%  instr +0.01%  n=15253080
+  owid_energy.snappy_v2_nodict.parquet         +5.4 Mc  base    785.5 Mc  +0.69%  instr +0.00%  n=2963092
+  img8__hubble                                 +6.0 Mc  base    553.4 Mc  +1.08%  instr -0.00%  n=2616016
+  owid_co2.db                                  +8.7 Mc  base   1982.3 Mc  +0.44%  instr +0.00%  n=21450752
+  weights__bf16-10mb                          +10.9 Mc  base   1120.2 Mc  +0.97%  instr -0.01%  n=4194304
+  real_devstral_vblk0.gguf                    +34.4 Mc  base  10644.4 Mc  +0.32%  instr +0.01%  n=40710944

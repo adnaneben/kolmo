@@ -1,0 +1,14 @@
+cells 180 steps of the chain (ru_maxrss, min over runs, KiB):
+  p4j-r6fix   -> p4j-r7-s1   up>=16: 151  down<=-16:   4  sum  +3072 KiB  changes {-16: 4, 16: 109, 32: 39, 48: 3}
+  p4j-r7-s1   -> p4j-r7-s2   up>=16: 145  down<=-16:   3  sum  +2976 KiB  changes {-16: 3, 16: 110, 32: 26, 48: 9}
+  p4j-r7-s2   -> p4j-r7-s3   up>=16:  91  down<=-16:   5  sum  +1504 KiB  changes {-16: 5, 16: 83, 32: 8}
+  p4j-r7-s3   -> p4j-r7      up>=16:   4  down<=-16:  97  sum  -1648 KiB  changes {-32: 10, -16: 87, 16: 4}
+  p4j-r7      -> p4j-r7c     up>=16:   1  down<=-16: 160  sum  -2944 KiB  changes {-48: 3, -32: 19, -16: 138, 16: 1}
+  p4j-r6fix -> p4j-r7c: cells up >= 16 KiB 152, on 29 files; range -16 .. +48 KiB
+preset maxima (max over files of the per-cell min, KiB):
+  p7 p4j-r6fix 220000  p4j-r7-s1 220016  p4j-r7-s2 220032  p4j-r7-s3 220032  p4j-r7 220032  p4j-r7c 220016
+  p8 p4j-r6fix 145600  p4j-r7-s1 145616  p4j-r7-s2 145632  p4j-r7-s3 145648  p4j-r7 145632  p4j-r7c 145616
+  p9 p4j-r6fix 220016  p4j-r7-s1 220032  p4j-r7-s2 220048  p4j-r7-s3 220048  p4j-r7 220048  p4j-r7c 220032
+  p10 p4j-r6fix 220016  p4j-r7-s1 220032  p4j-r7-s2 220048  p4j-r7-s3 220048  p4j-r7 220048  p4j-r7c 220032
+  p11 p4j-r6fix 220016  p4j-r7-s1 220032  p4j-r7-s2 220048  p4j-r7-s3 220048  p4j-r7 220048  p4j-r7c 220032
+  p12 p4j-r6fix 220016  p4j-r7-s1 220032  p4j-r7-s2 220048  p4j-r7-s3 220048  p4j-r7 220048  p4j-r7c 220032

@@ -1,0 +1,8 @@
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster: 12 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/akiyo_cif.y4m: 24 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/weights/corpus/dev/real_devstral_vblk0.gguf: 36 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq: 48 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db: 60 checks
+file /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/fonts/corpus/dev/sys_69071005_AppleGothic.ttf.ttf: 72 checks
+VAB PASS 972 checks (threads 4)
+rc=0

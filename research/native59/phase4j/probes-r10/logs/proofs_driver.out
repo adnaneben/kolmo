@@ -1,0 +1,3 @@
+probes-r10/proofs_r10.sh: line 106: 25813 Terminated: 15          ( while [ -d "$LOCK" ]; do
+    sleep 600; [ -d "$LOCK" ] && touch "$LOCK";
+done )

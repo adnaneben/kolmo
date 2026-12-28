@@ -1,0 +1,21 @@
+start 2026-12-26T01:40:57Z
+same policy=8 threads=4 segments_checked=1 auto_checked=0 csv__energy-130col-16k
+same policy=12 threads=4 segments_checked=1 auto_checked=1 csv__energy-130col-16k
+same policy=8 threads=4 segments_checked=1 auto_checked=0 kv_small_1k.db
+same policy=12 threads=4 segments_checked=1 auto_checked=1 kv_small_1k.db
+same policy=8 threads=4 segments_checked=0 auto_checked=0 container__kennedy-xls
+same policy=12 threads=4 segments_checked=0 auto_checked=0 container__kennedy-xls
+same policy=8 threads=4 segments_checked=0 auto_checked=0 log__loghub-1m
+same policy=12 threads=4 segments_checked=0 auto_checked=0 log__loghub-1m
+same policy=8 threads=4 segments_checked=0 auto_checked=0 img8__hubble
+same policy=12 threads=4 segments_checked=0 auto_checked=0 img8__hubble
+same policy=8 threads=4 segments_checked=0 auto_checked=0 tar__canterbury
+same policy=12 threads=4 segments_checked=0 auto_checked=0 tar__canterbury
+same policy=8 threads=4 segments_checked=0 auto_checked=0 genomics__srr835775
+same policy=12 threads=4 segments_checked=0 auto_checked=0 genomics__srr835775
+same policy=8 threads=4 segments_checked=0 auto_checked=0 owid_co2.db
+same policy=12 threads=4 segments_checked=0 auto_checked=0 owid_co2.db
+same policy=8 threads=4 segments_checked=0 auto_checked=0 webster
+same policy=12 threads=4 segments_checked=0 auto_checked=0 webster
+BFCHECK PASS 18 cases, 4 segments checked, 2 auto decisions checked
+rc=0 end 2026-12-26T01:43:31Z

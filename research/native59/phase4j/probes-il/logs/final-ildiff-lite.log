@@ -1,0 +1,3 @@
+start 2026-12-26T03:27:22Z load 36.12 39.51 40.71: env NEW=p4j-il JOBS=2 TMP=/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/difflite python3 -I /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-3/research/native59/phase4j/probes-r7/r7diff.py /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-3/research/native59/phase4j/probes-il/logs/final-ildiff-lite.tsv r6fix:oos r6fix:ho r6fix:held r6fix:tune xgen
+DRDIFF DONE 431 inputs, 0 failing cases
+rc=0 end 2026-12-26T04:13:42Z load 35.17 44.29 43.05

@@ -1,0 +1,109 @@
+load { 2.45 2.30 2.15 } 06:53:18Z dwbench-aa
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=41458703 R=16 step=2591169 mode=3 scratch=125024315 lanes=64 C=16512 pfk=1 loc=3 A/A
+base ms min 180.61 med 199.19 | variant ms min 182.72 med 193.27 | ratio min 1.0117 med 0.9703 | c/B base 20.00 variant 19.56 (med)
+load { 2.74 2.36 2.17 } 06:53:22Z dwbench-aa
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=20729352 R=16 step=1295585 mode=4 scratch=82917412 lanes=64 C=16512 pfk=1 loc=3 A/A
+base ms min 80.05 med 82.33 | variant ms min 81.88 med 82.75 | ratio min 1.0228 med 1.0051 | c/B base 16.70 variant 16.55 (med)
+load { 2.74 2.36 2.17 } 06:53:23Z dwbench-aa
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq off=0 n=17375849 R=16 step=1085991 mode=4 scratch=69503400 lanes=64 C=16512 pfk=1 loc=3 A/A
+base ms min 56.77 med 59.52 | variant ms min 56.46 med 58.00 | ratio min 0.9946 med 0.9744 | c/B base 14.26 variant 14.04 (med)
+load { 2.74 2.36 2.17 } 06:53:25Z dwbench-aa
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db off=0 n=15959653 R=8 step=1994957 mode=0 scratch=63838616 lanes=64 C=16512 pfk=1 loc=3 A/A
+base ms min 52.24 med 57.76 | variant ms min 50.84 med 53.74 | ratio min 0.9732 med 0.9303 | c/B base 14.22 variant 13.56 (med)
+load { 2.74 2.36 2.17 } 06:53:26Z dwbench-L32
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=41458703 R=16 step=2591169 mode=3 scratch=125024315 lanes=32 C=16512 pfk=1 loc=3
+base ms min 200.88 med 235.90 | variant ms min 171.81 med 178.59 | ratio min 0.8553 med 0.7571 | c/B base 21.81 variant 17.53 (med)
+load { 3.16 2.46 2.20 } 06:53:29Z dwbench-L32
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=20729352 R=16 step=1295585 mode=4 scratch=82917412 lanes=32 C=16512 pfk=1 loc=3
+base ms min 90.30 med 93.89 | variant ms min 69.74 med 70.84 | ratio min 0.7723 med 0.7545 | c/B base 17.91 variant 13.84 (med)
+load { 3.16 2.46 2.20 } 06:53:31Z dwbench-L32
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq off=0 n=17375849 R=16 step=1085991 mode=4 scratch=69503400 lanes=32 C=16512 pfk=1 loc=3
+base ms min 66.30 med 72.36 | variant ms min 51.74 med 60.91 | ratio min 0.7804 med 0.8418 | c/B base 16.06 variant 13.77 (med)
+load { 3.23 2.48 2.21 } 06:53:32Z dwbench-L32
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db off=0 n=15959653 R=8 step=1994957 mode=0 scratch=63838616 lanes=32 C=16512 pfk=1 loc=3
+base ms min 57.10 med 59.25 | variant ms min 52.08 med 54.18 | ratio min 0.9122 med 0.9144 | c/B base 15.00 variant 13.75 (med)
+load { 3.23 2.48 2.21 } 06:53:33Z dwbench-L48
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=41458703 R=16 step=2591169 mode=3 scratch=125024315 lanes=48 C=16512 pfk=1 loc=3
+base ms min 210.83 med 245.07 | variant ms min 143.81 med 147.81 | ratio min 0.6821 med 0.6032 | c/B base 21.87 variant 13.80 (med)
+load { 3.53 2.56 2.24 } 06:53:37Z dwbench-L48
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=20729352 R=16 step=1295585 mode=4 scratch=82917412 lanes=48 C=16512 pfk=1 loc=3
+base ms min 98.43 med 106.36 | variant ms min 58.23 med 61.38 | ratio min 0.5916 med 0.5770 | c/B base 18.75 variant 10.86 (med)
+load { 3.53 2.56 2.24 } 06:53:39Z dwbench-L48
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq off=0 n=17375849 R=16 step=1085991 mode=4 scratch=69503400 lanes=48 C=16512 pfk=1 loc=3
+base ms min 65.38 med 75.13 | variant ms min 44.22 med 46.89 | ratio min 0.6764 med 0.6241 | c/B base 15.90 variant 9.86 (med)
+load { 3.53 2.56 2.24 } 06:53:40Z dwbench-L48
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db off=0 n=15959653 R=8 step=1994957 mode=0 scratch=63838616 lanes=48 C=16512 pfk=1 loc=3
+base ms min 56.73 med 63.21 | variant ms min 43.78 med 45.56 | ratio min 0.7716 med 0.7207 | c/B base 15.15 variant 10.83 (med)
+load { 3.53 2.56 2.24 } 06:53:41Z dwbench-L64
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=41458703 R=16 step=2591169 mode=3 scratch=125024315 lanes=64 C=16512 pfk=1 loc=3
+base ms min 222.23 med 233.59 | variant ms min 147.57 med 149.86 | ratio min 0.6641 med 0.6416 | c/B base 21.44 variant 13.71 (med)
+load { 3.65 2.60 2.26 } 06:53:45Z dwbench-L64
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=20729352 R=16 step=1295585 mode=4 scratch=82917412 lanes=64 C=16512 pfk=1 loc=3
+base ms min 102.16 med 107.21 | variant ms min 58.56 med 63.27 | ratio min 0.5732 med 0.5901 | c/B base 19.36 variant 11.36 (med)
+load { 3.65 2.60 2.26 } 06:53:46Z dwbench-L64
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq off=0 n=17375849 R=16 step=1085991 mode=4 scratch=69503400 lanes=64 C=16512 pfk=1 loc=3
+base ms min 70.73 med 77.05 | variant ms min 41.92 med 45.04 | ratio min 0.5926 med 0.5845 | c/B base 16.85 variant 9.87 (med)
+load { 3.75 2.64 2.27 } 06:53:47Z dwbench-L64
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db off=0 n=15959653 R=8 step=1994957 mode=0 scratch=63838616 lanes=64 C=16512 pfk=1 loc=3
+base ms min 63.05 med 66.96 | variant ms min 39.89 med 42.31 | ratio min 0.6327 med 0.6319 | c/B base 15.74 variant 10.01 (med)
+load { 3.75 2.64 2.27 } 06:53:49Z dwbench-L96
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=41458703 R=16 step=2591169 mode=3 scratch=125024315 lanes=96 C=16512 pfk=1 loc=3
+base ms min 221.85 med 259.15 | variant ms min 151.37 med 156.52 | ratio min 0.6823 med 0.6040 | c/B base 22.92 variant 13.77 (med)
+load { 3.77 2.66 2.28 } 06:53:53Z dwbench-L96
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=20729352 R=16 step=1295585 mode=4 scratch=82917412 lanes=96 C=16512 pfk=1 loc=3
+base ms min 103.79 med 106.62 | variant ms min 61.63 med 64.91 | ratio min 0.5938 med 0.6088 | c/B base 19.40 variant 11.75 (med)
+load { 3.77 2.66 2.28 } 06:53:54Z dwbench-L96
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq off=0 n=17375849 R=16 step=1085991 mode=4 scratch=69503400 lanes=96 C=16512 pfk=1 loc=3
+base ms min 60.50 med 61.18 | variant ms min 32.48 med 33.51 | ratio min 0.5369 med 0.5478 | c/B base 13.18 variant 7.24 (med)
+load { 3.77 2.66 2.28 } 06:53:55Z dwbench-L96
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db off=0 n=15959653 R=8 step=1994957 mode=0 scratch=63838616 lanes=96 C=16512 pfk=1 loc=3
+base ms min 51.69 med 52.51 | variant ms min 30.00 med 30.96 | ratio min 0.5803 med 0.5896 | c/B base 12.44 variant 7.26 (med)
+load { 3.77 2.66 2.28 } 06:53:56Z dwbench-L128
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=41458703 R=16 step=2591169 mode=3 scratch=125024315 lanes=128 C=16512 pfk=1 loc=3
+base ms min 199.09 med 202.96 | variant ms min 129.47 med 132.22 | ratio min 0.6503 med 0.6515 | c/B base 17.96 variant 11.79 (med)
+load { 3.95 2.71 2.30 } 06:53:59Z dwbench-L128
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=20729352 R=16 step=1295585 mode=4 scratch=82917412 lanes=128 C=16512 pfk=1 loc=3
+base ms min 93.64 med 102.32 | variant ms min 54.67 med 74.75 | ratio min 0.5838 med 0.7305 | c/B base 17.87 variant 12.86 (med)
+load { 3.95 2.71 2.30 } 06:54:01Z dwbench-L128
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq off=0 n=17375849 R=16 step=1085991 mode=4 scratch=69503400 lanes=128 C=16512 pfk=1 loc=3
+base ms min 64.50 med 87.50 | variant ms min 34.76 med 45.40 | ratio min 0.5388 med 0.5189 | c/B base 17.76 variant 9.17 (med)
+load { 4.20 2.78 2.33 } 06:54:02Z dwbench-L128
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db off=0 n=15959653 R=8 step=1994957 mode=0 scratch=63838616 lanes=128 C=16512 pfk=1 loc=3
+base ms min 60.25 med 79.22 | variant ms min 42.10 med 46.85 | ratio min 0.6987 med 0.5915 | c/B base 17.58 variant 10.93 (med)
+load { 4.20 2.78 2.33 } 06:54:03Z dwbench-L64np
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=41458703 R=16 step=2591169 mode=3 scratch=125024315 lanes=64 C=16512 pfk=0 loc=3
+base ms min 223.13 med 249.37 | variant ms min 193.64 med 224.60 | ratio min 0.8678 med 0.9007 | c/B base 21.28 variant 19.26 (med)
+load { 4.50 2.87 2.36 } 06:54:08Z dwbench-L64np
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=20729352 R=16 step=1295585 mode=4 scratch=82917412 lanes=64 C=16512 pfk=0 loc=3
+base ms min 88.44 med 104.25 | variant ms min 98.85 med 101.43 | ratio min 1.1177 med 0.9729 | c/B base 18.45 variant 17.79 (med)
+load { 4.50 2.87 2.36 } 06:54:10Z dwbench-L64np
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq off=0 n=17375849 R=16 step=1085991 mode=4 scratch=69503400 lanes=64 C=16512 pfk=0 loc=3
+base ms min 67.67 med 81.17 | variant ms min 81.68 med 91.05 | ratio min 1.2071 med 1.1216 | c/B base 16.70 variant 18.25 (med)
+load { 4.50 2.87 2.36 } 06:54:11Z dwbench-L64np
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db off=0 n=15959653 R=8 step=1994957 mode=0 scratch=63838616 lanes=64 C=16512 pfk=0 loc=3
+base ms min 60.81 med 68.99 | variant ms min 63.43 med 67.74 | ratio min 1.0430 med 0.9819 | c/B base 15.51 variant 14.94 (med)
+load { 4.62 2.92 2.39 } 06:54:13Z dwbench-L64loc0
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=41458703 R=16 step=2591169 mode=3 scratch=125024315 lanes=64 C=16512 pfk=1 loc=0
+base ms min 213.58 med 217.17 | variant ms min 144.21 med 148.53 | ratio min 0.6752 med 0.6839 | c/B base 19.49 variant 13.25 (med)
+load { 4.62 2.92 2.39 } 06:54:16Z dwbench-L64loc0
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=20729352 R=16 step=1295585 mode=4 scratch=82917412 lanes=64 C=16512 pfk=1 loc=0
+base ms min 101.81 med 105.82 | variant ms min 67.44 med 69.64 | ratio min 0.6624 med 0.6581 | c/B base 19.14 variant 12.61 (med)
+load { 4.73 2.97 2.41 } 06:54:18Z dwbench-L64loc0
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq off=0 n=17375849 R=16 step=1085991 mode=4 scratch=69503400 lanes=64 C=16512 pfk=1 loc=0
+base ms min 74.16 med 76.35 | variant ms min 46.26 med 52.50 | ratio min 0.6238 med 0.6875 | c/B base 16.08 variant 11.04 (med)
+load { 4.73 2.97 2.41 } 06:54:19Z dwbench-L64loc0
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db off=0 n=15959653 R=8 step=1994957 mode=0 scratch=63838616 lanes=64 C=16512 pfk=1 loc=0
+base ms min 50.63 med 59.63 | variant ms min 33.67 med 45.72 | ratio min 0.6649 med 0.7667 | c/B base 13.96 variant 10.71 (med)
+load { 4.73 2.97 2.41 } 06:54:20Z dwbench-L64u
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=41458703 R=16 step=2591169 mode=3 scratch=125024315 lanes=64 C=16512 pfk=1 loc=3
+base ms min 214.93 med 222.61 | variant ms min 138.08 med 140.21 | ratio min 0.6424 med 0.6299 | c/B base 20.27 variant 12.72 (med)
+load { 4.75 3.01 2.42 } 06:54:24Z dwbench-L64u
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster off=0 n=20729352 R=16 step=1295585 mode=4 scratch=82917412 lanes=64 C=16512 pfk=1 loc=3
+base ms min 101.92 med 114.42 | variant ms min 55.82 med 63.07 | ratio min 0.5477 med 0.5512 | c/B base 20.06 variant 11.17 (med)
+load { 4.75 3.01 2.42 } 06:54:25Z dwbench-L64u
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/SRR835775.fastq off=0 n=17375849 R=16 step=1085991 mode=4 scratch=69503400 lanes=64 C=16512 pfk=1 loc=3
+base ms min 74.54 med 81.86 | variant ms min 43.81 med 46.25 | ratio min 0.5877 med 0.5649 | c/B base 16.77 variant 9.66 (med)
+load { 4.75 3.01 2.42 } 06:54:27Z dwbench-L64u
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/owid_co2.db off=0 n=15959653 R=8 step=1994957 mode=0 scratch=63838616 lanes=64 C=16512 pfk=1 loc=3
+base ms min 67.24 med 71.01 | variant ms min 34.00 med 41.97 | ratio min 0.5057 med 0.5910 | c/B base 15.76 variant 9.46 (med)
+end { 4.93 3.07 2.45 } 06:54:28Z

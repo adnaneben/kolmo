@@ -1,0 +1,12 @@
+T=1
+VAB PASS 1319 checks (threads 1)
+T=2
+VAB PASS 1319 checks (threads 2)
+T=3
+VAB PASS 1319 checks (threads 3)
+T=4
+VAB PASS 1319 checks (threads 4)
+T=8
+VAB PASS 1319 checks (threads 8)
+T=16
+VAB PASS 1319 checks (threads 16)

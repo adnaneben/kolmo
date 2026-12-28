@@ -1,0 +1,120 @@
+VALID n=2097151 kind=2 count=8 step=262144 s=8 p=1863394 t=1 lane-S ok fallback 9.39 ms, r4g ok 9.16 ms
+VALID n=2097151 kind=2 count=8 step=262144 s=8 p=1863394 t=2 lane-S ok  13.95 ms, r4g ok 14.18 ms
+SUMMARY n=2097151 kind=2 count=8 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097151 kind=2 count=8 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097151 kind=2 count=8 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097151 kind=2 count=8 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097151 kind=2 count=8 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=2097151 kind=2 worst lane-S/r4g ratio 1.05, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=2097152 kind=2 count=8 step=262144 s=9 p=726709 t=1 lane-S ok mask 9.66 ms, r4g ok 9.53 ms
+VALID n=2097152 kind=2 count=8 step=262144 s=9 p=726709 t=2 lane-S ok  14.18 ms, r4g ok 14.33 ms
+SUMMARY n=2097152 kind=2 count=8 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097152 kind=2 count=8 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097152 kind=2 count=8 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097152 kind=2 count=8 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097152 kind=2 count=8 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=2097152 kind=2 worst lane-S/r4g ratio 1.40, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=2097153 kind=1 count=8 step=262145 s=9 p=813327 t=1 lane-S ok mask 9.30 ms, r4g ok 9.14 ms
+VALID n=2097153 kind=1 count=8 step=262145 s=9 p=813327 t=2 lane-S ok  13.69 ms, r4g ok 13.71 ms
+SUMMARY n=2097153 kind=1 count=8 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097153 kind=1 count=8 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097153 kind=1 count=8 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097153 kind=1 count=8 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097153 kind=1 count=8 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=2097153 kind=1 worst lane-S/r4g ratio 1.50, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=2097153 kind=0 count=2 step=1048577 s=9 p=1509213 t=1 lane-S ok mask 9.23 ms, r4g ok 15.24 ms
+VALID n=2097153 kind=0 count=2 step=1048577 s=9 p=1509213 t=2 lane-S ok  13.74 ms, r4g ok 13.63 ms
+SUMMARY n=2097153 kind=0 count=2 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097153 kind=0 count=2 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097153 kind=0 count=2 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097153 kind=0 count=2 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=2097153 kind=0 count=2 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=2097153 kind=0 worst lane-S/r4g ratio 1.37, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=3145735 kind=5 count=16 step=196609 s=9 p=1698695 t=1 lane-S ok mask 14.01 ms, r4g ok 19.31 ms
+VALID n=3145735 kind=5 count=16 step=196609 s=9 p=1698695 t=2 lane-S ok  21.32 ms, r4g ok 20.94 ms
+SUMMARY n=3145735 kind=5 count=16 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=3145735 kind=5 count=16 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=3145735 kind=5 count=16 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=3145735 kind=5 count=16 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=3145735 kind=5 count=16 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=3145735 kind=5 worst lane-S/r4g ratio 1.43, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=3145735 kind=3 count=8 step=393217 s=9 p=1 t=1 lane-S ok mask 18.05 ms, r4g ok 15.32 ms
+VALID n=3145735 kind=3 count=8 step=393217 s=9 p=1 t=2 lane-S ok  24.34 ms, r4g ok 24.61 ms
+SUMMARY n=3145735 kind=3 count=8 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=3145735 kind=3 count=8 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=3145735 kind=3 count=8 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=3145735 kind=3 count=8 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=3145735 kind=3 count=8 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=3145735 kind=3 worst lane-S/r4g ratio 1.69, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=12582917 kind=2 count=8 step=1572865 s=11 p=7232697 t=1 lane-S ok mask 103.90 ms, r4g ok 153.69 ms
+VALID n=12582917 kind=2 count=8 step=1572865 s=11 p=7232697 t=2 lane-S ok  173.47 ms, r4g ok 177.01 ms
+SUMMARY n=12582917 kind=2 count=8 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=12582917 kind=2 count=8 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=12582917 kind=2 count=8 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=12582917 kind=2 count=8 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=12582917 kind=2 count=8 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=12582917 kind=2 worst lane-S/r4g ratio 1.65, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=12582917 kind=1 count=64 step=196609 s=11 p=4657959 t=1 lane-S ok mask 103.69 ms, r4g ok 131.73 ms
+VALID n=12582917 kind=1 count=64 step=196609 s=11 p=4657959 t=2 lane-S ok  197.72 ms, r4g ok 177.97 ms
+SUMMARY n=12582917 kind=1 count=64 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=12582917 kind=1 count=64 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=12582917 kind=1 count=64 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=12582917 kind=1 count=64 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=12582917 kind=1 count=64 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=12582917 kind=1 worst lane-S/r4g ratio 1.78, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=17825803 kind=2 count=16 step=1114113 s=12 p=16413283 t=1 lane-S ok mask 182.33 ms, r4g ok 196.21 ms
+VALID n=17825803 kind=2 count=16 step=1114113 s=12 p=16413283 t=2 lane-S ok  342.60 ms, r4g ok 361.70 ms
+SUMMARY n=17825803 kind=2 count=16 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=17825803 kind=2 count=16 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=17825803 kind=2 count=16 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=17825803 kind=2 count=16 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=17825803 kind=2 count=16 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=17825803 kind=2 worst lane-S/r4g ratio 1.80, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=20971520 kind=4 count=16 step=1310720 s=12 p=1 t=1 lane-S ok mask 172.77 ms, r4g ok 171.81 ms
+VALID n=20971520 kind=4 count=16 step=1310720 s=12 p=1 t=2 lane-S ok  224.01 ms, r4g ok 202.03 ms
+SUMMARY n=20971520 kind=4 count=16 col: 5 cases, both refuse 2, both accept same 3 (lane S by mask_walk 2), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=20971520 kind=4 count=16 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=20971520 kind=4 count=16 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=20971520 kind=4 count=16 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=20971520 kind=4 count=16 any: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=20971520 kind=4 worst lane-S/r4g ratio 1.86, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=33554441 kind=2 count=16 step=2097153 s=12 p=18683332 t=1 lane-S ok mask 497.93 ms, r4g ok 504.80 ms
+VALID n=33554441 kind=2 count=16 step=2097153 s=12 p=18683332 t=2 lane-S ok  731.17 ms, r4g ok 754.04 ms
+SUMMARY n=33554441 kind=2 count=16 col: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=2 count=16 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=2 count=16 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=2 count=16 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=2 count=16 any: 4 cases, both refuse 0, both accept same 4 (lane S by mask_walk 4), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=33554441 kind=2 worst lane-S/r4g ratio 2.17, cases over 3x: 0
+RESULT PASS
+rc=0
+VALID n=33554441 kind=7 count=16 step=2097153 s=12 p=2552292 t=1 lane-S ok mask 325.80 ms, r4g ok 286.70 ms
+VALID n=33554441 kind=7 count=16 step=2097153 s=12 p=2552292 t=2 lane-S ok  316.56 ms, r4g ok 318.33 ms
+SUMMARY n=33554441 kind=7 count=16 col: 5 cases, both refuse 4, both accept same 1 (lane S by mask_walk 1), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=7 count=16 rows: 4 cases, both refuse 4, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=7 count=16 rnd: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=7 count=16 swap: 5 cases, both refuse 5, both accept same 0 (lane S by mask_walk 0), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+SUMMARY n=33554441 kind=7 count=16 any: 4 cases, both refuse 0, both accept same 4 (lane S by mask_walk 4), only lane S accepts 0, only r4g accepts 0, outputs differ 0
+TIME n=33554441 kind=7 worst lane-S/r4g ratio 2.11, cases over 3x: 0
+RESULT PASS
+rc=0

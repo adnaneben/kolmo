@@ -1,0 +1,27 @@
+17:31:07Z quick c18 load={ 1.75 2.74 4.34 }
+17:31:15Z quick p4j-r4-mix load={ 1.69 2.71 4.32 }
+17:31:21Z quick p4j-r4f-mix load={ 1.67 2.67 4.29 }
+17:31:27Z quick p4j-r4-lite load={ 1.61 2.64 4.27 }
+17:31:32Z quick p4j-r4f-lite load={ 1.56 2.62 4.25 }
+17:31:38Z quick p4j-r4-fast load={ 1.52 2.59 4.23 }
+17:31:45Z quick p4j-r4f-fast load={ 1.44 2.54 4.19 }
+17:31:53Z quick p4j-r4f-mix-aa load={ 1.48 2.53 4.18 }
+17:31:59Z quick p4j-r4-mix-aa2 load={ 1.44 2.50 4.16 }
+17:32:05Z quick c18-aa2 load={ 1.41 2.48 4.14 }
+17:32:12Z quick p4j-r4f-runs load={ 1.35 2.43 4.11 }
+17:32:17Z quick p4j-r4f-strong load={ 1.32 2.40 4.09 }
+17:32:27Z quick p4j-r4f-auto load={ 1.66 2.44 4.08 }
+17:32:35Z rest c18 load={ 1.69 2.43 4.07 }
+17:33:15Z rest p4j-r4-mix load={ 1.66 2.34 3.96 }
+17:33:48Z rest p4j-r4f-mix load={ 1.71 2.27 3.87 }
+17:34:22Z rest p4j-r4-lite load={ 2.48 2.37 3.84 }
+17:34:50Z rest p4j-r4f-lite load={ 2.17 2.31 3.77 }
+17:35:17Z rest p4j-r4-fast load={ 1.88 2.23 3.69 }
+17:35:58Z rest p4j-r4f-fast load={ 7.24 3.30 4.00 }
+17:36:39Z rest p4j-r4f-mix-aa load={ 4.52 3.10 3.89 }
+17:37:12Z rest p4j-r4-mix-aa2 load={ 3.01 2.88 3.78 }
+17:37:46Z rest c18-aa2 load={ 2.36 2.73 3.70 }
+17:38:26Z rest p4j-r4f-runs load={ 1.75 2.53 3.58 }
+17:38:53Z rest p4j-r4f-strong load={ 1.45 2.38 3.48 }
+17:39:47Z rest p4j-r4f-auto load={ 1.44 2.24 3.37 }
+SESSION DONE 17:40:27Z

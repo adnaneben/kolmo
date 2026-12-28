@@ -1,0 +1,1 @@
+difftest: 144 cases (48 inputs x policies 8 9 10): new = p4j-r3 in 144, different in 0; new != p4j-r4 in 63; round-trip failures 0

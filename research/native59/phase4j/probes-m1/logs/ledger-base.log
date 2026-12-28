@@ -1,0 +1,503 @@
+== owid_co2.db policy 8 threads 1 n 21450752
+M1LEVEL wide 0 n 15959653 alphabet 256 m 4507694 classes 722041 own_free 6944265 spare 0 count_bytes 2048 bitmap_bytes 3989920
+M1TRYLS m 4507694 classes 722041 doubling 0
+M1LEVEL wide 1 n 4507694 alphabet 722041 m 1443076 classes 1170406 own_free 1621542 spare 6944265 count_bytes 5776328 bitmap_bytes 1126928
+M1TRYLS m 1443076 classes 1170406 doubling 1
+LEDGER peak_fp 109.86 maxrss 110.44 fp_at_snapshot 109.86 at free stages frame>sort>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 20.47 live 20.46 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 15.23 live 20.46 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 60.89 live 81.83 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/m1/ledger/sort_probe_m1.c:151 resident 10.42 live 10.39 count 5
+LEDGER small 0.00
+LEDGER other 2.84
+        0.62 real         0.38 user         0.01 sys
+           115884032  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                7362  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+                  41  involuntary context switches
+          6450488527  instructions retired
+          1657495378  cycles elapsed
+           115196408  peak memory footprint
+roundtrip ok 3883438
+== owid_co2.db policy 8 threads 4 n 21450752
+M1LEVEL wide 0 n 15959653 alphabet 256 m 4507694 classes 722041 own_free 6944265 spare 0 count_bytes 2048 bitmap_bytes 3989920
+M1TRYLS m 4507694 classes 722041 doubling 0
+M1LEVEL wide 1 n 4507694 alphabet 722041 m 1443076 classes 1170406 own_free 1621542 spare 6944265 count_bytes 5776328 bitmap_bytes 1126928
+M1TRYLS m 1443076 classes 1170406 doubling 1
+LEDGER peak_fp 112.88 maxrss 113.53 fp_at_snapshot 112.86 at free stages frame>model>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 20.47 live 20.46 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 15.23 live 20.46 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 60.89 live 81.83 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/model/pjm.c:1593 resident 0.55 live 2.50 count 1
+LEDGER small 0.00
+LEDGER other 15.72
+        0.31 real         0.51 user         0.06 sys
+           119046144  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                7565  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               11256  involuntary context switches
+          7765111845  instructions retired
+          2213752329  cycles elapsed
+           118358520  peak memory footprint
+roundtrip ok 3883438
+== sys_69071005_AppleGothic.ttf.ttf policy 8 threads 1 n 15253080
+M1LEVEL wide 0 n 15253080 alphabet 256 m 5332100 classes 603970 own_free 4588880 spare 0 count_bytes 2048 bitmap_bytes 3813280
+M1TRYLS m 5332100 classes 603970 doubling 0
+M1LEVEL wide 1 n 5332100 alphabet 603970 m 1693927 classes 893171 own_free 1944246 spare 4588880 count_bytes 4831760 bitmap_bytes 1333040
+M1TRYLS m 1693927 classes 893171 doubling 0
+M1LEVEL wide 1 n 1693927 alphabet 893171 m 508970 classes 447908 own_free 675987 spare 4588880 count_bytes 7145368 bitmap_bytes 423488
+M1TRYLS m 508970 classes 447908 doubling 1
+LEDGER peak_fp 105.08 maxrss 105.67 fp_at_snapshot 105.08 at free stages frame>sort>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 14.55 live 14.55 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 12.73 live 14.55 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 58.19 live 58.19 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/m1/ledger/sort_probe_m1.c:151 resident 12.17 live 12.13 count 7
+LEDGER small 0.00
+LEDGER other 7.44
+        0.42 real         0.40 user         0.01 sys
+           110886912  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                7055  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+                  22  involuntary context switches
+          6626038459  instructions retired
+          1707736802  cycles elapsed
+           110182880  peak memory footprint
+roundtrip ok 4268820
+== sys_69071005_AppleGothic.ttf.ttf policy 8 threads 4 n 15253080
+M1LEVEL wide 0 n 15253080 alphabet 256 m 5332100 classes 603970 own_free 4588880 spare 0 count_bytes 2048 bitmap_bytes 3813280
+M1TRYLS m 5332100 classes 603970 doubling 0
+M1LEVEL wide 1 n 5332100 alphabet 603970 m 1693927 classes 893171 own_free 1944246 spare 4588880 count_bytes 4831760 bitmap_bytes 1333040
+M1TRYLS m 1693927 classes 893171 doubling 0
+M1LEVEL wide 1 n 1693927 alphabet 893171 m 508970 classes 447908 own_free 675987 spare 4588880 count_bytes 7145368 bitmap_bytes 423488
+M1TRYLS m 508970 classes 447908 doubling 1
+LEDGER peak_fp 107.48 maxrss 108.16 fp_at_snapshot 107.47 at free stages frame>model>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 14.55 live 14.55 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 12.73 live 14.55 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 58.19 live 58.19 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/model/pjm.c:1593 resident 0.55 live 2.50 count 1
+LEDGER small 0.00
+LEDGER other 21.45
+        0.32 real         0.56 user         0.05 sys
+           113410048  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                7221  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                7465  involuntary context switches
+          7823951445  instructions retired
+          2287601547  cycles elapsed
+           112706016  peak memory footprint
+roundtrip ok 4268820
+== SRR835775.fastq policy 8 threads 1 n 22877790
+M1LEVEL wide 0 n 17375849 alphabet 256 m 4248973 classes 705254 own_free 8877903 spare 0 count_bytes 2048 bitmap_bytes 4343968
+M1TRYLS m 4248973 classes 705254 doubling 0
+M1LEVEL wide 1 n 4248973 alphabet 705254 m 1351670 classes 1107823 own_free 1545633 spare 8877903 count_bytes 5642032 bitmap_bytes 1062256
+M1TRYLS m 1351670 classes 1107823 doubling 1
+LEDGER peak_fp 118.13 maxrss 118.72 fp_at_snapshot 118.13 at free stages frame>sort>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 21.83 live 21.82 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 16.58 live 21.82 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 66.30 live 87.27 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/m1/ledger/sort_probe_m1.c:151 resident 10.58 live 10.54 count 5
+LEDGER small 0.00
+LEDGER other 2.84
+        0.50 real         0.48 user         0.02 sys
+           124567552  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                7892  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   2  voluntary context switches
+                  48  involuntary context switches
+          7566161272  instructions retired
+          2021531330  cycles elapsed
+           123863520  peak memory footprint
+roundtrip ok 4831601
+== SRR835775.fastq policy 8 threads 4 n 22877790
+M1LEVEL wide 0 n 17375849 alphabet 256 m 4248973 classes 705254 own_free 8877903 spare 0 count_bytes 2048 bitmap_bytes 4343968
+M1TRYLS m 4248973 classes 705254 doubling 0
+M1LEVEL wide 1 n 4248973 alphabet 705254 m 1351670 classes 1107823 own_free 1545633 spare 8877903 count_bytes 5642032 bitmap_bytes 1062256
+M1TRYLS m 1351670 classes 1107823 doubling 1
+LEDGER peak_fp 121.23 maxrss 121.88 fp_at_snapshot 121.22 at free stages frame>model>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 21.83 live 21.82 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 16.58 live 21.82 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 66.30 live 87.27 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/model/pjm.c:1593 resident 0.78 live 5.00 count 2
+LEDGER small 0.00
+LEDGER other 15.73
+        0.33 real         0.69 user         0.06 sys
+           127795200  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                8099  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                7103  involuntary context switches
+          8973737872  instructions retired
+          2815953895  cycles elapsed
+           127123984  peak memory footprint
+roundtrip ok 4831601
+== akiyo_cif.y4m policy 8 threads 1 n 45621044
+M1LEVEL wide 0 n 262144 alphabet 256 m 48178 classes 27494 own_free 165788 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 48178 classes 27494 doubling 1
+M1LEVEL wide 0 n 262144 alphabet 256 m 78095 classes 20845 own_free 105954 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 78095 classes 20845 doubling 0
+M1LEVEL wide 1 n 78095 alphabet 20845 m 24898 classes 18723 own_free 28299 spare 105954 count_bytes 166760 bitmap_bytes 19536
+M1TRYLS m 24898 classes 18723 doubling 1
+M1LEVEL wide 0 n 13200005 alphabet 256 m 2365997 classes 1070584 own_free 8468011 spare 0 count_bytes 2048 bitmap_bytes 3300016
+M1TRYLS m 2365997 classes 1070584 doubling 0
+M1LEVEL wide 1 n 2365997 alphabet 1070584 m 652609 classes 535190 own_free 1060779 spare 8468011 count_bytes 8564672 bitmap_bytes 591504
+M1TRYLS m 652609 classes 535190 doubling 1
+M1LEVEL wide 0 n 262144 alphabet 256 m 47930 classes 27350 own_free 166284 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 47930 classes 27350 doubling 1
+M1LEVEL wide 0 n 262144 alphabet 256 m 77862 classes 21059 own_free 106420 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 77862 classes 21059 doubling 0
+M1LEVEL wide 1 n 77862 alphabet 21059 m 24784 classes 18531 own_free 28294 spare 106420 count_bytes 168472 bitmap_bytes 19472
+M1TRYLS m 24784 classes 18531 doubling 1
+M1LEVEL wide 0 n 13187965 alphabet 256 m 2364706 classes 1052290 own_free 8458553 spare 0 count_bytes 2048 bitmap_bytes 3296992
+M1TRYLS m 2364706 classes 1052290 doubling 0
+M1LEVEL wide 1 n 2364706 alphabet 1052290 m 652946 classes 532534 own_free 1058814 spare 8458553 count_bytes 8418320 bitmap_bytes 591184
+M1TRYLS m 652946 classes 532534 doubling 1
+LEDGER peak_fp 125.66 maxrss 126.28 fp_at_snapshot 125.66 at -prefilter stages frame>prefilter>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 43.52 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 16.91 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 50.36 live 87.02 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:43 resident 0.50 live 0.50 count 1
+LEDGER small 0.00
+LEDGER other 14.38
+        0.82 real         0.78 user         0.03 sys
+           132431872  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                8755  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   2  voluntary context switches
+                 142  involuntary context switches
+         12885832133  instructions retired
+          3253259932  cycles elapsed
+           131760656  peak memory footprint
+roundtrip ok 8943811
+== akiyo_cif.y4m policy 8 threads 4 n 45621044
+M1LEVEL wide 0 n 262144 alphabet 256 m 48178 classes 27494 own_free 165788 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 48178 classes 27494 doubling 1
+M1LEVEL wide 0 n 262144 alphabet 256 m 78095 classes 20845 own_free 105954 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 78095 classes 20845 doubling 0
+M1LEVEL wide 1 n 78095 alphabet 20845 m 24898 classes 18723 own_free 28299 spare 105954 count_bytes 166760 bitmap_bytes 19536
+M1TRYLS m 24898 classes 18723 doubling 1
+M1LEVEL wide 0 n 13200005 alphabet 256 m 2365997 classes 1070584 own_free 8468011 spare 0 count_bytes 2048 bitmap_bytes 3300016
+M1TRYLS m 2365997 classes 1070584 doubling 0
+M1LEVEL wide 1 n 2365997 alphabet 1070584 m 652609 classes 535190 own_free 1060779 spare 8468011 count_bytes 8564672 bitmap_bytes 591504
+M1TRYLS m 652609 classes 535190 doubling 1
+M1LEVEL wide 0 n 262144 alphabet 256 m 47930 classes 27350 own_free 166284 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 47930 classes 27350 doubling 1
+M1LEVEL wide 0 n 262144 alphabet 256 m 77862 classes 21059 own_free 106420 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 77862 classes 21059 doubling 0
+M1LEVEL wide 1 n 77862 alphabet 21059 m 24784 classes 18531 own_free 28294 spare 106420 count_bytes 168472 bitmap_bytes 19472
+M1TRYLS m 24784 classes 18531 doubling 1
+M1LEVEL wide 0 n 13187965 alphabet 256 m 2364706 classes 1052290 own_free 8458553 spare 0 count_bytes 2048 bitmap_bytes 3296992
+M1TRYLS m 2364706 classes 1052290 doubling 0
+M1LEVEL wide 1 n 2364706 alphabet 1052290 m 652946 classes 532534 own_free 1058814 spare 8458553 count_bytes 8418320 bitmap_bytes 591184
+M1TRYLS m 652946 classes 532534 doubling 1
+LEDGER peak_fp 128.52 maxrss 129.16 fp_at_snapshot 128.42 at free stages frame>sort>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 43.52 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 16.91 live 43.51 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 50.36 live 87.02 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/m1/ledger/sort_probe_m1.c:151 resident 0.98 live 0.98 count 1
+LEDGER small 0.03
+LEDGER other 16.63
+        0.61 real         1.03 user         0.12 sys
+           135430144  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                8957  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               21376  involuntary context switches
+         14981948226  instructions retired
+          4352379689  cycles elapsed
+           134758928  peak memory footprint
+roundtrip ok 8943811
+== owid_co2.uncompressed.feather policy 8 threads 1 n 32592538
+M1LEVEL wide 0 n 262144 alphabet 256 m 31111 classes 10454 own_free 199922 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 31111 classes 10454 doubling 0
+M1LEVEL wide 1 n 31111 alphabet 10454 m 9785 classes 8285 own_free 11541 spare 199922 count_bytes 83632 bitmap_bytes 7792
+M1TRYLS m 9785 classes 8285 doubling 1
+M1LEVEL wide 0 n 262144 alphabet 256 m 24479 classes 22105 own_free 213186 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 24479 classes 22105 doubling 1
+M1LEVEL wide 0 n 11414558 alphabet 256 m 3560781 classes 529617 own_free 4292996 spare 0 count_bytes 2048 bitmap_bytes 2853648
+M1TRYLS m 3560781 classes 529617 doubling 0
+M1LEVEL wide 1 n 3560781 alphabet 529617 m 1185671 classes 778573 own_free 1189439 spare 4292996 count_bytes 4236936 bitmap_bytes 890208
+M1TRYLS m 1185671 classes 778573 doubling 1
+LEDGER peak_fp 96.11 maxrss 96.69 fp_at_snapshot 96.11 at free stages frame>sort>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 31.09 live 31.08 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 10.89 live 31.08 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 43.55 live 124.33 count 1
+LEDGER site /private/tmp/claude-501/s/022577916842/scratchpad/m1/ledger/sort_probe_m1.c:151 resident 7.67 live 7.61 count 5
+LEDGER small 0.00
+LEDGER other 2.90
+        0.32 real         0.29 user         0.02 sys
+           101466112  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                6481  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   2  voluntary context switches
+                  63  involuntary context switches
+          4963277768  instructions retired
+          1282844777  cycles elapsed
+           100778488  peak memory footprint
+roundtrip ok 2578444
+== owid_co2.uncompressed.feather policy 8 threads 4 n 32592538
+M1LEVEL wide 0 n 262144 alphabet 256 m 31111 classes 10454 own_free 199922 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 31111 classes 10454 doubling 0
+M1LEVEL wide 1 n 31111 alphabet 10454 m 9785 classes 8285 own_free 11541 spare 199922 count_bytes 83632 bitmap_bytes 7792
+M1TRYLS m 9785 classes 8285 doubling 1
+M1LEVEL wide 0 n 262144 alphabet 256 m 24479 classes 22105 own_free 213186 spare 0 count_bytes 2048 bitmap_bytes 65536
+M1TRYLS m 24479 classes 22105 doubling 1
+M1LEVEL wide 0 n 11414558 alphabet 256 m 3560781 classes 529617 own_free 4292996 spare 0 count_bytes 2048 bitmap_bytes 2853648
+M1TRYLS m 3560781 classes 529617 doubling 0
+M1LEVEL wide 1 n 3560781 alphabet 529617 m 1185671 classes 778573 own_free 1189439 spare 4292996 count_bytes 4236936 bitmap_bytes 890208
+M1TRYLS m 1185671 classes 778573 doubling 1
+LEDGER peak_fp 97.66 maxrss 98.31 fp_at_snapshot 97.64 at free stages frame>model>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 31.09 live 31.08 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 10.89 live 31.08 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 43.55 live 124.33 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/model/pjm.c:1593 resident 2.50 live 2.50 count 1
+LEDGER small 0.00
+LEDGER other 9.61
+        0.29 real         0.36 user         0.07 sys
+           103088128  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                6590  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               10069  involuntary context switches
+          5996010214  instructions retired
+          1708940434  cycles elapsed
+           102400504  peak memory footprint
+roundtrip ok 2578444
+== webster policy 8 threads 1 n 41458703
+M1LEVEL wide 0 n 20729352 alphabet 256 m 6342213 classes 126714 own_free 8044926 spare 0 count_bytes 2048 bitmap_bytes 5182352
+M1TRYLS m 6342213 classes 126714 doubling 0
+M1LEVEL wide 1 n 6342213 alphabet 126714 m 2045771 classes 965430 own_free 2250671 spare 8044926 count_bytes 1013712 bitmap_bytes 1585568
+M1TRYLS m 2045771 classes 965430 doubling 0
+M1LEVEL wide 1 n 2045771 alphabet 965430 m 715554 classes 658081 own_free 614663 spare 8044926 count_bytes 7723440 bitmap_bytes 511456
+M1TRYLS m 715554 classes 658081 doubling 1
+M1LEVEL wide 0 n 20729351 alphabet 256 m 6379677 classes 128306 own_free 7969997 spare 0 count_bytes 2048 bitmap_bytes 5182352
+M1TRYLS m 6379677 classes 128306 doubling 0
+M1LEVEL wide 1 n 6379677 alphabet 128306 m 2074685 classes 961455 own_free 2230307 spare 7969997 count_bytes 1026448 bitmap_bytes 1594928
+M1TRYLS m 2074685 classes 961455 doubling 0
+M1LEVEL wide 1 n 2074685 alphabet 961455 m 724829 classes 663651 own_free 625027 spare 7969997 count_bytes 7691640 bitmap_bytes 518672
+M1TRYLS m 724829 classes 663651 doubling 1
+LEDGER peak_fp 142.95 maxrss 143.58 fp_at_snapshot 142.95 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 39.55 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 6.59 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 79.08 live 79.08 count 1
+LEDGER small 0.00
+LEDGER other 17.73
+        0.99 real         0.94 user         0.04 sys
+           150568960  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                9861  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   2  voluntary context switches
+                  85  involuntary context switches
+         14377406236  instructions retired
+          3946263978  cycles elapsed
+           149897744  peak memory footprint
+roundtrip ok 6913769
+== webster policy 8 threads 4 n 41458703
+M1LEVEL wide 0 n 20729352 alphabet 256 m 6342213 classes 126714 own_free 8044926 spare 0 count_bytes 2048 bitmap_bytes 5182352
+M1TRYLS m 6342213 classes 126714 doubling 0
+M1LEVEL wide 1 n 6342213 alphabet 126714 m 2045771 classes 965430 own_free 2250671 spare 8044926 count_bytes 1013712 bitmap_bytes 1585568
+M1TRYLS m 2045771 classes 965430 doubling 0
+M1LEVEL wide 1 n 2045771 alphabet 965430 m 715554 classes 658081 own_free 614663 spare 8044926 count_bytes 7723440 bitmap_bytes 511456
+M1TRYLS m 715554 classes 658081 doubling 1
+M1LEVEL wide 0 n 20729351 alphabet 256 m 6379677 classes 128306 own_free 7969997 spare 0 count_bytes 2048 bitmap_bytes 5182352
+M1TRYLS m 6379677 classes 128306 doubling 0
+M1LEVEL wide 1 n 6379677 alphabet 128306 m 2074685 classes 961455 own_free 2230307 spare 7969997 count_bytes 1026448 bitmap_bytes 1594928
+M1TRYLS m 2074685 classes 961455 doubling 0
+M1LEVEL wide 1 n 2074685 alphabet 961455 m 724829 classes 663651 own_free 625027 spare 7969997 count_bytes 7691640 bitmap_bytes 518672
+M1TRYLS m 724829 classes 663651 doubling 1
+LEDGER peak_fp 150.88 maxrss 151.50 fp_at_snapshot 150.88 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 39.55 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 10.52 live 39.54 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 79.08 live 79.08 count 1
+LEDGER small 0.00
+LEDGER other 21.73
+        0.68 real         1.40 user         0.12 sys
+           158875648  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               10398  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+               13144  involuntary context switches
+         17773080902  instructions retired
+          5647993452  cycles elapsed
+           158204456  peak memory footprint
+roundtrip ok 6913769
+== real_devstral_vblk0.gguf policy 8 threads 1 n 40710944
+M1LEVEL wide 0 n 20355472 alphabet 256 m 6195434 classes 2449946 own_free 7964604 spare 0 count_bytes 2048 bitmap_bytes 5088880
+M1TRYLS m 6195434 classes 2449946 doubling 0
+M1LEVEL wide 1 n 6195434 alphabet 2449946 m 2026490 classes 1837881 own_free 2142454 spare 7964604 count_bytes 19599568 bitmap_bytes 1548864
+M1TRYLS m 2026490 classes 1837881 doubling 1
+M1LEVEL wide 0 n 20355472 alphabet 256 m 7036830 classes 2600868 own_free 6281812 spare 0 count_bytes 2048 bitmap_bytes 5088880
+M1TRYLS m 7036830 classes 2600868 doubling 0
+M1LEVEL wide 1 n 7036830 alphabet 2600868 m 2302939 classes 2302937 own_free 2430952 spare 6281812 count_bytes 20806944 bitmap_bytes 1759216
+M1TRYLS m 2302939 classes 2302937 doubling 1
+LEDGER peak_fp 187.78 maxrss 188.39 fp_at_snapshot 187.78 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 38.83 live 38.82 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 23.28 live 38.83 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 77.66 live 77.65 count 1
+LEDGER small 0.00
+LEDGER other 48.02
+        1.62 real         1.57 user         0.04 sys
+           197558272  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               12730  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   3  voluntary context switches
+                  99  involuntary context switches
+         24966366983  instructions retired
+          6337441213  cycles elapsed
+           196903464  peak memory footprint
+roundtrip ok 24412033
+== real_devstral_vblk0.gguf policy 8 threads 4 n 40710944
+M1LEVEL wide 0 n 20355472 alphabet 256 m 6195434 classes 2449946 own_free 7964604 spare 0 count_bytes 2048 bitmap_bytes 5088880
+M1TRYLS m 6195434 classes 2449946 doubling 0
+M1LEVEL wide 1 n 6195434 alphabet 2449946 m 2026490 classes 1837881 own_free 2142454 spare 7964604 count_bytes 19599568 bitmap_bytes 1548864
+M1TRYLS m 2026490 classes 1837881 doubling 1
+M1LEVEL wide 0 n 20355472 alphabet 256 m 7036830 classes 2600868 own_free 6281812 spare 0 count_bytes 2048 bitmap_bytes 5088880
+M1TRYLS m 7036830 classes 2600868 doubling 0
+M1LEVEL wide 1 n 7036830 alphabet 2600868 m 2302939 classes 2302937 own_free 2430952 spare 6281812 count_bytes 20806944 bitmap_bytes 1759216
+M1TRYLS m 2302939 classes 2302937 doubling 1
+LEDGER peak_fp 195.02 maxrss 195.62 fp_at_snapshot 195.02 at -model stages frame>model>
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:129 resident 38.83 live 38.82 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/kwrap_p4j.h:203 resident 26.62 live 38.83 count 1
+LEDGER site /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-2/research/native59/phase4j/frame.c:42 resident 77.66 live 77.65 count 1
+LEDGER small 0.00
+LEDGER other 51.91
+        0.98 real         2.15 user         0.14 sys
+           205144064  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               13222  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   1  voluntary context switches
+               18250  involuntary context switches
+         28348065125  instructions retired
+          8321176365  cycles elapsed
+           204489280  peak memory footprint
+roundtrip ok 24412033
+LEDGER RUN DONE

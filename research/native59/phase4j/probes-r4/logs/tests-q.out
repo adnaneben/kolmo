@@ -1,0 +1,23 @@
+PASS equiv
+PASS suite
+PASS ttest
+PASS heap
+PASS longrun
+PASS damage
+PASS cli
+PASS panel_builds ALL SAME: 180 cases (frames identical at threads 1 and 4 and in 3 other builds, decoded exactly) 180
+PASS model/test.sh
+tables: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+roundtrip: rc=0 PASS (33 ok lines, 0 FAIL lines)
+corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+seg-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-seg-segments: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-seeds: rc=0 PASS (1 ok lines, 0 FAIL lines)
+san-seg-corrupt: rc=0 PASS (33 ok lines, 0 FAIL lines)
+san-roundtrip: rc=0 PASS (33 ok lines, 0 FAIL lines)
+DONE q st=0

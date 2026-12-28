@@ -1,0 +1,20 @@
++ cc -std=c11 -O2 -I/private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/src /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/research/native59/phase4j/verify-r6-review/gen.c /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/research/native59/phase4j/frame.c /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/research/native59/phase4j/sort.c /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/research/native59/phase4j/inverse.c /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/research/native59/phase4j/model/pjm.c /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/gen
++ cc -std=c11 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DINV_COMPACT_MIN=65536 -Wno-unused-function -I/private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/src /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/research/native59/phase4j/verify-r6-review/fdec.c -DR6_COVER /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/fdec_r6
++ cc -std=c11 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DINV_COMPACT_MIN=65536 -Wno-unused-function -I/private/tmp/claude-501/s/022577916842/scratchpad/en/basetree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/src /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/research/native59/phase4j/verify-r6-review/fdec.c /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/fdec_base
++ rm -f '/private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/frames/f*.bin'
++ /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/gen /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/frames 20261225 20 3000 40000 300000 3600000
+gen: 144 seed frames, 2106 mutated frames in /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/frames
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/fdec_r6 /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/frames
++ p1=37098
++ p2=37099
++ r1=0
++ r2=0
++ wait 37098
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/fdec_base /private/tmp/claude-501/s/022577916842/scratchpad/en/r6rev/out/compact/frames
++ wait 37099
++ set +x
+fdec: 2250 files, heap failures 0, double releases 0, slow 0
+fdec: 2250 files, heap failures 0, double releases 0, slow 0
+PASS compact:     9000 decodes identical (r6 vs base); accepted 576
+modes agree
+fuzz compact rc=0

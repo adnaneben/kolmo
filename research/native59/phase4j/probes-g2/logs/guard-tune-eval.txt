@@ -1,0 +1,10 @@
+FS  diffgen:334                              keep    +0.41% laneL 1 keep 0 est   0.00% own64 0.890 b0 0.136 b1 0.523 b8 0.991 late 0.998 | dec1T,dec4T,decpk1T,decpk4T,enc1T,enc4T,
+FS  diffgen:341                              keep    +1.00% laneL 1 keep 0 est   1.51% own64 0.610 b0 0.992 b1 1.000 b8 0.195 late 0.226 | dec1T,dec4T,decpk1T,decpk4T,enc1T,enc4T,
+FK  my:logtmpl_44M                           split   +0.59% laneL 1 keep 1 est  12.01% own64 0.779 b0 0.307 b1 0.551 b8 0.304 late 0.843 | -
+FS  my:npyrev_38M                            keep   +11.20% laneL 1 keep 0 est   0.38% own64 0.771 b0 0.811 b1 0.736 b8 0.784 late 0.774 | bytes
+FS  my:xray1_34M                             keep   +82.00% laneL 1 keep 0 est   0.00% own64 0.431 b0 0.000 b1 0.000 b8 0.000 late 0.565 | bytes,dec1T,dec4T,enc1T,enc4T
+FK  own:rel_hubble_bgr_40M                   split   +0.00% laneL 1 keep 1 est   0.00% own64 0.812 b0 0.000 b1 0.711 b8 0.000 late 0.961 | -
+FS  own:unrel_wav_xml_36M                    keep    +0.19% laneL 1 keep 0 est   0.00% own64 0.832 b0 0.547 b1 0.891 b8 0.361 late 0.796 | dec1T,dec4T,decpk1T,decpk4T,enc1T,enc4T,
+FS  vgen:rel_fastq_seqonly_44M               keep    +6.54% laneL 1 keep 0 est   4.57% own64 0.466 b0 0.227 b1 0.330 b8 0.639 late 0.695 | bytes
+{'ok': 178, 'FS': 6, 'FK': 2}
+slowest ms: vgen:rel_log_json_48M 21.2 diffgen:354 19.7 vgen:edge_log_json_64M-1 19.2 own:same_webster_twice_60M 15.9 diffgen:356 15.8 my:logtmpl_44M 14.9

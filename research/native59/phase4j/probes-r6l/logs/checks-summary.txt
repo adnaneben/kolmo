@@ -1,0 +1,13 @@
+==> /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-4/research/native59/phase4j/probes-r6l/logs/check-keybuffer.log <==
+R6L PASS 393 checks
+
+==> /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-4/research/native59/phase4j/probes-r6l/logs/check-substring.log <==
+R6L PASS 393 checks
+
+==> /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-4/research/native59/phase4j/probes-r6l/logs/san-keybuffer.log <==
+R6L PASS 349 checks
+
+==> /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-4/research/native59/phase4j/probes-r6l/logs/san-substring.log <==
+R6L PASS 349 checks
+/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-4/research/native59/phase4j/probes-r6l/logs/san-keybuffer.log:0
+/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9f513b26-bba-4/research/native59/phase4j/probes-r6l/logs/san-substring.log:0

@@ -1,0 +1,24 @@
+## 1T decoder (ru_maxrss, KiB, min of 3 runs per cell)
+
+| pair | cells | change min..max | histogram (KiB: cells) | preset maxima p7..p12 |
+|---|---:|---|---|---|
+| p4j-r10m1 vs p4j-r10m1-r9 | 180 | -16..+48 | -16: 18, +0: 50, +16: 24, +32: 79, +48: 9 | +16 +48 +32 +32 +32 +32 |
+| p4j-r10m1-b0 vs p4j-r10m1-r9 | 180 | +0..+64 | +0: 18, +16: 50, +32: 28, +48: 74, +64: 10 | +48 +64 +32 +48 +48 +32 |
+| p4j-r10m1 vs p4j-r10m1-b0 | 180 | -32..+0 | -32: 10, -16: 157, +0: 13 | -32 -16 +0 -16 -16 +0 |
+
+- every cell of p4j-r10m1 at +16 KiB or more against p4j-r10m1-r9: SRR835775.fastq: p7 +48 p8 +32 p9 +32 p10 +32 p11 +32 p12 +32; akiyo_cif.y4m: p7 +32 p8 +32 p9 +32 p10 +32 p11 +48 p12 +32; corpus-grp3.bzip2.zip: p7 +16 p8 +16 p9 +16 p10 +16 p11 +16 p12 +16; exe__ooffice-x86: p7 +32 p8 +32 p9 +32 p10 +32 p11 +32 p12 +48; genomics__srr835775: p7 +32 p8 +32 p9 +32 p10 +32 p11 +32 p12 +32; img8__hubble: p7 +32 p8 +16 p9 +32 p10 +32 p11 +32 p12 +32; kv_small_1k.db: p9 +16; loghub_all.log: p7 +48 p8 +32 p9 +16 p10 +32 p11 +32 p12 +32; ooffice: p7 +32 p8 +32 p9 +32 p10 +32 p11 +48 p12 +32; owid_co2.db: p7 +32 p8 +32 p9 +32 p10 +16 p11 +32 p12 +32; owid_co2.uncompressed.feather: p7 +32 p8 +32 p9 +32 p10 +32 p11 +32 p12 +32; owid_energy.snappy_v2_nodict.parquet: p7 +32 p8 +16 p9 +32 p10 +32 p11 +32 p12 +32; p07_ectl_search_loupe@2x.giflib.gif: p7 +16 p8 +16 p9 +16 p10 +16 p11 +32 p12 +16; pdf_337e58bc_digital_govt_architecture_2022.12.cff: p7 +16 p8 +16; real_devstral_vblk0.gguf: p7 +32 p8 +16 p9 +32 p10 +32 p11 +32 p12 +32; sys_69071005_AppleGothic.ttf.ttf: p7 +32 p8 +32 p9 +32 p10 +32 p11 +32 p12 +32; tar__canterbury: p7 +32 p8 +32 p9 +32 p10 +32 p11 +32 p12 +48; users_noindex_16k.db: p7 +32 p8 +48 p9 +48 p10 +32 p11 +32 p12 +16; webster: p7 +16 p8 +48 p9 +32 p10 +32 p11 +32 p12 +32; weights__bf16-10mb: p7 +32 p8 +16 p9 +32 p10 +16 p11 +32 p12 +32; xml__silesia-xml-1m: p10 +16
+- every cell of p4j-r10m1 at +16 KiB or more against p4j-r10m1-b0: none
+- absolute preset maxima (MiB, max over files of the min over runs): p4j-r10m1-r9 160.94 121.22 161.52 161.94 162.91 161.94; p4j-r10m1-b0 160.98 121.28 161.55 161.98 162.95 161.97; p4j-r10m1 160.95 121.27 161.55 161.97 162.94 161.97
+
+## 1T encoder (ru_maxrss, KiB, min of 3 runs per cell)
+
+| pair | cells | change min..max | histogram (KiB: cells) | preset maxima p7..p12 |
+|---|---:|---|---|---|
+| p4j-r10m1 vs p4j-r10m1-r9 | 180 | -16..+48 | -16: 7, +0: 34, +16: 98, +32: 37, +48: 4 | +16 +32 +16 +16 +16 +16 |
+| p4j-r10m1-b0 vs p4j-r10m1-r9 | 180 | +0..+64 | +0: 1, +16: 27, +32: 112, +48: 34, +64: 6 | +32 +32 +32 +16 +32 +32 |
+| p4j-r10m1 vs p4j-r10m1-b0 | 180 | -48..+0 | -48: 2, -32: 25, -16: 144, +0: 9 | -16 +0 -16 +0 -16 -16 |
+
+- every cell of p4j-r10m1 at +16 KiB or more against p4j-r10m1-r9: SRR835775.fastq: p7 +16 p8 +16 p9 +16 p10 +16 p12 +16; akiyo_cif.y4m: p8 +16 p10 +16 p11 +16; audio__esc50-1-100032: p9 +32 p10 +32 p11 +32 p12 +32; code__flac-c-16k: p9 +16 p10 +16 p11 +16; container__kennedy-xls: p8 +16 p9 +16 p10 +16 p11 +16 p12 +32; corpus-grp3.bzip2.zip: p7 +16 p8 +32 p9 +16 p10 +32 p11 +32 p12 +32; csv__energy-130col-16k: p8 +16 p11 +32 p12 +16; exe__ooffice-x86: p8 +16 p9 +16 p10 +16 p11 +16 p12 +32; genomics__srr835775: p8 +16 p9 +32 p10 +16 p11 +16 p12 +16; img8__hubble: p7 +32 p8 +16 p9 +48 p10 +48 p11 +48 p12 +48; kv_small_1k.db: p8 +16 p9 +16 p10 +16 p11 +32; log__loghub-16k: p11 +16; log__loghub-1m: p8 +16 p10 +16 p12 +16; loghub_all.log: p8 +16 p9 +16 p10 +32 p11 +32 p12 +32; numeric__population-i64: p7 +16 p8 +32 p9 +32 p10 +32 p11 +16 p12 +32; ooffice: p8 +16 p9 +32 p10 +16 p11 +16 p12 +16; owid_co2.db: p7 +16 p8 +16 p9 +16 p10 +16 p11 +16 p12 +16; owid_co2.uncompressed.feather: p7 +32 p8 +32 p9 +32 p10 +32 p11 +16 p12 +32; owid_energy.snappy_v2_nodict.parquet: p7 +16 p8 +16 p9 +16 p10 +16 p11 +16 p12 +16; p07_ectl_search_loupe@2x.giflib.gif: p8 +16 p9 +16 p10 +16 p11 +32 p12 +16; pdf_337e58bc_digital_govt_architecture_2022.12.cff: p8 +16 p10 +16 p11 +32 p12 +16; pdf_4c38192a_hold_highway.7.ttf: p11 +16 p12 +16; real-brew-test.mp3: p8 +16 p9 +32 p10 +16 p11 +32 p12 +32; real_devstral_vblk0.gguf: p8 +32 p9 +32 p10 +32 p11 +32 p12 +32; sys_69071005_AppleGothic.ttf.ttf: p7 +16 p8 +16 p9 +16 p10 +16 p11 +16 p12 +16; tar__canterbury: p8 +16 p9 +16 p10 +16 p11 +16 p12 +16; users_noindex_16k.db: p8 +16 p9 +16 p10 +16 p11 +16 p12 +16; webster: p7 +16 p8 +16 p9 +16 p10 +16 p11 +16 p12 +16; weights__bf16-10mb: p7 +16 p8 +16 p9 +16 p10 +16 p11 +16 p12 +16; xml__silesia-xml-1m: p8 +16 p10 +16 p12 +16
+- every cell of p4j-r10m1 at +16 KiB or more against p4j-r10m1-b0: none
+- absolute preset maxima (MiB, max over files of the min over runs): p4j-r10m1-r9 214.88 142.22 214.89 214.89 214.89 214.89; p4j-r10m1-b0 214.91 142.25 214.92 214.91 214.92 214.92; p4j-r10m1 214.89 142.25 214.91 214.91 214.91 214.91
+

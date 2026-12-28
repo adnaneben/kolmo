@@ -1,0 +1,277 @@
+start 2026-12-26T18:21:05Z load 1.30 1.27 1.23
+img8__hubble 10 1 D1PJM n 2616016 z 1290648 ns 144841416
+img8__hubble 10 1 D1MODE n 2616016 mode 0
+img8__hubble 10 1 D1INV n 2616016 threads 1 hist 703875 prefix 250 links 1471542 walkrun 2133625 rank 4625 save 30458 place 75125 chains 0 inverse 4459750
+img8__hubble 10 1 D1 model 144841416
+img8__hubble 10 1 D1 hist 703875
+img8__hubble 10 1 D1 prefix 250
+img8__hubble 10 1 D1 links 1471542
+img8__hubble 10 1 D1 walkrun 2133625
+img8__hubble 10 1 D1 rank 4625
+img8__hubble 10 1 D1 save 30458
+img8__hubble 10 1 D1 place 75125
+img8__hubble 10 1 D1 chains 0
+img8__hubble 10 1 D1 inverse 4459750
+img8__hubble 10 2 D1PJM n 2616016 z 1290648 ns 112272000
+img8__hubble 10 2 D1MODE n 2616016 mode 0
+img8__hubble 10 2 D1INV n 2616016 threads 1 hist 689292 prefix 291 links 1445750 walkrun 2100333 rank 5458 save 34875 place 72167 chains 0 inverse 4366833
+img8__hubble 10 2 D1 model 112272000
+img8__hubble 10 2 D1 hist 689292
+img8__hubble 10 2 D1 prefix 291
+img8__hubble 10 2 D1 links 1445750
+img8__hubble 10 2 D1 walkrun 2100333
+img8__hubble 10 2 D1 rank 5458
+img8__hubble 10 2 D1 save 34875
+img8__hubble 10 2 D1 place 72167
+img8__hubble 10 2 D1 chains 0
+img8__hubble 10 2 D1 inverse 4366833
+img8__hubble 10 3 D1PJM n 2616016 z 1290648 ns 113053958
+img8__hubble 10 3 D1MODE n 2616016 mode 0
+img8__hubble 10 3 D1INV n 2616016 threads 1 hist 685042 prefix 375 links 1405000 walkrun 2021000 rank 4667 save 29500 place 64000 chains 0 inverse 4222541
+img8__hubble 10 3 D1 model 113053958
+img8__hubble 10 3 D1 hist 685042
+img8__hubble 10 3 D1 prefix 375
+img8__hubble 10 3 D1 links 1405000
+img8__hubble 10 3 D1 walkrun 2021000
+img8__hubble 10 3 D1 rank 4667
+img8__hubble 10 3 D1 save 29500
+img8__hubble 10 3 D1 place 64000
+img8__hubble 10 3 D1 chains 0
+img8__hubble 10 3 D1 inverse 4222541
+img8__hubble 10 4 D1PJM n 2616016 z 1290648 ns 113985500
+img8__hubble 10 4 D1MODE n 2616016 mode 0
+img8__hubble 10 4 D1INV n 2616016 threads 1 hist 690750 prefix 332 links 1466584 walkrun 2102083 rank 4917 save 30833 place 64959 chains 0 inverse 4380542
+img8__hubble 10 4 D1 model 113985500
+img8__hubble 10 4 D1 hist 690750
+img8__hubble 10 4 D1 prefix 332
+img8__hubble 10 4 D1 links 1466584
+img8__hubble 10 4 D1 walkrun 2102083
+img8__hubble 10 4 D1 rank 4917
+img8__hubble 10 4 D1 save 30833
+img8__hubble 10 4 D1 place 64959
+img8__hubble 10 4 D1 chains 0
+img8__hubble 10 4 D1 inverse 4380542
+img8__hubble 10 5 D1PJM n 2616016 z 1290648 ns 113709375
+img8__hubble 10 5 D1MODE n 2616016 mode 0
+img8__hubble 10 5 D1INV n 2616016 threads 1 hist 693083 prefix 292 links 1420125 walkrun 2020417 rank 4875 save 30750 place 64333 chains 0 inverse 4249667
+img8__hubble 10 5 D1 model 113709375
+img8__hubble 10 5 D1 hist 693083
+img8__hubble 10 5 D1 prefix 292
+img8__hubble 10 5 D1 links 1420125
+img8__hubble 10 5 D1 walkrun 2020417
+img8__hubble 10 5 D1 rank 4875
+img8__hubble 10 5 D1 save 30750
+img8__hubble 10 5 D1 place 64333
+img8__hubble 10 5 D1 chains 0
+img8__hubble 10 5 D1 inverse 4249667
+owid_energy.snappy_v2_nodict.parquet 10 1 D1PJM n 2963092 z 1985726 ns 164457000
+owid_energy.snappy_v2_nodict.parquet 10 1 D1MODE n 2963092 mode 0
+owid_energy.snappy_v2_nodict.parquet 10 1 D1INV n 2963092 threads 1 hist 848083 prefix 375 links 1646542 walkrun 2435000 rank 6041 save 35375 place 76459 chains 0 inverse 5067584
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 model 164457000
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 hist 848083
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 prefix 375
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 links 1646542
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 walkrun 2435000
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 rank 6041
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 save 35375
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 place 76459
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 chains 0
+owid_energy.snappy_v2_nodict.parquet 10 1 D1 inverse 5067584
+owid_energy.snappy_v2_nodict.parquet 10 2 D1PJM n 2963092 z 1985726 ns 165044750
+owid_energy.snappy_v2_nodict.parquet 10 2 D1MODE n 2963092 mode 0
+owid_energy.snappy_v2_nodict.parquet 10 2 D1INV n 2963092 threads 1 hist 859500 prefix 292 links 1640500 walkrun 2412791 rank 5250 save 35792 place 77042 chains 0 inverse 5047500
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 model 165044750
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 hist 859500
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 prefix 292
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 links 1640500
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 walkrun 2412791
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 rank 5250
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 save 35792
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 place 77042
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 chains 0
+owid_energy.snappy_v2_nodict.parquet 10 2 D1 inverse 5047500
+owid_energy.snappy_v2_nodict.parquet 10 3 D1PJM n 2963092 z 1985726 ns 164630667
+owid_energy.snappy_v2_nodict.parquet 10 3 D1MODE n 2963092 mode 0
+owid_energy.snappy_v2_nodict.parquet 10 3 D1INV n 2963092 threads 1 hist 829042 prefix 375 links 1605750 walkrun 2363417 rank 6083 save 35625 place 80000 chains 0 inverse 4938000
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 model 164630667
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 hist 829042
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 prefix 375
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 links 1605750
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 walkrun 2363417
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 rank 6083
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 save 35625
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 place 80000
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 chains 0
+owid_energy.snappy_v2_nodict.parquet 10 3 D1 inverse 4938000
+owid_energy.snappy_v2_nodict.parquet 10 4 D1PJM n 2963092 z 1985726 ns 163399750
+owid_energy.snappy_v2_nodict.parquet 10 4 D1MODE n 2963092 mode 0
+owid_energy.snappy_v2_nodict.parquet 10 4 D1INV n 2963092 threads 1 hist 848042 prefix 333 links 1666834 walkrun 2426083 rank 5833 save 34292 place 75250 chains 0 inverse 5073417
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 model 163399750
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 hist 848042
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 prefix 333
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 links 1666834
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 walkrun 2426083
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 rank 5833
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 save 34292
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 place 75250
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 chains 0
+owid_energy.snappy_v2_nodict.parquet 10 4 D1 inverse 5073417
+owid_energy.snappy_v2_nodict.parquet 10 5 D1PJM n 2963092 z 1985726 ns 164267041
+owid_energy.snappy_v2_nodict.parquet 10 5 D1MODE n 2963092 mode 0
+owid_energy.snappy_v2_nodict.parquet 10 5 D1INV n 2963092 threads 1 hist 870417 prefix 375 links 1654500 walkrun 2486458 rank 5667 save 36500 place 80041 chains 0 inverse 5152667
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 model 164267041
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 hist 870417
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 prefix 375
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 links 1654500
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 walkrun 2486458
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 rank 5667
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 save 36500
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 place 80041
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 chains 0
+owid_energy.snappy_v2_nodict.parquet 10 5 D1 inverse 5152667
+weights__bf16-10mb 10 1 D1PJM n 4194304 z 2796437 ns 234861250
+weights__bf16-10mb 10 1 D1MODE n 4194304 mode 0
+weights__bf16-10mb 10 1 D1INV n 4194304 threads 1 hist 1015041 prefix 375 links 2364542 walkrun 3401333 rank 4000 save 52459 place 130250 chains 0 inverse 6988500
+weights__bf16-10mb 10 1 D1 model 234861250
+weights__bf16-10mb 10 1 D1 hist 1015041
+weights__bf16-10mb 10 1 D1 prefix 375
+weights__bf16-10mb 10 1 D1 links 2364542
+weights__bf16-10mb 10 1 D1 walkrun 3401333
+weights__bf16-10mb 10 1 D1 rank 4000
+weights__bf16-10mb 10 1 D1 save 52459
+weights__bf16-10mb 10 1 D1 place 130250
+weights__bf16-10mb 10 1 D1 chains 0
+weights__bf16-10mb 10 1 D1 inverse 6988500
+weights__bf16-10mb 10 2 D1PJM n 4194304 z 2796437 ns 237450333
+weights__bf16-10mb 10 2 D1MODE n 4194304 mode 0
+weights__bf16-10mb 10 2 D1INV n 4194304 threads 1 hist 1033167 prefix 291 links 2323209 walkrun 3468750 rank 3958 save 52583 place 128292 chains 0 inverse 7029583
+weights__bf16-10mb 10 2 D1 model 237450333
+weights__bf16-10mb 10 2 D1 hist 1033167
+weights__bf16-10mb 10 2 D1 prefix 291
+weights__bf16-10mb 10 2 D1 links 2323209
+weights__bf16-10mb 10 2 D1 walkrun 3468750
+weights__bf16-10mb 10 2 D1 rank 3958
+weights__bf16-10mb 10 2 D1 save 52583
+weights__bf16-10mb 10 2 D1 place 128292
+weights__bf16-10mb 10 2 D1 chains 0
+weights__bf16-10mb 10 2 D1 inverse 7029583
+weights__bf16-10mb 10 3 D1PJM n 4194304 z 2796437 ns 236582583
+weights__bf16-10mb 10 3 D1MODE n 4194304 mode 0
+weights__bf16-10mb 10 3 D1INV n 4194304 threads 1 hist 1037750 prefix 375 links 2346125 walkrun 3567500 rank 4333 save 53708 place 134500 chains 0 inverse 7175834
+weights__bf16-10mb 10 3 D1 model 236582583
+weights__bf16-10mb 10 3 D1 hist 1037750
+weights__bf16-10mb 10 3 D1 prefix 375
+weights__bf16-10mb 10 3 D1 links 2346125
+weights__bf16-10mb 10 3 D1 walkrun 3567500
+weights__bf16-10mb 10 3 D1 rank 4333
+weights__bf16-10mb 10 3 D1 save 53708
+weights__bf16-10mb 10 3 D1 place 134500
+weights__bf16-10mb 10 3 D1 chains 0
+weights__bf16-10mb 10 3 D1 inverse 7175834
+weights__bf16-10mb 10 4 D1PJM n 4194304 z 2796437 ns 238078666
+weights__bf16-10mb 10 4 D1MODE n 4194304 mode 0
+weights__bf16-10mb 10 4 D1INV n 4194304 threads 1 hist 1001833 prefix 417 links 2340250 walkrun 3533333 rank 4000 save 53292 place 137375 chains 0 inverse 7114417
+weights__bf16-10mb 10 4 D1 model 238078666
+weights__bf16-10mb 10 4 D1 hist 1001833
+weights__bf16-10mb 10 4 D1 prefix 417
+weights__bf16-10mb 10 4 D1 links 2340250
+weights__bf16-10mb 10 4 D1 walkrun 3533333
+weights__bf16-10mb 10 4 D1 rank 4000
+weights__bf16-10mb 10 4 D1 save 53292
+weights__bf16-10mb 10 4 D1 place 137375
+weights__bf16-10mb 10 4 D1 chains 0
+weights__bf16-10mb 10 4 D1 inverse 7114417
+weights__bf16-10mb 10 5 D1PJM n 4194304 z 2796437 ns 237436125
+weights__bf16-10mb 10 5 D1MODE n 4194304 mode 0
+weights__bf16-10mb 10 5 D1INV n 4194304 threads 1 hist 1030875 prefix 291 links 2332500 walkrun 3415708 rank 3917 save 53917 place 132833 chains 0 inverse 6988833
+weights__bf16-10mb 10 5 D1 model 237436125
+weights__bf16-10mb 10 5 D1 hist 1030875
+weights__bf16-10mb 10 5 D1 prefix 291
+weights__bf16-10mb 10 5 D1 links 2332500
+weights__bf16-10mb 10 5 D1 walkrun 3415708
+weights__bf16-10mb 10 5 D1 rank 3917
+weights__bf16-10mb 10 5 D1 save 53917
+weights__bf16-10mb 10 5 D1 place 132833
+weights__bf16-10mb 10 5 D1 chains 0
+weights__bf16-10mb 10 5 D1 inverse 6988833
+real_devstral_vblk0.gguf 10 1 D1PJM n 20355472 z 10412427 ns 983025125
+real_devstral_vblk0.gguf 10 1 D1PJM n 20355472 z 13563315 ns 1227554125
+real_devstral_vblk0.gguf 10 1 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 1 D1INV n 20355472 threads 1 hist 6559125 prefix 333 links 11393459 walkrun 43028416 rank 4917 save 329750 place 1214917 chains 0 inverse 62571583
+real_devstral_vblk0.gguf 10 1 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 1 D1INV n 20355472 threads 1 hist 4256458 prefix 333 links 7409959 walkrun 47494875 rank 4917 save 316958 place 1166250 chains 0 inverse 60674292
+real_devstral_vblk0.gguf 10 1 D1 model 2210579250
+real_devstral_vblk0.gguf 10 1 D1 hist 10815583
+real_devstral_vblk0.gguf 10 1 D1 prefix 666
+real_devstral_vblk0.gguf 10 1 D1 links 18803418
+real_devstral_vblk0.gguf 10 1 D1 walkrun 90523291
+real_devstral_vblk0.gguf 10 1 D1 rank 9834
+real_devstral_vblk0.gguf 10 1 D1 save 646708
+real_devstral_vblk0.gguf 10 1 D1 place 2381167
+real_devstral_vblk0.gguf 10 1 D1 chains 0
+real_devstral_vblk0.gguf 10 1 D1 inverse 123245875
+real_devstral_vblk0.gguf 10 2 D1PJM n 20355472 z 10412427 ns 1007211667
+real_devstral_vblk0.gguf 10 2 D1PJM n 20355472 z 13563315 ns 1235207291
+real_devstral_vblk0.gguf 10 2 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 2 D1INV n 20355472 threads 1 hist 6594917 prefix 2374 links 11701167 walkrun 43844292 rank 5125 save 330125 place 1175083 chains 0 inverse 63705458
+real_devstral_vblk0.gguf 10 2 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 2 D1INV n 20355472 threads 1 hist 4004041 prefix 334 links 7408125 walkrun 55559542 rank 4833 save 314333 place 1141917 chains 0 inverse 68463625
+real_devstral_vblk0.gguf 10 2 D1 model 2242418958
+real_devstral_vblk0.gguf 10 2 D1 hist 10598958
+real_devstral_vblk0.gguf 10 2 D1 prefix 2708
+real_devstral_vblk0.gguf 10 2 D1 links 19109292
+real_devstral_vblk0.gguf 10 2 D1 walkrun 99403834
+real_devstral_vblk0.gguf 10 2 D1 rank 9958
+real_devstral_vblk0.gguf 10 2 D1 save 644458
+real_devstral_vblk0.gguf 10 2 D1 place 2317000
+real_devstral_vblk0.gguf 10 2 D1 chains 0
+real_devstral_vblk0.gguf 10 2 D1 inverse 132169083
+real_devstral_vblk0.gguf 10 3 D1PJM n 20355472 z 10412427 ns 980354750
+real_devstral_vblk0.gguf 10 3 D1PJM n 20355472 z 13563315 ns 1222816750
+real_devstral_vblk0.gguf 10 3 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 3 D1INV n 20355472 threads 1 hist 6442042 prefix 333 links 11075834 walkrun 41731875 rank 4833 save 327500 place 1184583 chains 0 inverse 60812208
+real_devstral_vblk0.gguf 10 3 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 3 D1INV n 20355472 threads 1 hist 4047958 prefix 458 links 7274709 walkrun 47600500 rank 5042 save 318875 place 1138833 chains 0 inverse 60423667
+real_devstral_vblk0.gguf 10 3 D1 model 2203171500
+real_devstral_vblk0.gguf 10 3 D1 hist 10490000
+real_devstral_vblk0.gguf 10 3 D1 prefix 791
+real_devstral_vblk0.gguf 10 3 D1 links 18350543
+real_devstral_vblk0.gguf 10 3 D1 walkrun 89332375
+real_devstral_vblk0.gguf 10 3 D1 rank 9875
+real_devstral_vblk0.gguf 10 3 D1 save 646375
+real_devstral_vblk0.gguf 10 3 D1 place 2323416
+real_devstral_vblk0.gguf 10 3 D1 chains 0
+real_devstral_vblk0.gguf 10 3 D1 inverse 121235875
+real_devstral_vblk0.gguf 10 4 D1PJM n 20355472 z 10412427 ns 982999209
+real_devstral_vblk0.gguf 10 4 D1PJM n 20355472 z 13563315 ns 1226480375
+real_devstral_vblk0.gguf 10 4 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 4 D1INV n 20355472 threads 1 hist 6456542 prefix 333 links 11344750 walkrun 42000291 rank 5167 save 330167 place 1189250 chains 0 inverse 61364917
+real_devstral_vblk0.gguf 10 4 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 4 D1INV n 20355472 threads 1 hist 4079042 prefix 292 links 7410416 walkrun 47295458 rank 4917 save 317542 place 1146250 chains 0 inverse 60276625
+real_devstral_vblk0.gguf 10 4 D1 model 2209479584
+real_devstral_vblk0.gguf 10 4 D1 hist 10535584
+real_devstral_vblk0.gguf 10 4 D1 prefix 625
+real_devstral_vblk0.gguf 10 4 D1 links 18755166
+real_devstral_vblk0.gguf 10 4 D1 walkrun 89295749
+real_devstral_vblk0.gguf 10 4 D1 rank 10084
+real_devstral_vblk0.gguf 10 4 D1 save 647709
+real_devstral_vblk0.gguf 10 4 D1 place 2335500
+real_devstral_vblk0.gguf 10 4 D1 chains 0
+real_devstral_vblk0.gguf 10 4 D1 inverse 121641542
+real_devstral_vblk0.gguf 10 5 D1PJM n 20355472 z 10412427 ns 988030958
+real_devstral_vblk0.gguf 10 5 D1PJM n 20355472 z 13563315 ns 1226213042
+real_devstral_vblk0.gguf 10 5 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 5 D1INV n 20355472 threads 1 hist 7007833 prefix 2126 links 11859541 walkrun 44240333 rank 4959 save 329125 place 1187708 chains 0 inverse 64680166
+real_devstral_vblk0.gguf 10 5 D1MODE n 20355472 mode 1
+real_devstral_vblk0.gguf 10 5 D1INV n 20355472 threads 1 hist 4303875 prefix 375 links 7397084 walkrun 49616750 rank 5083 save 328750 place 1170209 chains 0 inverse 62844667
+real_devstral_vblk0.gguf 10 5 D1 model 2214244000
+real_devstral_vblk0.gguf 10 5 D1 hist 11311708
+real_devstral_vblk0.gguf 10 5 D1 prefix 2501
+real_devstral_vblk0.gguf 10 5 D1 links 19256625
+real_devstral_vblk0.gguf 10 5 D1 walkrun 93857083
+real_devstral_vblk0.gguf 10 5 D1 rank 10042
+real_devstral_vblk0.gguf 10 5 D1 save 657875
+real_devstral_vblk0.gguf 10 5 D1 place 2357917
+real_devstral_vblk0.gguf 10 5 D1 chains 0
+real_devstral_vblk0.gguf 10 5 D1 inverse 127524833
+end 2026-12-26T18:21:23Z load 1.29 1.27 1.23

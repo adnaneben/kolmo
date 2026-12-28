@@ -1,0 +1,5 @@
+start 2026-12-25T22:18:10Z load 1.44 2.66 4.83: sh -c sh '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bcaf0e72-d10-1/research/native59/phase4j/probes-r6/textcmp.sh' '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bcaf0e72-d10-1/build/p4j/p4j-r7c' '/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r7c'; shasum -a 256 '/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bcaf0e72-d10-1/build/p4j/p4j-r7c' '/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r7c'
+TEXT IDENTICAL: /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bcaf0e72-d10-1/build/p4j/p4j-r7c /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r7c
+3958cae321967c95ed323c5749a168554660bd9f557f227b155edaa3e99b445f  /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bcaf0e72-d10-1/build/p4j/p4j-r7c
+3958cae321967c95ed323c5749a168554660bd9f557f227b155edaa3e99b445f  /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r7c
+rc=0 end 2026-12-25T22:18:10Z load 1.44 2.66 4.83

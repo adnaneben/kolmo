@@ -1,0 +1,49 @@
+== peaks-d-T1
+p4j-dc vs p4j-r7c cells 180 rss KiB min/max -144 192 fp KiB min/max -128 192 rss>=+16KiB: 161
+   p7 preset max rss 164800 -> 164816 KiB (+16)
+   p8 preset max rss 124320 -> 124336 KiB (+16)
+   p9 preset max rss 165392 -> 165408 KiB (+16)
+   p10 preset max rss 165840 -> 165856 KiB (+16)
+   p11 preset max rss 166848 -> 166864 KiB (+16)
+   p12 preset max rss 165840 -> 165856 KiB (+16)
+footprint preset maxima (KiB):
+  p4j-dc p7 164224 p8 123680 p9 164752 p10 165200 p11 166192 p12 165184
+  p4j-r7c p7 164224 p8 123648 p9 164752 p10 165168 p11 166192 p12 165168
+== peaks-d-T4
+p4j-dc vs p4j-r7c cells 180 rss KiB min/max -128 640 fp KiB min/max -112 640 rss>=+16KiB: 126
+   p7 preset max rss 165440 -> 165440 KiB (+0)
+   p8 preset max rss 127024 -> 127088 KiB (+64)
+   p9 preset max rss 167616 -> 167648 KiB (+32)
+   p10 preset max rss 169280 -> 169280 KiB (+0)
+   p11 preset max rss 173360 -> 173360 KiB (+0)
+   p12 preset max rss 169296 -> 169344 KiB (+48)
+footprint preset maxima (KiB):
+  p4j-dc p7 164880 p8 126480 p9 167040 p10 168688 p11 172752 p12 168752
+  p4j-r7c p7 164880 p8 126432 p9 167008 p10 168688 p11 172752 p12 168704
+== peaks-aa-T1
+p4j-dc vs p4j-r7c cells 60 rss KiB min/max 0 176 fp KiB min/max -1 176 rss>=+16KiB: 56
+   p8 preset max rss 124160 -> 124336 KiB (+176)
+   p10 preset max rss 165840 -> 165856 KiB (+16)
+p4j-dc-aa vs p4j-r7c cells 60 rss KiB min/max 0 176 fp KiB min/max -1 176 rss>=+16KiB: 57
+   p8 preset max rss 124160 -> 124336 KiB (+176)
+   p10 preset max rss 165840 -> 165856 KiB (+16)
+p4j-r7c-aa vs p4j-r7c cells 60 rss KiB min/max -32 16 fp KiB min/max -17 144 rss>=+16KiB: 4
+   p8 preset max rss 124160 -> 124160 KiB (+0)
+   p10 preset max rss 165840 -> 165840 KiB (+0)
+footprint preset maxima (KiB):
+  p4j-dc p8 123664 p10 165200
+  p4j-dc-aa p8 123664 p10 165184
+  p4j-r7c p8 123488 p10 165168
+  p4j-r7c-aa p8 123504 p10 165168
+== peaks-art-T1
+cli_base vs p4j-r7c cells 30 rss KiB min/max -176 32 fp KiB min/max -1 32 rss>=+16KiB: 27
+   p8 preset max rss 124320 -> 124336 KiB (+16)
+p4j-dc vs p4j-r7c cells 30 rss KiB min/max 0 32 fp KiB min/max -1 32 rss>=+16KiB: 28
+   p8 preset max rss 124320 -> 124336 KiB (+16)
+r7c-copy vs p4j-r7c cells 30 rss KiB min/max -16 16 fp KiB min/max -17 16 rss>=+16KiB: 1
+   p8 preset max rss 124320 -> 124320 KiB (+0)
+footprint preset maxima (KiB):
+  cli_base p8 123680
+  p4j-dc p8 123664
+  p4j-r7c p8 123648
+  r7c-copy p8 123648

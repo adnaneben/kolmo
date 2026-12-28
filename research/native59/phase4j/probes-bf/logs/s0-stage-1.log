@@ -1,0 +1,32 @@
+# round 1 load 4.03 3.48 2.86
+# round 2 load 4.97 3.79 3.01
+# round 3 load 6.23 4.28 3.23
+file                   arm            findL   findS    indL    indS      L0    sort
+owid_co2.db            stage_base      1.40    2.84    1.46    2.01   10.53   15.31
+owid_co2.db            stage_aa        1.26    2.87    1.22    2.05   10.22   14.96
+owid_co2.db            stage_nc        1.38    2.92    1.39    2.01   10.35   14.67
+owid_co2.db            stage_bf        1.57    2.95    1.44    2.15   10.68   14.83
+sys_69071005_AppleGoth stage_base      1.40    2.21    1.55    2.00   10.27   17.50
+sys_69071005_AppleGoth stage_aa        1.38    2.27    1.46    2.02   10.43   17.42
+sys_69071005_AppleGoth stage_nc        1.47    2.51    1.50    1.98   10.63   17.96
+sys_69071005_AppleGoth stage_bf        1.23    2.25    1.30    1.84    9.25   15.74
+SRR835775.fastq        stage_base      1.76    2.70    2.19    2.82   12.17   17.69
+SRR835775.fastq        stage_aa        1.87    2.64    2.10    2.77   12.28   17.87
+SRR835775.fastq        stage_nc        1.95    2.70    2.15    2.75   12.16   17.37
+SRR835775.fastq        stage_bf        1.69    2.64    2.03    2.57   11.71   16.76
+akiyo_cif.y4m          stage_base      1.60    2.35    1.70    2.33    9.94   13.35
+akiyo_cif.y4m          stage_aa        1.62    2.55    1.70    2.35   10.26   13.72
+akiyo_cif.y4m          stage_nc        1.44    2.31    1.80    2.11    9.48   12.57
+akiyo_cif.y4m          stage_bf        1.52    2.29    1.97    2.40   10.28   13.64
+webster                stage_base      2.04    2.89    1.95    2.59   13.01   20.17
+webster                stage_aa        2.10    2.90    2.01    2.57   13.04   20.13
+webster                stage_nc        1.74    2.61    1.66    2.17   11.42   17.86
+webster                stage_bf        2.20    2.87    2.01    2.48   13.13   20.37
+real_devstral_vblk0.gg stage_base      1.90    2.84    1.94    2.65   12.90   22.21
+real_devstral_vblk0.gg stage_aa        2.07    3.02    1.95    2.75   13.51   22.88
+real_devstral_vblk0.gg stage_nc        1.72    2.64    1.83    2.39   11.71   19.72
+real_devstral_vblk0.gg stage_bf        2.00    3.03    2.12    2.65   13.34   22.50
+MEAN                   stage_base      1.68    2.64    1.80    2.40   11.47   17.71
+MEAN                   stage_aa        1.72    2.71    1.74    2.42   11.62   17.83
+MEAN                   stage_nc        1.62    2.61    1.72    2.23   10.96   16.69
+MEAN                   stage_bf        1.70    2.67    1.81    2.35   11.40   17.31

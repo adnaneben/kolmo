@@ -1,0 +1,51 @@
+diff --git a/research/native59/phase4j/sort.c b/research/native59/phase4j/sort.c
+index 6fdf2787..8193e621 100644
+--- a/research/native59/phase4j/sort.c
++++ b/research/native59/phase4j/sort.c
+@@ -390,6 +390,9 @@ INLINE int predflag(const Level *s,int p,int x,const int wide,const int sweep_sm
+  * argument), and one test for the primary slot (well predicted). The copies at segment starts cost no test per slot
+  * (see the loop). The tables are BF_WAYS KiB on the stack (2 KiB). Everything else is induce()'s emit loop, statement for statement: the same insertions in the
+  * same order, the same column bytes and rows. */
++#ifndef BF_RCUR
++#define BF_RCUR 0   /* lane BF (b) probe switch: 0 in every build of the codec */
++#endif
+ #ifndef BF_WAYS
+ #define BF_WAYS 2   /* tables used in turn; a power of two. probes-bf measured 1, 2 and 4 (lanes/BF.md step 0): 2 is kept */
+ #endif
+@@ -414,6 +417,9 @@ INLINE void bf_emit_counted(Level *s,int32_t *order) {
+      * copies are left. */
+     int jt=k>=1?(int)bf_lo(n,K,k)-2:-1;
+     int j=n-1;
++#if BF_RCUR
++    int xc=-1,cc=0;
++#endif
+     for(;;) {
+         for(;j>jt;j--) {
+             int a=j-D>=0?j-D:0;
+@@ -421,7 +427,16 @@ INLINE void bf_emit_counted(Level *s,int32_t *order) {
+             __builtin_prefetch(&s->bytes[clamp0(pa)]);
+             int v=order[j];
+             int q=v&~FLAG,x=s->bytes[clamp0(q-1)];
++#if BF_RCUR
++            /* PROBE ONLY (lane BF (b), measured and dropped: see lanes/BF.md): the cursor of the bucket inserted into
++             * last stays in a register while the insertions stay in that bucket */
++            if((v&FLAG) && q>0) {
++                if(x!=xc) { if(xc>=0) cur[xc]=cc; xc=x; cc=cur[x]; }
++                prefetch_w(order,cc-H_PW); order[--cc]=(q-1)|predflag(s,q-1,x,0,1);
++            }
++#else
+             if((v&FLAG) && q>0) { prefetch_w(order,cur[x]-H_PW); order[--cur[x]]=(q-1)|predflag(s,q-1,x,0,1); }
++#endif
+             cb[j]=(uint8_t)x;
+             if(q>=0 && divides(col,(uint32_t)q)) col->rows[(uint32_t)q/col->step]=j+1;
+             /* the primary slot: not in the column; later indices sit one slot lower (a pending stop slot jt < j too) */
+@@ -434,6 +449,9 @@ INLINE void bf_emit_counted(Level *s,int32_t *order) {
+         k--;
+         jt=k>=1?(int)bf_lo(n,K,k)-2-sh:-1;
+     }
++#if BF_RCUR
++    if(xc>=0) cur[xc]=cc;
++#endif
+     /* xp = c[1] now; c[0] = T[n-1]; h(1) and the head at 0 (segment 0) */
+     int c0=s->bytes[n-1];
+     t[0][xp]+=xp!=c0;

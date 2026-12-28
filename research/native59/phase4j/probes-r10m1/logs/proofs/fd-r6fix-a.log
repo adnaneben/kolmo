@@ -1,0 +1,3 @@
+start 2026-12-28T07:17:08Z load { 1.46 1.66 1.86 }: env NEW=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r10m1 BASE=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r10 TMP=/private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/fd6a ENC=1 4 DEC=1 4 JOBS=1 python3 -I /private/tmp/claude-501/s/022577916842/scratchpad/r8/vf/research/native59/phase4j/verify-r7f/fdiff7.py /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9dd71bd3-529-1/research/native59/phase4j/probes-r10m1/logs/proofs/fd-r6fix-a.tsv r6fix:tune r6fix:held
+FDIFF7 DONE 260 inputs
+rc=0 end 2026-12-28T09:30:09Z load { 7.87 7.37 8.48 }

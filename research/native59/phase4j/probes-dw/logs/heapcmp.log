@@ -1,0 +1,11 @@
+b4_inverse_heap(n,1), n = 1..134217728: new above old at 0 sizes (worst +0 at n=0); smallest saving 61920
+mw_size(n,count).bytes above b4_inverse_heap(n,1): 0 cases
+pjm_state_bytes + sizeof(PjmLinks) = 2623104; smallest fusable m: new 2097152, old 2097152
+n=2097152 heap new 670772 old 746276 (-75504)
+n=4194304 heap new 674740 old 748308 (-73568)
+n=8388608 heap new 682676 old 752372 (-69696)
+n=16777216 heap new 698564 old 760500 (-61936)
+n=33554432 heap new 795876 old 907828 (-111952)
+n=67108864 heap new 990500 old 1202484 (-211984)
+n=134217728 heap new 1379748 old 1791796 (-412048)
+b4_inverse_heap(n,T), T = 2..17: 55376 cases, 0 differ

@@ -1,0 +1,85 @@
+failures: none
+
+## ALL (files every listed codec round-trips): 30 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite         78043555   3.452      92.6      74.4     354.3     274.6      234      167
+p4j-w-lite          78043555   3.452      90.5      74.1     352.2     271.8      234      167
+p4j-r5-s2-lite      78043555   3.452      90.4      74.0     352.3     271.9      234      167
+p4j-sf-lite-aa-r5    78043555   3.452      92.6      74.5     354.4     274.6      234      167
+
+## archive: 2 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite           552018   7.021      85.3      60.6     369.0     242.6       17       16
+p4j-w-lite            552018   7.021      82.7      60.2     368.7     242.6       17       16
+p4j-r5-s2-lite        552018   7.021      83.0      60.1     367.3     242.7       17       16
+p4j-sf-lite-aa-r5      552018   7.021      84.7      60.5     369.2     242.6       17       16
+
+## binary: 2 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite          4432030   2.334     121.6     108.1     486.3     415.9       40       34
+p4j-w-lite           4432030   2.334     117.0     108.0     484.2     415.9       40       34
+p4j-r5-s2-lite       4432030   2.334     117.8     107.8     485.8     415.9       40       34
+p4j-sf-lite-aa-r5     4432030   2.334     121.6     108.0     486.2     415.9       40       34
+
+## db: 3 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite          4818940   5.450      79.5      59.5     323.7     219.6      108       87
+p4j-w-lite           4818940   5.450      78.5      59.1     321.5     214.1      108       87
+p4j-r5-s2-lite       4818940   5.450      78.4      59.6     321.0     214.3      108       87
+p4j-sf-lite-aa-r5     4818940   5.450      80.3      59.3     324.3     219.5      108       87
+
+## fonts: 3 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite          4282503   3.604     113.9      78.1     441.3     262.5      104       79
+p4j-w-lite           4282503   3.604     110.8      77.9     438.5     262.4      104       79
+p4j-r5-s2-lite       4282503   3.604     110.4      77.7     437.8     262.4      104       79
+p4j-sf-lite-aa-r5     4282503   3.604     113.7      78.1     441.4     262.5      104       79
+
+## genomics: 2 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite          5712962   4.739      88.7      68.6     333.7     251.9      117       95
+p4j-w-lite           5712962   4.739      85.4      68.5     330.2     245.2      117       95
+p4j-r5-s2-lite       5712962   4.739      85.5      68.3     330.0     245.3      117       95
+p4j-sf-lite-aa-r5     5712962   4.739      88.8      68.6     333.9     252.0      117       95
+
+## image: 3 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite         10353395   1.126      40.0      30.7     148.2     118.3       20       18
+p4j-w-lite          10353395   1.126      39.1      30.7     147.1     118.3       20       18
+p4j-r5-s2-lite      10353395   1.126      39.4      30.6     147.4     118.3       20       18
+p4j-sf-lite-aa-r5    10353395   1.126      40.0      30.9     148.0     118.3       20       18
+
+## logs: 3 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite           478352  11.547      62.6      34.9     251.4     125.6       19       16
+p4j-w-lite            478352  11.547      61.3      35.1     250.6     121.8       19       16
+p4j-r5-s2-lite        478352  11.547      61.6      35.0     249.5     121.8       19       16
+p4j-sf-lite-aa-r5      478352  11.547      62.4      35.2     251.6     125.6       19       16
+
+## media: 3 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite          8719052   5.283      69.6      60.3     268.0     223.5      194      155
+p4j-w-lite           8719052   5.283      67.2      60.2     265.4     218.4      194      155
+p4j-r5-s2-lite       8719052   5.283      67.2      60.0     266.1     218.5      194      155
+p4j-sf-lite-aa-r5     8719052   5.283      69.4      60.3     268.0     223.5      194      155
+
+## tabular: 3 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite          4602880   7.728      47.8      38.0     192.7     142.8       95       79
+p4j-w-lite           4602880   7.728      47.0      37.3     191.5     138.1       95       79
+p4j-r5-s2-lite       4602880   7.728      46.9      37.2     191.6     138.1       95       79
+p4j-sf-lite-aa-r5     4602880   7.728      47.7      37.9     192.7     142.8       95       79
+
+## text: 3 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite          6784360   6.268     105.8      64.1     344.8     192.5      234      167
+p4j-w-lite           6784360   6.268     103.2      64.0     344.6     192.5      234      167
+p4j-r5-s2-lite       6784360   6.268     102.3      64.0     342.8     192.5      234      167
+p4j-sf-lite-aa-r5     6784360   6.268     105.6      64.4     344.7     192.5      234      167
+
+## weights: 3 files
+codec              out bytes   ratio enc cyc/B dec cyc/B   enc i/B   dec i/B   encMiB   decMiB
+p4j-sf-lite         27307063   1.650     152.8     147.9     613.9     587.0      195      142
+p4j-w-lite          27307063   1.650     151.2     147.2     610.2     587.1      196      142
+p4j-r5-s2-lite      27307063   1.650     151.4     146.7     612.1     587.2      195      142
+p4j-sf-lite-aa-r5    27307063   1.650     153.0     147.9     614.1     587.0      195      142

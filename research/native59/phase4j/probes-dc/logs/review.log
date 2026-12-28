@@ -1,0 +1,12 @@
+start 2026-12-26T07:59:36Z load { 1.37 1.68 2.14 }
+guard rc=0
+sa rc=0
+sabig rc=0
+ring rc=0
+fuzz ts rc=0 modes agree
+fuzz lanes rc=0 modes agree
+fuzz compact rc=0 modes agree
+fuzz default rc=0 modes agree
+fuzz big rc=0 modes agree
+rc=0
+end 2026-12-26T08:09:02Z

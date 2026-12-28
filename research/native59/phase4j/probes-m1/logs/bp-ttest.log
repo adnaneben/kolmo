@@ -1,0 +1,22 @@
+start ttest 2026-12-24T18:01:27Z load 20.38 26.91 32.34
+fixture,bytes,threads,checks,result
+exhaustive_binary,0-15,all,65535,pass
+fixture,bytes,threads,checks,result
+ramp2,16777215,2,2,pass
+ramp2,16777215,1,2,pass
+ramp2,16777215,4,2,pass
+ramp7,16777216,4,2,pass
+ramp7,16777216,1,2,pass
+ramp7,16777216,4,2,pass
+ramp3,16777217,8,2,pass
+ramp3,16777217,1,2,pass
+ramp3,16777217,4,2,pass
+ramp1,16777217,10,2,pass
+ramp1,16777217,1,2,pass
+ramp1,16777217,4,2,pass
+ramp256,134217728,16,2,pass
+ramp256,134217728,1,2,pass
+ramp256,134217728,4,2,pass
+transform_big: all pass
+phase4j build.sh: ttest done
+rc=0 end 2026-12-24T18:01:47Z

@@ -1,0 +1,6 @@
+webster                              int-levels classify+recount old 0.47 new 0.30 ns/B | whole sort old 16.37 new 16.30 ns/B | load 1.6
+akiyo_cif.y4m                        int-levels classify+recount old 0.31 new 0.21 ns/B | whole sort old 11.36 new 11.54 ns/B | load 1.7
+real_devstral_vblk0.gguf             int-levels classify+recount old 0.99 new 0.74 ns/B | whole sort old 18.07 new 17.60 ns/B | load 1.7
+SRR835775.fastq                      int-levels classify+recount old 0.47 new 0.37 ns/B | whole sort old 14.30 new 14.26 ns/B | load 1.7
+owid_co2.db                          int-levels classify+recount old 0.51 new 0.43 ns/B | whole sort old 12.25 new 12.12 ns/B | load 1.7
+sys_69071005_AppleGothic.ttf.ttf     int-levels classify+recount old 0.59 new 0.39 ns/B | whole sort old 14.64 new 14.47 ns/B | load 1.7

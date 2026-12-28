@@ -1,0 +1,27 @@
+start 2026-12-26T02:07:05Z load 23.64 17.64 12.88: env OUT=/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/r7review sh /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j/verify-r7-review/fuzz.sh /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/basetree/research/native59/phase4j ts
++ for t in r7 base
++ T=/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j
++ '[' r7 = base ']'
++ cc -std=c11 -O2 -DP4J_TEST_SCALE -I/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j/verify-r7-review/gen.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j/frame.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j/sort.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j/inverse.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j/model/pjm.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/r7review/gen_r7
++ for t in r7 base
++ T=/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j
++ '[' base = base ']'
++ T=/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/basetree/research/native59/phase4j
++ cc -std=c11 -O2 -DP4J_TEST_SCALE -I/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/basetree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j/verify-r7-review/gen.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/basetree/research/native59/phase4j/frame.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/basetree/research/native59/phase4j/sort.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/basetree/research/native59/phase4j/inverse.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/basetree/research/native59/phase4j/model/pjm.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/r7review/gen_base
++ cc -std=c11 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DP4J_TEST_SCALE -Wno-unused-function -I/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j/verify-r7-review/fdec.c -DR6_COVER -DR7_COVER /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/r7review/fdec_r7
++ cc -std=c11 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -DP4J_TEST_SCALE -Wno-unused-function -I/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/basetree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/research/native59/phase4j/verify-r7-review/fdec.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src/algo/krans.c /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/mytree/src/algo/par.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/r7review/fdec_base
++ set +x
+gen: 192 seed frames, 0 mutated frames in /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/r7review/enc_base1
+gen: 192 seed frames, 0 mutated frames in /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/r7review/enc_r7_1
+encoder: r7 at 1 threads vs base at 1: 192 seed frames compared
+gen: 192 seed frames, 0 mutated frames in /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/r7review/enc_r7_4
+encoder: r7 at 4 threads vs base at 1: 192 seed frames compared
+gen: 192 seed frames, 3360 mutated frames in /private/tmp/claude-501/s/022577916842/scratchpad/il/proofs/r7review/frames
+fdec: coverage: blocks with a PJM coder 3319, fused at decode_chain (held 0) 3319, fused at j_links_pass (held z) 3319
+fdec: walk coverage: one-thread columns at mask_walk() 2787 (of 2 MiB or more 0), accepted 2396, refused 391
+fdec: walk link modes 0 plain 0, 1 plain above 2^24 0, 2 wide 0, 3 compact 2787, 4 lf 0
+fdec: 3552 files, heap failures 0, double releases 0, slow 0
+fdec: 3552 files, heap failures 0, double releases 0, slow 0
+PASS ts: 14208 decodes identical (r7 vs base) on 3552 frames; accepted 768
+modes agree
+rc=0 end 2026-12-26T02:10:30Z load 32.80 23.69 16.36

@@ -1,0 +1,25 @@
+same four34 policy=7 threads=1 7112881 v1 B=17825792 COLUMN/runs:17825792,COLUMN/runs:17825792
+same four34 policy=7 threads=2 7112881 v1 B=17825792 COLUMN/runs:17825792,COLUMN/runs:17825792
+same four34 policy=7 threads=3 7112881 v1 B=17825792 COLUMN/runs:17825792,COLUMN/runs:17825792
+same four34 policy=7 threads=4 7112881 v1 B=17825792 COLUMN/runs:17825792,COLUMN/runs:17825792
+same four34 policy=7 threads=5 7112881 v1 B=17825792 COLUMN/runs:17825792,COLUMN/runs:17825792
+same four34 policy=7 threads=8 7112881 v1 B=17825792 COLUMN/runs:17825792,COLUMN/runs:17825792
+same four34 policy=9 threads=1 6531522 v5 B=17825792 COLUMN/c2/K4:17825792,COLUMN/c2/K4:17825792
+same four34 policy=9 threads=2 6531522 v5 B=17825792 COLUMN/c2/K4:17825792,COLUMN/c2/K4:17825792
+same four34 policy=9 threads=3 6531522 v5 B=17825792 COLUMN/c2/K4:17825792,COLUMN/c2/K4:17825792
+same four34 policy=9 threads=4 6531522 v5 B=17825792 COLUMN/c2/K4:17825792,COLUMN/c2/K4:17825792
+same four34 policy=9 threads=5 6531522 v5 B=17825792 COLUMN/c2/K4:17825792,COLUMN/c2/K4:17825792
+same four34 policy=9 threads=8 6531522 v5 B=17825792 COLUMN/c2/K4:17825792,COLUMN/c2/K4:17825792
+same webster policy=7 threads=1 6991946 v1 B=41458703 COLUMN/runs:41458703
+same webster policy=7 threads=2 6991946 v1 B=41458703 COLUMN/runs:41458703
+same webster policy=7 threads=3 6991946 v1 B=41458703 COLUMN/runs:41458703
+same webster policy=7 threads=4 6991946 v1 B=41458703 COLUMN/runs:41458703
+same webster policy=7 threads=5 6991946 v1 B=41458703 COLUMN/runs:41458703
+same webster policy=7 threads=8 6991946 v1 B=41458703 COLUMN/runs:41458703
+same webster policy=9 threads=1 6589204 v5 B=41458703 COLUMN/c2/K8:41458703
+same webster policy=9 threads=2 6589204 v5 B=41458703 COLUMN/c2/K8:41458703
+same webster policy=9 threads=3 6589204 v5 B=41458703 COLUMN/c2/K8:41458703
+same webster policy=9 threads=4 6589204 v5 B=41458703 COLUMN/c2/K8:41458703
+same webster policy=9 threads=5 6589204 v5 B=41458703 COLUMN/c2/K8:41458703
+same webster policy=9 threads=8 6589204 v5 B=41458703 COLUMN/c2/K8:41458703
+crcthreads: 24 cases, 0 bad

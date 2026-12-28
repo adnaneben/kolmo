@@ -1,0 +1,160 @@
+--- a/research/native59/phase4j/sort.c
++++ b/research/native59/phase4j/sort.c
+@@ -295,6 +295,116 @@
+     if(wide) __builtin_prefetch(&s->ids[q]); else __builtin_prefetch(&s->bytes[q]);
+ }
+ /* ====================================================================================================================
++ * CLAUDE 2026-12-24 (lane V) V2: signature naming at the byte level (one thread: name_sig(); a team: pname()).
++ *
++ * The naming loop visits the boundaries in sorted order and asks whether each LMS substring equals the previous one;
++ * for that it read 8 bytes of the text at the boundary, a random access into the block (lane H prefetched it H_PFN
++ * boundaries ahead). Measured with a probe that dropped this read (lanes/V.md, step 2): the byte level's naming falls
++ * by 45-55% (webster 2.29 -> 1.44 ns/B), so the text read is half of the stage.
++ *
++ * Signature naming (Timoshevskaya and Feng, "SAIS-OPT: On the characterization and optimization of the SA-IS algorithm
++ * for suffix array construction", ICCABS 2014): pack each short LMS substring into a signature when the substrings are
++ * enumerated, then name by comparing integers. Here the signature is the substring's bytes themselves (exact, no hash)
++ * and it is kept in the substring's own name slot, so the read in sorted order touches the line that the name is then
++ * written to (prefetched for writing H_PFN boundaries ahead, as before) instead of a second random line in the text:
++ *  - sig_store(), one pass over the boundaries in text order (sequential reads of the text and sequential writes of the
++ *    slots, booked as stage "lengths"): a substring of len = 3..8 bytes (distance to the next boundary, inclusive;
++ *    boundaries are at least 2 apart, so len >= 3) is stored as its len bytes, little-endian, in order[m + y/2] and,
++ *    when it is free, order[m + y/2 + 1]. Room: the name slots are m + y/2 for every boundary y. The slot after y's is
++ *    another boundary's only if the next boundary y' has y'/2 = y/2 + 1, i.e. len = 3, or len = 4 with y even; those
++ *    substrings are at most 4 bytes and fit the one slot. Every other substring of up to 8 bytes has both slots. (See
++ *    sig_store() for the branch-free store order that keeps this true.) Longer substrings store bytes nobody reads;
++ *    the last one (len 0) stores nothing.
++ *  - name_sig(): newclass()'s predicate (equal lengths, a length of 0 never equal, equal bytes) with the bytes taken
++ *    from the signature when len <= 8, and from the text by equal() otherwise. A signature is read before its slot
++ *    receives the name; the previous boundary's signature is kept in a register. Same names, same class bits.
++ * Bounds: a substring with 3 <= len <= 8 has a next boundary y' >= y + 2, so m + y/2 + 1 <= m + y'/2 < n (m <= n/2).
++ * Little-endian targets only (the one-slot signatures are read back as the low half of an 8-byte load); elsewhere
++ * V_SIG is 0 and the loop of lanes H and N runs.
++ * ==================================================================================================================== */
++#ifndef V_SIG
++#if defined(__BYTE_ORDER__) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
++#define V_SIG 1
++#else
++#define V_SIG 0
++#endif
++#endif
++#if V_SIG
++INLINE uint64_t lenmask(int len) { return len>=8?~(uint64_t)0:(((uint64_t)1<<(8*len))-1); }
++/* the signature of the substring at boundary y of length len (3..8) into its name slot(s); slot = order + m */
++/* Branch-free form (the first version branched on len and on the one-slot case, both data-dependent: 1.0-1.4 ns/B for
++ * this pass): always 8 bytes into slots y/2 and y/2+1. The boundaries are visited in ascending order, so when slot
++ * y/2+1 is the next boundary's name slot (the one-slot cases), the next boundary's own store overwrites it; the
++ * part of it this signature needs (len <= 4 bytes) is in slot y/2. A substring of more than 8 bytes stores 8 bytes
++ * that are never read (name_sig() compares the text for it). The caller passes only substrings with a next boundary,
++ * so both slots lie below n. */
++INLINE void sig_store(int32_t *slot,const uint8_t *X,int n,int y,int len) {
++    uint64_t c=0;
++    if(y+8<=n) memcpy(&c,X+y,8);
++    else for(int i=0;i<len && i<8;i++) c|=(uint64_t)X[y+i]<<(8*i);
++    c&=lenmask(len);
++    memcpy(slot+y/2,&c,8);
++}
++/* the signatures of the boundaries in words [wa, wb) of the boundary bitmap, in ascending order. The range's last
++ * boundary is followed by a boundary of the next range (or by none), which another thread may be storing at the same
++ * time (pname()): it is stored with the exact rule instead, one slot in the one-slot cases, so that no slot is
++ * written by two threads. */
++static void sig_range(const Level *s,int32_t *slot,size_t wa,size_t wb,size_t words) {
++    const uint8_t *X=s->bytes;
++    const int n=s->n;
++    int pb=-1;
++    for(size_t w=wa;w<wb;w++) for(uint64_t b=s->lms[w];b;b&=b-1) {
++        int y=(int)(w<<6)+__builtin_ctzll(b);
++        if(pb>=0) sig_store(slot,X,n,pb,y-pb+1);
++        pb=y;
++    }
++    if(pb<0) return;
++    int len=sublen(s,pb,words);
++    if(!len) return;
++    uint64_t c=0;
++    if(pb+8<=n) memcpy(&c,X+pb,8);
++    else for(int i=0;i<len && i<8;i++) c|=(uint64_t)X[pb+i]<<(8*i);
++    c&=lenmask(len);
++    if(len==3 || (len==4 && !(pb&1))) { uint32_t h=(uint32_t)c; memcpy(slot+pb/2,&h,4); }
++    else memcpy(slot+pb/2,&c,8);
++}
++/* newclass()'s predicate from the signatures (len 1..8) or from the text (longer); *sg = this boundary's signature */
++INLINE int sig_newclass(const Level *s,const int32_t *slot,int prev,int prevlen,uint64_t prevsig,int y,int len,
++                        uint64_t *sg) {
++    if(len && len<=8) {
++        uint64_t v;
++        memcpy(&v,slot+y/2,8);
++        v&=lenmask(len);
++        *sg=v;
++        return !(len==prevlen && v==prevsig);
++    }
++    *sg=0;
++    return !(len && len==prevlen && equal(s,prev,y,len,0));
++}
++static int name_sig(Level *s,int32_t *order,int m,size_t words) {
++    int32_t *slot=order+m;
++    /* pass 1: signatures, boundaries in text order */
++    sig_range(s,slot,0,words,words);
++    PROBE(P_LENGTHS);
++    /* pass 2: the names, boundaries in sorted order */
++    int classes=0,prev=0,prevlen=0;
++    uint64_t hw=0,prevsig=0;
++    for(int j=0;j<m;j++) {
++        if(j+H_PFN<m) prefetch_w(order,m+order[j+H_PFN]/2);
++        int y=order[j],len=sublen(s,y,words);
++        uint64_t sg;
++        int nc=sig_newclass(s,slot,prev,prevlen,prevsig,y,len,&sg)|!j;
++        classes+=nc;
++        hw|=(uint64_t)nc<<(j&63);
++        if((j&63)==63) { s->types[j>>6]=hw; hw=0; }
++        slot[y/2]=classes-1;
++        prev=y; prevlen=len; prevsig=sg;
++    }
++    if(m&63) s->types[(m-1)>>6]=hw;
++    return classes;
++}
++#endif
++/* ====================================================================================================================
+  * CLAUDE 2026-12-18 (lane K) K1: the sort of ONE block on several threads, same suffix array.
+  *
+  * Why the bytes cannot change: the suffix array of a text (with the implicit smallest terminal) is unique, so any
+@@ -686,6 +796,29 @@
+     if(ja>m) ja=m;
+     /* pass 1: the test of the one-thread naming loop, as a bit per sorted boundary */
+     int64_t news=0;
++#if V_SIG
++    /* CLAUDE 2026-12-24 (lane V) V2: at the byte level, the signatures first (each thread its share of the boundary
++     * bitmap, sig_range()), then the test from them (sig_newclass()), as name_sig() does on one thread */
++    if(!wide) {
++        int32_t *slot=order+m;
++        const int W=(int)c->words;
++        sig_range(s,slot,(size_t)ksplit(0,W,t,T),(size_t)ksplit(0,W,t+1,T),c->words);
++        kolmo_team_barrier(tm);
++        int prev=ja?order[ja-1]:0,prevlen=ja?sublen(s,prev,c->words):0;
++        uint64_t word=0,prevsig=0;
++        if(ja && prevlen && prevlen<=8) { memcpy(&prevsig,slot+prev/2,8); prevsig&=lenmask(prevlen); }
++        for(int j=ja;j<jb;j++) {
++            if(j+H_PFN<jb) __builtin_prefetch(&slot[order[j+H_PFN]/2]);
++            int y=order[j],len=sublen(s,y,c->words);
++            uint64_t sg;
++            int nc=sig_newclass(s,slot,prev,prevlen,prevsig,y,len,&sg)|!j;
++            word|=(uint64_t)nc<<(j&63);
++            news+=nc;
++            if((j&63)==63 || j==jb-1) { s->types[j>>6]=word; word=0; }
++            prev=y; prevlen=len; prevsig=sg;
++        }
++    } else
++#endif
+     {
+         int prev=ja?order[ja-1]:0,prevlen=ja?sublen(s,prev,c->words):0;
+         uint64_t word=0;
+@@ -1184,6 +1317,10 @@
+         /* CLAUDE 2026-12-24 (lane V) V1: both namings also store their "new class" bits in s.types (bit j for the
+          * j-th sorted boundary), which the integer level below reads as Level.heads; s.types is no longer read here */
+         if(s.par) classes=pname(&s,order,m,words,wide);
++#if V_SIG
++        /* CLAUDE 2026-12-24 (lane V) V2: the byte level names from signatures in the name slots (sig_store()) */
++        else if(!wide) classes=name_sig(&s,order,m,words);
++#endif
+         else {
+         uint64_t hw=0;
+         for(int j=0;j<m;j++) {

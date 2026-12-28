@@ -1,0 +1,10 @@
+T1 c start 2026-12-26T12:16:25Z load 3.54 3.83 6.12
+T1 c end rc=0 2026-12-26T12:24:11Z load 4.05 4.24 5.38
+T1 d start 2026-12-26T12:24:11Z load 4.05 4.24 5.38
+T1 d end rc=0 2026-12-26T12:32:37Z load 4.52 4.76 5.16
+T4 c start 2026-12-26T12:32:37Z load 4.52 4.76 5.16
+T4 c end rc=0 2026-12-26T12:37:49Z load 6.19 5.82 5.52
+T4 d start 2026-12-26T12:37:49Z load 6.19 5.82 5.52
+T4 d end rc=0 2026-12-26T12:43:28Z load 6.15 5.77 5.55
+probes-r8/peaks_final.sh: line 25: syntax error near unexpected token `load'
+probes-r8/peaks_final.sh: line 25: `(date -u +%FT%TZ) load $(ld)"'

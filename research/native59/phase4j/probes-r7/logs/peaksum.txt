@@ -1,0 +1,18 @@
+enc T=1 e_rss cases 180: max rise +128.0 KiB (exe__ooffice-x86 p7), smallest change +0.0 KiB (audio__esc50-1-100032 p11); above +1 MiB: 0
+enc T=1 e_fp  cases 180: max rise +96.0 KiB (exe__ooffice-x86 p7), smallest change -16.0 KiB (audio__esc50-1-100032 p11); above +1 MiB: 0
+enc T=1 output sha equal: 180 of 180
+enc T=1 e_rss policy maxima (MiB): p7 214.84 -> 214.88; p8 142.19 -> 142.22; p9 214.86 -> 214.89; p10 214.86 -> 214.89; p11 214.86 -> 214.91; p12 214.86 -> 214.89
+enc T=1 e_fp  policy maxima (MiB): p7 214.30 -> 214.33; p8 141.53 -> 141.55; p9 214.31 -> 214.33; p10 214.31 -> 214.33; p11 214.31 -> 214.34; p12 214.31 -> 214.33
+enc T=4 e_rss cases 180: max rise +96.0 KiB (akiyo_cif.y4m p8), smallest change +0.0 KiB (audio__esc50-1-100032 p11); above +1 MiB: 0
+enc T=4 e_fp  cases 180: max rise +80.0 KiB (akiyo_cif.y4m p8), smallest change -16.0 KiB (audio__esc50-1-100032 p11); above +1 MiB: 0
+enc T=4 output sha equal: 180 of 180
+enc T=4 e_rss policy maxima (MiB): p7 231.02 -> 231.06; p8 142.72 -> 142.75; p9 230.55 -> 230.56; p10 230.48 -> 230.53; p11 230.48 -> 230.50; p12 230.48 -> 230.52
+enc T=4 e_fp  policy maxima (MiB): p7 230.47 -> 230.48; p8 142.06 -> 142.08; p9 229.92 -> 229.92; p10 229.86 -> 229.89; p11 229.86 -> 229.86; p12 229.86 -> 229.88
+dec r6fix->r7 T=1 cases 180: rss change -0.14 .. +0.02 MiB (max at pdf_337e58bc_digital_govt_ar pol=8), fp change -0.14 .. +0.03 MiB (max at corpus-grp3.bzip2.zip pol=7); above +16 KiB (either): 38; mean fp change -0.0371 MiB
+dec r6fix->r7 T=1 policy maxima (MiB): pol=10 rss 162.09 -> 161.95 fp 161.42 -> 161.30; pol=11 rss 163.08 -> 162.94 fp 162.42 -> 162.28; pol=12 rss 162.09 -> 161.95 fp 161.42 -> 161.30; pol=7 rss 161.08 -> 160.94 fp 160.50 -> 160.38; pol=8 rss 121.34 -> 121.25 fp 120.69 -> 120.59; pol=9 rss 161.66 -> 161.52 fp 161.00 -> 160.89
+dec r6fix->r7 T=4 cases 180: rss change -0.10 .. +0.09 MiB (max at sys_69071005_AppleGothic.ttf pol=8), fp change -0.07 .. +0.13 MiB (max at sys_69071005_AppleGothic.ttf pol=8); above +16 KiB (either): 65; mean fp change +0.0061 MiB
+dec r6fix->r7 T=4 policy maxima (MiB): pol=10 rss 165.31 -> 165.30 fp 164.69 -> 164.73; pol=11 rss 169.33 -> 169.25 fp 168.69 -> 168.67; pol=12 rss 165.33 -> 165.31 fp 164.72 -> 164.73; pol=7 rss 161.52 -> 161.48 fp 160.94 -> 160.94; pol=8 rss 123.34 -> 123.33 fp 122.72 -> 122.73; pol=9 rss 163.67 -> 163.64 fp 163.06 -> 163.06
+dec A/A       T=1 cases 180: rss change -0.02 .. +0.02 MiB (max at SRR835775.fastq pol=7), fp change -0.02 .. +0.02 MiB (max at webster pol=9); above +16 KiB (either): 5; mean fp change -0.0002 MiB
+dec A/A       T=1 policy maxima (MiB): pol=10 rss 162.09 -> 162.09 fp 161.42 -> 161.42; pol=11 rss 163.08 -> 163.08 fp 162.41 -> 162.41; pol=12 rss 162.09 -> 162.09 fp 161.42 -> 161.42; pol=7 rss 161.08 -> 161.08 fp 160.50 -> 160.50; pol=8 rss 121.34 -> 121.34 fp 120.69 -> 120.67; pol=9 rss 161.66 -> 161.66 fp 161.00 -> 161.02
+dec A/A       T=4 cases 180: rss change -0.06 .. +0.09 MiB (max at owid_co2.db pol=7), fp change -0.06 .. +0.09 MiB (max at owid_co2.db pol=7); above +16 KiB (either): 34; mean fp change +0.0011 MiB
+dec A/A       T=4 policy maxima (MiB): pol=10 rss 165.36 -> 165.36 fp 164.75 -> 164.73; pol=11 rss 169.33 -> 169.30 fp 168.69 -> 168.67; pol=12 rss 165.38 -> 165.36 fp 164.75 -> 164.75; pol=7 rss 161.52 -> 161.52 fp 160.95 -> 160.94; pol=8 rss 123.36 -> 123.39 fp 122.75 -> 122.77; pol=9 rss 163.72 -> 163.67 fp 163.09 -> 163.05

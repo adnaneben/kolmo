@@ -1,0 +1,12 @@
+start 2026-12-26T11:16:19Z load 27.25 26.47 24.67: nice -n 10 bash /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/research/native59/phase4j/build.sh walk1
++ cc -std=c11 -Wall -Wextra -Werror -O3 -mcpu=native -ffp-contract=off -Wno-unused-function -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/src -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/tests/independence walk1_test.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/src/algo/krans.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/src/algo/par.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/build/p4j/walk1
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_bdc4682a-d8d-7/build/p4j/walk1
+walk1 policy=7 n=20971520 z=20036771 (95.5%) blocks=1 method=1 rows=16: released 1T exact (mode-1 walks accepted 1), 1T exact (mode-4 walks accepted 0), 4T exact; damaged rows 23, refused 23 (mode-1 walks refusing 23) ok
+walk1 policy=8 n=20971520 z=20026410 (95.5%) blocks=1 method=1 rows=16: released 1T exact (mode-1 walks accepted 1), 1T exact (mode-4 walks accepted 1), 4T exact; damaged rows 23, refused 23 (mode-1 walks refusing 23) ok
+walk1 policy=9 n=20971520 z=19707625 (94.0%) blocks=1 method=1 rows=16: released 1T exact (mode-1 walks accepted 1), 1T exact (mode-4 walks accepted 1), 4T exact; damaged rows 23, refused 23 (mode-1 walks refusing 23) ok
+walk1 policy=10 n=20971520 z=19702181 (93.9%) blocks=1 method=1 rows=16: released 1T exact (mode-1 walks accepted 1), 1T exact (mode-4 walks accepted 1), 4T exact; damaged rows 23, refused 23 (mode-1 walks refusing 23) ok
+walk1 policy=11 n=20971520 z=19700304 (93.9%) blocks=1 method=1 rows=16: released 1T exact (mode-1 walks accepted 1), 1T exact (mode-4 walks accepted 1), 4T exact; damaged rows 23, refused 23 (mode-1 walks refusing 23) ok
+walk1 policy=12 n=20971520 z=19702181 (93.9%) blocks=1 method=1 rows=16: released 1T exact (mode-1 walks accepted 1), 1T exact (mode-4 walks accepted 1), 4T exact; damaged rows 23, refused 23 (mode-1 walks refusing 23) ok
+walk1: policies 7-12 reach the one-thread walk's mode 1 (released decode) and decode exactly; damaged rows refused
+phase4j build.sh: walk1 done
+rc=0 end 2026-12-26T11:23:04Z load 15.18 20.96 22.92

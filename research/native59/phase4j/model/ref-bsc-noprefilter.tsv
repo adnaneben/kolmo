@@ -1,0 +1,29 @@
+# bsc without its preprocessing (no long-repeat prefilter), sizes in bytes, measured 2026-12-17 by lane D:
+# bsc e FILE OUT -b128e2p  and  bsc e FILE OUT -b32e2p  (one block of up to 128 MiB / blocks of 32 MiB; adaptive coder)
+# file	bsc_b128e2p	bsc_b32e2p
+container__kennedy-xls	74020	74020
+tar__canterbury	469154	469154
+exe__ooffice-x86	1808206	1808206
+kv_small_1k.db	15910	15910
+users_noindex_16k.db	909068	909068
+pdf_4c38192a_hold_highway.7.ttf	14154	14154
+genomics__srr835775	893844	893844
+img8__hubble	1311130	1311130
+log__loghub-16k	3138	3138
+log__loghub-1m	109158	109158
+loghub_all.log	356328	356328
+audio__esc50-1-100032	25004	25004
+csv__energy-130col-16k	3554	3554
+owid_energy.snappy_v2_nodict.parquet	1993458	1993458
+code__flac-c-16k	4268	4268
+xml__silesia-xml-1m	96230	96230
+numeric__population-i64	67576	67576
+weights__bf16-10mb	2817066	2817066
+ooffice	2565004	2565004
+owid_co2.db	3778104	3778104
+sys_69071005_AppleGothic.ttf.ttf	4244982	4244982
+SRR835775.fastq	4909732	4909732
+akiyo_cif.y4m	8748424	9002246
+owid_co2.uncompressed.feather	2535252	2535252
+webster	6447294	6605000
+real_devstral_vblk0.gguf	24281632	24268036

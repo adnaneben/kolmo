@@ -1,0 +1,84 @@
+== p4j-r9
+Segment __PAGEZERO: 4294967296 (zero fill) 
+Segment __TEXT: 360448
+	Section __text: 328660
+	Section __stubs: 420
+	Section __cstring: 384
+	Section __const: 26160
+	Section __unwind_info: 576
+	Section __eh_frame: 456
+	total 356656
+Segment __DATA_CONST: 16384
+	Section __got: 304
+	total 304
+Segment __DATA: 671744
+	Section __data: 64
+	Section __bss: 665600 (zerofill)
+	total 665664
+Segment __LINKEDIT: 16384
+total 4296032256
+   thread-local: 0 __thread_* sections, imports: 
+== p4j-r10
+Segment __PAGEZERO: 4294967296 (zero fill) 
+Segment __TEXT: 360448
+	Section __text: 330004
+	Section __stubs: 420
+	Section __cstring: 384
+	Section __const: 26160
+	Section __unwind_info: 592
+	Section __eh_frame: 456
+	total 358016
+Segment __DATA_CONST: 16384
+	Section __got: 304
+	total 304
+Segment __DATA: 671744
+	Section __data: 64
+	Section __thread_vars: 48
+	Section __thread_bss: 16 (zerofill)
+	Section __bss: 665600 (zerofill)
+	total 665728
+Segment __LINKEDIT: 16384
+total 4296032256
+   thread-local: 2 __thread_* sections, imports: __tlv_bootstrap 
+== p4j-r10m1-b0
+Segment __PAGEZERO: 4294967296 (zero fill) 
+Segment __TEXT: 360448
+	Section __text: 330004
+	Section __stubs: 420
+	Section __cstring: 384
+	Section __const: 26160
+	Section __unwind_info: 592
+	Section __eh_frame: 456
+	total 358016
+Segment __DATA_CONST: 16384
+	Section __got: 304
+	total 304
+Segment __DATA: 671744
+	Section __data: 64
+	Section __thread_vars: 48
+	Section __thread_bss: 16 (zerofill)
+	Section __bss: 665600 (zerofill)
+	total 665728
+Segment __LINKEDIT: 16384
+total 4296032256
+   thread-local: 2 __thread_* sections, imports: __tlv_bootstrap 
+== p4j-r10m1
+Segment __PAGEZERO: 4294967296 (zero fill) 
+Segment __TEXT: 360448
+	Section __text: 330004
+	Section __stubs: 420
+	Section __cstring: 384
+	Section __const: 26160
+	Section __unwind_info: 592
+	Section __eh_frame: 456
+	total 358016
+Segment __DATA_CONST: 16384
+	Section __got: 304
+	total 304
+Segment __DATA: 671744
+	Section __data: 64
+	Section __bss: 665600 (zerofill)
+	total 665664
+Segment __LINKEDIT: 16384
+total 4296032256
+   thread-local: 0 __thread_* sections, imports: 

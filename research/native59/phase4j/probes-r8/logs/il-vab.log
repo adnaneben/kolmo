@@ -1,0 +1,53 @@
+start 2026-12-26T09:51:29Z load 16.85 9.32 5.22: vab_il
+== vab_ilc T=1 SB_CAP=default
+VAB PASS 1319 checks (threads 1)
+rc=0
+== vab_ilc_all T=1 SB_CAP=default
+VAB PASS 1319 checks (threads 1)
+rc=0
+== vab T=1 SB_CAP=default
+VAB PASS 1319 checks (threads 1)
+rc=0
+== vab T=2 SB_CAP=default
+VAB PASS 1319 checks (threads 2)
+rc=0
+== vab T=3 SB_CAP=default
+VAB PASS 1319 checks (threads 3)
+rc=0
+== vab T=4 SB_CAP=default
+VAB PASS 1319 checks (threads 4)
+rc=0
+== vab T=8 SB_CAP=default
+VAB PASS 1319 checks (threads 8)
+rc=0
+== vab T=16 SB_CAP=default
+VAB PASS 1319 checks (threads 16)
+rc=0
+== vab_ilc_tiny T=2 SB_CAP=4194304
+VAB PASS 972 checks (threads 2)
+rc=0
+== vab_ilc_tiny T=3 SB_CAP=4194304
+VAB PASS 972 checks (threads 3)
+rc=0
+== vab_ilc_tiny T=4 SB_CAP=4194304
+VAB PASS 972 checks (threads 4)
+rc=0
+== vab_ilc_tiny T=8 SB_CAP=4194304
+VAB PASS 972 checks (threads 8)
+rc=0
+== vab_ilc_tiny T=16 SB_CAP=4194304
+VAB PASS 972 checks (threads 16)
+rc=0
+== vab_tsan T=4 SB_CAP=4194304
+VAB PASS 972 checks (threads 4)
+rc=0
+== vab_asan T=1 SB_CAP=4194304
+VAB PASS 972 checks (threads 1)
+rc=0
+== vab_asan T=4 SB_CAP=4194304
+VAB PASS 972 checks (threads 4)
+rc=0
+== vab_asan1 T=1 SB_CAP=8388608
+VAB PASS 966 checks (threads 1)
+rc=0
+rc=0 end 2026-12-26T11:26:41Z load 17.68 18.29 21.21

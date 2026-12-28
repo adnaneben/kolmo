@@ -1,0 +1,18 @@
+== text p4j-r8 vs p4j-r9-b0: TEXT IDENTICAL: /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r8 /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r9-b0
+== text p4j-hw vs p4j-r9: TEXT IDENTICAL: /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-hw /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r9
+== text p4j-r8 vs p4j-bw: TEXT IDENTICAL: /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r8 /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-bw
+== text p4j-r8 vs p4j-dq: TEXT IDENTICAL: /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r8 /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-dq
+== text p4j-r8 vs p4j-r9: TEXT DIFFERS (41952 lines): /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r8 /Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/native-perf-20261217/bench/bin/p4j-r9
+== p4j-r8 -> p4j-r9: 148 same, 3 differ:
+dec_fast dec_fast_lc dec_fast_lp 
+== p4j-hw -> p4j-r9: 151 same, 0 differ:
+
+== p4j-r8 -> p4j-r9-b0: 151 same, 0 differ:
+
+== p4j-r8 -> p4j-bw: 151 same, 0 differ:
+
+== p4j-r8 -> p4j-hw: 148 same, 3 differ:
+dec_fast dec_fast_lc dec_fast_lp 
+1216634e5ea872b2b73bd64fc39bbf1d7c08945edec4309c55f7d4babd4a370c  p4j-r9
+1216634e5ea872b2b73bd64fc39bbf1d7c08945edec4309c55f7d4babd4a370c  p4j-r9-aa
+16cf7a1cd25697a1a5fe3c4f186a956e89b2c1e5bc97a0671207d5d02ec809a8  p4j-r9-b0

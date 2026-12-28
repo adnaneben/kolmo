@@ -1,0 +1,36 @@
+== sortcyc round 1 load 12.81 14.45 10.78
+owid_co2.db               21450752  c/B  57.204  56.644  56.233  i/B  189.77  189.77  196.79  median ratio nc +7.68% bf -0.24%
+sys_69071005_AppleGothic  15253080  c/B  64.773  67.086  61.677  i/B  232.75  232.75  239.75  median ratio nc -1.88% bf -4.62%
+SRR835775.fastq           22877790  c/B  62.256  63.091  63.364  i/B  197.77  197.77  204.77  median ratio nc +0.38% bf -0.77%
+akiyo_cif.y4m             33554432  c/B  49.693  50.271  49.542  i/B  183.00  182.98  189.98  median ratio nc +1.47% bf -0.57%
+webster                   33554432  c/B  75.383  77.768  74.532  i/B  218.07  218.06  225.11  median ratio nc -1.17% bf +0.35%
+real_devstral_vblk0.gguf  33554432  c/B  77.999  78.536  80.405  i/B  217.13  217.37  224.26  median ratio nc -6.30% bf -0.99%
+TOTAL 160244918  c/B base 65.234 nc 66.231 bf 65.261  i/B 205.24 205.28 212.28  bf-base +0.027 c/B (+0.04%) nc-base +0.997
+MEDIAN-RATIO (weighted by base cycles): nc -0.555 c/B, bf -0.538 c/B
+== sortcycrc round 1 load 9.95 13.27 10.60
+owid_co2.db               21450752  c/B  56.190  54.196  55.314  i/B  189.82  189.82  197.16  median ratio nc -0.60% bf -3.72%
+sys_69071005_AppleGothic  15253080  c/B  66.725  67.488  66.215  i/B  232.77  232.76  240.32  median ratio nc -1.33% bf +0.17%
+SRR835775.fastq           22877790  c/B  63.894  65.963  67.969  i/B  198.22  198.09  206.02  median ratio nc -1.15% bf +2.78%
+akiyo_cif.y4m             33554432  c/B  49.019  50.020  54.183  i/B  183.05  183.07  190.66  median ratio nc +2.04% bf +3.97%
+webster                   33554432  c/B  75.546  75.031  73.648  i/B  218.14  218.14  225.47  median ratio nc +0.24% bf +2.28%
+real_devstral_vblk0.gguf  33554432  c/B  85.670  83.496  92.188  i/B  217.41  217.07  225.73  median ratio nc +3.59% bf +1.39%
+TOTAL 160244918  c/B base 67.017 nc 66.765 bf 69.482  i/B 205.40 205.31 213.08  bf-base +2.465 c/B (+3.68%) nc-base -0.252
+MEDIAN-RATIO (weighted by base cycles): nc +0.657 c/B, bf +1.002 c/B
+== sortcyc round 2 load 10.52 12.71 10.59
+owid_co2.db               21450752  c/B  54.934  54.852  52.918  i/B  189.83  189.80  197.27  median ratio nc -0.15% bf -4.56%
+sys_69071005_AppleGothic  15253080  c/B  71.347  69.628  70.877  i/B  232.75  232.81  239.78  median ratio nc -2.33% bf -1.99%
+SRR835775.fastq           22877790  c/B  69.239  70.024  69.914  i/B  197.94  197.80  204.76  median ratio nc +5.35% bf -0.62%
+akiyo_cif.y4m             33554432  c/B  51.292  48.343  49.170  i/B  183.07  183.38  190.06  median ratio nc +4.04% bf +1.45%
+webster                   33554432  c/B  68.214  67.278  68.108  i/B  218.23  218.19  225.18  median ratio nc -0.60% bf +6.86%
+real_devstral_vblk0.gguf  33554432  c/B  81.586  81.006  84.982  i/B  217.83  218.06  224.51  median ratio nc +3.41% bf +3.09%
+TOTAL 160244918  c/B base 66.137 nc 65.140 bf 66.164  i/B 205.47 205.55 212.42  bf-base +0.026 c/B (+0.04%) nc-base -0.998
+MEDIAN-RATIO (weighted by base cycles): nc +1.291 c/B, bf +1.132 c/B
+== sortcycrc round 2 load 11.47 12.47 10.69
+owid_co2.db               21450752  c/B  54.804  55.258  54.147  i/B  190.11  189.85  197.22  median ratio nc -0.65% bf -4.98%
+sys_69071005_AppleGothic  15253080  c/B  66.808  64.255  64.940  i/B  232.84  232.85  240.27  median ratio nc -2.19% bf -1.18%
+SRR835775.fastq           22877790  c/B  68.275  67.046  68.756  i/B  197.94  198.03  205.54  median ratio nc -1.77% bf +0.06%
+akiyo_cif.y4m             33554432  c/B  51.862  53.470  50.466  i/B  183.19  183.03  190.60  median ratio nc +2.31% bf +2.29%
+webster                   33554432  c/B  69.599  67.210  65.676  i/B  218.17  218.09  225.48  median ratio nc -3.40% bf +5.02%
+real_devstral_vblk0.gguf  33554432  c/B  74.743  72.783  75.758  i/B  217.09  217.02  225.55  median ratio nc +1.31% bf +0.52%
+TOTAL 160244918  c/B base 64.527 nc 63.595 bf 63.428  i/B 205.37 205.29 212.97  bf-base -1.098 c/B (-1.70%) nc-base -0.932
+MEDIAN-RATIO (weighted by base cycles): nc -0.398 c/B, bf +0.627 c/B

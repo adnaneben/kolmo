@@ -1,0 +1,3 @@
+probes-r10m1/proofs_m1.sh: line 116: 98255 Terminated: 15          ( while [ -d "$LOCK" ]; do
+    sleep 600; [ -d "$LOCK" ] && grep -q "^M1 " "$LOCK/owner" 2> /dev/null && touch "$LOCK";
+done )

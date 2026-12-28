@@ -1,0 +1,9 @@
+start 2026-12-26T01:38:13Z load 10.57 13.61 10.65
+file owid_co2.db n=21450752 K=5 ok
+file sys_69071005_AppleGothic.ttf.ttf n=15253080 K=3 ok
+file SRR835775.fastq n=22877790 K=5 ok
+file akiyo_cif.y4m n=33554432 K=8 ok
+file webster n=33554432 K=8 ok
+file real_devstral_vblk0.gguf n=33554432 K=8 ok
+VAB_BF PASS 149840 checks (128854 with counts compared)
+rc=0 end 2026-12-26T01:41:46Z

@@ -1,0 +1,5 @@
+lite: 15 peaks lower by more than 0.1 MiB; higher by more than 0.1 MiB: none
+mix: 13 peaks lower by more than 0.1 MiB; higher by more than 0.1 MiB: none
+fast: 13 peaks lower by more than 0.1 MiB; higher by more than 0.1 MiB: none
+lite changed: akiyo_cif.y4m bytes 8698864 -> 8943811 (+2.82%), enc Mc 3145 -> 3116 (-0.9%), dec Mc 2744 -> 2752 (+0.3%), enc peak 194.3 -> 124.1, dec peak 154.6 -> 96.2 MiB
+lite changed: webster bytes 6678158 -> 6913769 (+3.53%), enc Mc 4390 -> 3691 (-15.9%), dec Mc 2677 -> 2567 (-4.1%), enc peak 234.0 -> 141.4, dec peak 167.4 -> 120.7 MiB

@@ -1,0 +1,91 @@
+tsan cli in=webster policy=8 threads=4 frame=6913769 ok
+tsan cli in=webster policy=8 threads=8 frame=6913769 ok
+==================
+WARNING: ThreadSanitizer: data race (pid=38558)
+  Read of size 8 at 0x000104fc4050 by thread T2:
+    #0 g2_keep frame.c (guard2-tsan:arm64+0x10000dbd8)
+    #1 lite_keep_one_stat frame.c:688 (guard2-tsan:arm64+0x100005654)
+    #2 g2_job guard2.c:16 (guard2-tsan:arm64+0x100005594)
+
+  Previous write of size 8 at 0x000104fc4050 by thread T1:
+    #0 g2_scan frame.c:625 (guard2-tsan:arm64+0x10000dd94)
+    #1 g2_keep frame.c:640 (guard2-tsan:arm64+0x10000dd94)
+    #2 lite_keep_one_stat frame.c:688 (guard2-tsan:arm64+0x100005654)
+    #3 g2_job guard2.c:16 (guard2-tsan:arm64+0x100005594)
+
+  Location is global 'g2_count.1' at 0x000104fc4050 (guard2-tsan+0x100048050)
+
+  Thread T2 (tid=103562412, running) created by main thread at:
+    #0 pthread_create <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x33bac)
+    #1 main guard2.c:31 (guard2-tsan:arm64+0x100004e3c)
+
+  Thread T1 (tid=103562411, running) created by main thread at:
+    #0 pthread_create <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x33bac)
+    #1 main guard2.c:31 (guard2-tsan:arm64+0x100004e3c)
+
+SUMMARY: ThreadSanitizer: data race frame.c in g2_keep
+==================
+tsan guard in=webster threads=4 spare=0 FAIL
+/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/corpus/webster 41458703 threads 4 spare 1 keep 0 same
+tsan guard in=webster threads=4 spare=1 ok
+tsan cli in=my_rshare1.5_33M policy=8 threads=4 frame=6108497 ok
+tsan cli in=my_rshare1.5_33M policy=8 threads=8 frame=6108497 ok
+==================
+WARNING: ThreadSanitizer: data race (pid=48314)
+  Write of size 8 at 0x0001046e8048 by thread T2:
+    #0 g2_scan frame.c:618 (guard2-tsan:arm64+0x10000dd04)
+    #1 g2_keep frame.c:640 (guard2-tsan:arm64+0x10000dd04)
+    #2 lite_keep_one_stat frame.c:688 (guard2-tsan:arm64+0x100005654)
+    #3 g2_job guard2.c:16 (guard2-tsan:arm64+0x100005594)
+
+  Previous read of size 8 at 0x0001046e8048 by thread T3:
+    #0 g2_keep frame.c (guard2-tsan:arm64+0x10000dbf0)
+    #1 lite_keep_one_stat frame.c:688 (guard2-tsan:arm64+0x100005654)
+    #2 g2_job guard2.c:16 (guard2-tsan:arm64+0x100005594)
+
+  Location is global 'g2_count.0' at 0x0001046e8048 (guard2-tsan+0x100048048)
+
+  Thread T2 (tid=103635114, running) created by main thread at:
+    #0 pthread_create <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x33bac)
+    #1 main guard2.c:31 (guard2-tsan:arm64+0x100004e3c)
+
+  Thread T3 (tid=103635115, running) created by main thread at:
+    #0 pthread_create <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x33bac)
+    #1 main guard2.c:31 (guard2-tsan:arm64+0x100004e3c)
+
+SUMMARY: ThreadSanitizer: data race frame.c:618 in g2_scan
+==================
+tsan guard in=my_rshare1.5_33M threads=4 spare=0 FAIL
+/private/tmp/claude-501/s/022577916842/scratchpad/g2/tune/my_rshare1.5_33M 34603008 threads 4 spare 1 keep 1 same
+tsan guard in=my_rshare1.5_33M threads=4 spare=1 ok
+tsan cli in=ab_ABA_51M policy=8 threads=4 frame=6522281 ok
+tsan cli in=ab_ABA_51M policy=8 threads=8 frame=6522281 ok
+==================
+WARNING: ThreadSanitizer: data race (pid=60313)
+  Read of size 8 at 0x0001025e0050 by thread T2:
+    #0 g2_keep frame.c (guard2-tsan:arm64+0x10000dbd8)
+    #1 lite_keep_one_stat frame.c:688 (guard2-tsan:arm64+0x100005654)
+    #2 g2_job guard2.c:16 (guard2-tsan:arm64+0x100005594)
+
+  Previous write of size 8 at 0x0001025e0050 by thread T1:
+    #0 g2_scan frame.c:625 (guard2-tsan:arm64+0x10000dd94)
+    #1 g2_keep frame.c:640 (guard2-tsan:arm64+0x10000dd94)
+    #2 lite_keep_one_stat frame.c:688 (guard2-tsan:arm64+0x100005654)
+    #3 g2_job guard2.c:16 (guard2-tsan:arm64+0x100005594)
+
+  Location is global 'g2_count.1' at 0x0001025e0050 (guard2-tsan+0x100048050)
+
+  Thread T2 (tid=103770115, running) created by main thread at:
+    #0 pthread_create <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x33bac)
+    #1 main guard2.c:31 (guard2-tsan:arm64+0x100004e3c)
+
+  Thread T1 (tid=103770114, running) created by main thread at:
+    #0 pthread_create <null> (libclang_rt.tsan_osx_dynamic.dylib:arm64e+0x33bac)
+    #1 main guard2.c:31 (guard2-tsan:arm64+0x100004e3c)
+
+SUMMARY: ThreadSanitizer: data race frame.c in g2_keep
+==================
+tsan guard in=ab_ABA_51M threads=4 spare=0 FAIL
+/private/tmp/claude-501/s/022577916842/scratchpad/g2/held/ab_ABA_51M 53477376 threads 4 spare 1 keep 1 same
+tsan guard in=ab_ABA_51M threads=4 spare=1 ok
+ThreadSanitizer warnings: 3

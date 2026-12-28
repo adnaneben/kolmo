@@ -1,0 +1,20 @@
+files 30, tag p10.t4; wall sum 5820.5 ms
+stage        L1+ one   L1+ tot    L0 one    L0 tot
+alloc            0.8       0.8       0.1       0.1
+classify        68.7      84.8       0.0      46.1
+lmsbits          0.3       0.3       0.0      53.9
+seed            46.5      46.5       0.0      26.8
+induceL        204.9     204.9      56.0     313.7
+induceS        161.1     161.1      79.2     383.7
+compact          0.0      26.9       0.0      20.6
+lengths          0.0       0.0       0.0       0.0
+naming           0.0      78.7       0.0     167.4
+reduced          0.1       9.3       0.0      26.9
+recount          0.6       6.8       0.1       0.1
+mapback          0.0      20.1       0.0      68.2
+fseed           62.8      62.8      13.8      13.8
+finduceL       149.4     149.4      57.1     329.8
+finduceS       183.7     183.7      99.5     428.9
+free             0.0       0.0       0.0       0.1
+column           0.0       0.0       7.9       7.9
+sum            878.9    1036.1     313.7    1888.0

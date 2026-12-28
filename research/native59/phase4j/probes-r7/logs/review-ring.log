@@ -1,0 +1,8 @@
+start 2026-12-25T13:57:01Z load 31.94 28.14 17.67: sh /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/verify.sh /private/tmp/claude-501/s/022577916842/scratchpad/r7/basetree/research/native59/phase4j ring
++ cc -std=c11 -Wall -Wextra -Wno-unused-function -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/ring_check.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/ring_san
++ cc -std=c11 -Wall -Wextra -Wno-unused-function -O1 -g -fsanitize=thread -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/research/native59/phase4j/verify-r6-review/ring_check.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/ring_tsan
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/ring_san
+ring_check: 220 cases, 1540 ring runs compared, failures 0
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/r7/mytree/build/p4j/r6review/ring_tsan
+ring_check: 220 cases, 1540 ring runs compared, failures 0
+rc=0 end 2026-12-25T13:58:47Z load 28.56 27.96 18.80

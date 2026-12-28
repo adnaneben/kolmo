@@ -1,0 +1,600 @@
+# 14:59:56Z load 4.74 4.68 5.32 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/webster_p4 n=4194304 T1 lzp=4192820 (100.0%) c18=728862 (17.38%) roundtrip=ok
+  lzp-enc              1356.9 MB/s
+  bwt                   118.9 MB/s
+  qlfc-enc-adaptive      88.5 MB/s
+  qlfc-enc-static       156.0 MB/s
+  qlfc-dec-adaptive      63.7 MB/s
+  qlfc-dec-static       102.1 MB/s
+  unbwt                 410.3 MB/s
+  lzp-dec              3508.8 MB/s
+  c18-enc                49.2 MB/s
+  c18-dec                54.5 MB/s
+# 14:59:59Z load 4.68 4.67 5.31 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/webster_p8 n=8388608 T1 lzp=8386317 (100.0%) c18=1408916 (16.80%) roundtrip=ok
+  lzp-enc              1486.5 MB/s
+  bwt                   119.7 MB/s
+  qlfc-enc-adaptive      93.8 MB/s
+  qlfc-enc-static       162.7 MB/s
+  qlfc-dec-adaptive      67.3 MB/s
+  qlfc-dec-static       107.2 MB/s
+  unbwt                 279.4 MB/s
+  lzp-dec              3153.8 MB/s
+  c18-enc                50.7 MB/s
+  c18-dec                53.6 MB/s
+# 15:00:03Z load 4.39 4.61 5.29 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/webster_p12 n=12582912 T1 lzp=12579582 (100.0%) c18=2055048 (16.33%) roundtrip=ok
+  lzp-enc              1531.5 MB/s
+  bwt                   117.7 MB/s
+  qlfc-enc-adaptive      96.4 MB/s
+  qlfc-enc-static       165.7 MB/s
+  qlfc-dec-adaptive      69.0 MB/s
+  qlfc-dec-static       110.0 MB/s
+  unbwt                 250.8 MB/s
+  lzp-dec              3298.3 MB/s
+  c18-enc                51.2 MB/s
+  c18-dec                53.2 MB/s
+# 15:00:08Z load 4.12 4.55 5.26 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/webster_p16 n=16777216 T1 lzp=16773248 (100.0%) c18=2720972 (16.22%) roundtrip=ok
+  lzp-enc              1530.8 MB/s
+  bwt                   113.9 MB/s
+  qlfc-enc-adaptive      96.7 MB/s
+  qlfc-enc-static       166.5 MB/s
+  qlfc-dec-adaptive      69.8 MB/s
+  qlfc-dec-static       110.5 MB/s
+  unbwt                 259.7 MB/s
+  lzp-dec              3374.8 MB/s
+  c18-enc                50.5 MB/s
+  c18-dec                54.1 MB/s
+# 15:00:16Z load 3.87 4.49 5.24 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/webster_p20 n=20971520 T1 lzp=20966747 (100.0%) c18=3350362 (15.98%) roundtrip=ok
+  lzp-enc              1567.1 MB/s
+  bwt                   108.8 MB/s
+  qlfc-enc-adaptive      97.7 MB/s
+  qlfc-enc-static       168.6 MB/s
+  qlfc-dec-adaptive      70.8 MB/s
+  qlfc-dec-static       112.4 MB/s
+  unbwt                 390.7 MB/s
+  lzp-dec              2994.9 MB/s
+  c18-enc                49.7 MB/s
+  c18-dec                58.7 MB/s
+# 15:00:26Z load 3.43 4.37 5.19 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/webster_p25 n=26214400 T1 lzp=26209064 (100.0%) c18=4130264 (15.76%) roundtrip=ok
+  lzp-enc              1554.3 MB/s
+  bwt                   103.3 MB/s
+  qlfc-enc-adaptive      99.0 MB/s
+  qlfc-enc-static       170.6 MB/s
+  qlfc-dec-adaptive      71.7 MB/s
+  qlfc-dec-static       114.0 MB/s
+  unbwt                 384.9 MB/s
+  lzp-dec              2830.4 MB/s
+  c18-enc                48.8 MB/s
+  c18-dec                59.0 MB/s
+# 15:00:37Z load 2.89 4.21 5.11 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/webster_p32 n=33554432 T1 lzp=33547099 (100.0%) c18=5226562 (15.58%) roundtrip=ok
+  lzp-enc              1564.8 MB/s
+  bwt                    98.1 MB/s
+  qlfc-enc-adaptive     100.4 MB/s
+  qlfc-enc-static       172.0 MB/s
+  qlfc-dec-adaptive      72.3 MB/s
+  qlfc-dec-static       115.1 MB/s
+  unbwt                 375.2 MB/s
+  lzp-dec              2836.7 MB/s
+  c18-enc                48.1 MB/s
+  c18-dec                59.5 MB/s
+# 15:00:53Z load 2.47 4.05 5.04 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/webster_whole n=41458703 T1 lzp=41448577 (100.0%) c18=6439772 (15.53%) roundtrip=ok
+  lzp-enc              1540.8 MB/s
+  bwt                    93.5 MB/s
+  qlfc-enc-adaptive     100.2 MB/s
+  qlfc-enc-static       172.3 MB/s
+  qlfc-dec-adaptive      72.4 MB/s
+  qlfc-dec-static       115.4 MB/s
+  unbwt                 368.1 MB/s
+  lzp-dec              3052.9 MB/s
+  c18-enc                46.8 MB/s
+  c18-dec                59.2 MB/s
+# 15:01:11Z load 2.14 3.90 4.97 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/akiyo_p4 n=4194304 T1 lzp=3062722 (73.0%) c18=933062 (22.25%) roundtrip=ok
+  lzp-enc              1238.7 MB/s
+  bwt                   140.7 MB/s
+  qlfc-enc-adaptive      50.3 MB/s
+  qlfc-enc-static        93.0 MB/s
+  qlfc-dec-adaptive      36.1 MB/s
+  qlfc-dec-static        58.0 MB/s
+  unbwt                 345.4 MB/s
+  lzp-dec              2332.7 MB/s
+  c18-enc                48.6 MB/s
+  c18-dec                44.4 MB/s
+# 15:01:14Z load 2.05 3.85 4.94 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/akiyo_p8 n=8388608 T1 lzp=5700992 (68.0%) c18=1771446 (21.12%) roundtrip=ok
+  lzp-enc              1368.5 MB/s
+  bwt                   137.6 MB/s
+  qlfc-enc-adaptive      48.9 MB/s
+  qlfc-enc-static        91.2 MB/s
+  qlfc-dec-adaptive      35.3 MB/s
+  qlfc-dec-static        57.0 MB/s
+  unbwt                 342.9 MB/s
+  lzp-dec              2267.8 MB/s
+  c18-enc                51.1 MB/s
+  c18-dec                46.4 MB/s
+# 15:01:18Z load 1.97 3.80 4.92 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/akiyo_p12 n=12582912 T1 lzp=8588188 (68.3%) c18=2614182 (20.78%) roundtrip=ok
+  lzp-enc              1374.4 MB/s
+  bwt                   136.7 MB/s
+  qlfc-enc-adaptive      50.1 MB/s
+  qlfc-enc-static        92.7 MB/s
+  qlfc-dec-adaptive      36.2 MB/s
+  qlfc-dec-static        58.3 MB/s
+  unbwt                 239.8 MB/s
+  lzp-dec              2279.8 MB/s
+  c18-enc                51.5 MB/s
+  c18-dec                45.5 MB/s
+# 15:01:25Z load 1.89 3.76 4.90 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/akiyo_p16 n=16777216 T1 lzp=11445965 (68.2%) c18=3427490 (20.43%) roundtrip=ok
+  lzp-enc              1361.0 MB/s
+  bwt                   135.6 MB/s
+  qlfc-enc-adaptive      50.4 MB/s
+  qlfc-enc-static        94.0 MB/s
+  qlfc-dec-adaptive      36.6 MB/s
+  qlfc-dec-static        59.3 MB/s
+  unbwt                 233.1 MB/s
+  lzp-dec              2263.9 MB/s
+  c18-enc                51.8 MB/s
+  c18-dec                45.7 MB/s
+# 15:01:33Z load 1.75 3.66 4.85 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/akiyo_p20 n=20971520 T1 lzp=14102575 (67.2%) c18=4228948 (20.17%) roundtrip=ok
+  lzp-enc              1412.7 MB/s
+  bwt                   134.6 MB/s
+  qlfc-enc-adaptive      50.8 MB/s
+  qlfc-enc-static        93.8 MB/s
+  qlfc-dec-adaptive      36.9 MB/s
+  qlfc-dec-static        59.1 MB/s
+  unbwt                 243.9 MB/s
+  lzp-dec              2260.0 MB/s
+  c18-enc                52.7 MB/s
+  c18-dec                47.0 MB/s
+# 15:01:44Z load 1.64 3.58 4.81 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/akiyo_p25 n=26214400 T1 lzp=17378662 (66.3%) c18=5214858 (19.89%) roundtrip=ok
+  lzp-enc              1446.9 MB/s
+  bwt                   133.5 MB/s
+  qlfc-enc-adaptive      50.8 MB/s
+  qlfc-enc-static        93.8 MB/s
+  qlfc-dec-adaptive      36.7 MB/s
+  qlfc-dec-static        59.2 MB/s
+  unbwt                 383.8 MB/s
+  lzp-dec              2267.9 MB/s
+  c18-enc                53.4 MB/s
+  c18-dec                49.8 MB/s
+# 15:01:56Z load 1.54 3.49 4.76 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/akiyo_p32 n=33554432 T1 lzp=21996912 (65.6%) c18=6576246 (19.60%) roundtrip=ok
+  lzp-enc              1485.4 MB/s
+  bwt                   131.8 MB/s
+  qlfc-enc-adaptive      50.9 MB/s
+  qlfc-enc-static        94.2 MB/s
+  qlfc-dec-adaptive      36.9 MB/s
+  qlfc-dec-static        59.6 MB/s
+  unbwt                 389.7 MB/s
+  lzp-dec              2263.8 MB/s
+  c18-enc                53.9 MB/s
+  c18-dec                50.6 MB/s
+# 15:02:12Z load 1.42 3.37 4.69 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/akiyo_p41.5 n=43515904 T1 lzp=28728699 (66.0%) c18=8428926 (19.37%) roundtrip=ok
+  lzp-enc              1465.0 MB/s
+  bwt                   129.6 MB/s
+  qlfc-enc-adaptive      51.9 MB/s
+  qlfc-enc-static        95.8 MB/s
+  qlfc-dec-adaptive      37.5 MB/s
+  qlfc-dec-static        60.9 MB/s
+  unbwt                 391.0 MB/s
+  lzp-dec              2264.8 MB/s
+  c18-enc                54.1 MB/s
+  c18-dec                51.1 MB/s
+# 15:02:33Z load 1.45 3.22 4.60 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/akiyo_whole n=45621044 T1 lzp=30060035 (65.9%) c18=8808374 (19.31%) roundtrip=ok
+  lzp-enc              1479.4 MB/s
+  bwt                   129.3 MB/s
+  qlfc-enc-adaptive      51.9 MB/s
+  qlfc-enc-static        96.0 MB/s
+  qlfc-dec-adaptive      37.8 MB/s
+  qlfc-dec-static        61.0 MB/s
+  unbwt                 388.4 MB/s
+  lzp-dec              2261.3 MB/s
+  c18-enc                54.1 MB/s
+  c18-dec                51.3 MB/s
+# 15:02:54Z load 1.32 3.08 4.52 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/devstral_p4 n=4194304 T1 lzp=4174425 (99.5%) c18=779646 (18.59%) roundtrip=ok
+  lzp-enc              1175.6 MB/s
+  bwt                   148.1 MB/s
+  qlfc-enc-adaptive      82.9 MB/s
+  qlfc-enc-static       149.8 MB/s
+  qlfc-dec-adaptive      59.4 MB/s
+  qlfc-dec-static        95.8 MB/s
+  unbwt                 534.3 MB/s
+  lzp-dec              3106.1 MB/s
+  c18-enc                51.2 MB/s
+  c18-dec                53.0 MB/s
+# 15:02:56Z load 1.32 3.08 4.52 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/devstral_p8 n=8388608 T1 lzp=7839533 (93.5%) c18=1504672 (17.94%) roundtrip=ok
+  lzp-enc              1272.4 MB/s
+  bwt                   141.2 MB/s
+  qlfc-enc-adaptive      73.8 MB/s
+  qlfc-enc-static       136.0 MB/s
+  qlfc-dec-adaptive      54.8 MB/s
+  qlfc-dec-static        85.5 MB/s
+  unbwt                 338.1 MB/s
+  lzp-dec              2294.3 MB/s
+  c18-enc                49.8 MB/s
+  c18-dec                49.2 MB/s
+# 15:03:00Z load 1.30 3.04 4.50 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/devstral_p12 n=12582912 T1 lzp=12033869 (95.6%) c18=4551494 (36.17%) roundtrip=ok
+  lzp-enc              1188.7 MB/s
+  bwt                   110.2 MB/s
+  qlfc-enc-adaptive      36.1 MB/s
+  qlfc-enc-static        74.9 MB/s
+  qlfc-dec-adaptive      26.8 MB/s
+  qlfc-dec-static        44.6 MB/s
+  unbwt                 290.4 MB/s
+  lzp-dec              3340.9 MB/s
+  c18-enc                27.7 MB/s
+  c18-dec                25.3 MB/s
+# 15:03:12Z load 1.32 2.99 4.46 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/devstral_p16 n=16777216 T1 lzp=16228205 (96.7%) c18=8071328 (48.11%) roundtrip=ok
+  lzp-enc              1148.1 MB/s
+  bwt                   105.6 MB/s
+  qlfc-enc-adaptive      28.2 MB/s
+  qlfc-enc-static        60.0 MB/s
+  qlfc-dec-adaptive      20.8 MB/s
+  qlfc-dec-static        34.4 MB/s
+  unbwt                 280.1 MB/s
+  lzp-dec              4267.2 MB/s
+  c18-enc                22.5 MB/s
+  c18-dec                19.8 MB/s
+# 15:03:32Z load 1.42 2.91 4.40 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/devstral_p20 n=20971520 T1 lzp=20422605 (97.4%) c18=10944194 (52.19%) roundtrip=ok
+  lzp-enc              1154.7 MB/s
+  bwt                   100.4 MB/s
+  qlfc-enc-adaptive      26.0 MB/s
+  qlfc-enc-static        55.4 MB/s
+  qlfc-dec-adaptive      19.1 MB/s
+  qlfc-dec-static        32.0 MB/s
+  unbwt                 378.2 MB/s
+  lzp-dec              4742.7 MB/s
+  c18-enc                20.7 MB/s
+  c18-dec                18.5 MB/s
+# 15:03:58Z load 1.45 2.77 4.30 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/devstral_p25 n=26214400 T1 lzp=25665592 (97.9%) c18=14498768 (55.31%) roundtrip=ok
+  lzp-enc              1160.9 MB/s
+  bwt                    93.2 MB/s
+  qlfc-enc-adaptive      24.4 MB/s
+  qlfc-enc-static        52.3 MB/s
+  qlfc-dec-adaptive      18.0 MB/s
+  qlfc-dec-static        30.4 MB/s
+  unbwt                 380.2 MB/s
+  lzp-dec              6264.5 MB/s
+  c18-enc                19.4 MB/s
+  c18-dec                17.5 MB/s
+# 15:04:34Z load 1.30 2.59 4.17 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/devstral_p32 n=33554432 T1 lzp=33005526 (98.4%) c18=19440036 (57.94%) roundtrip=ok
+  lzp-enc              1172.3 MB/s
+  bwt                    86.5 MB/s
+  qlfc-enc-adaptive      23.0 MB/s
+  qlfc-enc-static        49.8 MB/s
+  qlfc-dec-adaptive      17.2 MB/s
+  qlfc-dec-static        29.0 MB/s
+  unbwt                 375.8 MB/s
+  lzp-dec              7408.5 MB/s
+  c18-enc                18.2 MB/s
+  c18-dec                16.6 MB/s
+# 15:05:22Z load 1.46 2.46 4.04 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/devstral_whole n=40710944 T1 lzp=40161840 (98.7%) c18=24256038 (59.58%) roundtrip=ok
+  lzp-enc              1149.4 MB/s
+  bwt                    80.5 MB/s
+  qlfc-enc-adaptive      22.5 MB/s
+  qlfc-enc-static        48.6 MB/s
+  qlfc-dec-adaptive      16.5 MB/s
+  qlfc-dec-static        28.4 MB/s
+  unbwt                 358.8 MB/s
+  lzp-dec              8425.1 MB/s
+  c18-enc                17.5 MB/s
+  c18-dec                16.0 MB/s
+# 15:06:22Z load 1.42 2.25 3.85 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/fastq_p4 n=4194304 T1 lzp=3802497 (90.7%) c18=888992 (21.20%) roundtrip=ok
+  lzp-enc              1301.0 MB/s
+  bwt                   119.7 MB/s
+  qlfc-enc-adaptive      62.1 MB/s
+  qlfc-enc-static       111.2 MB/s
+  qlfc-dec-adaptive      44.4 MB/s
+  qlfc-dec-static        72.4 MB/s
+  unbwt                 451.6 MB/s
+  lzp-dec              2648.0 MB/s
+  c18-enc                43.6 MB/s
+  c18-dec                44.0 MB/s
+# 15:06:24Z load 1.38 2.23 3.83 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/fastq_p8 n=8388608 T1 lzp=7538579 (89.9%) c18=1741318 (20.76%) roundtrip=ok
+  lzp-enc              1367.8 MB/s
+  bwt                   118.4 MB/s
+  qlfc-enc-adaptive      62.4 MB/s
+  qlfc-enc-static       111.7 MB/s
+  qlfc-dec-adaptive      46.1 MB/s
+  qlfc-dec-static        74.2 MB/s
+  unbwt                 292.8 MB/s
+  lzp-dec              2627.7 MB/s
+  c18-enc                44.0 MB/s
+  c18-dec                44.1 MB/s
+# 15:06:29Z load 1.35 2.21 3.82 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/fastq_p12 n=12582912 T1 lzp=11591815 (92.1%) c18=2628826 (20.89%) roundtrip=ok
+  lzp-enc              1316.1 MB/s
+  bwt                   117.4 MB/s
+  qlfc-enc-adaptive      63.4 MB/s
+  qlfc-enc-static       112.7 MB/s
+  qlfc-dec-adaptive      46.7 MB/s
+  qlfc-dec-static        75.4 MB/s
+  unbwt                 258.5 MB/s
+  lzp-dec              2685.9 MB/s
+  c18-enc                43.1 MB/s
+  c18-dec                42.2 MB/s
+# 15:06:36Z load 1.32 2.19 3.80 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/fastq_p16 n=16777216 T1 lzp=15657628 (93.3%) c18=3522522 (21.00%) roundtrip=ok
+  lzp-enc              1311.6 MB/s
+  bwt                   115.8 MB/s
+  qlfc-enc-adaptive      63.8 MB/s
+  qlfc-enc-static       113.5 MB/s
+  qlfc-dec-adaptive      46.8 MB/s
+  qlfc-dec-static        76.2 MB/s
+  unbwt                 258.7 MB/s
+  lzp-dec              2693.9 MB/s
+  c18-enc                42.5 MB/s
+  c18-dec                41.8 MB/s
+# 15:06:46Z load 1.35 2.17 3.77 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/fastq_p20 n=20971520 T1 lzp=19733183 (94.1%) c18=4464040 (21.29%) roundtrip=ok
+  lzp-enc              1374.9 MB/s
+  bwt                   112.6 MB/s
+  qlfc-enc-adaptive      63.2 MB/s
+  qlfc-enc-static       112.9 MB/s
+  qlfc-dec-adaptive      46.3 MB/s
+  qlfc-dec-static        75.5 MB/s
+  unbwt                 382.5 MB/s
+  lzp-dec              2721.1 MB/s
+  c18-enc                41.8 MB/s
+  c18-dec                43.1 MB/s
+# 15:06:58Z load 1.30 2.13 3.74 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/fastq_whole n=22877790 T1 lzp=21584561 (94.3%) c18=4885514 (21.35%) roundtrip=ok
+  lzp-enc              1375.4 MB/s
+  bwt                   111.2 MB/s
+  qlfc-enc-adaptive      63.1 MB/s
+  qlfc-enc-static       112.9 MB/s
+  qlfc-dec-adaptive      46.7 MB/s
+  qlfc-dec-static        75.5 MB/s
+  unbwt                 378.2 MB/s
+  lzp-dec              2732.9 MB/s
+  c18-enc                41.3 MB/s
+  c18-dec                43.3 MB/s
+# 15:07:11Z load 1.31 2.09 3.70 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/owiddb_p4 n=4194304 T1 lzp=3810817 (90.9%) c18=721098 (17.19%) roundtrip=ok
+  lzp-enc               831.3 MB/s
+  bwt                   142.3 MB/s
+  qlfc-enc-adaptive      83.4 MB/s
+  qlfc-enc-static       164.3 MB/s
+  qlfc-dec-adaptive      56.5 MB/s
+  qlfc-dec-static        86.7 MB/s
+  unbwt                 468.1 MB/s
+  lzp-dec              2474.6 MB/s
+  c18-enc                54.1 MB/s
+  c18-dec                54.3 MB/s
+# 15:07:13Z load 1.31 2.09 3.70 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/owiddb_p8 n=8388608 T1 lzp=7626608 (90.9%) c18=1458638 (17.39%) roundtrip=ok
+  lzp-enc               861.9 MB/s
+  bwt                   139.6 MB/s
+  qlfc-enc-adaptive      81.4 MB/s
+  qlfc-enc-static       161.6 MB/s
+  qlfc-dec-adaptive      55.6 MB/s
+  qlfc-dec-static        85.8 MB/s
+  unbwt                 317.3 MB/s
+  lzp-dec              2506.3 MB/s
+  c18-enc                53.0 MB/s
+  c18-dec                51.5 MB/s
+# 15:07:17Z load 1.29 2.07 3.68 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/owiddb_p12 n=12582912 T1 lzp=11425261 (90.8%) c18=2135846 (16.97%) roundtrip=ok
+  lzp-enc               861.1 MB/s
+  bwt                   137.7 MB/s
+  qlfc-enc-adaptive      83.1 MB/s
+  qlfc-enc-static       163.8 MB/s
+  qlfc-dec-adaptive      56.8 MB/s
+  qlfc-dec-static        87.8 MB/s
+  unbwt                 282.9 MB/s
+  lzp-dec              2507.8 MB/s
+  c18-enc                53.5 MB/s
+  c18-dec                51.1 MB/s
+# 15:07:23Z load 1.34 2.07 3.67 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/owiddb_p16 n=16777216 T1 lzp=15173731 (90.4%) c18=2821482 (16.82%) roundtrip=ok
+  lzp-enc               860.7 MB/s
+  bwt                   134.9 MB/s
+  qlfc-enc-adaptive      83.4 MB/s
+  qlfc-enc-static       164.4 MB/s
+  qlfc-dec-adaptive      57.0 MB/s
+  qlfc-dec-static        88.4 MB/s
+  unbwt                 281.4 MB/s
+  lzp-dec              2502.7 MB/s
+  c18-enc                53.3 MB/s
+  c18-dec                51.5 MB/s
+# 15:07:31Z load 1.29 2.03 3.64 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/owiddb_p20 n=20971520 T1 lzp=19061159 (90.9%) c18=3588570 (17.11%) roundtrip=ok
+  lzp-enc               878.8 MB/s
+  bwt                   131.6 MB/s
+  qlfc-enc-adaptive      82.0 MB/s
+  qlfc-enc-static       161.9 MB/s
+  qlfc-dec-adaptive      56.5 MB/s
+  qlfc-dec-static        86.8 MB/s
+  unbwt                 402.8 MB/s
+  lzp-dec              2518.7 MB/s
+  c18-enc                52.3 MB/s
+  c18-dec                53.3 MB/s
+# 15:07:40Z load 1.54 2.07 3.63 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/owiddb_whole n=21450752 T1 lzp=19536801 (91.1%) c18=3779698 (17.62%) roundtrip=ok
+  lzp-enc               886.0 MB/s
+  bwt                   130.9 MB/s
+  qlfc-enc-adaptive      80.1 MB/s
+  qlfc-enc-static       158.0 MB/s
+  qlfc-dec-adaptive      55.0 MB/s
+  qlfc-dec-static        84.4 MB/s
+  unbwt                 397.7 MB/s
+  lzp-dec              2515.1 MB/s
+  c18-enc                51.3 MB/s
+  c18-dec                51.8 MB/s
+# 15:07:50Z load 1.54 2.05 3.60 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/applegothic_p4 n=4194304 T1 lzp=3994764 (95.2%) c18=1545198 (36.84%) roundtrip=ok
+  lzp-enc               985.9 MB/s
+  bwt                    98.3 MB/s
+  qlfc-enc-adaptive      42.7 MB/s
+  qlfc-enc-static        83.9 MB/s
+  qlfc-dec-adaptive      28.8 MB/s
+  qlfc-dec-static        44.7 MB/s
+  unbwt                 386.6 MB/s
+  lzp-dec              2224.2 MB/s
+  c18-enc                30.3 MB/s
+  c18-dec                27.8 MB/s
+# 15:07:54Z load 1.49 2.03 3.59 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/applegothic_p8 n=8388608 T1 lzp=8147297 (97.1%) c18=3056148 (36.43%) roundtrip=ok
+  lzp-enc              1117.3 MB/s
+  bwt                    91.5 MB/s
+  qlfc-enc-adaptive      43.8 MB/s
+  qlfc-enc-static        86.5 MB/s
+  qlfc-dec-adaptive      29.7 MB/s
+  qlfc-dec-static        46.4 MB/s
+  unbwt                 263.8 MB/s
+  lzp-dec              2329.1 MB/s
+  c18-enc                29.7 MB/s
+  c18-dec                27.1 MB/s
+# 15:08:01Z load 1.45 2.01 3.57 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/applegothic_p12 n=12582912 T1 lzp=12092642 (96.1%) c18=3815090 (30.32%) roundtrip=ok
+  lzp-enc              1173.3 MB/s
+  bwt                   104.1 MB/s
+  qlfc-enc-adaptive      52.5 MB/s
+  qlfc-enc-static       102.3 MB/s
+  qlfc-dec-adaptive      35.7 MB/s
+  qlfc-dec-static        55.5 MB/s
+  unbwt                 242.1 MB/s
+  lzp-dec              2397.9 MB/s
+  c18-enc                35.2 MB/s
+  c18-dec                31.9 MB/s
+# 15:08:11Z load 1.38 1.98 3.54 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/applegothic_whole n=15253080 T1 lzp=14513316 (95.2%) c18=4226128 (27.71%) roundtrip=ok
+  lzp-enc              1216.3 MB/s
+  bwt                   103.6 MB/s
+  qlfc-enc-adaptive      56.7 MB/s
+  qlfc-enc-static       110.4 MB/s
+  qlfc-dec-adaptive      38.7 MB/s
+  qlfc-dec-static        60.4 MB/s
+  unbwt                 242.1 MB/s
+  lzp-dec              2435.1 MB/s
+  c18-enc                37.4 MB/s
+  c18-dec                34.6 MB/s
+# 15:08:21Z load 1.40 1.96 3.52 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/feather_p4 n=4194304 T1 lzp=1708298 (40.7%) c18=642102 (15.31%) roundtrip=ok
+  lzp-enc              2069.2 MB/s
+  bwt                   123.6 MB/s
+  qlfc-enc-adaptive      41.8 MB/s
+  qlfc-enc-static        81.4 MB/s
+  qlfc-dec-adaptive      28.2 MB/s
+  qlfc-dec-static        42.6 MB/s
+  unbwt                 360.5 MB/s
+  lzp-dec              1236.2 MB/s
+  c18-enc                73.8 MB/s
+  c18-dec                62.9 MB/s
+# 15:08:23Z load 1.40 1.96 3.52 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/feather_p8 n=8388608 T1 lzp=3420878 (40.8%) c18=1060734 (12.64%) roundtrip=ok
+  lzp-enc              2128.5 MB/s
+  bwt                   114.5 MB/s
+  qlfc-enc-adaptive      51.1 MB/s
+  qlfc-enc-static       100.3 MB/s
+  qlfc-dec-adaptive      34.6 MB/s
+  qlfc-dec-static        53.9 MB/s
+  unbwt                 379.4 MB/s
+  lzp-dec              1318.2 MB/s
+  c18-enc                83.1 MB/s
+  c18-dec                75.9 MB/s
+# 15:08:25Z load 1.45 1.96 3.51 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/feather_p12 n=12582912 T1 lzp=4616911 (36.7%) c18=1409688 (11.20%) roundtrip=ok
+  lzp-enc              2258.6 MB/s
+  bwt                   111.8 MB/s
+  qlfc-enc-adaptive      52.8 MB/s
+  qlfc-enc-static       103.7 MB/s
+  qlfc-dec-adaptive      35.7 MB/s
+  qlfc-dec-static        55.6 MB/s
+  unbwt                 353.6 MB/s
+  lzp-dec              1215.6 MB/s
+  c18-enc                93.7 MB/s
+  c18-dec                86.2 MB/s
+# 15:08:29Z load 1.41 1.95 3.49 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/feather_p16 n=16777216 T1 lzp=5920439 (35.3%) c18=1720292 (10.25%) roundtrip=ok
+  lzp-enc              2328.9 MB/s
+  bwt                   110.2 MB/s
+  qlfc-enc-adaptive      55.7 MB/s
+  qlfc-enc-static       109.7 MB/s
+  qlfc-dec-adaptive      37.6 MB/s
+  qlfc-dec-static        59.0 MB/s
+  unbwt                 326.4 MB/s
+  lzp-dec              1182.4 MB/s
+  c18-enc               100.4 MB/s
+  c18-dec                93.3 MB/s
+# 15:08:33Z load 1.41 1.95 3.49 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/feather_p20 n=20971520 T1 lzp=8225855 (39.2%) c18=2088968 (9.96%) roundtrip=ok
+  lzp-enc              2231.2 MB/s
+  bwt                   119.6 MB/s
+  qlfc-enc-adaptive      63.7 MB/s
+  qlfc-enc-static       124.8 MB/s
+  qlfc-dec-adaptive      43.2 MB/s
+  qlfc-dec-static        68.1 MB/s
+  unbwt                 266.5 MB/s
+  lzp-dec              1303.8 MB/s
+  c18-enc               101.2 MB/s
+  c18-dec                92.1 MB/s
+# 15:08:38Z load 1.46 1.95 3.49 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/feather_p25 n=26214400 T1 lzp=10013767 (38.2%) c18=2283950 (8.71%) roundtrip=ok
+  lzp-enc              2300.3 MB/s
+  bwt                   118.9 MB/s
+  qlfc-enc-adaptive      70.8 MB/s
+  qlfc-enc-static       137.9 MB/s
+  qlfc-dec-adaptive      48.3 MB/s
+  qlfc-dec-static        76.0 MB/s
+  unbwt                 244.3 MB/s
+  lzp-dec              1283.2 MB/s
+  c18-enc               110.7 MB/s
+  c18-dec               102.4 MB/s
+# 15:08:44Z load 1.94 2.03 3.50 T=1
+file=/private/tmp/claude-501/s/022577916842/scratchpad/ls/in/feather_whole n=32592538 T1 lzp=11773033 (36.1%) c18=2535900 (7.78%) roundtrip=ok
+  lzp-enc              2437.0 MB/s
+  bwt                   117.6 MB/s
+  qlfc-enc-adaptive      74.6 MB/s
+  qlfc-enc-static       145.3 MB/s
+  qlfc-dec-adaptive      51.0 MB/s
+  qlfc-dec-static        80.8 MB/s
+  unbwt                 244.0 MB/s
+  lzp-dec              1215.0 MB/s
+  c18-enc               120.2 MB/s
+  c18-dec               113.0 MB/s
+# 15:08:51Z load 1.86 2.01 3.48 T=1
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/formats/sqlite/corpus/dev/users_noindex_16k.db n=4751360 T1 lzp=4705225 (99.0%) c18=901730 (18.98%) roundtrip=ok
+  lzp-enc              1216.4 MB/s
+  bwt                   123.1 MB/s
+  qlfc-enc-adaptive      78.2 MB/s
+  qlfc-enc-static       146.7 MB/s
+  qlfc-dec-adaptive      55.6 MB/s
+  qlfc-dec-static        88.4 MB/s
+  unbwt                 454.2 MB/s
+  lzp-dec              2735.7 MB/s
+  c18-enc                46.4 MB/s
+  c18-dec                49.1 MB/s
+# 15:08:54Z load 1.86 2.01 3.48 T=1
+file=/Users/adnanbenali/Kolmo-Reviews/review-20261119T083610Z.J62kQD/impact/corpus/dev/tar__canterbury n=2846208 T1 lzp=2542014 (89.3%) c18=466444 (16.39%) roundtrip=ok
+  lzp-enc              1008.6 MB/s
+  bwt                   138.4 MB/s
+  qlfc-enc-adaptive      76.8 MB/s
+  qlfc-enc-static       134.8 MB/s
+  qlfc-dec-adaptive      56.1 MB/s
+  qlfc-dec-static        84.9 MB/s
+  unbwt                 465.4 MB/s
+  lzp-dec              3048.0 MB/s
+  c18-enc                52.2 MB/s
+  c18-dec                55.0 MB/s

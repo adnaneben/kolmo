@@ -1,0 +1,6 @@
+start 2026-12-28T08:56:19Z load { 9.81 10.50 10.33 }: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9dd71bd3-529-1/research/native59/phase4j/probes-r10m1/vr/verify.sh /private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/basetree /private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/vr-thr thr
+thr tsan rc=0: 0 TSan warnings; THR PASS threads=6 cases=288 fails=0 crc_threads_in_wrapped_calls=0
+thr san rc=0: 0 TSan warnings; THR PASS threads=8 cases=384 fails=0 crc_threads_in_wrapped_calls=0
+thr tsants rc=0: 0 TSan warnings; THR PASS threads=6 cases=288 fails=0 crc_threads_in_wrapped_calls=4
+thr sants rc=0: 0 TSan warnings; THR PASS threads=8 cases=384 fails=0 crc_threads_in_wrapped_calls=6
+rc=0 end 2026-12-28T08:57:35Z load { 11.73 10.98 10.53 }

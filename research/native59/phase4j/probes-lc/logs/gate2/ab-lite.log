@@ -1,0 +1,44 @@
+round 0 base           load1 3.49  enc 39.288 c/B  185.148 i/B  (9 s)
+round 0 aa             load1 3.81  enc 39.134 c/B  185.133 i/B  (8 s)
+round 0 lc2            load1 3.90  enc 39.155 c/B  222.325 i/B  (8 s)
+round 0 bf2            load1 4.08  enc 42.683 c/B  229.923 i/B  (9 s)
+round 0 lc1            load1 4.30  enc 40.512 c/B  194.407 i/B  (9 s)
+round 0 lag2           load1 4.26  enc 54.904 c/B  227.385 i/B  (12 s)
+round 0 lag8           load1 4.22  enc 52.527 c/B  218.021 i/B  (11 s)
+round 1 base           load1 4.18  enc 39.560 c/B  185.139 i/B  (8 s)
+round 1 lag8           load1 4.15  enc 57.732 c/B  218.053 i/B  (14 s)
+round 1 lag2           load1 5.00  enc 59.057 c/B  227.437 i/B  (15 s)
+round 1 lc1            load1 6.38  enc 43.885 c/B  194.416 i/B  (10 s)
+round 1 bf2            load1 6.32  enc 46.429 c/B  229.943 i/B  (11 s)
+round 1 lc2            load1 6.35  enc 42.893 c/B  222.340 i/B  (10 s)
+round 1 aa             load1 6.53  enc 42.566 c/B  185.161 i/B  (10 s)
+round 2 lc2            load1 6.77  enc 42.938 c/B  222.335 i/B  (10 s)
+round 2 bf2            load1 7.11  enc 46.249 c/B  229.941 i/B  (11 s)
+round 2 lc1            load1 7.24  enc 43.925 c/B  194.417 i/B  (10 s)
+round 2 lag2           load1 7.13  enc 57.642 c/B  227.404 i/B  (13 s)
+round 2 lag8           load1 7.02  enc 54.908 c/B  218.032 i/B  (12 s)
+round 2 base           load1 8.53  enc 40.907 c/B  185.136 i/B  (9 s)
+round 2 aa             load1 8.06  enc 41.341 c/B  185.148 i/B  (10 s)
+round 3 lc2            load1 7.81  enc 40.827 c/B  222.335 i/B  (10 s)
+round 3 aa             load1 8.88  enc 41.423 c/B  185.146 i/B  (10 s)
+round 3 base           load1 8.52  enc 43.422 c/B  185.161 i/B  (11 s)
+round 3 lag8           load1 8.37  enc 58.070 c/B  218.065 i/B  (15 s)
+round 3 lag2           load1 8.53  enc 60.121 c/B  227.431 i/B  (15 s)
+round 3 lc1            load1 8.54  enc 45.455 c/B  194.445 i/B  (12 s)
+round 3 bf2            load1 8.46  enc 46.778 c/B  229.948 i/B  (11 s)
+round 4 lc1            load1 8.67  enc 44.642 c/B  194.424 i/B  (11 s)
+round 4 lag2           load1 8.33  enc 60.252 c/B  227.431 i/B  (15 s)
+round 4 lag8           load1 9.47  enc 58.447 c/B  218.076 i/B  (14 s)
+round 4 base           load1 9.46  enc 44.461 c/B  185.194 i/B  (11 s)
+round 4 aa             load1 9.64  enc 43.623 c/B  185.167 i/B  (11 s)
+round 4 lc2            load1 10.21  enc 45.110 c/B  222.349 i/B  (11 s)
+round 4 bf2            load1 9.71  enc 48.275 c/B  229.978 i/B  (12 s)
+load1 3.49..10.21
+arm	enc_c/B	enc_i/B	bytes	enc_vs_first	instr_vs_first	rounds
+base	40.907	185.148	78710907	+0.00%	+0.00%	39.288 39.560 40.907 43.422 44.461
+aa	41.423	185.148	78710907	+1.26%	+0.00%	39.134 42.566 41.341 41.423 43.623
+lc2	42.893	222.335	78710907	+4.85%	+20.09%	39.155 42.893 42.938 40.827 45.110
+bf2	46.429	229.943	78710907	+13.50%	+24.19%	42.683 46.429 46.249 46.778 48.275
+lc1	43.925	194.417	78710907	+7.38%	+5.01%	40.512 43.885 43.925 45.455 44.642
+lag2	59.057	227.431	78710938	+44.37%	+22.84%	54.904 59.057 57.642 60.121 60.252
+lag8	57.732	218.053	78710938	+41.13%	+17.77%	52.527 57.732 54.908 58.070 58.447

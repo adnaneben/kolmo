@@ -1,0 +1,27 @@
+== lwn-1
+RINGSTRESS PASS 5100 runs; kinds 691 738 701 750 761 730 729; helpers 0-15: 323 298 285 347 350 348 297 315 289 329 347 332 316 292 335 297; cond waits 278147, ended by the 1 ms timeout 0, of them owed 0
+rc=0
+== lwn-2
+RINGSTRESS PASS 5100 runs; kinds 731 727 715 746 721 722 738; helpers 0-15: 321 342 327 330 305 344 322 307 315 303 306 299 300 330 341 308; cond waits 250935, ended by the 1 ms timeout 0, of them owed 0
+rc=0
+== lwn-3
+RINGSTRESS PASS 5100 runs; kinds 724 700 709 701 762 749 755; helpers 0-15: 326 319 328 334 320 348 309 345 300 310 307 303 296 302 328 325; cond waits 252788, ended by the 1 ms timeout 0, of them owed 0
+rc=0
+== lwn-4
+RINGSTRESS PASS 5100 runs; kinds 720 688 781 747 722 736 706; helpers 0-15: 323 290 321 325 279 309 338 340 334 310 338 332 306 328 329 298; cond waits 276687, ended by the 1 ms timeout 0, of them owed 0
+rc=0
+== lwnx
+RINGSTRESS PASS 4000 runs; kinds 601 607 576 530 567 567 552; helpers 0-15: 250 240 254 250 230 266 255 247 258 256 240 275 224 260 257 238; cond waits 171079, ended by the 1 ms timeout 0, of them owed 0
+rc=0
+== lw-gt
+RINGSTRESS PASS 5000 runs; kinds 746 742 718 720 692 701 681; helpers 0-15: 286 277 313 314 312 365 336 305 338 288 301 328 302 308 294 333; cond waits 191563, ended by the 1 ms timeout 0, of them owed 0
+rc=0
+== lw-base
+RINGSTRESS PASS 5000 runs; kinds 746 742 718 720 692 701 681; helpers 0-15: 286 277 313 314 312 365 336 305 338 288 301 328 302 308 294 333; cond waits 183194, ended by the 1 ms timeout 0, of them owed 0
+rc=0
+== lwx-gt
+RINGSTRESS PASS 2000 runs; kinds 261 305 276 294 282 278 304; helpers 0-15: 126 121 119 138 137 133 130 119 145 108 110 142 113 135 111 113; cond waits 76449, ended by the 1 ms timeout 0, of them owed 0
+rc=0
+== lwx-base
+RINGSTRESS PASS 2000 runs; kinds 261 305 276 294 282 278 304; helpers 0-15: 126 121 119 138 137 133 130 119 145 108 110 142 113 135 111 113; cond waits 77263, ended by the 1 ms timeout 0, of them owed 0
+rc=0

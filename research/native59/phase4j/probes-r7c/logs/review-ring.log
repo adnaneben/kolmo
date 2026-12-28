@@ -1,0 +1,6 @@
+start 2026-12-25T21:23:11Z load 4.83 2.86 2.18: sh /private/tmp/claude-501/s/022577916842/scratchpad/r7c/proofs/mytree/research/native59/phase4j/verify-r7-review/verify.sh /private/tmp/claude-501/s/022577916842/scratchpad/r7c/proofs/basetree/research/native59/phase4j ring
+318:        atomic_store(&g->ready[s],(k+1)|mark);
++ cc -std=c11 -Wall -Wextra -Wno-unused-function -O1 -g -fsanitize=thread -I/private/tmp/claude-501/s/022577916842/scratchpad/r7c/proofs/mytree/research/native59/phase4j -I/private/tmp/claude-501/s/022577916842/scratchpad/r7c/proofs/mytree/src /private/tmp/claude-501/s/022577916842/scratchpad/r7c/proofs/mytree/research/native59/phase4j/probes-gt/ringstress.c -lpthread -o /private/tmp/claude-501/s/022577916842/scratchpad/r7c/proofs/mytree/build/p4j/r7review/ringstress_tsan
++ nice -n 10 /private/tmp/claude-501/s/022577916842/scratchpad/r7c/proofs/mytree/build/p4j/r7review/ringstress_tsan 400 20261225 1048576
+RINGSTRESS PASS 400 runs; kinds 57 52 64 61 49 58 59; helpers 0-15: 35 25 28 29 31 24 24 19 25 20 23 27 17 30 27 16; cond waits 13726, ended by the 1 ms timeout 7585, of them owed 17
+rc=0 end 2026-12-25T21:23:23Z load 5.11 3.02 2.25

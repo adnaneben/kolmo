@@ -1,0 +1,9 @@
+tsan in=webster policy=8 threads=4 frame=6913769 ok
+tsan in=webster policy=8 threads=8 frame=6913769 ok
+tsan in=wa-50331648 policy=8 threads=4 frame=8781053 ok
+tsan in=wa-50331648 policy=8 threads=8 frame=8781053 ok
+tsan in=share10_33M policy=8 threads=4 frame=6995284 ok
+tsan in=share10_33M policy=8 threads=8 frame=6995284 ok
+tsan in=share100_48M policy=8 threads=4 frame=4390165 ok
+tsan in=share100_48M policy=8 threads=8 frame=4390165 ok
+ThreadSanitizer warnings: 0

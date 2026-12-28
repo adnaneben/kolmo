@@ -1,0 +1,34 @@
+== min over runs
+p4j-r8 vs p4j-r9-b0: cells 180, rss change KiB min -48 max 32, cells >= +16 KiB: 27, cells <= -16 KiB: 112
+   preset maxima (KiB): p7 +0, p8 +0, p9 +0, p10 +0, p11 +0, p12 +0
+   per-cell histogram (KiB: cells): -48: 1, -32: 14, -16: 97, +0: 41, +16: 22, +32: 5
+   rise audio__esc50-1-100032                    p10 +16 p9 +32
+   rise corpus-grp3.bzip2.zip                    p10 +32 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise img8__hubble                             p10 +16 p11 +16 p12 +16 p7 +16 p9 +16
+   rise log__loghub-16k                          p10 +16 p7 +16
+   rise numeric__population-i64                  p10 +16 p11 +32 p12 +16 p7 +16 p8 +32 p9 +32
+   rise pdf_4c38192a_hold_highway.7.ttf          p10 +16 p12 +16 p7 +16 p9 +16
+   rise webster                                  p7 +16 p9 +16
+p4j-r9 vs p4j-r9-b0: cells 180, rss change KiB min -32 max 48, cells >= +16 KiB: 39, cells <= -16 KiB: 9
+   preset maxima (KiB): p7 +0, p8 +16, p9 +0, p10 +0, p11 +0, p12 -16
+   per-cell histogram (KiB: cells): -32: 1, -16: 8, +0: 132, +16: 28, +32: 10, +48: 1
+   rise SRR835775.fastq                          p12 +16
+   rise audio__esc50-1-100032                    p10 +16 p12 +16 p7 +16 p9 +16
+   rise container__kennedy-xls                   p11 +16
+   rise corpus-grp3.bzip2.zip                    p10 +32 p11 +16 p12 +16 p7 +16 p8 +16 p9 +16
+   rise genomics__srr835775                      p12 +16
+   rise img8__hubble                             p10 +48 p11 +32 p12 +32 p7 +32 p9 +32
+   rise log__loghub-16k                          p10 +16 p7 +16
+   rise loghub_all.log                           p11 +16 p9 +16
+   rise numeric__population-i64                  p10 +16 p11 +32 p12 +16 p7 +16 p8 +32 p9 +32
+   rise pdf_337e58bc_digital_govt_architecture_2 p8 +16
+   rise pdf_4c38192a_hold_highway.7.ttf          p12 +32 p7 +16 p9 +16
+   rise real_devstral_vblk0.gguf                 p8 +16
+   rise sys_69071005_AppleGothic.ttf.ttf         p11 +16 p9 +16
+   rise users_noindex_16k.db                     p7 +16 p8 +16
+   rise webster                                  p12 +16 p9 +32
+== max over runs
+p4j-r8 vs p4j-r9-b0: cells 180, rss change KiB min -32 max 32, cells >= +16 KiB: 18, cells <= -16 KiB: 106
+   preset maxima (KiB): p7 +16, p8 +0, p9 +0, p10 +0, p11 +0, p12 +0
+p4j-r9 vs p4j-r9-b0: cells 180, rss change KiB min -32 max 32, cells >= +16 KiB: 15, cells <= -16 KiB: 4
+   preset maxima (KiB): p7 +0, p8 +0, p9 +0, p10 +0, p11 +0, p12 +0

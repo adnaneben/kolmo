@@ -1,0 +1,44 @@
+lock taken 2026-12-28T06:38:30Z
+peaks T1 d start 2026-12-28T06:38:30Z load { 1.54 1.45 1.59 }
+peaks T1 d end rc=0 2026-12-28T06:48:07Z load { 1.38 1.57 1.58 }
+peaks T1 c start 2026-12-28T06:48:07Z load { 1.38 1.57 1.58 }
+peaks T1 c end rc=0 2026-12-28T06:56:23Z load { 2.77 2.05 1.74 }
+probes-r10m1/quiet_m1.sh: line 51: 66785 Terminated: 15          ( while [ -d "$LK" ]; do
+    sleep 600; grep -q '^M1 ' "$LK/owner" 2> /dev/null && touch "$LK";
+done )
+lock released 2026-12-28T06:56:23Z
+lock taken 2026-12-28T06:56:23Z
+peaks T4 d start 2026-12-28T06:56:23Z load { 2.77 2.05 1.74 }
+peaks T4 d end rc=0 2026-12-28T07:02:33Z load { 3.61 2.60 2.04 }
+peaks T4 c start 2026-12-28T07:02:33Z load { 3.61 2.60 2.04 }
+peaks T4 c end rc=0 2026-12-28T07:07:52Z load { 3.32 2.75 2.25 }
+probes-r10m1/quiet_m1.sh: line 51: 78369 Terminated: 15          ( while [ -d "$LK" ]; do
+    sleep 600; grep -q '^M1 ' "$LK/owner" 2> /dev/null && touch "$LK";
+done )
+lock released 2026-12-28T07:07:52Z
+lock taken 2026-12-28T07:07:52Z
+load1 3.32 or proof-suite lock present, waiting 2026-12-28T07:07:52Z
+bench session 1 start 2026-12-28T07:08:52Z load { 2.74 2.63 2.23 } arms p4j-r10-lite p4j-r10m1-lite p4j-r10-fast p4j-r10m1-fast p4j-r10-aa-lite p4j-r10-aa-fast
+bench session 1 end 2026-12-28T07:12:35Z load { 1.53 1.98 2.03 }
+probes-r10m1/quiet_m1.sh: line 51: 88730 Terminated: 15          ( while [ -d "$LK" ]; do
+    sleep 600; grep -q '^M1 ' "$LK/owner" 2> /dev/null && touch "$LK";
+done )
+lock released 2026-12-28T07:12:35Z
+lock taken 2026-12-28T07:12:35Z
+bench session 2 start 2026-12-28T07:12:35Z load { 1.53 1.98 2.03 } arms p4j-r10-aa-fast p4j-r10-aa-lite p4j-r10m1-fast p4j-r10-fast p4j-r10m1-lite p4j-r10-lite
+bench session 2 end 2026-12-28T07:16:18Z load { 1.34 1.67 1.88 }
+probes-r10m1/quiet_m1.sh: line 51: 91467 Terminated: 15          ( while [ -d "$LK" ]; do
+    sleep 600; grep -q '^M1 ' "$LK/owner" 2> /dev/null && touch "$LK";
+done )
+lock released 2026-12-28T07:16:18Z
+QUIET DONE 2026-12-28T07:16:18Z
+lock taken 2026-12-28T09:48:46Z
+peaks9 T1 d start 2026-12-28T09:48:46Z load { 1.08 1.99 3.74 }
+peaks9 T1 d end rc=0 2026-12-28T09:56:00Z load { 1.98 2.05 3.11 }
+peaks9 T1 c start 2026-12-28T09:56:00Z load { 1.98 2.05 3.11 }
+peaks9 T1 c end rc=0 2026-12-28T10:02:11Z load { 1.88 1.74 2.55 }
+probes-r10m1/quiet_m1.sh: line 55: 99342 Terminated: 15          ( while [ -d "$LK" ]; do
+    sleep 600; grep -q '^M1 ' "$LK/owner" 2> /dev/null && touch "$LK";
+done )
+lock released 2026-12-28T10:02:11Z
+QUIET DONE 2026-12-28T10:02:11Z

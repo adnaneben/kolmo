@@ -1,0 +1,15 @@
+/private/tmp/claude-501/s/022577916842/scratchpad/el/new-lite.tsv
+  instructions heads 50.7 (72.5%)  runs 83.9 (19.0%)  e(step+bit) 88.1 (4.4%)  bytes 7.7 (4.1%)  call 550949.9 (0.0%)
+               max |residual| 481.15% of a string
+  cycles       heads 11.7 (74.7%)  runs 15.1 (15.3%)  e(step+bit) 33.2 (7.3%)  bytes 1.5 (3.5%)  call -2775608.8 (-0.8%)
+               max |residual| 8387.45% of a string
+/private/tmp/claude-501/s/022577916842/scratchpad/el/new-mix.tsv
+  instructions heads 79.7 (70.7%)  runs 154.4 (21.6%)  e(step+bit) 169.6 (5.2%)  bytes 7.4 (2.5%)  call 918625.6 (0.0%)
+               max |residual| 749.82% of a string
+  cycles       heads 24.3 (104.1%)  runs -27.1 (-18.4%)  e(step+bit) 91.6 (13.5%)  bytes 0.4 (0.6%)  call 495739.1 (0.1%)
+               max |residual| 1366.72% of a string
+/private/tmp/claude-501/s/022577916842/scratchpad/el/new-fast.tsv
+  instructions heads 108.9 (72.9%)  runs 205.9 (21.7%)  e(step+bit) 164.3 (3.8%)  bytes 7.0 (1.8%)  call -4814029.2 (-0.1%)
+               max |residual| 2526.58% of a string
+  cycles       heads 21.7 (71.7%)  runs 48.2 (25.2%)  e(step+bit) 27.2 (3.1%)  bytes 1.6 (2.0%)  call -12828102.5 (-2.0%)
+               max |residual| 12986.89% of a string

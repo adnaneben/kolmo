@@ -1,0 +1,5 @@
++ cc -std=c11 -Wall -Wextra -Werror -O3 -mcpu=native -ffp-contract=off -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4j -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/src -I/Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/tests/independence sort.c inverse.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/src/algo/par.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/tests/independence/oracle.c /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/research/native59/phase4b/transform_test.c -lpthread -o /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/ttest
++ nice -n 10 /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_f105e0d2-70c-1/build/p4j/ttest
+fixture,bytes,threads,checks,result
+exhaustive_binary,0-15,all,65535,pass
+phase4j build.sh: ttest done

@@ -1,0 +1,3 @@
+start 2026-12-25T13:47:06Z load 2.54 3.46 3.31: env JOBS=2 TMP=/private/tmp/claude-501/s/022577916842/scratchpad/r7/diff python3 -I /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/research/native59/phase4j/probes-r7/r7diff.py /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_4d2a5633-09b-7/research/native59/phase4j/probes-r7/logs/final-r7diff.tsv diffgen:0-400 vgen
+DRDIFF DONE 428 inputs, 0 failing cases
+rc=0 end 2026-12-25T14:37:42Z load 10.66 12.01 16.94

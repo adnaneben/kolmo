@@ -1,0 +1,53 @@
+start 2026-12-26T02:02:36Z load 5.77 6.07 8.12: vab_all
+== vab_ilc T=1
+VAB PASS 1319 checks (threads 1)
+rc=0
+== vab_ilc_all T=1
+VAB PASS 1319 checks (threads 1)
+rc=0
+== vab T=1
+VAB PASS 1319 checks (threads 1)
+rc=0
+== vab T=2
+VAB PASS 1319 checks (threads 2)
+rc=0
+== vab T=3
+VAB PASS 1319 checks (threads 3)
+rc=0
+== vab T=4
+VAB PASS 1319 checks (threads 4)
+rc=0
+== vab T=8
+VAB PASS 1319 checks (threads 8)
+rc=0
+== vab T=16
+VAB PASS 1319 checks (threads 16)
+rc=0
+== vab_ilc_tiny T=2
+VAB PASS 972 checks (threads 2)
+rc=0
+== vab_ilc_tiny T=3
+VAB PASS 972 checks (threads 3)
+rc=0
+== vab_ilc_tiny T=4
+VAB PASS 972 checks (threads 4)
+rc=0
+== vab_ilc_tiny T=8
+VAB PASS 972 checks (threads 8)
+rc=0
+== vab_ilc_tiny T=16
+VAB PASS 972 checks (threads 16)
+rc=0
+== vab_tsan T=4
+VAB PASS 972 checks (threads 4)
+rc=0
+== vab_asan T=1
+VAB PASS 972 checks (threads 1)
+rc=0
+== vab_asan T=4
+VAB PASS 972 checks (threads 4)
+rc=0
+== vab_asan1 T=1
+VAB PASS 966 checks (threads 1)
+rc=0
+rc=0 end 2026-12-26T04:22:41Z load 27.41 32.06 37.10

@@ -1,0 +1,82 @@
+# wait quiet 13:15Z
+# wait quiet 13:16Z
+# wait quiet 13:17Z
+# wait quiet 13:18Z
+# wait quiet 13:19Z
+# wait quiet 13:20Z
+# wait quiet 13:21Z
+# wait quiet 13:22Z
+# wait quiet 13:23Z
+# wait quiet 13:24Z
+# wait quiet 13:25Z
+# wait quiet 13:26Z
+# wait quiet 13:27Z
+# wait quiet 13:28Z
+# wait quiet 13:29Z
+# wait quiet 13:30Z
+# wait quiet 13:31Z
+# build 13:32Z load { 1.46 1.88 2.30 }
+bytes bf2 lite rtfail=0 differ=0
+bytes bf2 fast rtfail=0 differ=0
+bytes bf2 strong rtfail=0 differ=0
+bytes bf2c lite rtfail=0 differ=0
+bytes bf2c fast rtfail=0 differ=0
+bytes bf2c strong rtfail=0 differ=0
+bytes bf2elf lite rtfail=0 differ=0
+bytes bf2elf fast rtfail=0 differ=0
+bytes bf2elf strong rtfail=0 differ=0
+== bf2c enc_lite
+000000010001135c	strb	w27, [x10, x11]
+0000000100011360	cmp	w26, #0x0
+0000000100011364	cinc	x11, x11, eq
+0000000100011368	lsl	w14, w14, w16
+000000010001136c	lsl	w26, w23, w16
+0000000100011370	orn	w14, w14, w26
+0000000100011374	lsl	w15, w15, w16
+0000000100011378	lsr	w13, w13, #16
+000000010001137c	cbz	w13, 0x1000113b4
+0000000100011380	mov	x13, x14
+0000000100011384	add	x8, x8, #0x8
+0000000100011388	cmp	x8, x25
+000000010001138c	b.lo	0x100011324
+0000000100011390	b	0x100011100
+0000000100011394	add	x11, x11, #0x1
+0000000100011398	lsl	w15, w15, #8
+000000010001139c	mov	w13, #0xff
+00000001000113a0	bfi	w13, w14, #8, #24
+== bf2c enc_fast
+000000010000f5c0	strb	w26, [x27, x11]
+000000010000f5c4	cmp	w25, #0x0
+000000010000f5c8	cinc	x11, x11, eq
+000000010000f5cc	lsl	w23, w23, w24
+000000010000f5d0	lsl	w25, w20, w24
+000000010000f5d4	orn	w23, w23, w25
+000000010000f5d8	lsl	w5, w5, w24
+000000010000f5dc	lsr	w15, w15, #16
+000000010000f5e0	cbz	w15, 0x10000f618
+000000010000f5e4	mov	x15, x23
+000000010000f5e8	add	x8, x8, #0x8
+000000010000f5ec	cmp	x8, x22
+000000010000f5f0	b.lo	0x10000f580
+000000010000f5f4	b	0x10000f35c
+000000010000f5f8	add	x11, x11, #0x1
+000000010000f5fc	lsl	w5, w5, #8
+000000010000f600	mov	w15, #0xff
+000000010000f604	bfi	w15, w23, #8, #24
+# lite start 2026-12-27T13:34:03Z load 3.49 2.34 2.41
+round 4 lag8           load1 9.47  enc 58.447 c/B  218.076 i/B  (14 s)
+round 4 base           load1 9.46  enc 44.461 c/B  185.194 i/B  (11 s)
+round 4 aa             load1 9.64  enc 43.623 c/B  185.167 i/B  (11 s)
+round 4 lc2            load1 10.21  enc 45.110 c/B  222.349 i/B  (11 s)
+round 4 bf2            load1 9.71  enc 48.275 c/B  229.978 i/B  (12 s)
+load1 3.49..10.21
+arm	enc_c/B	enc_i/B	bytes	enc_vs_first	instr_vs_first	rounds
+base	40.907	185.148	78710907	+0.00%	+0.00%	39.288 39.560 40.907 43.422 44.461
+aa	41.423	185.148	78710907	+1.26%	+0.00%	39.134 42.566 41.341 41.423 43.623
+lc2	42.893	222.335	78710907	+4.85%	+20.09%	39.155 42.893 42.938 40.827 45.110
+bf2	46.429	229.943	78710907	+13.50%	+24.19%	42.683 46.429 46.249 46.778 48.275
+lc1	43.925	194.417	78710907	+7.38%	+5.01%	40.512 43.885 43.925 45.455 44.642
+lag2	59.057	227.431	78710938	+44.37%	+22.84%	54.904 59.057 57.642 60.121 60.252
+lag8	57.732	218.053	78710938	+41.13%	+17.77%	52.527 57.732 54.908 58.070 58.447
+# lite end 2026-12-27T13:40:31Z load 12.01 7.43 4.73
+# mix start 2026-12-27T13:40:31Z load 12.01 7.43 4.73

@@ -1,0 +1,6 @@
+start 2026-12-28T08:57:35Z load { 11.73 10.98 10.53 }: sh /Users/adnanbenali/Projects/kolmo/.claude/worktrees/wf_9dd71bd3-529-1/research/native59/phase4j/probes-r10m1/vr/verify.sh /private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/basetree /private/tmp/claude-501/s/022577916842/scratchpad/m1/proofs/vr-ffz ffz ffzts
+ffz seed 1: SAME; END frames=42 mutated=1122; accepted decodes r10 137, of mutated 11; FAIL lines 0
+ffz seed 2: SAME; END frames=42 mutated=1122; accepted decodes r10 132, of mutated 6; FAIL lines 0
+ffz seed 1: SAME; END frames=42 mutated=1122; accepted decodes r10 138, of mutated 12; FAIL lines 0
+ffz seed 2: SAME; END frames=42 mutated=1122; accepted decodes r10 132, of mutated 6; FAIL lines 0
+rc=0 end 2026-12-28T08:59:10Z load { 13.13 11.61 10.81 }

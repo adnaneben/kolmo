@@ -1,0 +1,5 @@
+# lock taken 14:59:56Z load { 4.74 4.68 5.32 }
+# c18 done 15:08:55Z load { 1.80 2.00 3.47 }
+# bsc done 15:09:47Z load { 1.48 1.88 3.34 }
+# bench done 15:19:15Z load { 1.27 1.31 2.29 }
+# lock released 15:19:15Z

@@ -1,0 +1,3 @@
+probes-sc/proofs_sc.sh: line 101: 84868 Terminated: 15          ( while [ -d "$LOCK" ]; do
+    sleep 600; [ -d "$LOCK" ] && touch "$LOCK";
+done )
